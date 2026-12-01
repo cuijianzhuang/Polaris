@@ -328,3 +328,41 @@ func TestRolloutAgentTrialVersionReason(t *testing.T) {
 		t.Fatalf("old version reason: %q", reason)
 	}
 }
+
+// A dispatched upgrade whose result never arrives (the agent is still
+// downloading, or already restarting into the new binary) must not fail
+// the node or the rollout: the health watch decides from the version the
+// node reports back. Regression test for a node that upgraded fine but
+// was written off on the command timeout.
+func TestRolloutUnconfirmedDispatchStillSucceeds(t *testing.T) {
+	s := newTestServer(t)
+	ids := rolloutNodesFixture(t, s, 2)
+	f := &fakeFleet{}
+	f.install(t, s)
+	rolloutUpgradeAgent = func(_ *Server, _ context.Context, n *store.Node) error {
+		if n.ID == ids[0] {
+			return errUpgradeDispatched // command landed, no answer in time
+		}
+		s.st.DB.Model(&store.Node{}).Where("id = ?", n.ID).Update("agent_version", "2.0.0")
+		return nil
+	}
+	r, err := s.newRollout(rolloutReq{Kind: "agent", NodeIDs: ids, Canary: 1, BatchSize: 2, SoakSeconds: 60}, "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cur := stepRolloutT(t, s, r.ID)
+	if cur.State != "running" {
+		t.Fatalf("rollout state %s after unconfirmed dispatch: %s", cur.State, cur.LastError)
+	}
+	if res := cur.Results.V[ids[0]]; res.State == "failed" {
+		t.Fatalf("unconfirmed node marked failed: %+v", res)
+	}
+	// The agent finishes on its own and reports the target version.
+	s.st.DB.Model(&store.Node{}).Where("id = ?", ids[0]).Update("agent_version", "2.0.0")
+	for i := 0; i < 10 && cur.State == "running"; i++ {
+		cur = stepRolloutT(t, s, r.ID)
+	}
+	if cur.State != "done" || cur.Results.V[ids[0]].State != "ok" {
+		t.Fatalf("final state %s, canary result %+v", cur.State, cur.Results.V[ids[0]])
+	}
+}

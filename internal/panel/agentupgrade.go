@@ -22,6 +22,13 @@ import (
 
 const upgradeTimeout = 3 * time.Minute
 
+// errUpgradeDispatched means the upgrade command reached the agent but
+// its result never came back before the deadline. The agent downloads
+// the binary and restarts as part of the upgrade, so a missing result
+// proves nothing either way; the rollout's health watch decides the
+// outcome from the version the node reports afterwards.
+var errUpgradeDispatched = errors.New("upgrade dispatched; result unconfirmed")
+
 // serveAgentBinary is GET /agent/binary/{arch} on the agent endpoint. Only
 // enrolled, non-revoked nodes may download.
 func (s *Server) serveAgentBinary(w http.ResponseWriter, r *http.Request) {
@@ -88,6 +95,9 @@ func (s *Server) upgradeAgent(ctx context.Context, n *store.Node) error {
 	}
 	res, err := s.hub.Command(ctx, n.ID, "upgrade_agent", args, upgradeTimeout)
 	if err != nil {
+		if errors.Is(err, errAgentNoAnswer) {
+			return errUpgradeDispatched
+		}
 		return err
 	}
 	if !res.Ok {

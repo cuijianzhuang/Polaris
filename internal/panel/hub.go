@@ -2,6 +2,7 @@ package panel
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -9,6 +10,14 @@ import (
 	polarisv1 "github.com/cuijianzhuang/polaris/api/gen/polaris/v1"
 	"github.com/cuijianzhuang/polaris/internal/store"
 )
+
+// errAgentNoAnswer marks a command that was delivered to the agent but
+// whose result never arrived before the deadline. It is distinct from an
+// agent-reported failure: the agent may still be working (a self-upgrade,
+// for instance, downloads and restarts after the command lands), so
+// callers that can verify the outcome another way should not treat it as
+// a plain failure.
+var errAgentNoAnswer = errors.New("agent did not answer")
 
 // Hub tracks connected agents and routes messages to their streams.
 type Hub struct {
@@ -145,7 +154,7 @@ func (h *Hub) commandLocal(ctx context.Context, nodeID, kind string, args map[st
 	case r := <-ch:
 		return r, nil
 	case <-ctx.Done():
-		return nil, fmt.Errorf("agent did not answer: %w", ctx.Err())
+		return nil, fmt.Errorf("%w: %w", errAgentNoAnswer, ctx.Err())
 	}
 }
 
