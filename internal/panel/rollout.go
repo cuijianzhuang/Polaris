@@ -357,7 +357,15 @@ func (s *Server) dispatchBatch(r *store.UpgradeRollout) {
 // ran before (for rollback).
 func (s *Server) upgradeOne(ctx context.Context, r *store.UpgradeRollout, n *store.Node) (prev string, err error) {
 	if r.Kind == "agent" {
-		return "", rolloutUpgradeAgent(s, ctx, n)
+		err := rolloutUpgradeAgent(s, ctx, n)
+		if errors.Is(err, errUpgradeDispatched) {
+			// The command landed but the agent did not answer in time —
+			// it may be mid-download or already restarting into the new
+			// binary. Do not fail the node (and with it the rollout):
+			// the health watch judges by the version it reports back.
+			return "", nil
+		}
+		return "", err
 	}
 	var c store.Core
 	if err := s.st.DB.First(&c, "node_id = ? AND type = ?", n.ID, r.CoreType).Error; err != nil {

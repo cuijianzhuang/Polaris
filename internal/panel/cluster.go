@@ -296,7 +296,7 @@ func (c *clusterHub) command(ctx context.Context, nodeID, kind string, args map[
 		}
 		return &out, nil
 	case <-ctx.Done():
-		return nil, fmt.Errorf("agent did not answer: %w", ctx.Err())
+		return nil, fmt.Errorf("%w: %w", errAgentNoAnswer, ctx.Err())
 	}
 }
 
