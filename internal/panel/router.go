@@ -703,6 +703,15 @@ func (s *Server) spaHandler(prefix string) gin.HandlerFunc {
 		if strings.HasPrefix(rel, "/assets/") {
 			c.Header("Cache-Control", "public, max-age=31536000, immutable")
 		}
+		// PWA plumbing: the manifest needs its own media type (Go's table
+		// has no .webmanifest), and the service worker script must never
+		// be cached, so update checks always see the newest worker.
+		if rel == "/manifest.webmanifest" {
+			c.Header("Content-Type", "application/manifest+json")
+		}
+		if rel == "/sw.js" {
+			c.Header("Cache-Control", "no-cache")
+		}
 		fileServer.ServeHTTP(c.Writer, c.Request)
 	}
 }
