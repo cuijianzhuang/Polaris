@@ -132,24 +132,29 @@ jobs:
       - name: Fetch real cores for integration tests
         run: |
           mkdir -p /tmp/cores && cd /tmp/cores
-          curl -fsSL -o xray.zip https://github.com/XTLS/Xray-core/releases/download/v26.3.27/Xray-linux-64.zip && unzip -q xray.zip -d xray
-          curl -fsSL -o xray-egress.zip https://github.com/XTLS/Xray-core/releases/download/v26.5.9/Xray-linux-64.zip && unzip -q xray-egress.zip -d xray-egress
-          curl -fsSL https://github.com/SagerNet/sing-box/releases/download/v1.13.5/sing-box-1.13.5-linux-amd64.tar.gz | tar xz
-          curl -fsSL https://github.com/MetaCubeX/mihomo/releases/download/v1.19.15/mihomo-linux-amd64-v1.19.15.gz | gunzip > mihomo && chmod +x mihomo
+          # GitHub's release CDN intermittently rejects runner IPs
+          # (HTTP 618); retry every fetch, and download to a file before
+          # unpacking so a failed transfer never reaches tar/gunzip as
+          # a truncated stream.
+          curlr() { curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors --connect-timeout 20 "$@"; }
+          curlr -o xray.zip https://github.com/XTLS/Xray-core/releases/download/v26.3.27/Xray-linux-64.zip && unzip -q xray.zip -d xray
+          curlr -o xray-egress.zip https://github.com/XTLS/Xray-core/releases/download/v26.5.9/Xray-linux-64.zip && unzip -q xray-egress.zip -d xray-egress
+          curlr -o sing-box.tar.gz https://github.com/SagerNet/sing-box/releases/download/v1.13.5/sing-box-1.13.5-linux-amd64.tar.gz && tar xzf sing-box.tar.gz
+          curlr -o mihomo.gz https://github.com/MetaCubeX/mihomo/releases/download/v1.19.15/mihomo-linux-amd64-v1.19.15.gz && gunzip -c mihomo.gz > mihomo && chmod +x mihomo
           mkdir -p caddy
-          curl -fsSL -o caddy.tar.gz https://github.com/caddyserver/caddy/releases/download/v2.10.2/caddy_2.10.2_linux_amd64.tar.gz
+          curlr -o caddy.tar.gz https://github.com/caddyserver/caddy/releases/download/v2.10.2/caddy_2.10.2_linux_amd64.tar.gz
           echo '5c218bc34c9197369263da7e9317a83acdbd80ef45d94dca5eff76e727c67cdd  caddy.tar.gz' | sha256sum -c -
           tar xzf caddy.tar.gz -C caddy caddy
-          curl -fsSL -o cloudflared https://github.com/cloudflare/cloudflared/releases/download/2026.10.7/cloudflared-linux-amd64
+          curlr -o cloudflared https://github.com/cloudflare/cloudflared/releases/download/2026.10.7/cloudflared-linux-amd64
           echo '1f99fb518b83dec2ba8d870a7cc991d82a77e6196295a3d2754ba17ab9f91872  cloudflared' | sha256sum -c -
           chmod +x cloudflared
-          mkdir -p gost && curl -fsSL https://github.com/go-gost/gost/releases/download/v3.2.6/gost_3.2.6_linux_amd64.tar.gz | tar xz -C gost
-          mkdir -p pebble && curl -fsSL https://github.com/letsencrypt/pebble/releases/download/v2.7.0/pebble-linux-amd64.tar.gz | tar xz -C pebble --strip-components=3
+          mkdir -p gost && curlr -o gost.tar.gz https://github.com/go-gost/gost/releases/download/v3.2.6/gost_3.2.6_linux_amd64.tar.gz && tar xzf gost.tar.gz -C gost
+          mkdir -p pebble && curlr -o pebble.tar.gz https://github.com/letsencrypt/pebble/releases/download/v2.7.0/pebble-linux-amd64.tar.gz && tar xzf pebble.tar.gz -C pebble --strip-components=3
           B=https://raw.githubusercontent.com/letsencrypt/pebble/v2.7.0/test
-          curl -fsSL -o pebble/config.json $B/config/pebble-config.json
-          curl -fsSL -o pebble/cert.pem $B/certs/localhost/cert.pem
-          curl -fsSL -o pebble/key.pem $B/certs/localhost/key.pem
-          curl -fsSL -o pebble/pebble.minica.pem $B/certs/pebble.minica.pem
+          curlr -o pebble/config.json $B/config/pebble-config.json
+          curlr -o pebble/cert.pem $B/certs/localhost/cert.pem
+          curlr -o pebble/key.pem $B/certs/localhost/key.pem
+          curlr -o pebble/pebble.minica.pem $B/certs/pebble.minica.pem
           chmod +x pebble/pebble
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
@@ -249,10 +254,15 @@ jobs:
       - name: Fetch real cores for integration tests
         run: |
           mkdir -p /tmp/cores && cd /tmp/cores
-          curl -fsSL -o xray.zip https://github.com/XTLS/Xray-core/releases/download/v26.3.27/Xray-linux-64.zip && unzip -q xray.zip -d xray
-          curl -fsSL -o xray-egress.zip https://github.com/XTLS/Xray-core/releases/download/v26.5.9/Xray-linux-64.zip && unzip -q xray-egress.zip -d xray-egress
-          curl -fsSL https://github.com/SagerNet/sing-box/releases/download/v1.13.5/sing-box-1.13.5-linux-amd64.tar.gz | tar xz
-          curl -fsSL https://github.com/MetaCubeX/mihomo/releases/download/v1.19.15/mihomo-linux-amd64-v1.19.15.gz | gunzip > mihomo && chmod +x mihomo
+          # GitHub's release CDN intermittently rejects runner IPs
+          # (HTTP 618); retry every fetch, and download to a file before
+          # unpacking so a failed transfer never reaches tar/gunzip as
+          # a truncated stream.
+          curlr() { curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors --connect-timeout 20 "$@"; }
+          curlr -o xray.zip https://github.com/XTLS/Xray-core/releases/download/v26.3.27/Xray-linux-64.zip && unzip -q xray.zip -d xray
+          curlr -o xray-egress.zip https://github.com/XTLS/Xray-core/releases/download/v26.5.9/Xray-linux-64.zip && unzip -q xray-egress.zip -d xray-egress
+          curlr -o sing-box.tar.gz https://github.com/SagerNet/sing-box/releases/download/v1.13.5/sing-box-1.13.5-linux-amd64.tar.gz && tar xzf sing-box.tar.gz
+          curlr -o mihomo.gz https://github.com/MetaCubeX/mihomo/releases/download/v1.19.15/mihomo-linux-amd64-v1.19.15.gz && gunzip -c mihomo.gz > mihomo && chmod +x mihomo
       - name: Professional edition (polaris-pro sources, when PRO_TOKEN is available)
         env:
           PRO_TOKEN: ${{ secrets.PRO_TOKEN }}
