@@ -136,6 +136,7 @@ func (s *Server) handleDestStats(nodeID string, ds *polarisv1.DestStats) {
 			UserID: u.UserId, Hour: hour, NodeID: nodeID,
 			DstIPs: int(u.DistinctDstIps), Connections: int(u.Connections),
 			UDPConnections: int(u.UdpConnections), Saturated: u.DstSaturated,
+			Approx: u.Approx,
 		})
 	}
 	if len(rows) == 0 {
@@ -143,7 +144,7 @@ func (s *Server) handleDestStats(nodeID string, ds *polarisv1.DestStats) {
 	}
 	_ = s.st.DB.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "user_id"}, {Name: "hour"}, {Name: "node_id"}},
-		DoUpdates: clause.AssignmentColumns([]string{"dst_ips", "connections", "udp_connections", "saturated"}),
+		DoUpdates: clause.AssignmentColumns([]string{"dst_ips", "connections", "udp_connections", "saturated", "approx"}),
 	}).Create(&rows).Error
 }
 
@@ -175,10 +176,12 @@ func (s *Server) checkP2PShape(now time.Time, userNames map[string]string) {
 		// nodes; count distinct hours, sum the rest across nodes.
 		hours := map[time.Time]bool{}
 		var conns, udp int
+		approx := false
 		for _, r := range rows {
 			hours[r.Hour] = true
 			conns += r.Connections
 			udp += r.UDPConnections
+			approx = approx || r.Approx
 		}
 		if len(hours) < hoursThr {
 			continue
@@ -195,8 +198,15 @@ func (s *Server) checkP2PShape(now time.Time, userNames map[string]string) {
 		if conns > 0 {
 			pct = udp * 100 / conns
 		}
-		s.notify(Event{Kind: "p2p_shape", UserID: cd.UserID, Text: fmt.Sprintf("🕸️ 用户 %s 近 24 小时有 %d 个小时呈现 P2P 式连接形态：峰值单小时连接了 %s 个不同目标 IP、共 %d 次连接（UDP 占 %d%%），疑似 BT/P2P 下载",
-			orDefault(userNames[cd.UserID], cd.UserID), len(hours), peakText, conns, pct)})
+		srcNote := ""
+		if approx {
+			// Part of the evidence was credited by source-IP ownership
+			// (sing-box, batch 2): say so, it is weaker than a core
+			// naming the user on every connection.
+			srcNote = "；部分数据为 sing-box 近似归属"
+		}
+		s.notify(Event{Kind: "p2p_shape", UserID: cd.UserID, Text: fmt.Sprintf("🕸️ 用户 %s 近 24 小时有 %d 个小时呈现 P2P 式连接形态：峰值单小时连接了 %s 个不同目标 IP、共 %d 次连接（UDP 占 %d%%%s），疑似 BT/P2P 下载",
+			orDefault(userNames[cd.UserID], cd.UserID), len(hours), peakText, conns, pct, srcNote)})
 	}
 }
 

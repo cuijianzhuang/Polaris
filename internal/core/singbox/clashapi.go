@@ -47,6 +47,12 @@ type clashConn struct {
 	Chains   []string `json:"chains"`
 	Metadata struct {
 		Type string `json:"type"` // "<protocol>/<inbound tag>"
+		// The fields below serve destination-shape aggregation only
+		// (deststats.go); the traffic diff above never reads them.
+		Network       string `json:"network"`
+		SourceIP      string `json:"sourceIP"`
+		DestinationIP string `json:"destinationIP"`
+		Host          string `json:"host"`
 	} `json:"metadata"`
 }
 
@@ -103,6 +109,7 @@ func (a *Adapter) clashTraffic(ctx context.Context) ([]model.TrafficDelta, error
 			add(core.TagPrefixOutbound+c.Chains[0], up, down)
 		}
 	}
+	a.feedDestStats(body.Connections, time.Now().UTC())
 	a.conns = seen
 	out := make([]model.TrafficDelta, 0, len(per))
 	for k, v := range core.EgressTraffic(per, a.egressOrigins) {

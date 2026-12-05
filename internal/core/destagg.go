@@ -51,11 +51,19 @@ type destBucket struct {
 type DestAggregator struct {
 	mu      sync.Mutex
 	buckets map[destBucketKey]*destBucket
+	approx  bool
 }
 
 func NewDestAggregator() *DestAggregator {
 	return &DestAggregator{buckets: map[destBucketKey]*destBucket{}}
 }
+
+// MarkApprox flags every bucket this aggregator produces as
+// approximately attributed (batch 2: a source that cannot name the user
+// on a connection and credits by unique source-IP ownership instead).
+// Call once at construction; the panel keeps the weaker evidence
+// labelled as such.
+func (a *DestAggregator) MarkApprox() { a.approx = true }
 
 func hashDst(dst string) uint64 {
 	h := fnv.New64a()
@@ -116,6 +124,7 @@ func (a *DestAggregator) Drain(now time.Time) []model.DestHourStat {
 			Connections:    b.conns,
 			UDPConnections: b.udp,
 			Saturated:      b.saturated,
+			Approx:         a.approx,
 		})
 		delete(a.buckets, k)
 	}

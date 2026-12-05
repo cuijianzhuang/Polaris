@@ -333,6 +333,10 @@ type DestHourStat struct {
 	Connections    int64  `json:"connections"`
 	UDPConnections int64  `json:"udpConnections"`
 	Saturated      bool   `json:"saturated"`
+	// Approx marks buckets whose user attribution is approximate
+	// (batch 2: sing-box source-IP ownership). Evidence only; the panel
+	// names the weaker source in its alert text.
+	Approx bool `json:"approx,omitempty"`
 }
 
 // MergeDeltas sums deltas per user.

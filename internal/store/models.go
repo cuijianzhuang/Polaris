@@ -1551,6 +1551,9 @@ type UserDestStat struct {
 	Connections    int       `json:"connections"`
 	UDPConnections int       `json:"udpConnections"`
 	Saturated      bool      `json:"saturated"`
+	// Approx: the bucket's user attribution is approximate (sing-box
+	// source-IP ownership, design batch 2); alerts say so.
+	Approx bool `json:"approx"`
 }
 
 type UserDevice struct {

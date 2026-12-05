@@ -62,6 +62,11 @@ message UserDestStat {
   int64 connections = 3;
   int64 udp_connections = 4;
   bool dst_saturated = 5;
+  // approx: the bucket was attributed approximately (batch 2: sing-box
+  // Clash API connections carry no user, so they are credited by unique
+  // source-IP ownership). Evidence from such buckets is weaker; the
+  // panel says so in the alert text. Absent (exact) on older agents.
+  bool approx = 6;
 }
 
 // Progress reports what the agent is busy with (applying a revision,

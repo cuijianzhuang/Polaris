@@ -864,7 +864,7 @@ func (a *Agent) sendDestStats() {
 			}
 			byHour[st.HourStart] = append(byHour[st.HourStart], &polarisv1.UserDestStat{
 				UserId: st.UserID, DistinctDstIps: st.DistinctDstIPs, Connections: st.Connections,
-				UdpConnections: st.UDPConnections, DstSaturated: st.Saturated,
+				UdpConnections: st.UDPConnections, DstSaturated: st.Saturated, Approx: st.Approx,
 			})
 		}
 	}
