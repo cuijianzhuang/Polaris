@@ -23,11 +23,14 @@ const filters: { k: Filter; label: string; sum: string }[] = [
 ]
 const PAGE = 100
 
-// avatarColor gives each username a stable hue.
+// avatarColor gives each username a stable hue. Saturation stays low on
+// purpose: full-strength HSL made every row a different candy colour and
+// fought the panel's neutral surfaces; a muted duotone still tells users
+// apart without the rainbow.
 function avatarColor(name: string) {
   let h = 0
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360
-  return `linear-gradient(135deg, hsl(${h} 65% 52%), hsl(${(h + 40) % 360} 70% 45%))`
+  return `linear-gradient(135deg, hsl(${h} 32% 50%), hsl(${(h + 28) % 360} 36% 41%))`
 }
 
 let subBase = location.origin
