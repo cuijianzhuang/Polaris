@@ -41,6 +41,8 @@ var defaultSettings = map[string]string{
 	"abuse_geo_countries":    "0",
 	"abuse_sub_ips_24h":      "0",
 	"abuse_sub_uas_24h":      "0",
+	"abuse_p2p_dst_1h":       "0",
+	"abuse_p2p_hours_24h":    "0",
 	"resource_alert_enabled": "true",
 	"resource_alert_cpu":     "90",
 	"resource_alert_mem":     "90",

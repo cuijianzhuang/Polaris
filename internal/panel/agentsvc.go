@@ -175,6 +175,8 @@ func (a *agentService) handle(nodeID string, msg *polarisv1.AgentMessage) {
 		a.s.hub.resolve(nodeID, m.CommandResult)
 	case *polarisv1.AgentMessage_OnlineIps:
 		a.s.handleOnlineIPs(nodeID, m.OnlineIps)
+	case *polarisv1.AgentMessage_DestStats:
+		a.s.handleDestStats(nodeID, m.DestStats)
 	case *polarisv1.AgentMessage_Progress:
 		a.s.handleProgress(nodeID, m.Progress)
 	}

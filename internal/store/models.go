@@ -1168,7 +1168,7 @@ func AllModels() []any {
 		&Endpoint{}, &CDNProfile{}, &Outbound{}, &Chain{}, &RoutingRule{}, &InboundTemplate{}, &TemplateRun{},
 		&SubProcessingGroup{}, &SubProcessingGroupVersion{}, &SubViewGroup{}, &Setting{}, &AIKnowledgeDocument{}, &SubTemplate{}, &DNSProvider{}, &DomainBinding{}, &SubSource{}, &SubSourceNode{}, &SubSourceRefresh{}, &SubProfile{}, &TGAdmin{},
 		&UserDevice{}, &TagTraffic{}, &ForwardRule{}, &UserNodeQuota{}, &ShareSubscription{},
-		&UserIPSighting{}, &SubFetchStat{},
+		&UserIPSighting{}, &SubFetchStat{}, &UserDestStat{},
 		&TrafficDaily{}, &TagTrafficDaily{}, &NodeMetric{}, &NodeResourceAlert{}, &AdminSession{}, &PortalSession{}, &PortalSessionEpoch{}, &LoginBan{}, &InboundHealth{}, &SSOProvider{}, &SSOBinding{}, &UserSSOBinding{}, &GroupNode{}, &NodeTrafficDaily{}, &NodeNetBoot{}, &NodeCost{},
 		&DNSConfig{}, &RuleSet{}, &APIToken{}, &IdempotencyKey{}, &Webhook{}, &WebhookDelivery{}, &Plugin{},
 		&Order{}, &RedeemCode{}, &TrafficPack{}, &PlanNodeRate{}, &UserNotice{},
@@ -1536,6 +1536,21 @@ type SubFetchStat struct {
 	IP     string    `gorm:"primaryKey;size:64" json:"ip"`
 	UA     string    `gorm:"primaryKey;size:255" json:"ua"`
 	Count  int       `json:"count"`
+}
+
+// UserDestStat is one user's destination-shape aggregate for one hour on
+// one node, reported by the agent (counts only — raw destinations never
+// leave the node): the raw material for P2P-shape detection. DstIPs is a
+// lower bound when Saturated (the agent's dedup set overflowed). Rows
+// are pruned after a week.
+type UserDestStat struct {
+	UserID         string    `gorm:"primaryKey;size:32" json:"userId"`
+	Hour           time.Time `gorm:"primaryKey" json:"hour"`
+	NodeID         string    `gorm:"primaryKey;size:32" json:"nodeId"`
+	DstIPs         int       `json:"dstIps"`
+	Connections    int       `json:"connections"`
+	UDPConnections int       `json:"udpConnections"`
+	Saturated      bool      `json:"saturated"`
 }
 
 type UserDevice struct {

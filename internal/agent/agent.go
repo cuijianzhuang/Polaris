@@ -297,6 +297,7 @@ func (a *Agent) session(ctx context.Context) error {
 		}
 	}()
 	go a.onlineIPsLoop(ctx)
+	go a.destStatsLoop(ctx)
 	for {
 		msg, err := stream.Receive()
 		if err != nil {
@@ -361,6 +362,9 @@ func (a *Agent) sendHeartbeat() error {
 			Error: st.Error, Inbounds: int32(st.Inbounds), InstalledVersions: a.installer.Installed(t)}
 		if r, ok := m.adapter.(interface{ PerUserTraffic() bool }); ok {
 			cs.NoUserTraffic = !r.PerUserTraffic()
+		}
+		if src, ok := m.adapter.(core.DestStatsSource); ok && src.DestStatsEnabled() {
+			cs.DestStats = true
 		}
 		m.meterMu.Lock()
 		meter := m.meter
@@ -827,6 +831,47 @@ func (a *Agent) sendOnlineIPs(ctx context.Context) {
 		msg.Users = append(msg.Users, x)
 	}
 	_ = a.send(&polarisv1.AgentMessage{Msg: &polarisv1.AgentMessage_OnlineIps{OnlineIps: msg}})
+}
+
+// Destination-shape aggregates close on the hour; a one-minute loop is
+// plenty to ship the finished buckets. They ride the Connect stream, not
+// the traffic queue: a bucket lost to a disconnect is one missing hour
+// in a 24-hour persistence check, not a billing error.
+func (a *Agent) destStatsLoop(ctx context.Context) {
+	t := time.NewTicker(time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			a.sendDestStats()
+		}
+	}
+}
+
+func (a *Agent) sendDestStats() {
+	now := time.Now().UTC()
+	byHour := map[int64][]*polarisv1.UserDestStat{}
+	for _, m := range a.coreSnapshot() {
+		src, ok := m.adapter.(core.DestStatsSource)
+		if !ok {
+			continue
+		}
+		for _, st := range src.CollectDestStats(now) {
+			if strings.HasSuffix(st.UserID, model.LimitAlias) || model.IsDiagnosticCounter(st.UserID) {
+				continue // the limiter's own loopback connections, as in sendOnlineIPs
+			}
+			byHour[st.HourStart] = append(byHour[st.HourStart], &polarisv1.UserDestStat{
+				UserId: st.UserID, DistinctDstIps: st.DistinctDstIPs, Connections: st.Connections,
+				UdpConnections: st.UDPConnections, DstSaturated: st.Saturated,
+			})
+		}
+	}
+	for hour, users := range byHour {
+		msg := &polarisv1.DestStats{HourStart: hour, Users: users}
+		_ = a.send(&polarisv1.AgentMessage{Msg: &polarisv1.AgentMessage_DestStats{DestStats: msg}})
+	}
 }
 
 // --- commands (structured only; no arbitrary execution) ---

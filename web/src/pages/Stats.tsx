@@ -92,7 +92,7 @@ function SpikeSettings() {
 }
 
 function AbuseSettings() {
-  const { state: s, fields: f, setFields: setF } = useSettingsForm({ abuse_churn_ips_24h: '0', abuse_geo_countries: '0', abuse_sub_ips_24h: '0', abuse_sub_uas_24h: '0' })
+  const { state: s, fields: f, setFields: setF } = useSettingsForm({ abuse_churn_ips_24h: '0', abuse_geo_countries: '0', abuse_sub_ips_24h: '0', abuse_sub_uas_24h: '0', abuse_p2p_dst_1h: '0', abuse_p2p_hours_24h: '0' })
   const { busy, run } = useAction()
   const num = (k: string) => ({ value: f[k], onChange: (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value.replace(/[^0-9]/g, '') }) })
   return (
@@ -104,8 +104,10 @@ function AbuseSettings() {
         <Field label={t('同时在线国家数')} hint={t('同时在线 IP 跨这么多国家就提醒，至少 2，0 为关闭')}><input className="input mono" inputMode="numeric" {...num('abuse_geo_countries')} /></Field>
         <Field label={t('订阅 24h 拉取 IP 上限')} hint={t('超过这个数提醒，0 为关闭')}><input className="input mono" inputMode="numeric" {...num('abuse_sub_ips_24h')} /></Field>
         <Field label={t('订阅 24h 客户端数上限')} hint={t('超过这个数提醒，0 为关闭')}><input className="input mono" inputMode="numeric" {...num('abuse_sub_uas_24h')} /></Field>
+        <Field label={t('P2P 形态单小时目标 IP 上限')} hint={t('一小时内连接超过这个数个不同目标 IP，该小时计为形态异常，0 为关闭')}><input className="input mono" inputMode="numeric" {...num('abuse_p2p_dst_1h')} /></Field>
+        <Field label={t('P2P 形态 24h 异常小时数')} hint={t('24 小时内异常小时达到这个数才提醒，需与上一项同时设置，0 为关闭')}><input className="input mono" inputMode="numeric" {...num('abuse_p2p_hours_24h')} /></Field>
       </div>
-      <div><button className="btn" type="button" disabled={busy} onClick={() => run(() => put('/settings', { abuse_churn_ips_24h: f.abuse_churn_ips_24h || '0', abuse_geo_countries: f.abuse_geo_countries || '0', abuse_sub_ips_24h: f.abuse_sub_ips_24h || '0', abuse_sub_uas_24h: f.abuse_sub_uas_24h || '0' }), t('已保存'))}>{t('保存')}</button></div>
+      <div><button className="btn" type="button" disabled={busy} onClick={() => run(() => put('/settings', { abuse_churn_ips_24h: f.abuse_churn_ips_24h || '0', abuse_geo_countries: f.abuse_geo_countries || '0', abuse_sub_ips_24h: f.abuse_sub_ips_24h || '0', abuse_sub_uas_24h: f.abuse_sub_uas_24h || '0', abuse_p2p_dst_1h: f.abuse_p2p_dst_1h || '0', abuse_p2p_hours_24h: f.abuse_p2p_hours_24h || '0' }), t('已保存'))}>{t('保存')}</button></div>
     </section></fieldset></SettingsGate>
   )
 }
