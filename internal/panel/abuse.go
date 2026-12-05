@@ -85,9 +85,13 @@ func (s *Server) recordSubFetch(userID, ip, ua string, now time.Time) {
 	s.fetchAt[k] = now
 	s.abuseMu.Unlock()
 	row := store.SubFetchStat{UserID: userID, Hour: now.Truncate(time.Hour), IP: ip, UA: ua, Count: 1}
+	// The increment expression must stay table-qualified: a bare
+	// "count + 1" is ambiguous in Postgres's ON CONFLICT DO UPDATE
+	// (target row vs EXCLUDED row) and the statement fails outright —
+	// the same house style as traffic_inboxes/tag_traffics.
 	_ = s.st.DB.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "user_id"}, {Name: "hour"}, {Name: "ip"}, {Name: "ua"}},
-		DoUpdates: clause.Set{{Column: clause.Column{Name: "count"}, Value: gorm.Expr("count + 1")}},
+		DoUpdates: clause.Set{{Column: clause.Column{Name: "count"}, Value: gorm.Expr("sub_fetch_stats.count + 1")}},
 	}).Create(&row).Error
 }
 
