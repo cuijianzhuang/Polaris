@@ -129,6 +129,10 @@ type Server struct {
 	shareAt           map[string]time.Time // last heartbeat state shared per node
 	rtShare           atomic.Bool          // node list changed here: tell the other instances
 
+	abuseMu       sync.Mutex
+	sightAt       map[string]time.Time // last sighting write per (user, IP)
+	fetchAt       map[string]time.Time // last fetch-stat write per (user, IP, UA)
+	enumWin       map[string]*subEnumWindow
 	subLimit      *sharedLimiter
 	shopLimit     *sharedLimiter
 	mailCodeLimit *sharedLimiter
@@ -546,6 +550,7 @@ func (s *Server) startJobs() func() {
 	add("0 0 * * * *", "auto-update", s.autoUpdateTick)
 	addLocal(jobCronSpec(s.cfg.Jobs.UpdateResult, 0), "update-result", s.checkUpdateResult) // each machine updates itself
 	add("0 37 * * * *", "traffic-spikes", s.checkTrafficSpikes)
+	add("0 47 * * * *", "abuse-checks", s.checkAbuse)
 	add("10 */5 * * * *", "resource-alerts", s.checkResourceAlerts)
 	add(jobCronSpec(s.cfg.Jobs.InboundProbe, 30), "inbound-probe", s.probeInbounds)
 	add("0 20 4 * * *", "rule-sets", s.refreshRemoteRuleSets)
