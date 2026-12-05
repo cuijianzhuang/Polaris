@@ -559,3 +559,62 @@ body { letter-spacing: -0.006em; }
   .login-visual { padding: 24px 20px 0; }
   .login-stage { padding: 24px 20px 28px; }
 }
+
+/* Design refresh v2 (2026-12): a dark graphite rail against a light
+   canvas, lifted cards and KPI tiles. The blackgold exclusive style
+   keeps its own surfaces and is excluded throughout. */
+html:not([data-style="blackgold"]) .app .side {
+  --side: #101216; --side-ink: #A7ADB8; --side-hover: rgba(255, 255, 255, .07);
+  --side-line: rgba(255, 255, 255, .09); --ink: #F2F3F5; --ink-2: #D8DBE1;
+  --mute: #9BA1AB; --faint: #7C828D; --line: rgba(255, 255, 255, .10);
+  --line-2: rgba(255, 255, 255, .06); --card: #1B1E24; --soft: rgba(255, 255, 255, .05);
+  --soft-2: rgba(255, 255, 255, .03); --input: rgba(255, 255, 255, .14);
+  --input-strong: rgba(255, 255, 255, .28);
+  background: linear-gradient(180deg, #12151A, #0C0E11);
+  border-right-color: rgba(255, 255, 255, .06);
+  box-shadow: 16px 0 40px -28px rgba(10, 12, 16, .55);
+}
+html:not([data-style="blackgold"]) .side .nav.active {
+  background: rgba(255, 255, 255, .10); color: #FFFFFF;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09), 0 4px 14px -6px rgba(0, 0, 0, .5);
+}
+html:not([data-style="blackgold"]) .side .nav.active svg { color: var(--pri-bright); }
+html:not([data-style="blackgold"]) .side .brand { color: #FFFFFF; }
+.brand { font-size: 16.5px; font-weight: 700; letter-spacing: -.02em; }
+.nav { border-radius: 9px; }
+.workspace-bar { position: sticky; top: 0; z-index: 60; background: color-mix(in srgb, var(--card) 86%, transparent); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px); }
+.workspace-search { border-radius: 8px; background: var(--card); box-shadow: 0 1px 2px rgba(16, 24, 40, .05); min-height: 34px; }
+html:not([data-style="blackgold"]) .app .page-content .card {
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 10px 28px -14px rgba(16, 24, 40, .12);
+}
+html[data-mode="dark"] .app .page-content .card {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 28px -14px rgba(0, 0, 0, .55);
+}
+.page-content .dashboard-metrics > .kpi { padding: 20px 22px; }
+.page-content .dashboard-metrics .label { font-size: 12.5px; font-weight: 600; }
+.page-content .dashboard-metrics .val { font-size: 34px; font-weight: 700; letter-spacing: -.035em; margin-top: 12px; }
+.page-content .dashboard-metrics .foot { font-size: 12.5px; margin-top: 10px; }
+.page-content .dashboard-metrics > a.kpi { transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease); }
+.page-content .dashboard-metrics > a.kpi:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -14px rgba(16, 24, 40, .22); background: var(--card); }
+.page-content .dashboard-metrics .kpi-ico { width: 34px; height: 34px; border-radius: 10px; background: var(--pri-soft); color: var(--pri); top: 20px; right: 20px; }
+.page-content .dashboard-metrics .kpi-ico svg { width: 17px; height: 17px; }
+.page-content .dashboard-metrics .kpi-ico.ok { background: var(--ok-bg); color: var(--ok); }
+.page-content .dashboard-metrics .kpi-ico.warn { background: var(--warn-bg); color: var(--warn); }
+.page-content .dashboard-metrics .kpi-ico.violet { background: var(--sb-bg); color: var(--sb); }
+.btn.pri { box-shadow: 0 1px 2px rgba(16, 24, 40, .12), 0 6px 16px -8px color-mix(in srgb, var(--pri) 55%, transparent), inset 0 1px 0 rgba(255, 255, 255, .14); }
+.btn.pri:hover { transform: translateY(-.5px); }
+.nc-off { border-radius: 10px; background: linear-gradient(180deg, var(--soft), var(--soft-2)); }
+/* Login visual panel joins the dark-rail identity (light mode); in dark
+   mode it only gains the same gradient depth. Blackgold keeps its own. */
+html:not([data-style="blackgold"]):not([data-mode="dark"]) .login-visual {
+  --ink: #F4F5F7; --ink-2: #D8DBE1; --mute: #9BA1AB; --line: rgba(255, 255, 255, .12);
+  --card: rgba(255, 255, 255, .06); --pri-soft: rgba(255, 255, 255, .08);
+  --pri-line: rgba(255, 255, 255, .18); --pri: var(--pri-bright); --pri-ink: var(--pri-bright);
+  background: linear-gradient(160deg, #14171C, #0B0D10);
+  border-color: rgba(255, 255, 255, .08);
+  box-shadow: 24px 24px 48px -32px rgba(10, 12, 16, .45);
+}
+html[data-mode="dark"]:not([data-style="blackgold"]) .login-visual {
+  background: linear-gradient(160deg, #141920, #0A0D11);
+}
+html:not([data-style="blackgold"]):not([data-mode="dark"]) .login-visual .login-features li { background: rgba(255, 255, 255, .06); }
