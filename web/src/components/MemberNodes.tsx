@@ -3,7 +3,7 @@ import { del, get, post, put } from '../api'
 import { Drawer, Empty, Field, Modal, Switch, useAction, useConfirm, useLoad } from './ui'
 import InboundFields, { type InboundDraft } from './InboundFields'
 import { t } from '../i18n'
-import type { CapSet, Inbound, Node } from '../types'
+import type { CapSet, Core, CoreType, Inbound, Node } from '../types'
 
 // Member (registered user) write UI for their own nodes — batch 2 of
 // docs/design/panel-member-login.md. Everything here talks to the same
@@ -156,6 +156,82 @@ function MemberInboundDrawer({ node, inbound, onClose, onSaved }: {
       </div>
       <div className="note">{t('入站只绑定你自己的账号：审批通过后，你可以在订阅里使用它。')}</div>
     </Drawer>
+  )
+}
+
+const ownerCoreTypes: { type: CoreType; label: string }[] = [
+  { type: 'xray', label: 'Xray' },
+  { type: 'singbox', label: 'sing-box' },
+  { type: 'mihomo', label: 'mihomo' },
+  { type: 'hysteria', label: 'Hysteria' },
+]
+
+// MemberCores is the core section on a member's node detail. An owner
+// node starts with only the Xray skeleton core; protocols that live on
+// another core (Hysteria2/TUIC on sing-box) need the core installed
+// first. Install is declarative — the row appears immediately and the
+// agent converges — and removal is refused while inbounds still ride
+// the core. The server enforces the same allowlist, so this list only
+// mirrors it.
+export function MemberCores({ node }: { node: Node }) {
+  const confirm = useConfirm()
+  const { run } = useAction()
+  const list = useLoad((signal) => get<Core[]>('/nodes/' + node.id + '/cores', signal), [node.id])
+  const latest = useLoad((signal) => get<Record<string, string>>('/core-latest', signal).catch(() => ({} as Record<string, string>)), [])
+  const [pick, setPick] = useState<CoreType>('singbox')
+  if (node.reviewState === 'pending') {
+    return <section className="card"><div className="ctitle"><span>{t('内核')}</span></div>
+      <div className="note warn">{t('节点待管理员审批，通过后才能管理内核。')}</div></section>
+  }
+  if (node.reviewState === 'rejected') {
+    return <section className="card"><div className="ctitle"><span>{t('内核')}</span></div>
+      <div className="note bad">{t('节点已被管理员拒绝，无法管理内核。请删除后重新添加，或联系管理员。')}</div></section>
+  }
+  const rows = list.data ?? []
+  const missing = ownerCoreTypes.filter((o) => !rows.some((c) => c.type === o.type))
+  const effPick = missing.some((o) => o.type === pick) ? pick : missing[0]?.type
+  const install = () => run(async () => {
+    if (!effPick) return
+    await post('/nodes/' + node.id + '/cores', { type: effPick, version: latest.data?.[effPick] ?? '' })
+    list.reload()
+  }, t('已下发安装，节点上线后自动完成'))
+  return (
+    <section className="card">
+      <div className="ctitle"><span>{t('内核')}</span></div>
+      {list.loading ? <div className="sub">{t('加载中…')}</div> : rows.length === 0 ? <Empty>{t('还没有内核。')}</Empty> : (
+        <div className="scroll"><table>
+          <thead><tr><th>{t('类型')}</th><th>{t('版本')}</th><th>{t('状态')}</th><th></th></tr></thead>
+          <tbody>
+            {rows.map((c) => (
+              <tr key={c.id}>
+                <td className="mono">{c.type}{c.isDefault ? ' · ' + t('默认') : ''}</td>
+                <td className="mono">{c.version}</td>
+                <td><span className={'st ' + (c.status === 'running' ? 'ok' : 'off')}>{c.status}</span></td>
+                <td><div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
+                  {!c.isDefault && <button className="btn sm" type="button" onClick={() =>
+                    run(async () => { await post('/nodes/' + node.id + '/cores', { type: c.type, version: c.version, isDefault: true }); list.reload() }, t('已设为默认内核'))}>{t('设为默认')}</button>}
+                  <button className="btn sm" type="button" onClick={() =>
+                    run(async () => { await post('/cores/' + c.id + '/restart'); }, t('已下发重启'))}>{t('重启')}</button>
+                  <button className="btn sm danger" type="button" onClick={async () => {
+                    if (await confirm(t('删除内核 {type}？仍承载入站的内核会被拒绝。', { type: c.type }), { danger: true, ok: t('删除') }))
+                      run(async () => { await del('/cores/' + c.id); list.reload() }, t('已删除'))
+                  }}>{t('删除')}</button>
+                </div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
+      )}
+      {missing.length > 0 && (
+        <div className="row" style={{ gap: 8, alignItems: 'center', marginTop: 10 }}>
+          <select className="input" style={{ width: 180 }} value={effPick} onChange={(e) => setPick(e.target.value as CoreType)}>
+            {missing.map((o) => <option key={o.type} value={o.type}>{o.label}</option>)}
+          </select>
+          <button className="btn sm pri" type="button" onClick={install}>{t('安装内核')}</button>
+          <span className="small">{t('Hysteria2、TUIC 等协议需要 sing-box 内核。')}</span>
+        </div>
+      )}
+    </section>
   )
 }
 

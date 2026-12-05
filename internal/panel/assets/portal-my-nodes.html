@@ -11,7 +11,11 @@
 {{if not .Rejected}}<p><button class="btn alt act-install" data-id="{{.ID}}" type="button">{{if .Enrolled}}重新接入 / 查看{{else}}安装命令{{end}}</button> <button class="btn alt act-reset" data-id="{{.ID}}" type="button">重置接入</button> <button class="btn alt p-danger act-del" data-id="{{.ID}}" type="button">删除节点</button></p>
 <div class="cmdbox" hidden><p>在服务器上执行：</p><p><code class="cmdtext"></code></p><p><button class="btn alt act-copy" type="button">复制命令</button></p></div>{{end}}
 <details><summary>编辑节点信息</summary><div class="p-ticket-form"><div><label>节点名称</label><input class="p-input nd-name" value="{{.DisplayName}}" maxlength="64"></div><div><label>服务器地址</label><input class="p-input nd-address" value="{{.Address}}"></div><div><label>地区</label><input class="p-input nd-region" value="{{.Region}}"></div><div><label>国旗代码</label><input class="p-input nd-flag" value="{{.Flag}}" maxlength="2"></div><div><label>标签（逗号分隔）</label><input class="p-input nd-labels" value="{{.LabelsText}}"></div><div><button class="btn pri act-save-node" data-id="{{.ID}}" type="button">保存</button></div></div></details>
-{{if .Approved}}<h3>入站</h3>
+{{if .Approved}}<h3>内核</h3>
+{{range .Cores}}<article class="p-forward-row"><div><b>{{.Type}}</b><p class="mute">版本 {{.Version}}{{if .IsDefault}} · 默认内核{{end}} · {{.Status}}</p></div><button class="btn alt p-danger act-del-core" data-node="{{$nodeID}}" data-id="{{.ID}}" type="button">删除</button></article>
+{{else}}<p class="mute p-empty">还没有内核，添加入站前先安装一个。</p>{{end}}
+<details><summary>安装内核</summary><div class="p-ticket-form"><div><label>内核类型</label><select class="p-input core-type"><option value="xray">Xray</option><option value="singbox">sing-box</option><option value="mihomo">mihomo</option><option value="hysteria">Hysteria</option></select></div><div><label>版本（可选，留空用面板默认版本）</label><input class="p-input core-ver" placeholder="例如 1.13.0"></div><div><button class="btn pri act-add-core" data-id="{{.ID}}" type="button">安装</button></div></div><p class="mute">Hysteria2、TUIC 等协议需要 sing-box 内核；只装 Xray 时这类入站会创建失败。</p></details>
+<h3>入站</h3>
 {{range .Inbounds}}<article class="p-forward-row"><div><b>{{.Tag}}</b><p class="mute">{{index .Protocol "type"}} · {{index .Transport "type"}} · {{index .Security "type"}} · 端口 {{.Port}}{{if not .Enabled}} · 已停用{{end}}</p>{{if .Remark}}<p class="mute">{{.Remark}}</p>{{end}}</div><button class="btn alt p-danger act-del-ib" data-node="{{$nodeID}}" data-id="{{.ID}}" type="button">删除</button></article>
 <details><summary>编辑入站 {{.Tag}}</summary><form class="ib-form" data-node="{{$nodeID}}" data-inbound="{{.ID}}">{{template "ibfields" .}}<div><button class="btn pri act-save-ib" type="button">保存入站</button></div></form></details>
 {{else}}<p class="mute p-empty">还没有入站，用下面的表单添加。</p>{{end}}
@@ -100,5 +104,9 @@ return {tag:val(form,'.ib-tag'),listen:val(form,'.ib-listen'),port:num(form,'.ib
 document.querySelectorAll('.ib-form').forEach(wireIBForm);
 document.querySelectorAll('.act-del-ib').forEach(function(b){b.addEventListener('click',function(){if(!confirm('删除这个入站？'))return;b.disabled=true;
 jreq('DELETE','/u/my-nodes/'+b.dataset.node+'/inbounds/'+b.dataset.id).then(function(){location.reload()}).catch(function(e){b.disabled=false;ferr(e.message)})})});
+document.querySelectorAll('.act-add-core').forEach(function(b){b.addEventListener('click',function(){var card=b.closest('[data-node-card]');b.disabled=true;ferr('');
+jreq('POST','/u/my-nodes/'+b.dataset.id+'/cores',{type:card.querySelector('.core-type').value,version:card.querySelector('.core-ver').value.trim()}).then(function(){location.reload()}).catch(function(e){b.disabled=false;ferr(e.message)})})});
+document.querySelectorAll('.act-del-core').forEach(function(b){b.addEventListener('click',function(){if(!confirm('删除这个内核？仍承载入站的内核会被拒绝。'))return;b.disabled=true;
+jreq('DELETE','/u/my-nodes/'+b.dataset.node+'/cores/'+b.dataset.id).then(function(){location.reload()}).catch(function(e){b.disabled=false;ferr(e.message)})})});
 </script>
 </section>

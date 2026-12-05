@@ -164,6 +164,44 @@ func (s *Server) memberInstallToken(c *gin.Context, u *store.User) {
 		"wget": "wget -qO- " + s.joinURL(c.Request, tok) + " | bash", "expiresIn": 86400, "reset": reset})
 }
 
+// memberUpsertCore is POST /nodes/:id/cores for a member: install or
+// switch a core on their own approved node, through the shared owner
+// flow (proxy cores only, default version when omitted).
+func (s *Server) memberUpsertCore(c *gin.Context, u *store.User) {
+	n := s.memberApprovedNodeByID(c, u, c.Param("id"))
+	if n == nil {
+		return
+	}
+	var req ownedCoreReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, err)
+		return
+	}
+	cur, ok := s.installOwnedCore(c, memberActor(u), n, req)
+	if !ok {
+		return
+	}
+	c.JSON(http.StatusOK, cur)
+}
+
+// memberDeleteCore is DELETE /cores/:id for a member: the core must sit
+// on their own approved node, then the shared owner guards apply.
+func (s *Server) memberDeleteCore(c *gin.Context, u *store.User) {
+	var cur store.Core
+	if err := s.st.DB.Select("id", "node_id").First(&cur, "id = ?", c.Param("id")).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "内核不存在"})
+		return
+	}
+	n := s.memberApprovedNodeByID(c, u, cur.NodeID)
+	if n == nil {
+		return
+	}
+	if !s.deleteOwnedCore(c, memberActor(u), n, cur.ID) {
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
 // memberListInbounds is GET /inbounds for a member: only inbounds on
 // their own approved nodes (the operation scope — the guards have
 // already refused a ?node= outside it).

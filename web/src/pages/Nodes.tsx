@@ -13,7 +13,7 @@ import { NetUsage, NodeActivity, nodeDisplayName, NodeReviewBadge } from '../com
 import NodeBrowser, { type NodeReviewAction } from '../components/NodeBrowser'
 import NodeProvider from '../components/NodeProvider'
 import NetCollectionHealth from '../components/NetCollectionHealth'
-import { MemberInbounds, MemberNodeForm } from '../components/MemberNodes'
+import { MemberCores, MemberInbounds, MemberNodeForm } from '../components/MemberNodes'
 import { ProTag, useFeature } from '../components/License'
 import { CopyBox, copyText, Drawer, Empty, Field, Modal, Switch, useAction, useConfirm, useLoad, usePoll, useToast } from '../components/ui'
 import { ago, bytes, coreColor, coreLabel, datetime, protoLabel, uptime, userStatus, GB, netUsed, coreInstalling } from '../format'
@@ -601,6 +601,7 @@ export default function Nodes() {
               <NetCollectionHealth health={sel.netHealth} onRefresh={refresh} />
               <section className="card"><TrafficChart query={'node=' + sel.id} title={t('节点用户流量')} /></section>
               <section className="card"><NodeMetrics nodeId={sel.id} /></section>
+              {member && <MemberCores key={'cores-' + sel.id} node={sel} />}
               {member && <MemberInbounds key={sel.id} node={sel} />}
               {!scoped && <NodeExternalMetrics nodeId={sel.id} />}
               {!scoped && <NodeNetworkTools key={sel.id} node={sel} />}

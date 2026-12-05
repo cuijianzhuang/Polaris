@@ -832,6 +832,10 @@ func (s *Server) listCores(c *gin.Context) {
 // upsertCore installs a core or switches its version. Installation itself is
 // declarative: the new spec lists the core and the agent converges.
 func (s *Server) upsertCore(c *gin.Context) {
+	if u := memberUserOf(c); u != nil {
+		s.memberUpsertCore(c, u)
+		return
+	}
 	var req struct {
 		Type      model.CoreType `json:"type" binding:"required"`
 		Version   string         `json:"version" binding:"required"`
@@ -851,6 +855,10 @@ func (s *Server) upsertCore(c *gin.Context) {
 }
 
 func (s *Server) deleteCore(c *gin.Context) {
+	if u := memberUserOf(c); u != nil {
+		s.memberDeleteCore(c, u)
+		return
+	}
 	var cur store.Core
 	if err := s.st.DB.First(&cur, "id = ?", c.Param("id")).Error; err != nil {
 		dbError(c, err)

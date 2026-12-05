@@ -226,6 +226,28 @@ func (s *Server) memberScopeGuard(c *gin.Context, route, key string) {
 		}
 		c.Next()
 		return
+	case "POST /nodes/:id/cores":
+		// Core installs resolve like inbound writes: own node (else 404),
+		// approved (else the review-state 403). The resolver has already
+		// written the refusal; Abort keeps the chain from running on.
+		if n := s.memberApprovedNodeByID(c, u, c.Param("id")); n == nil {
+			c.Abort()
+			return
+		}
+		c.Next()
+		return
+	case "DELETE /cores/:id":
+		var cur store.Core
+		if s.st.DB.Select("id", "node_id").First(&cur, "id = ?", c.Param("id")).Error != nil {
+			c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"error": "内核不存在"})
+			return
+		}
+		if n := s.memberApprovedNodeByID(c, u, cur.NodeID); n == nil {
+			c.Abort()
+			return
+		}
+		c.Next()
+		return
 	case "GET /inbounds":
 		if v := c.Query("node"); v != "" && !sc[v] {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "无权访问该节点"})
