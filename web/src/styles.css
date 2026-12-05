@@ -1,13 +1,13 @@
 /* Polaris admin UI — clean, neutral surfaces with one accent colour,
    system UI fonts for text and a monospace stack for code and figures. */
 :root {
-  --bg: #FCFCFD;
+  --bg: #F4F4F6;
   --card: #FFFFFF;
   --ink: #18181B;
   --ink-2: #3F3F46;
   --mute: #71717A;
   --faint: #8B8B95;
-  --line: #E7E7EB;
+  --line: #E2E2E8;
   --line-2: #F0F0F3;
   --input: #DCE0E6;
   --soft: #F4F4F6;
@@ -15,10 +15,10 @@
   --input-strong: #C2C8D0;
   --on-ink: #FFFFFF;
   --on-pri: #FFFFFF;
-  --side: #F7F7F9;
+  --side: #FAFAFB;
   --side-ink: #63636E;
-  --side-hover: #EEEEF2;
-  --side-line: #E7E7EB;
+  --side-hover: #EFF0F3;
+  --side-line: #E2E2E8;
   --code-bg: #0D1117;
   --code-ink: #D1D7E0;
   --pri: #0E7490;
@@ -36,10 +36,10 @@
   --ease: cubic-bezier(.2, .8, .2, 1);
   --ease-out: cubic-bezier(.16, 1, .3, 1);
   --dur: .16s;
-  --r-sm: 6px;
-  --r: 8px;
-  --r-lg: 12px;
-  --shadow-1: 0 1px 2px rgba(15, 23, 42, .04);
+  --r-sm: 7px;
+  --r: 10px;
+  --r-lg: 16px;
+  --shadow-1: 0 1px 2px rgba(16, 24, 40, .05), 0 4px 14px -6px rgba(16, 24, 40, .07);
   --shadow-2: 0 8px 24px -8px rgba(15, 23, 42, .12), 0 2px 6px -2px rgba(15, 23, 42, .05);
   --shadow-3: 0 24px 64px -16px rgba(15, 23, 42, .28);
   --ring: 0 0 0 4px color-mix(in srgb, var(--pri) 16%, transparent);
@@ -498,7 +498,7 @@ html[data-accent="orange"] { --pri: #C2410C; --pri-ink: #9A3412; --pri-soft: #FF
 html[data-accent="slate"] { --pri: #27272A; --pri-ink: #18181B; --pri-soft: #F4F4F5; --pri-line: #D4D4D8; --pri-bright: #E4E4E7; }
 html[data-mode="dark"] {
   color-scheme: dark;
-  --bg: #0A0D11; --card: #11151B; --ink: #E8EBEF; --ink-2: #C5CBD3; --mute: #9199A4; --faint: #6B7480;
+  --bg: #07090C; --card: #11151B; --ink: #E8EBEF; --ink-2: #C5CBD3; --mute: #9199A4; --faint: #6B7480;
   --line: #222830; --line-2: #1A1F26; --input: #2E353E; --input-strong: #434B55; --soft: #161B21; --soft-2: #141920; --on-ink: #0A0D11;
   --side: #0D1116; --side-ink: #A9B1BB; --side-hover: #171C23; --side-line: #1C222A;
   --code-bg: #080B0F; --code-ink: #D1D7E0;
@@ -510,7 +510,7 @@ html[data-mode="dark"] {
   --ok-bg: #0F2619; --ok-ink: #86EFAC; --ok: #22C55E; --ok-line: #1F4D30;
   --warn-bg: #2B200E; --warn-ink: #FCD34D; --warn: #F59E0B; --warn-line: #5A4317;
   --bad-bg: #2C1416; --bad-ink: #FCA5A5; --bad: #EF4444; --bad-line: #5C2327;
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, .4);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .45), 0 4px 14px -6px rgba(0, 0, 0, .5);
   --shadow-2: 0 8px 24px -8px rgba(0, 0, 0, .65), 0 2px 6px -2px rgba(0, 0, 0, .4);
   --shadow-3: 0 24px 64px -16px rgba(0, 0, 0, .75);
 }
@@ -1574,3 +1574,4 @@ html[data-style="midnight"] .bar > div { background:var(--pri); }
 
 .side-account-panel .theme-btn { border: 0; background: transparent; color: var(--mute); min-width: 32px; padding: 6px; border-radius: var(--r-sm); display: inline-flex; align-items: center; justify-content: center; }
 .side-account-panel .theme-btn svg { width: 16px; height: 16px; }
+
