@@ -53,6 +53,16 @@ CI 通过 `PYTHONPATH` 和显式开关 `POLARIS_BROWSER_DIAGNOSTICS=1` 为 Pytho
 | TestLiveAdminPagesBrowser | POLARIS_PAGES_BROWSER_TEST | admin-pages-live.py | 管理端各页面渲染与交互 |
 | TestLiveWebsitesBrowser | POLARIS_WEBSITES_BROWSER_TEST | websites-live.mjs | 站点管理与打包下载 |
 
+### 面板用例明细（TestLiveAdminPagesBrowser）
+
+面板活测是覆盖面最广的单个用例（脚本 `web/scripts/admin-pages-live.py`，254 行）：
+
+- **检查点 36 个/轮**：25 个页面路由全覆盖（仪表盘、统计、节点、地图、探针、内核、转发、入站、链路、模板、用户、商店、工单、套餐、订阅模板、证书、网站、设置、审计、转换、域名、Telegram、成本、扩展、许可证），加设置页 9 个页签逐个打开、新建用户抽屉、扩展市场页签。
+- **矩阵**：默认 3 组（1440px 中文、390px 中文、1440px 英文，`POLARIS_PAGES_CASES` 可扩到 360/768/1024 与触控平板）；引擎默认 chromium，webkit 经 `POLARIS_PAGES_ENGINE` 切换；另有窄屏全路由横扫与订阅公开页（390px）各一轮。
+- **每检查点 6 类断言**：错误边界未出现、页面非空白（至少一个标题）、无未捕获异常与 console 错误（导航取消、WebSocket 关闭等良性消息过滤）、无 /api/ 500、无数据加载失败横幅（上游 502–504 除外）、布局合格（文档横向溢出 >4px 报警并定位肇事元素、输入框不超出字段、宽表格可横滚、移动端刷新控件 ≥44px 且等高）。
+- **专项交互 3 个**：入站页与链路页在 400px 矮视口下粘性导航不遮挡批量操作、用户页 560px 高度下抽屉可用。
+- 可选 `POLARIS_PAGES_SHOTS` 输出全页截图，用于人工审美核查。
+
 真实内核活测（依赖二进制经 `POLARIS_XRAY_BIN` / `POLARIS_SINGBOX_BIN` / `POLARIS_MIHOMO_BIN` / `POLARIS_GOST_BIN` / `POLARIS_REALM_BIN` 注入，缺失即跳过）：
 
 | 用例 | 文件 | 覆盖 |
