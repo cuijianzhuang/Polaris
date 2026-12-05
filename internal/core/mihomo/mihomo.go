@@ -44,6 +44,11 @@ type Adapter struct {
 	userIDs map[string]string   // TUIC reports the authenticated UUID, not its panel ID
 	conns   map[string][2]int64 // guarded by meter.mu
 	meter   trafficMeter
+
+	// Destination-shape aggregation (abuse E): fed from the same
+	// /connections samples as traffic, drained by the agent per hour.
+	destAgg  *core.DestAggregator
+	destSeen map[string]struct{} // connection IDs in the previous sample, guarded by meter.mu
 }
 
 func New(o core.Options) *Adapter {
@@ -55,7 +60,8 @@ func New(o core.Options) *Adapter {
 	}
 	b := make([]byte, 12)
 	_, _ = rand.Read(b)
-	a := &Adapter{opt: o, secret: hex.EncodeToString(b), conns: map[string][2]int64{}, userIDs: map[string]string{}}
+	a := &Adapter{opt: o, secret: hex.EncodeToString(b), conns: map[string][2]int64{}, userIDs: map[string]string{},
+		destAgg: core.NewDestAggregator(), destSeen: map[string]struct{}{}}
 	if o.BinPath != "" {
 		a.proc = core.NewProcess("mihomo", o.BinPath, o.WorkDir, o.Logger, "-d", o.WorkDir, "-f", a.configPath())
 		a.proc.BindToParent = o.BindToParent
@@ -596,6 +602,11 @@ type connection struct {
 		InboundUser string `json:"inboundUser"`
 		InboundName string `json:"inboundName"`
 		SourceIP    string `json:"sourceIP"`
+		// Destination fields feed shape aggregation only; they are
+		// hashed into the on-node dedup set and never reported.
+		Network       string `json:"network"`
+		DestinationIP string `json:"destinationIP"`
+		Host          string `json:"host"`
 	} `json:"metadata"`
 }
 

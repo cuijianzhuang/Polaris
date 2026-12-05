@@ -319,6 +319,22 @@ type TrafficDelta struct {
 	Down   int64  `json:"down"`
 }
 
+// DestHourStat is one user's destination-shape aggregate for one finished
+// UTC hour, produced on the node by a core adapter that can see
+// connections (batch 1: mihomo). Counts only: raw destinations never
+// leave the node. DistinctDstIPs is a lower bound when Saturated (the
+// agent-side dedup set hit its cap), and sampled sources may miss
+// short-lived connections entirely, so every count is a floor, never an
+// exact figure.
+type DestHourStat struct {
+	UserID         string `json:"userId"`
+	HourStart      int64  `json:"hourStart"` // unix seconds, UTC hour boundary
+	DistinctDstIPs int64  `json:"distinctDstIps"`
+	Connections    int64  `json:"connections"`
+	UDPConnections int64  `json:"udpConnections"`
+	Saturated      bool   `json:"saturated"`
+}
+
 // MergeDeltas sums deltas per user.
 func MergeDeltas(ds ...[]TrafficDelta) []TrafficDelta {
 	m := map[string]*TrafficDelta{}

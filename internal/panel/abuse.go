@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	polarisv1 "github.com/cuijianzhuang/polaris/api/gen/polaris/v1"
 	"github.com/cuijianzhuang/polaris/internal/store"
 )
 
@@ -117,9 +118,91 @@ func (s *Server) noteSubEnum(ip string) {
 	s.notify(Event{Kind: "sub_enum", Text: fmt.Sprintf("🕵️ 来源 %s 一小时内请求了 %d 次不存在的订阅令牌，疑似枚举猜测，请留意", ip, n)})
 }
 
+// handleDestStats stores one node's per-user destination-shape bucket
+// for a finished hour. The agent sends bucket totals (not deltas), so
+// the write is an overwrite upsert: a bucket re-sent after a reconnect
+// lands with the same values.
+func (s *Server) handleDestStats(nodeID string, ds *polarisv1.DestStats) {
+	if ds == nil || ds.HourStart <= 0 {
+		return
+	}
+	hour := time.Unix(ds.HourStart, 0).UTC().Truncate(time.Hour)
+	rows := make([]store.UserDestStat, 0, len(ds.Users))
+	for _, u := range ds.Users {
+		if u.UserId == "" {
+			continue
+		}
+		rows = append(rows, store.UserDestStat{
+			UserID: u.UserId, Hour: hour, NodeID: nodeID,
+			DstIPs: int(u.DistinctDstIps), Connections: int(u.Connections),
+			UDPConnections: int(u.UdpConnections), Saturated: u.DstSaturated,
+		})
+	}
+	if len(rows) == 0 {
+		return
+	}
+	_ = s.st.DB.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "user_id"}, {Name: "hour"}, {Name: "node_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{"dst_ips", "connections", "udp_connections", "saturated"}),
+	}).Create(&rows).Error
+}
+
+// checkP2PShape flags a user whose connections fan out to many distinct
+// destinations hour after hour — the BT/P2P shape. Two thresholds, both
+// must be set: how many distinct destination IPs in one hour makes the
+// hour "shaped" (abuse_p2p_dst_1h), and how many shaped hours inside
+// 24h raise the alert (abuse_p2p_hours_24h). UDP share is evidence in
+// the text only, never a condition (pure-TCP P2P exists). The counts
+// are lower bounds (sampling misses short connections; a saturated
+// dedup set caps the distinct count), which the peak figure shows.
+func (s *Server) checkP2PShape(now time.Time, userNames map[string]string) {
+	dstThr := s.abuseSetting("abuse_p2p_dst_1h")
+	hoursThr := s.abuseSetting("abuse_p2p_hours_24h")
+	if dstThr <= 0 || hoursThr <= 0 {
+		return
+	}
+	type cand struct{ UserID string }
+	var cands []cand
+	s.st.DB.Model(&store.UserDestStat{}).
+		Select("user_id").
+		Where("hour >= ? AND dst_ips > ?", now.Add(-24*time.Hour), dstThr).
+		Group("user_id").Having("COUNT(DISTINCT hour) >= ?", hoursThr).Scan(&cands)
+	for _, cd := range cands {
+		var rows []store.UserDestStat
+		s.st.DB.Where("user_id = ? AND hour >= ? AND dst_ips > ?", cd.UserID, now.Add(-24*time.Hour), dstThr).
+			Order("dst_ips DESC").Find(&rows)
+		// Qualifying hours: the same (user, hour) may arrive from several
+		// nodes; count distinct hours, sum the rest across nodes.
+		hours := map[time.Time]bool{}
+		var conns, udp int
+		for _, r := range rows {
+			hours[r.Hour] = true
+			conns += r.Connections
+			udp += r.UDPConnections
+		}
+		if len(hours) < hoursThr {
+			continue
+		}
+		if !s.alertOnce("p2p:"+cd.UserID, 12*time.Hour) {
+			continue
+		}
+		peak := rows[0]
+		peakText := fmt.Sprintf("%d", peak.DstIPs)
+		if peak.Saturated {
+			peakText = "≥" + peakText // the dedup set overflowed: a floor, not the count
+		}
+		pct := 0
+		if conns > 0 {
+			pct = udp * 100 / conns
+		}
+		s.notify(Event{Kind: "p2p_shape", UserID: cd.UserID, Text: fmt.Sprintf("🕸️ 用户 %s 近 24 小时有 %d 个小时呈现 P2P 式连接形态：峰值单小时连接了 %s 个不同目标 IP、共 %d 次连接（UDP 占 %d%%），疑似 BT/P2P 下载",
+			orDefault(userNames[cd.UserID], cd.UserID), len(hours), peakText, conns, pct)})
+	}
+}
+
 // checkAbuse is the hourly abuse sweep: IP churn, simultaneous
-// multi-country presence, subscription leak, multi-account devices, and
-// pruning of the recording tables.
+// multi-country presence, subscription leak, multi-account devices,
+// P2P connection shape, and pruning of the recording tables.
 func (s *Server) checkAbuse() {
 	now := time.Now().UTC()
 	_, userNames := s.names()
@@ -127,8 +210,10 @@ func (s *Server) checkAbuse() {
 	s.checkMultiCountry(now, userNames)
 	s.checkSubLeak(now, userNames)
 	s.checkMultiAccount(now, userNames)
+	s.checkP2PShape(now, userNames)
 	s.st.DB.Where("last_seen < ?", now.Add(-7*24*time.Hour)).Delete(&store.UserIPSighting{})
 	s.st.DB.Where("hour < ?", now.Add(-7*24*time.Hour)).Delete(&store.SubFetchStat{})
+	s.st.DB.Where("hour < ?", now.Add(-7*24*time.Hour)).Delete(&store.UserDestStat{})
 	s.abuseMu.Lock()
 	for k, t := range s.sightAt {
 		if now.Sub(t) > time.Hour {

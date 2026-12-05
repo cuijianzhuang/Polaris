@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -94,6 +95,7 @@ func (a *Adapter) sampleTraffic(ctx context.Context) error {
 	}
 	a.meter.status.LastSuccess = &now
 	a.meter.status.ConsecutiveFailures = 0
+	a.feedDestStats(snapshot, now)
 	if a.meter.pending == nil {
 		a.meter.pending = map[string][2]int64{}
 	}
@@ -124,6 +126,46 @@ func (a *Adapter) sampleTraffic(ctx context.Context) error {
 	a.conns = seen
 	return nil
 }
+
+// feedDestStats observes connections that were absent from the previous
+// sample as new connections in the destination-shape aggregator. Called
+// with meter.mu held, on every successful sample in native and sampled
+// traffic modes alike. The snapshot only lists live connections, so a
+// connection opened and closed between two samples is never observed:
+// the counts are a lower bound by construction, and the panel's
+// thresholds are set with that in mind.
+func (a *Adapter) feedDestStats(snapshot connectionSnapshot, now time.Time) {
+	seen := make(map[string]struct{}, len(snapshot.Connections))
+	for _, c := range snapshot.Connections {
+		if c.ID == "" {
+			continue
+		}
+		seen[c.ID] = struct{}{}
+		if _, known := a.destSeen[c.ID]; known {
+			continue
+		}
+		if c.Metadata.InboundUser == "" {
+			continue
+		}
+		dst := c.Metadata.DestinationIP
+		if dst == "" {
+			dst = c.Metadata.Host
+		}
+		a.destAgg.Observe(a.userIdentity(c.Metadata.InboundUser), dst,
+			strings.EqualFold(c.Metadata.Network, "udp"), now)
+	}
+	a.destSeen = seen
+}
+
+// CollectDestStats drains the finished destination-shape hour buckets
+// for the agent to report. Implements core.DestStatsSource.
+func (a *Adapter) CollectDestStats(now time.Time) []model.DestHourStat {
+	return a.destAgg.Drain(now)
+}
+
+// DestStatsEnabled reports that aggregation rides the traffic meter's
+// sampling: a running mihomo on this agent produces shape data.
+func (a *Adapter) DestStatsEnabled() bool { return true }
 
 // Called with meter.mu held. Never fall back to connection sampling after
 // accepting lifetime counters: that would rebill active connections. A core

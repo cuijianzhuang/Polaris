@@ -38,7 +38,30 @@ message AgentMessage {
     CommandResult command_result = 3;
     OnlineIPs online_ips = 4;
     Progress progress = 5;
+    DestStats dest_stats = 6;
   }
+}
+
+// DestStats is one node's per-user destination-shape aggregates for one
+// finished UTC hour: how many distinct destinations each user's
+// connections fanned out to. Counts only — raw destinations (IPs,
+// domains, ports) never leave the node. Sent on the Connect stream when
+// an hour bucket closes, not through the ReportTraffic queue: losing a
+// bucket is harmless, so it does not earn the queue's replay semantics.
+// Absent from older agents; panels without the table ignore it.
+message DestStats {
+  int64 hour_start = 1; // unix seconds, UTC hour boundary
+  repeated UserDestStat users = 2;
+}
+
+message UserDestStat {
+  string user_id = 1;
+  // Distinct destination IPs seen in the hour; a lower bound when
+  // dst_saturated (the agent's dedup set overflowed its cap).
+  int64 distinct_dst_ips = 2;
+  int64 connections = 3;
+  int64 udp_connections = 4;
+  bool dst_saturated = 5;
 }
 
 // Progress reports what the agent is busy with (applying a revision,
@@ -136,6 +159,9 @@ message CoreState {
   // sing-box build without v2ray_api). Older agents never set it.
   bool no_user_traffic = 9;
   TrafficMeter traffic_meter = 10;
+  // dest_stats: this core on this node produces DestStats aggregates.
+  // Older agents never set it (treated as unsupported).
+  bool dest_stats = 11;
 }
 
 // Optional, absent on older agents. Never infer success from a heartbeat alone.
