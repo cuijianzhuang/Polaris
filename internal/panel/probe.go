@@ -446,6 +446,10 @@ func (s *Server) probeOverview(public bool) gin.H {
 		// Nodes upgraded from the first probe release can have NULL here.
 		// Match the admin switch: only an explicit true hides the node.
 		q = q.Where("status_hidden = ? OR status_hidden IS NULL", false)
+		// User-owned nodes are somebody else's machines: never public,
+		// even if an admin unhid one here by accident (the service view
+		// excludes them the same way).
+		q = q.Where("owner_id = ? OR owner_id IS NULL", "")
 	}
 	if err := q.Find(&ns).Error; err != nil {
 		return nil

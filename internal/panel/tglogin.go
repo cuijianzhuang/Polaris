@@ -233,6 +233,23 @@ func (s *Server) memberScopeGuard(c *gin.Context, route, key string) {
 		}
 		c.Next()
 		return
+	case "GET /capabilities":
+		// Capabilities are static per-core reference data, and the node
+		// detail page needs them before approval too (the create-inbound
+		// form is rendered from them). The approved-only scope map would
+		// 403 a pending node's owner, so an own node in any review state
+		// passes here; anything else falls through to the scope check
+		// below and keeps the read routes' 403 semantics.
+		if v := c.Query("node"); v == "" {
+			c.Next()
+			return
+		} else {
+			var n store.Node
+			if s.st.DB.Select("id").First(&n, "id = ? AND owner_id = ?", v, u.ID).Error == nil {
+				c.Next()
+				return
+			}
+		}
 	}
 	nodeID := ""
 	switch {

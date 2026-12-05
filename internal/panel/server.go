@@ -583,7 +583,7 @@ func (s *Server) markOfflineNodes() {
 	for _, n := range ns {
 		if !s.hub.Online(n.ID) {
 			s.st.DB.Model(&store.Node{}).Where("id = ?", n.ID).Update("status", "offline")
-			s.notify(Event{Kind: "node_offline", NodeID: n.ID, Text: "🔴 节点 " + n.Name + " 心跳超时，已离线"})
+			s.notify(Event{Kind: "node_offline", NodeID: n.ID, UserID: n.OwnerID, Text: "🔴 节点 " + nodeDisplayLabel(&n) + " 心跳超时，已离线"})
 		}
 	}
 	if len(ns) > 0 {

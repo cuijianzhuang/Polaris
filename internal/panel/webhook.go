@@ -44,6 +44,7 @@ var kindTypes = map[string]string{
 	"backup_failed": "system.backup_failed", "cert_failed": "system.cert_failed", "license": "system.license",
 	"operational_alert": "system.operational_alert", "panel_update": "system.panel_update", "plugin_offline": "system.plugin_offline", "plugin_online": "system.plugin_online",
 	"cdn_ips_stale": "cdn.ips_stale", "cdn_ips_fresh": "cdn.ips_fresh",
+	"node_review_pending": "node.review_pending", "node_review": "user.node_review",
 }
 
 // EventTypes lists every type a webhook can subscribe to.
@@ -58,6 +59,7 @@ var EventTypes = []string{
 	"admin.login_banned", "admin.login_new_ip", "admin.recovery_code_used",
 	"system.backup_failed", "system.cert_failed", "system.license", "system.panel_update", "system.operational_alert",
 	"system.plugin_offline", "system.plugin_online", "cdn.ips_stale", "cdn.ips_fresh",
+	"node.review_pending", "user.node_review",
 }
 
 // eventType is the dotted type of an event ("user.expired").

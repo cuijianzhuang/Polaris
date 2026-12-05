@@ -221,9 +221,9 @@ func netAlertText(n *store.Node, lvl int, now time.Time) string {
 		reset = "，" + nextNetReset(n.NetResetDay, now).Format("1月2日") + "重置"
 	}
 	if lvl == 2 {
-		return fmt.Sprintf("🚫 节点 %s 本周期流量已超出限额：%s / %s（%d%%）%s", n.Name, humanBytes(used), humanBytes(n.NetLimit), share, reset)
+		return fmt.Sprintf("🚫 节点 %s 本周期流量已超出限额：%s / %s（%d%%）%s", nodeDisplayLabel(n), humanBytes(used), humanBytes(n.NetLimit), share, reset)
 	}
-	return fmt.Sprintf("⚠️ 节点 %s 本周期流量已用 %d%%：%s / %s%s", n.Name, share, humanBytes(used), humanBytes(n.NetLimit), reset)
+	return fmt.Sprintf("⚠️ 节点 %s 本周期流量已用 %d%%：%s / %s%s", nodeDisplayLabel(n), share, humanBytes(used), humanBytes(n.NetLimit), reset)
 }
 
 func humanBytes(b int64) string {
