@@ -1,5 +1,5 @@
 {{define "portal-cdn"}}
-{{if .CDNManage}}<details class="card" id="cdn-preferences"><summary><b>维护个人优选 IP／域名</b></summary>
+{{if .CDNManage}}<details class="card" id="cdn-preferences"{{if.Portal}} open{{end}}><summary><b>维护个人优选 IP／域名</b></summary>
 <p class="mute cdn-intro">个人池优先，公共池兜底。手动维护无需安装程序；本地自动测速不会覆盖手动地址。</p>
 <p class="mute">{{.CDNNetwork}}</p>
 {{if .CDNChoices}}<div class="cdn-controls"><label>CDN 配置<select id="cdn-profile" class="cdn-input">{{range .CDNChoices}}<option value="{{.ID}}" data-version="{{.PoolVersion}}" data-entries="{{.EntriesJSON}}" data-pool="{{.PoolJSON}}" data-ports="{{.PortsJSON}}" data-probe="{{.ProbePrefix}}" data-probe-port="{{.ProbePort}}" data-supported="{{.ProbeSupported}}" data-expanded="{{.Enabled}}" data-addresses="{{.Addresses}}" data-selection="{{.Selection}}">{{.Name}} · {{.Scheme}}:{{.Port}}</option>{{end}}</select></label><label>检测／测速端口<select id="cdn-port" class="cdn-input" aria-label="检测与测速端口"></select></label></div>

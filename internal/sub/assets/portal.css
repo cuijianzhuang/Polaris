@@ -364,3 +364,10 @@ button.p-node-state { font:inherit; font-size:12px; border:1px solid var(--line)
   .p-subscription .p-card-title>.btn { width:100%; }
   .p-subscription .p-metrics .p-primary-value { font-size:31px; }
 }
+
+/* The CDN preferences card lives in the SPA shell (not .p-service-page), so it
+   needs its own expand/collapse affordance on the summary row. */
+#cdn-preferences>summary { cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:12px; list-style:none; }
+#cdn-preferences>summary::-webkit-details-marker { display:none; }
+#cdn-preferences>summary:after { content:'+'; color:var(--mute); font-size:18px; font-weight:400; }
+#cdn-preferences[open]>summary:after { content:'−'; }
