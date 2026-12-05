@@ -38,6 +38,7 @@ export interface Core {
   id: string; nodeId: string; type: CoreType; version: string; status: string; pid: number; isDefault: boolean
   startedAt?: string; error: string; installedVersions: string[]; inbounds: number
   runningVersion?: string; prevVersion?: string; noUserTraffic?: boolean
+  destStats?: boolean // this core produces destination-shape aggregates (P2P detection coverage)
   trafficMeter?: { mode: string; intervalSeconds: number; lastSuccess?: string; lastAttempt?: string; consecutiveFailures: number }
 }
 export interface Node {

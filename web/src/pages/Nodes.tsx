@@ -620,7 +620,7 @@ export default function Nodes() {
                   return (
                     <article key={c.id} className="core">
                       <div className="row" style={{ justifyContent: 'space-between' }}>
-                        <div className="cname"><span className="swatch" style={{ background: coreColor[c.type] }} />{coreLabel[c.type]}{c.isDefault && <span className="tag">{t('默认')}</span>}</div>
+                        <div className="cname"><span className="swatch" style={{ background: coreColor[c.type] }} />{coreLabel[c.type]}{c.isDefault && <span className="tag">{t('默认')}</span>}{c.destStats && <span className="tag">{t('目标统计')}</span>}</div>
                         <span className={'st ' + (working ? 'warn' : running ? 'ok' : coreInstalling(c, sel) ? 'warn' : 'off')}>{working ? t('处理中…') : running ? '● ' + t('运行中') : coreInstalling(c, sel) ? t('安装中') : c.inbounds ? t('已停止') : t('空闲')}</span>
                       </div>
                       <div className="meta">

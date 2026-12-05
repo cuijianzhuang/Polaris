@@ -134,6 +134,7 @@ const m: Record<string, string> = {
   'HTTP 认证回调，无需重载': 'HTTP auth callback, no reload needed',
   '重启进程': 'process restart',
   '官方版 sing-box 不能按用户统计流量（只统计入站总量）。Polaris 构建的同版本发布后，重启 Agent 或切换版本即自动替换。': 'Official sing-box builds cannot count traffic per user (only per-inbound totals). Once the Polaris build of this version is released, restarting the Agent or switching versions replaces it automatically.',
+  '目标统计': 'Destination stats',
   '新版本': 'New version',
   '把 {node} 的 {core} 从 v{from} 升级到 v{to}？': 'Upgrade {core} on {node} from v{from} to v{to}?',
   '新版本启动失败会自动回退；升级期间该内核的连接会中断几秒。': 'If the new version fails to start, it rolls back automatically. Connections on this core will drop for a few seconds during the upgrade.',
