@@ -289,7 +289,7 @@ const m: Record<string, string> = {
   '30 天内活跃 · Pro {pro} · 社区版 {community}': 'active in 30 days · Pro {pro} · Community {community}',
   '使用统计': 'Usage statistics',
   '参与使用统计': 'Share anonymous usage statistics',
-  '每天向授权服务器发送一次匿名上报（实例 ID、面板版本、版本类型），用于统计在用实例数并在 README 和仪表盘展示；不含用户、节点、IP 或地址。关闭后不再上报。未配置授权服务器时不上报。': 'Sends one anonymous report per day to the license server (instance ID, panel version, edition) to count instances in use for the README and dashboard. No users, nodes, IPs or URLs are sent. Turn off to stop reporting; nothing is sent without a license server configured.',
+  '每天向授权服务器发送一次匿名上报（实例 ID、面板版本、版本类型），用于统计在用实例数并在 README 和仪表盘展示；不含用户、节点或地址，上报来源 IP 仅记录在授权后台的实例明细中，不对外公开。关闭后不再上报。未配置授权服务器时不上报。': 'Sends one anonymous report per day to the license server (instance ID, panel version, edition) to count instances in use for the README and dashboard. No users, nodes or URLs are sent; the source IP of the report is recorded only in the license admin instance list and never published. Turn off to stop reporting; nothing is sent without a license server configured.',
   '有效 {active} · 共 {total} 个用户': '{active} active · {total} users total',
   '本月 {v}': 'This month {v}',
   '峰值 {node}': 'Peak {node}',

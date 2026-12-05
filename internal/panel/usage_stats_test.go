@@ -53,15 +53,18 @@ func TestFetchUsageCounts(t *testing.T) {
 			t.Errorf("path %s", r.URL.Path)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"instances_30d":42,"instances_7d":30,"pro_30d":10,"community_30d":32}`))
+		w.Write([]byte(`{"instances_30d":42,"instances_7d":30,"pro_30d":10,"community_30d":32,"versions_30d":[{"version":"v0.1.310","count":40},{"version":"v0.1.309","count":2}]}`))
 	}))
 	defer srv.Close()
 	c, err := fetchUsageCounts(context.Background(), srv.Client(), srv.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c != (usageCounts{Instances30d: 42, Instances7d: 30, Pro30d: 10, Community30d: 32}) {
+	if c.Instances30d != 42 || c.Instances7d != 30 || c.Pro30d != 10 || c.Community30d != 32 {
 		t.Fatalf("counts %+v", c)
+	}
+	if len(c.Versions30d) != 2 || c.Versions30d[0] != (usageVersion{Version: "v0.1.310", Count: 40}) || c.Versions30d[1] != (usageVersion{Version: "v0.1.309", Count: 2}) {
+		t.Fatalf("versions %+v", c.Versions30d)
 	}
 	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{oops`))
