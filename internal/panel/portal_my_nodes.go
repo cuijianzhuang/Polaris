@@ -27,6 +27,13 @@ type portalMyNodeRow struct {
 	AgentVersion                                       string
 	Hostname, OS, CPUText, MemText, LastSeenText       string
 	Inbounds                                           []portalInboundView
+	Cores                                              []portalCoreRow
+}
+
+// portalCoreRow is one installed core on the my-nodes page.
+type portalCoreRow struct {
+	ID, Type, Version, Status string
+	IsDefault                 bool
 }
 
 type portalMyNodesData struct {
@@ -85,6 +92,12 @@ func (s *Server) portalMyNodesPage(c *gin.Context) {
 			if err := s.st.DB.Where("node_id = ?", n.ID).Order("port, tag").Find(&ins).Error; err == nil {
 				for j := range ins {
 					row.Inbounds = append(row.Inbounds, s.portalInboundViewOf(&ins[j]))
+				}
+			}
+			if cs, err := s.nodeCores(n.ID); err == nil {
+				for _, cr := range cs {
+					row.Cores = append(row.Cores, portalCoreRow{ID: cr.ID, Type: string(cr.Type),
+						Version: cr.Version, Status: cr.Status, IsDefault: cr.IsDefault})
 				}
 			}
 		}

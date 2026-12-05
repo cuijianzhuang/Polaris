@@ -74,6 +74,8 @@ var memberRoutes = map[string]bool{
 	"GET /inbounds/:id":             true,
 	"PUT /inbounds/:id":             true,
 	"DELETE /inbounds/:id":          true,
+	"POST /nodes/:id/cores":         true,
+	"DELETE /cores/:id":             true,
 	// Identity batch 2: the member's own sign-in methods (user-identity
 	// D7's named exception to the batch-2 self-route narrowing — this
 	// group only, every handler resolves the member principal itself).

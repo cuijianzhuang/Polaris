@@ -157,6 +157,8 @@ func (s *Server) Router() http.Handler {
 		r.POST(portalPath+"/my-nodes/:id/inbounds", s.portalGate(decoy, s.portalCreateNodeInbound))
 		r.PATCH(portalPath+"/my-nodes/:id/inbounds/:inboundId", s.portalGate(decoy, s.portalUpdateNodeInbound))
 		r.DELETE(portalPath+"/my-nodes/:id/inbounds/:inboundId", s.portalGate(decoy, s.portalDeleteNodeInbound))
+		r.POST(portalPath+"/my-nodes/:id/cores", s.portalGate(decoy, s.portalInstallNodeCore))
+		r.DELETE(portalPath+"/my-nodes/:id/cores/:coreId", s.portalGate(decoy, s.portalDeleteNodeCore))
 		r.POST(portalPath+"/forwards/:id/delete", s.portalGate(decoy, s.portalForwardDelete))
 		r.GET(portalPath+"/shares", s.portalGate(decoy, s.portalShares))
 		r.POST(portalPath+"/shares", s.portalGate(decoy, s.portalShareCreate))
