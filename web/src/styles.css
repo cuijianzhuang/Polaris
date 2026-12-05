@@ -1,13 +1,13 @@
 /* Polaris admin UI — clean, neutral surfaces with one accent colour,
    system UI fonts for text and a monospace stack for code and figures. */
 :root {
-  --bg: #F4F4F6;
+  --bg: #F0F0F2;
   --card: #FFFFFF;
   --ink: #18181B;
   --ink-2: #3F3F46;
   --mute: #71717A;
   --faint: #8B8B95;
-  --line: #E2E2E8;
+  --line: #DDDDE2;
   --line-2: #F0F0F3;
   --input: #DCE0E6;
   --soft: #F4F4F6;
@@ -23,11 +23,11 @@
   --code-ink: #D1D7E0;
   --pri: #0E7490;
   --pri-ink: #155E75;
-  --pri-soft: #ECF8FA;
-  --pri-line: #CDE9EF;
+  --pri-soft: #E9F3F5;
+  --pri-line: #CBDEE4;
   --pri-bright: #5EEAD4;
-  --xray-bg: #E3F4F7; --xray-ink: #155E75;
-  --sb-bg: #EFEBFE; --sb-ink: #5B21B6; --sb: #6D28D9;
+  --xray-bg: #E7EEF0; --xray-ink: #2F5D6C;
+  --sb-bg: #ECEAF1; --sb-ink: #5A5470; --sb: #6E6390;
   --ok-bg: #E9F7EF; --ok-ink: #166534; --ok: #16A34A;
   --warn-bg: #FEF4E6; --warn-ink: #92400E; --warn: #D97706;
   --bad-bg: #FDECEC; --bad-ink: #991B1B; --bad: #DC2626;
