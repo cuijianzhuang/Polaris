@@ -21,7 +21,8 @@ with sync_playwright() as p:
      result=context.request.post(base+'/u/'+path,data=body,headers={'X-Polaris-Portal':'1'});assert result.status==200
     page.goto(base+'/u#preferences')
     panel=page.locator('#cdn-preferences')
-    page.locator('#cdn-preferences > summary').click();expect(page.get_by_label('个人优选地址（一行一个，最多 32 个）')).to_be_visible()
+    if not panel.evaluate('(el) => el.open'): page.locator('#cdn-preferences > summary').click()
+    expect(page.get_by_label('个人优选地址（一行一个，最多 32 个）')).to_be_visible()
     expect(page.locator('#cdn-profile')).to_have_value('regional')
     assert 'foreign' not in page.locator('#cdn-profile').inner_text()
     # WebKit can leak selected text outside a sized select's anonymous box.
