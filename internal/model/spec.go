@@ -162,6 +162,11 @@ type NodeSpec struct {
 	// AutoFirewall lets the agent open the spec's ports in the host
 	// firewall (ufw / firewalld / iptables) and close them again.
 	AutoFirewall bool `json:"autoFirewall,omitempty"`
+	// XrayAccessLog is the per-node opt-in (default off) for xray
+	// access-log destination-shape collection: the xray renderer adds
+	// an access log path and the agent tails it into DestStats buckets.
+	// Off means no access key in the config, no file, no tailing.
+	XrayAccessLog bool `json:"xrayAccessLog,omitempty"`
 	// AccessRules are mandatory source restrictions, independent of port opening.
 	AccessRules []AccessRule `json:"accessRules,omitempty"`
 	// SpeedLimits caps the bandwidth of inbound ports with tc on the node;

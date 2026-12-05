@@ -173,7 +173,7 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 		return nil, err
 	}
 	spec := &model.NodeSpec{NodeID: node.ID, DefaultCore: node.DefaultCore, Inbounds: []model.Inbound{}, AutoFirewall: !node.NoFirewall,
-		Geodata: s.geodataSpec(), DNS: s.dnsSpec(nodeID)}
+		XrayAccessLog: node.XrayAccessLog, Geodata: s.geodataSpec(), DNS: s.dnsSpec(nodeID)}
 
 	cores, err := s.nodeCores(node.ID)
 	if err != nil {

@@ -55,9 +55,14 @@ type Node struct {
 	SortOrder    int                 `json:"sortOrder"`
 	DDNS         bool                `json:"ddns"`       // follow the agent-detected public IP
 	NoFirewall   bool                `json:"noFirewall"` // don't let the agent manage host firewall ports
-	PublicIPv4   string              `gorm:"size:64" json:"publicIpv4"`
-	PublicIPv6   string              `gorm:"size:64" json:"publicIpv6"`
-	IPChangedAt  *time.Time          `json:"ipChangedAt"`
+	// XrayAccessLog opts this node into destination-shape collection via
+	// the xray access log (design §4.2/D4): off by default because the
+	// log is bulky on busy nodes and holds every user's destinations on
+	// local disk. Only meaningful on nodes running an xray core.
+	XrayAccessLog bool       `json:"xrayAccessLog"`
+	PublicIPv4    string     `gorm:"size:64" json:"publicIpv4"`
+	PublicIPv6    string     `gorm:"size:64" json:"publicIpv6"`
+	IPChangedAt   *time.Time `json:"ipChangedAt"`
 	// Level is the tier a group needs to reach this node (0 = not tiered:
 	// only explicit grants apply).
 	Level int `json:"level"`
