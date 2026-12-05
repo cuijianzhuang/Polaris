@@ -70,7 +70,7 @@ func (s *Server) portalForwards(c *gin.Context) {
 	data := map[string]any{"Title": s.subTitle(s.st.GetSetting("site_title", "Polaris")), "Rows": rows, "Nodes": opts,
 		"Max": u.FwdMax, "Count": len(rs), "Lo": lo, "Hi": hi, "Used": used, "Quota": quota, "State": state,
 		"Speed": u.FwdSpeedMbps, "CanAdd": u.FwdMax > len(rs) && len(opts) > 0 && s.fwdServes(u)}
-	s.renderPortalSection(c, http.StatusOK, "account", "我的转发", portalFwdTpl, data, u)
+	s.renderPortalSection(c, http.StatusOK, "forwards", "我的转发", portalFwdTpl, data, u)
 }
 
 type bytesWriter struct{ b *[]byte }

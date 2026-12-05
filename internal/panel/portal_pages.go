@@ -3,6 +3,7 @@ package panel
 import (
 	"html/template"
 
+	"github.com/cuijianzhuang/polaris/internal/license"
 	"github.com/cuijianzhuang/polaris/internal/store"
 	"github.com/cuijianzhuang/polaris/internal/sub"
 	"github.com/gin-gonic/gin"
@@ -21,6 +22,15 @@ func (s *Server) renderPortalSection(c *gin.Context, status int, active, title s
 	}
 	if user != nil && s.aiPortalOn() {
 		nav.AIURL = portalPath + "/assistant"
+	}
+	if user != nil && s.effectiveUserNodesMode() != userNodesOff {
+		nav.MyNodesURL = portalPath + "/my-nodes-page"
+	}
+	if user != nil && user.FwdMax > 0 && s.license().Allow(license.FeaturePlanAddons) {
+		nav.ForwardsURL = portalPath + "/forwards"
+	}
+	if s.shareCreationOpen() {
+		nav.SharesURL = portalPath + "/shares"
 	}
 	page, err := sub.RenderPortalSection(nav, tpl, data)
 	if err != nil {
