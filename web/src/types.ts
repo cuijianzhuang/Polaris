@@ -38,6 +38,7 @@ export interface Core {
   id: string; nodeId: string; type: CoreType; version: string; status: string; pid: number; isDefault: boolean
   startedAt?: string; error: string; installedVersions: string[]; inbounds: number
   runningVersion?: string; prevVersion?: string; noUserTraffic?: boolean
+  destStats?: boolean // this core produces destination-shape aggregates (P2P detection coverage)
   trafficMeter?: { mode: string; intervalSeconds: number; lastSuccess?: string; lastAttempt?: string; consecutiveFailures: number }
 }
 export interface Node {
@@ -48,6 +49,7 @@ export interface Node {
   ownerId?: string; ownerName?: string; reviewState?: string; displayName?: string; publicName?: string
   cores: Core[]; inboundCount: number; connected: boolean; progress?: NodeProgress
   ddns: boolean; publicIpv4: string; publicIpv6: string; ipChangedAt?: string; noFirewall?: boolean
+  xrayAccessLog?: boolean // per-node opt-in: xray access log feeds P2P shape detection
   level?: number // tier a group needs to reach the node (0 = not tiered)
   // Server traffic this billing cycle (host NICs) against the provider's allowance.
   netLimit?: number; netMode?: '' | 'sum' | 'up' | 'down' | 'max'; netResetDay?: number; netWarnPct?: number

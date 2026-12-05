@@ -153,24 +153,27 @@ func (s *Server) getNode(c *gin.Context) {
 }
 
 type nodeReq struct {
-	Name        string           `json:"name" binding:"required"`
-	Address     string           `json:"address"`
-	Domain      string           `json:"domain"`
-	Region      string           `json:"region"`
-	Flag        string           `json:"flag"`
-	Lat         *float64         `json:"lat"` // map position; both or neither, null clears
-	Lng         *float64         `json:"lng"`
-	Labels      []string         `json:"labels"`
-	DisplayName *string          `json:"displayName"` // user-owned nodes only: the owner's display name (internal Name is untouched)
-	PublicName  *string          `json:"publicName"`  // admin nodes only: name shown on the public service status page; nil = unchanged
-	RelayFor    *[]string        `json:"relayFor"`    // absent preserves externally configured relay metadata
-	DefaultCore model.CoreType   `json:"defaultCore"`
-	TrafficRate float64          `json:"trafficRate"`
-	SortOrder   int              `json:"sortOrder"`
-	DDNS        bool             `json:"ddns"`
-	NoFirewall  bool             `json:"noFirewall"`
-	Level       *int             `json:"level"` // tier groups need; nil = unchanged
-	Cores       []model.CoreSpec `json:"cores"`
+	Name        string         `json:"name" binding:"required"`
+	Address     string         `json:"address"`
+	Domain      string         `json:"domain"`
+	Region      string         `json:"region"`
+	Flag        string         `json:"flag"`
+	Lat         *float64       `json:"lat"` // map position; both or neither, null clears
+	Lng         *float64       `json:"lng"`
+	Labels      []string       `json:"labels"`
+	DisplayName *string        `json:"displayName"` // user-owned nodes only: the owner's display name (internal Name is untouched)
+	PublicName  *string        `json:"publicName"`  // admin nodes only: name shown on the public service status page; nil = unchanged
+	RelayFor    *[]string      `json:"relayFor"`    // absent preserves externally configured relay metadata
+	DefaultCore model.CoreType `json:"defaultCore"`
+	TrafficRate float64        `json:"trafficRate"`
+	SortOrder   int            `json:"sortOrder"`
+	DDNS        bool           `json:"ddns"`
+	NoFirewall  bool           `json:"noFirewall"`
+	// XrayAccessLog: per-node opt-in for xray access-log shape
+	// collection (design §4.2/D4); the form explains the disk cost.
+	XrayAccessLog bool             `json:"xrayAccessLog"`
+	Level         *int             `json:"level"` // tier groups need; nil = unchanged
+	Cores         []model.CoreSpec `json:"cores"`
 }
 
 // validNodePos checks the optional map coordinates: both or neither, in range.
@@ -310,7 +313,7 @@ func (s *Server) createNode(c *gin.Context) {
 	}
 	n := store.Node{ID: store.NewID(), Name: req.Name, Address: req.Address, Domain: req.Domain, Region: req.Region,
 		Flag: strings.ToUpper(req.Flag), Lat: req.Lat, Lng: req.Lng, Labels: store.NewJSON(nonNilStrs(req.Labels)), DefaultCore: req.DefaultCore,
-		TrafficRate: req.TrafficRate, SortOrder: req.SortOrder, Status: "pending", DDNS: req.DDNS, NoFirewall: req.NoFirewall}
+		TrafficRate: req.TrafficRate, SortOrder: req.SortOrder, Status: "pending", DDNS: req.DDNS, NoFirewall: req.NoFirewall, XrayAccessLog: req.XrayAccessLog}
 	if req.PublicName != nil {
 		n.PublicName = strings.TrimSpace(*req.PublicName)
 	}
@@ -385,7 +388,7 @@ func (s *Server) updateNode(c *gin.Context) {
 	}
 	addrChanged := n.Address != req.Address || n.Domain != req.Domain
 	upd := map[string]any{"name": req.Name, "address": req.Address, "domain": req.Domain, "region": req.Region,
-		"flag": strings.ToUpper(req.Flag), "lat": req.Lat, "lng": req.Lng, "labels": store.NewJSON(nonNilStrs(req.Labels)), "sort_order": req.SortOrder, "d_dns": req.DDNS, "no_firewall": req.NoFirewall} // GORM names the DDNS field d_dns
+		"flag": strings.ToUpper(req.Flag), "lat": req.Lat, "lng": req.Lng, "labels": store.NewJSON(nonNilStrs(req.Labels)), "sort_order": req.SortOrder, "d_dns": req.DDNS, "no_firewall": req.NoFirewall, "xray_access_log": req.XrayAccessLog} // GORM names the DDNS field d_dns
 	if req.TrafficRate > 0 {
 		upd["traffic_rate"] = req.TrafficRate
 	}

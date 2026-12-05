@@ -55,9 +55,14 @@ type Node struct {
 	SortOrder    int                 `json:"sortOrder"`
 	DDNS         bool                `json:"ddns"`       // follow the agent-detected public IP
 	NoFirewall   bool                `json:"noFirewall"` // don't let the agent manage host firewall ports
-	PublicIPv4   string              `gorm:"size:64" json:"publicIpv4"`
-	PublicIPv6   string              `gorm:"size:64" json:"publicIpv6"`
-	IPChangedAt  *time.Time          `json:"ipChangedAt"`
+	// XrayAccessLog opts this node into destination-shape collection via
+	// the xray access log (design §4.2/D4): off by default because the
+	// log is bulky on busy nodes and holds every user's destinations on
+	// local disk. Only meaningful on nodes running an xray core.
+	XrayAccessLog bool       `json:"xrayAccessLog"`
+	PublicIPv4    string     `gorm:"size:64" json:"publicIpv4"`
+	PublicIPv6    string     `gorm:"size:64" json:"publicIpv6"`
+	IPChangedAt   *time.Time `json:"ipChangedAt"`
 	// Level is the tier a group needs to reach this node (0 = not tiered:
 	// only explicit grants apply).
 	Level int `json:"level"`
@@ -132,6 +137,7 @@ type Core struct {
 	RunningVersion    string                   `gorm:"size:32" json:"runningVersion"` // version the agent reports running
 	PrevVersion       string                   `gorm:"size:32" json:"prevVersion"`    // version before the last switch (rollback target)
 	NoUserTraffic     bool                     `json:"noUserTraffic"`                 // core reports no per-user traffic (official sing-box)
+	DestStats         bool                     `json:"destStats"`                     // core on this node produces destination-shape aggregates (design §5.2)
 	TrafficMeter      JSON[model.TrafficMeter] `json:"trafficMeter"`
 	Inbounds          int                      `gorm:"-" json:"inbounds"`
 	CreatedAt         time.Time                `json:"createdAt"`
@@ -1551,6 +1557,9 @@ type UserDestStat struct {
 	Connections    int       `json:"connections"`
 	UDPConnections int       `json:"udpConnections"`
 	Saturated      bool      `json:"saturated"`
+	// Approx: the bucket's user attribution is approximate (sing-box
+	// source-IP ownership, design batch 2); alerts say so.
+	Approx bool `json:"approx"`
 }
 
 type UserDevice struct {

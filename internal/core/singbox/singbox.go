@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/cuijianzhuang/polaris/internal/core"
 	"github.com/cuijianzhuang/polaris/internal/model"
@@ -49,6 +50,8 @@ type Adapter struct {
 	conns              map[string][2]int64  // Clash API per-connection counters at last poll
 	online             *onlineTracker       // users and source IPs read from the connection log lines
 	diagnosticTraffic  []model.TrafficDelta // drained before a diagnostic process is destroyed
+	destAgg            *core.DestAggregator // destination-shape buckets (approx attribution, deststats.go)
+	destDropped        atomic.Int64         // new Clash connections dropped for lack of a unique owner
 }
 
 // New constructs a sing-box adapter.
@@ -60,6 +63,8 @@ func New(o core.Options) *Adapter {
 		o.APIListen = "127.0.0.1:10086"
 	}
 	a := &Adapter{opt: o, stats: true, conns: map[string][2]int64{}, online: newOnlineTracker()}
+	a.destAgg = core.NewDestAggregator()
+	a.destAgg.MarkApprox() // sing-box attribution is by source-IP ownership (deststats.go)
 	if o.BinPath != "" {
 		// Diagnostic configurations are never the stable singbox.json. An
 		// Agent killed before its defers ran may leave private artifacts only.

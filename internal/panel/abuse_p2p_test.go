@@ -67,6 +67,39 @@ func TestP2PShapeAlert(t *testing.T) {
 	}
 }
 
+// TestP2PShapeApproxNote: buckets attributed approximately (sing-box
+// batch 2) keep the flag through the upsert, and the alert text names
+// the weaker source.
+func TestP2PShapeApproxNote(t *testing.T) {
+	s := newTestServer(t)
+	ch := events(s)
+	hour := time.Now().UTC().Add(-2 * time.Hour).Truncate(time.Hour)
+	s.handleDestStats("n1", &polarisv1.DestStats{HourStart: hour.Unix(), Users: []*polarisv1.UserDestStat{
+		{UserId: "u1", DistinctDstIps: 900, Connections: 1000, UdpConnections: 500, Approx: true},
+	}})
+	var row store.UserDestStat
+	if err := s.st.DB.First(&row).Error; err != nil {
+		t.Fatal(err)
+	}
+	if !row.Approx {
+		t.Fatal("approx flag lost in the upsert")
+	}
+	s.st.DB.Create(&store.User{ID: "u1", Username: "alice", Status: "active"})
+	base := time.Now().UTC().Truncate(time.Hour).Add(-time.Hour)
+	for i := 0; i < 3; i++ {
+		s.st.DB.Create(&store.UserDestStat{
+			UserID: "u1", Hour: base.Add(-time.Duration(i) * time.Hour), NodeID: "n1",
+			DstIPs: 900, Connections: 1000, UDPConnections: 500, Approx: i == 0,
+		})
+	}
+	s.st.SetSetting("abuse_p2p_dst_1h", "800")
+	s.st.SetSetting("abuse_p2p_hours_24h", "3")
+	s.checkAbuse()
+	if txt := next(t, ch); !strings.Contains(txt, "近似归属") {
+		t.Fatalf("alert should name the approx source: %q", txt)
+	}
+}
+
 func TestP2PShapeDisabledAndBelowHours(t *testing.T) {
 	s := newTestServer(t)
 	ch := events(s)

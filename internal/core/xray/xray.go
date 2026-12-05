@@ -40,6 +40,9 @@ type Adapter struct {
 	last          *model.NodeSpec // spec of the most recent Render, used by hot updates
 	api           *core.APIClient
 	fallbacks     map[string]fallbackBinding
+
+	destAgg *core.DestAggregator // destination-shape buckets from the access log (accesslog.go)
+	tail    *accessTailer        // running access-log tailer, nil while stopped or disabled
 }
 
 // New constructs an Xray adapter.
@@ -50,7 +53,7 @@ func New(o core.Options) *Adapter {
 	if o.APIListen == "" {
 		o.APIListen = "127.0.0.1:10085"
 	}
-	a := &Adapter{opt: o}
+	a := &Adapter{opt: o, destAgg: core.NewDestAggregator()}
 	if o.BinPath != "" {
 		// A SIGKILL cannot run diagnostic defers. All owned native processes
 		// died with that agent; discard their private client files on restart.
@@ -128,8 +131,15 @@ func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
 		return nil, err
 	}
 	spec = egress.Spec
+	// Destination-shape collection (design §4.2, batch 3) is opt-in per
+	// node: only then does the config gain an access log for the agent
+	// to tail (accesslog.go). Off = no access key, no file on disk.
+	logCfg := map[string]any{"loglevel": "warning"}
+	if spec.XrayAccessLog {
+		logCfg["access"] = a.accessLogPath()
+	}
 	cfg := map[string]any{
-		"log": map[string]any{"loglevel": "warning"},
+		"log": logCfg,
 		"api": map[string]any{
 			"tag":      "api",
 			"listen":   a.opt.APIListen,
@@ -827,13 +837,18 @@ func (a *Adapter) Start(ctx context.Context) error {
 	if a.proc == nil {
 		return fmt.Errorf("xray binary not configured")
 	}
-	return a.proc.Start(ctx)
+	if err := a.proc.Start(ctx); err != nil {
+		return err
+	}
+	a.startAccessTail()
+	return nil
 }
 
 func (a *Adapter) Stop(ctx context.Context) error {
 	if a.proc == nil {
 		return nil
 	}
+	a.stopAccessTail()
 	return a.proc.Stop(ctx)
 }
 

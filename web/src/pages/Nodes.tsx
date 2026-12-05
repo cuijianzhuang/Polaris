@@ -274,6 +274,7 @@ function NodeForm({ node, onClose, onSaved }: { node?: Node; onClose: () => void
     netLimitGb: node?.netLimit ? +(node.netLimit / GB).toFixed(2) : 0, netMode: node?.netMode || 'sum', netResetDay: node?.netResetDay ?? 1, netWarnPct: node?.netWarnPct || 80,
     netUsedGb: node ? +(netUsed(node) / GB).toFixed(2) : 0,
     defaultCore: (node?.defaultCore ?? 'xray') as CoreType, xray: true, singbox: false, ddns: node?.ddns ?? false, firewall: !(node?.noFirewall ?? false),
+    xrayAccessLog: node?.xrayAccessLog ?? false,
   })
   const { busy, run } = useAction()
   const ddnsOK = useFeature('ddns')
@@ -286,7 +287,7 @@ function NodeForm({ node, onClose, onSaved }: { node?: Node; onClose: () => void
     const body: any = {
       lat: lat === '' ? null : Number(lat), lng: lng === '' ? null : Number(lng),
       name: isUserNode ? node!.name : f.name, address: f.address, domain: f.domain, region: f.region, flag: f.flag, trafficRate: Number(f.trafficRate), level: Number(f.level) || 0,
-      labels: f.labels.split(/[,\s]+/).filter(Boolean), relayFor: isUserNode ? [] : relayFor, defaultCore: f.defaultCore, ddns: f.ddns, noFirewall: !f.firewall, sortOrder: node?.sortOrder ?? 0,
+      labels: f.labels.split(/[,\s]+/).filter(Boolean), relayFor: isUserNode ? [] : relayFor, defaultCore: f.defaultCore, ddns: f.ddns, noFirewall: !f.firewall, xrayAccessLog: f.xrayAccessLog, sortOrder: node?.sortOrder ?? 0,
     }
     if (isUserNode) body.displayName = f.displayName
     else body.publicName = f.publicName
@@ -346,6 +347,9 @@ function NodeForm({ node, onClose, onSaved }: { node?: Node; onClose: () => void
         </Field>
         <Field label={t('防火墙')} full hint={t('Agent 自动在节点的 ufw / firewalld / iptables 中放行入站端口，删除入站后收回；只关闭自己放行的端口，不动已有规则。云厂商的安全组（如 Oracle 安全列表、AWS 安全组）需在云控制台另行放行')}>
           <label className="row small"><Switch label={t('自动放行端口')} on={f.firewall} onChange={(v) => set('firewall', v)} />{t('自动放行入站端口')}</label>
+        </Field>
+        <Field label={t('Xray 访问日志')} full hint={t('P2P 形态检测的 Xray 数据源：开启后 Xray 把连接日志落盘到节点本地，Agent 尾读聚合（只上报计数，目标明细不出节点）。繁忙节点日志每天可达数 GB，超过 512MB 自动截断；关闭即删除日志。mihomo 与官方 sing-box 不需要此开关')}>
+          <label className="row small"><Switch label={t('Xray 访问日志')} on={f.xrayAccessLog} onChange={(v) => set('xrayAccessLog', v)} />{t('用 access log 采集目标形态')}</label>
         </Field>
         {!isUserNode && <Field label={t('外部中转目标')} full>
           <div id="n-relay-hint" className="hint">{t('仅记录此节点在面板外配置的中转目标，补充面板管理的链路；不会配置转发，也不会据此将用户 IP 视为中转来源。最多选择 64 个节点。')}</div>
@@ -616,7 +620,7 @@ export default function Nodes() {
                   return (
                     <article key={c.id} className="core">
                       <div className="row" style={{ justifyContent: 'space-between' }}>
-                        <div className="cname"><span className="swatch" style={{ background: coreColor[c.type] }} />{coreLabel[c.type]}{c.isDefault && <span className="tag">{t('默认')}</span>}</div>
+                        <div className="cname"><span className="swatch" style={{ background: coreColor[c.type] }} />{coreLabel[c.type]}{c.isDefault && <span className="tag">{t('默认')}</span>}{c.destStats && <span className="tag">{t('目标统计')}</span>}</div>
                         <span className={'st ' + (working ? 'warn' : running ? 'ok' : coreInstalling(c, sel) ? 'warn' : 'off')}>{working ? t('处理中…') : running ? '● ' + t('运行中') : coreInstalling(c, sel) ? t('安装中') : c.inbounds ? t('已停止') : t('空闲')}</span>
                       </div>
                       <div className="meta">

@@ -35,7 +35,7 @@ var changeTables = map[string][]string{
 	"nodes":             {"AgentVersion", "AgentFeatures", "Arch", "Status", "LastSeen", "DesiredRev", "AppliedRev", "LastError", "System", "TokenHash", "TokenExpires", "CertSerial", "PublicIPv4", "PublicIPv6", "IPChangedAt", "NetRx", "NetTx", "NetCycleStart", "NetWarned", "NetLastRx", "NetLastTx", "NetBaseline", "NetEpoch", "NetBootID", "NetSampleUptime", "NetObservedAt", "NetBaselineAt", "NetBaselineReason", "NetLastGapAt", "NetLastGapSeconds"},
 	"users":             {"UsedUp", "UsedDown", "LastSubAt", "LastSubUA", "LastResetAt", "OnlineAt", "BannedUntil", "OnlineIPs", "WarnedUsage", "WarnedExpire", "RenewCount"},
 	"inbounds":          {},
-	"cores":             {"Status", "PID", "StartedAt", "Error", "InstalledVersions", "RunningVersion", "PrevVersion", "NoUserTraffic"},
+	"cores":             {"Status", "PID", "StartedAt", "Error", "InstalledVersions", "RunningVersion", "PrevVersion", "NoUserTraffic", "DestStats"},
 	"groups":            {},
 	"group_inbounds":    {},
 	"group_nodes":       {},
