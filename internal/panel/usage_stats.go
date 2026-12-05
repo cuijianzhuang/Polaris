@@ -14,8 +14,9 @@ import (
 //
 // Once a day this panel sends one ping to the license server — only its
 // random instance id, its version, and its edition ("pro" or "community").
-// Nothing about its users, nodes, IP addresses or URLs is ever sent, and
-// the server stores one row per instance (no IPs). The ping is on by
+// Nothing about its users, nodes or URLs is ever sent; the server stores
+// one row per instance and records the ping's source IP for the license
+// admin's instance list (never published). The ping is on by
 // default; the admin can turn it off in Settings → 常规 → 使用统计
 // (setting "usage_stats" = "false"). The same server also answers
 // GET /usage.json, which the dashboard reads to show the global
@@ -30,10 +31,18 @@ const usageCountsTTL = 10 * time.Minute
 
 // usageCounts is the license server's GET /usage.json document.
 type usageCounts struct {
-	Instances30d int `json:"instances_30d"`
-	Instances7d  int `json:"instances_7d"`
-	Pro30d       int `json:"pro_30d"`
-	Community30d int `json:"community_30d"`
+	Instances30d int            `json:"instances_30d"`
+	Instances7d  int            `json:"instances_7d"`
+	Pro30d       int            `json:"pro_30d"`
+	Community30d int            `json:"community_30d"`
+	Versions30d  []usageVersion `json:"versions_30d"`
+}
+
+// usageVersion is one panel version and how many active instances run
+// it, as aggregated by the license server (absent on older servers).
+type usageVersion struct {
+	Version string `json:"version"`
+	Count   int    `json:"count"`
 }
 
 // usageStatsEnabled reports whether the daily anonymous ping is on.
