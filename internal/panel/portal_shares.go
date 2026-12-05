@@ -76,7 +76,7 @@ func (s *Server) portalShares(c *gin.Context) {
 		"Count": len(rows), "Max": max, "CanCreate": max > len(rows),
 		"Closed": max == 0,
 	}
-	s.renderPortalSection(c, http.StatusOK, "account", "分享订阅", portalSharesTpl, data, u)
+	s.renderPortalSection(c, http.StatusOK, "shares", "分享订阅", portalSharesTpl, data, u)
 }
 
 func (s *Server) portalShareWriter(c *gin.Context) *store.User {

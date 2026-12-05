@@ -103,7 +103,7 @@ func (s *Server) portalMyNodesPage(c *gin.Context) {
 		}
 		data.Nodes = append(data.Nodes, row)
 	}
-	s.renderPortalSection(c, http.StatusOK, "account", "我的节点", portalMyNodesTpl, data, u)
+	s.renderPortalSection(c, http.StatusOK, "mynodes", "我的节点", portalMyNodesTpl, data, u)
 }
 
 //go:embed assets/portal-my-nodes.html
