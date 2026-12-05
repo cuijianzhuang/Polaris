@@ -365,9 +365,9 @@ func (s *Server) costRenewalsAt(now time.Time) {
 			}
 			var text string
 			if days < 0 {
-				text = fmt.Sprintf("⌛ 节点 %s%s 的服务器已于 %s 到期%s", n.Name, who, key, price)
+				text = fmt.Sprintf("⌛ 节点 %s%s 的服务器已于 %s 到期%s", nodeDisplayLabel(n), who, key, price)
 			} else {
-				text = fmt.Sprintf("💳 节点 %s%s 的服务器将于 %s 到期（还剩 %d 天）%s", n.Name, who, key, days, price)
+				text = fmt.Sprintf("💳 节点 %s%s 的服务器将于 %s 到期（还剩 %d 天）%s", nodeDisplayLabel(n), who, key, days, price)
 			}
 			if err := db.Model(nc).Update("warned_for", key).Error; err != nil {
 				return err

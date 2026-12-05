@@ -946,6 +946,9 @@ func (s *Server) coreLogs(c *gin.Context) {
 // installed on ?node=. Without parameters it lists all registered cores.
 func (s *Server) capabilities(c *gin.Context) {
 	if nodeID := c.Query("node"); nodeID != "" {
+		// Member access to a node's capabilities is decided by the scope
+		// guard (memberScopeGuard's GET /capabilities case); by the time a
+		// member reaches this handler the node is theirs.
 		cs, err := s.nodeCores(nodeID)
 		if err != nil {
 			serverError(c, err)

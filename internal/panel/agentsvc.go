@@ -321,7 +321,7 @@ func (s *Server) handleHeartbeat(nodeID string, hb *polarisv1.Heartbeat) {
 	s.shareHeartbeatState(nodeID, "limited", hb.Limited, false)
 	if n.Status == "offline" || n.Status == "pending" {
 		if n.Status == "offline" && n.LastSeen != nil {
-			s.notify(Event{Kind: "node_online", NodeID: n.ID, Text: "🟢 节点 " + n.Name + " 已恢复在线"})
+			s.notify(Event{Kind: "node_online", NodeID: n.ID, UserID: n.OwnerID, Text: "🟢 节点 " + nodeDisplayLabel(&n) + " 已恢复在线"})
 		}
 	}
 	sys := n.System.V

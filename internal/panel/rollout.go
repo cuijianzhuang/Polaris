@@ -111,6 +111,12 @@ func (s *Server) rolloutNodes(req rolloutReq) ([]string, error) {
 	q := s.st.DB.Where("revoked = ?", false).Order("name")
 	if len(req.NodeIDs) > 0 {
 		q = q.Where("id IN ?", req.NodeIDs)
+	} else {
+		// Fleet-wide selection ("upgrade all", the post-panel-update auto
+		// rollout) must not push agent/core upgrades onto user-owned
+		// nodes: those are the users' own machines. An admin naming one
+		// explicitly above keeps that choice.
+		q = q.Where("owner_id = ? OR owner_id IS NULL", "")
 	}
 	if err := q.Find(&nodes).Error; err != nil {
 		return nil, err

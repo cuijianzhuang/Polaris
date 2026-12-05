@@ -65,7 +65,9 @@ func TestSubLeakAlert(t *testing.T) {
 
 func TestRecordSubFetchAggregates(t *testing.T) {
 	s := newTestServer(t)
-	now := time.Now().UTC()
+	// Mid-hour on purpose: the +2m call must land in the same hour bucket
+	// (a wall-clock now near the hour boundary flakes this test).
+	now := time.Now().UTC().Truncate(time.Hour).Add(10 * time.Minute)
 	s.recordSubFetch("u1", "198.51.100.1", "clash", now)
 	s.recordSubFetch("u1", "198.51.100.1", "clash", now.Add(30*time.Second)) // throttled
 	s.recordSubFetch("u1", "198.51.100.1", "clash", now.Add(2*time.Minute))

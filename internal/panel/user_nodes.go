@@ -387,6 +387,11 @@ func (s *Server) createOwnedNode(c *gin.Context, u *store.User, actor string) (*
 		return nil, "", "", false
 	}
 	s.audit(actor, "node.create", n.DisplayName, n.Address, clientIP(c.Request))
+	if review == "pending" {
+		// The admin otherwise only learns about the request by opening
+		// the node list; the owner learns the outcome from reviewNode.
+		s.notify(Event{Kind: "node_review_pending", Text: fmt.Sprintf("🆕 用户 %s 添加了自带节点「%s」，等待审批", u.Username, n.DisplayName)})
+	}
 	return &n, tok, cmd, true
 }
 
@@ -659,6 +664,16 @@ func (s *Server) reviewNode(c *gin.Context) {
 	if err := s.st.DB.First(&n, "id = ?", n.ID).Error; err != nil {
 		dbError(c, err)
 		return
+	}
+	// The owner hears the outcome; without this they had to keep
+	// refreshing the node list to learn a rejection happened at all.
+	switch req.Action {
+	case "approve":
+		s.notify(Event{Kind: "node_review", UserID: n.OwnerID, Text: fmt.Sprintf("✅ 你的节点「%s」已通过审批，可以开始使用", nodeDisplayLabel(&n))})
+	case "reject":
+		s.notify(Event{Kind: "node_review", UserID: n.OwnerID, Text: fmt.Sprintf("⛔ 你的节点「%s」未通过审批，请删除后重新添加或联系管理员", nodeDisplayLabel(&n))})
+	case "suspend":
+		s.notify(Event{Kind: "node_review", UserID: n.OwnerID, Text: fmt.Sprintf("⏸ 你的节点「%s」已被管理员停用（回到待审批），服务已暂停", nodeDisplayLabel(&n))})
 	}
 	c.JSON(http.StatusOK, n)
 }
