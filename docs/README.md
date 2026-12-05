@@ -35,6 +35,7 @@
 | [后台账号与角色](operations/admin-roles.md) | 超级管理员、节点运维、只读运维、客服、财务只读的权限范围 |
 | [付款恢复、退款和运行健康](operations/recovery-and-health.md) | 在线订单的补单、退款流程和运行健康检查 |
 | [高可用（主备）](user-guide/ha.md) | 主备一键部署、见证节点仲裁、看门狗三条件规则、故障切换与恢复 |
+| [CI 调度、失败材料与共用 UI 规范](operations/ci-and-ui-primitives.md) | 按改动调度、浏览器失败材料、共用 UI 令牌，以及在线用例（活测）清单与统计 |
 
 ## 对接与插件
 
