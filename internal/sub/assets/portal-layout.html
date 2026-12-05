@@ -60,4 +60,4 @@
 {{end}}
 
 {{define "portal-document"}}<!doctype html>
-<html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><link rel="icon" type="image/png" href="/favicon.ico?v=600cad3535ba"><script>{{portalThemeScript}}</script><title>{{.Title}} · {{.PortalPageTitle}}</title><style>{{portalStyle}}</style></head><body>{{template "portal-start" .}}{{.Content}}{{template "portal-end" .}}</body></html>{{end}}
+<html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><link rel="icon" type="image/png" href="/favicon.ico?v=600cad3535ba"><script>{{portalThemeScript}}</script><title>{{.Title}} · {{.PortalPageTitle}}</title><style>{{uiTokens}}</style><style>{{portalStyle}}</style></head><body>{{template "portal-start" .}}{{.Content}}{{template "portal-end" .}}</body></html>{{end}}
