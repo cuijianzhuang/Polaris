@@ -328,7 +328,8 @@ func (s *Server) nodeMetrics(c *gin.Context) {
 // at least traffic_spike_min_gb): a shared or leaked account, usually.
 func (s *Server) checkTrafficSpikes() {
 	factor, _ := strconv.ParseFloat(s.st.GetSetting("traffic_spike_factor", "5"), 64)
-	if factor <= 0 {
+	newPct, _ := strconv.ParseFloat(s.st.GetSetting("traffic_spike_new_pct", "0"), 64)
+	if factor <= 0 && newPct <= 0 {
 		return
 	}
 	minGB, _ := strconv.ParseFloat(s.st.GetSetting("traffic_spike_min_gb", "5"), 64)
@@ -348,15 +349,55 @@ func (s *Server) checkTrafficSpikes() {
 		base[r.UserID] = r.Total
 	}
 	_, userNames := s.names()
-	for _, r := range recent {
-		avg := float64(base[r.UserID]) / 7
-		if r.Total < minBytes || avg <= 0 || float64(r.Total) < factor*avg {
-			continue // no history yet counts as no baseline, not as a spike
+	if factor > 0 {
+		for _, r := range recent {
+			avg := float64(base[r.UserID]) / 7
+			if r.Total < minBytes || avg <= 0 || float64(r.Total) < factor*avg {
+				continue // no history yet counts as no baseline, not as a spike
+			}
+			if !s.alertOnce("spike:"+r.UserID, 24*time.Hour) {
+				continue
+			}
+			s.notify(Event{Kind: "traffic_spike", Text: fmt.Sprintf("📈 用户 %s 近 24 小时用了 %s，是过去 7 天日均（%s）的 %.1f 倍，请留意是否共享或泄露",
+				orDefault(userNames[r.UserID], r.UserID), sub.HumanBytes(r.Total), sub.HumanBytes(int64(avg)), float64(r.Total)/avg)})
 		}
-		if !s.alertOnce("spike:"+r.UserID, 24*time.Hour) {
+	}
+	if newPct <= 0 {
+		return
+	}
+	// No-baseline fallback: a brand-new (or long-dormant) account has no
+	// 7-day average, so the factor test above can never fire for it — yet
+	// a fresh account draining most of its quota in a day is exactly the
+	// shared/leaked shape. Judge those against the quota itself.
+	var fresh []string
+	for _, r := range recent {
+		if base[r.UserID] == 0 && r.Total >= minBytes {
+			fresh = append(fresh, r.UserID)
+		}
+	}
+	if len(fresh) == 0 {
+		return
+	}
+	totals := map[string]int64{}
+	for _, r := range recent {
+		totals[r.UserID] = r.Total
+	}
+	var users []store.User
+	s.st.DB.Select("id", "traffic_limit", "extra_traffic").Where("id IN ?", fresh).Find(&users)
+	for i := range users {
+		u := &users[i]
+		limit := packLimit(u.TrafficLimit, u.ExtraTraffic)
+		if limit <= 0 {
 			continue
 		}
-		s.notify(Event{Kind: "traffic_spike", Text: fmt.Sprintf("📈 用户 %s 近 24 小时用了 %s，是过去 7 天日均（%s）的 %.1f 倍，请留意是否共享或泄露",
-			orDefault(userNames[r.UserID], r.UserID), sub.HumanBytes(r.Total), sub.HumanBytes(int64(avg)), float64(r.Total)/avg)})
+		used := totals[u.ID]
+		if float64(used) < newPct/100*float64(limit) {
+			continue
+		}
+		if !s.alertOnce("spike-new:"+u.ID, 24*time.Hour) {
+			continue
+		}
+		s.notify(Event{Kind: "traffic_spike", UserID: u.ID, Text: fmt.Sprintf("📈 用户 %s 暂无历史基线，近 24 小时已用 %s，占配额 %s 的 %.0f%%，请留意是否共享或泄露",
+			orDefault(userNames[u.ID], u.ID), sub.HumanBytes(used), sub.HumanBytes(limit), float64(used)/float64(limit)*100)})
 	}
 }

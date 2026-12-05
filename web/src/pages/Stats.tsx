@@ -75,7 +75,7 @@ function Share({ rows, total }: { rows: Row[]; total: number }) {
 }
 
 function SpikeSettings() {
-  const { state: s, fields: f, setFields: setF } = useSettingsForm({ traffic_spike_factor: '5', traffic_spike_min_gb: '5' })
+  const { state: s, fields: f, setFields: setF } = useSettingsForm({ traffic_spike_factor: '5', traffic_spike_min_gb: '5', traffic_spike_new_pct: '0' })
   const { busy, run } = useAction()
   return (
     <SettingsGate state={s}><fieldset className="settings-fields" disabled={busy || s.loading}><section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -84,8 +84,28 @@ function SpikeSettings() {
       <div className="form-grid">
         <Field label={t('倍数')} hint={t('0 为关闭')}><input className="input mono" inputMode="decimal" value={f.traffic_spike_factor} onChange={(e) => setF({ ...f, traffic_spike_factor: e.target.value.replace(/[^0-9.]/g, '') })} /></Field>
         <Field label={t('最少流量（GB）')} hint={t('低于这个量不提醒')}><input className="input mono" inputMode="decimal" value={f.traffic_spike_min_gb} onChange={(e) => setF({ ...f, traffic_spike_min_gb: e.target.value.replace(/[^0-9.]/g, '') })} /></Field>
+        <Field label={t('无基线配额占比（%）')} hint={t('新账号没有 7 天基线时，近 24 小时用量达到配额的这个百分比才提醒，0 为关闭')}><input className="input mono" inputMode="numeric" value={f.traffic_spike_new_pct} onChange={(e) => setF({ ...f, traffic_spike_new_pct: e.target.value.replace(/[^0-9]/g, '') })} /></Field>
       </div>
-      <div><button className="btn" type="button" disabled={busy} onClick={() => run(() => put('/settings', { traffic_spike_factor: f.traffic_spike_factor || '0', traffic_spike_min_gb: f.traffic_spike_min_gb || '0' }), t('已保存'))}>{t('保存')}</button></div>
+      <div><button className="btn" type="button" disabled={busy} onClick={() => run(() => put('/settings', { traffic_spike_factor: f.traffic_spike_factor || '0', traffic_spike_min_gb: f.traffic_spike_min_gb || '0', traffic_spike_new_pct: f.traffic_spike_new_pct || '0' }), t('已保存'))}>{t('保存')}</button></div>
+    </section></fieldset></SettingsGate>
+  )
+}
+
+function AbuseSettings() {
+  const { state: s, fields: f, setFields: setF } = useSettingsForm({ abuse_churn_ips_24h: '0', abuse_geo_countries: '0', abuse_sub_ips_24h: '0', abuse_sub_uas_24h: '0' })
+  const { busy, run } = useAction()
+  const num = (k: string) => ({ value: f[k], onChange: (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value.replace(/[^0-9]/g, '') }) })
+  return (
+    <SettingsGate state={s}><fieldset className="settings-fields" disabled={busy || s.loading}><section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <h2>{t('滥用检测')}</h2>
+      <div className="sub" style={{ margin: 0 }}>{t('每小时检查一次，只提醒不自动封号。IP 跳变看 24 小时内出现过的不同 IP 数；异地同登需要已启用线路地理数据库；订阅外传看 24 小时内拉取订阅的不同 IP 与客户端数。')}</div>
+      <div className="form-grid">
+        <Field label={t('24h 不同 IP 上限')} hint={t('超过这个数提醒，0 为关闭')}><input className="input mono" inputMode="numeric" {...num('abuse_churn_ips_24h')} /></Field>
+        <Field label={t('同时在线国家数')} hint={t('同时在线 IP 跨这么多国家就提醒，至少 2，0 为关闭')}><input className="input mono" inputMode="numeric" {...num('abuse_geo_countries')} /></Field>
+        <Field label={t('订阅 24h 拉取 IP 上限')} hint={t('超过这个数提醒，0 为关闭')}><input className="input mono" inputMode="numeric" {...num('abuse_sub_ips_24h')} /></Field>
+        <Field label={t('订阅 24h 客户端数上限')} hint={t('超过这个数提醒，0 为关闭')}><input className="input mono" inputMode="numeric" {...num('abuse_sub_uas_24h')} /></Field>
+      </div>
+      <div><button className="btn" type="button" disabled={busy} onClick={() => run(() => put('/settings', { abuse_churn_ips_24h: f.abuse_churn_ips_24h || '0', abuse_geo_countries: f.abuse_geo_countries || '0', abuse_sub_ips_24h: f.abuse_sub_ips_24h || '0', abuse_sub_uas_24h: f.abuse_sub_uas_24h || '0' }), t('已保存'))}>{t('保存')}</button></div>
     </section></fieldset></SettingsGate>
   )
 }
@@ -176,6 +196,7 @@ export default function Stats() {
         </section>
       </section>
       <SpikeSettings />
+      <AbuseSettings />
     </>
   )
 }

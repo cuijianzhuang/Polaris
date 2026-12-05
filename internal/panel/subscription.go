@@ -42,6 +42,7 @@ func (s *Server) subscription(c *gin.Context) {
 	}
 	tok := c.Param("token")
 	if len(tok) < 16 {
+		s.noteSubEnum(clientIP(c.Request))
 		c.String(http.StatusNotFound, "404 page not found")
 		return
 	}
@@ -57,6 +58,7 @@ func (s *Server) subscription(c *gin.Context) {
 	// disabled and revoked shares are indistinguishable from a bad token.
 	var sh store.ShareSubscription
 	if err := s.st.DB.First(&sh, "token = ? AND enabled = ?", tok, true).Error; err != nil {
+		s.noteSubEnum(clientIP(c.Request))
 		c.String(http.StatusNotFound, "404 page not found")
 		return
 	}

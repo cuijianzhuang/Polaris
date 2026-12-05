@@ -53,6 +53,7 @@ func clip(s string, n int) string {
 func (s *Server) checkDevice(u *store.User, r *http.Request) bool {
 	now := time.Now().UTC()
 	ua := clip(r.UserAgent(), 255)
+	s.recordSubFetch(u.ID, clientIP(r), ua, now)
 	s.st.DB.Model(&store.User{}).Where("id = ?", u.ID).Updates(map[string]any{"last_sub_at": now, "last_sub_ua": ua})
 	hwid := hwidOf(r)
 	if hwid == "" {
@@ -71,6 +72,7 @@ func (s *Server) checkDevice(u *store.User, r *http.Request) bool {
 		if int(n) >= u.DeviceLimit {
 			if s.alertOnce("hwid:"+u.ID, time.Hour) {
 				s.audit("system", "user.device_limit", u.Username, fmt.Sprintf("refused device %s (%d/%d)", clip(hwid, 16), n, u.DeviceLimit), clientIP(r))
+				s.notify(Event{Kind: "device_limit", UserID: u.ID, Text: fmt.Sprintf("📱 用户 %s 的订阅设备数已达上限（%d 台），刚拒绝了一台新设备，请留意是否外传", u.Username, u.DeviceLimit)})
 			}
 			return false
 		}

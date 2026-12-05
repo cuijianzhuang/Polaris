@@ -911,6 +911,7 @@ func (s *Server) handleOnlineIPs(nodeID string, m *polarisv1.OnlineIPs) {
 	type report struct {
 		id    string
 		ips   []string
+		seen  []string // ips minus the exclusions below: sighting material
 		live  bool
 		count int
 	}
@@ -932,6 +933,7 @@ func (s *Server) handleOnlineIPs(nodeID string, m *polarisv1.OnlineIPs) {
 		list = normalizedOnlineIPs(list)
 		sort.Strings(list)
 		counted := 0
+		var seen []string
 		for _, ip := range list {
 			// A Cloudflare edge address is the CDN, not a device: cores that
 			// cannot read the visitor's address report one per connection.
@@ -940,9 +942,10 @@ func (s *Server) handleOnlineIPs(nodeID string, m *polarisv1.OnlineIPs) {
 			// slot per chained path.
 			if cf, _ := cloudflareOwned(ip); !trusted.contains(ip) && !cf && !nodeIPs.contains(ip) {
 				counted++
+				seen = append(seen, ip)
 			}
 		}
-		reports = append(reports, report{id: u.UserId, ips: list, live: len(ips) > 0, count: counted})
+		reports = append(reports, report{id: u.UserId, ips: list, seen: seen, live: len(ips) > 0, count: counted})
 		ids = append(ids, u.UserId)
 	}
 	if len(reports) == 0 {
@@ -983,6 +986,9 @@ func (s *Server) handleOnlineIPs(nodeID string, m *polarisv1.OnlineIPs) {
 		}
 		if r.live {
 			live = append(live, user.ID)
+		}
+		if len(r.seen) > 0 {
+			s.recordIPSightings(user.ID, r.seen, now)
 		}
 		if user.IPLimit > 0 && r.count > user.IPLimit {
 			if s.alertOnce("ip:"+user.ID, 10*time.Minute) {

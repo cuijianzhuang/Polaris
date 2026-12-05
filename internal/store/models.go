@@ -1168,6 +1168,7 @@ func AllModels() []any {
 		&Endpoint{}, &CDNProfile{}, &Outbound{}, &Chain{}, &RoutingRule{}, &InboundTemplate{}, &TemplateRun{},
 		&SubProcessingGroup{}, &SubProcessingGroupVersion{}, &SubViewGroup{}, &Setting{}, &AIKnowledgeDocument{}, &SubTemplate{}, &DNSProvider{}, &DomainBinding{}, &SubSource{}, &SubSourceNode{}, &SubSourceRefresh{}, &SubProfile{}, &TGAdmin{},
 		&UserDevice{}, &TagTraffic{}, &ForwardRule{}, &UserNodeQuota{}, &ShareSubscription{},
+		&UserIPSighting{}, &SubFetchStat{},
 		&TrafficDaily{}, &TagTrafficDaily{}, &NodeMetric{}, &NodeResourceAlert{}, &AdminSession{}, &PortalSession{}, &PortalSessionEpoch{}, &LoginBan{}, &InboundHealth{}, &SSOProvider{}, &SSOBinding{}, &UserSSOBinding{}, &GroupNode{}, &NodeTrafficDaily{}, &NodeNetBoot{}, &NodeCost{},
 		&DNSConfig{}, &RuleSet{}, &APIToken{}, &IdempotencyKey{}, &Webhook{}, &WebhookDelivery{}, &Plugin{},
 		&Order{}, &RedeemCode{}, &TrafficPack{}, &PlanNodeRate{}, &UserNotice{},
@@ -1514,6 +1515,29 @@ type OnlineNode struct {
 }
 
 // UserDevice is a client device (HWID) that fetched a user's subscription.
+// UserIPSighting is one (user, source IP) pair the fleet has seen online:
+// the raw material for IP-churn abuse detection (many distinct IPs in a
+// day = the account is being shared in rotation, which the simultaneous
+// ip_limit cannot see). Rows are pruned after a week.
+type UserIPSighting struct {
+	UserID    string    `gorm:"primaryKey;size:32" json:"userId"`
+	IP        string    `gorm:"primaryKey;size:64" json:"ip"`
+	FirstSeen time.Time `json:"firstSeen"`
+	LastSeen  time.Time `gorm:"index" json:"lastSeen"`
+}
+
+// SubFetchStat aggregates subscription fetches per user, hour, source IP
+// and client UA: the raw material for leak detection (one subscription
+// pulled from many IPs / by many different clients in a day). Rows are
+// pruned after a week.
+type SubFetchStat struct {
+	UserID string    `gorm:"primaryKey;size:32" json:"userId"`
+	Hour   time.Time `gorm:"primaryKey" json:"hour"`
+	IP     string    `gorm:"primaryKey;size:64" json:"ip"`
+	UA     string    `gorm:"primaryKey;size:255" json:"ua"`
+	Count  int       `json:"count"`
+}
+
 type UserDevice struct {
 	ID        string    `gorm:"primaryKey;size:32" json:"id"`
 	UserID    string    `gorm:"size:32;uniqueIndex:idx_user_hwid" json:"userId"`
