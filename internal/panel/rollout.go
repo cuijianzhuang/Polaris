@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -305,49 +304,117 @@ func (s *Server) startBatch(r *store.UpgradeRollout, now time.Time) {
 	s.dispatchBatch(r)
 }
 
+// rolloutOutcome is one finished upgrade dispatch. Dispatches run in the
+// background: an agent restarts mid-command, so a result can take minutes,
+// and waiting for it inside the step starved the health watch — a node
+// already reporting the target version still showed "queued" and the
+// batch could not finish. The step now launches dispatches, collects the
+// ones that have landed, and returns; the health watch judges the batch
+// by what nodes report (the dispatched-and-observe design), and a late
+// hard error still fails the node on the tick that collects it.
+type rolloutOutcome struct {
+	id, prev string
+	err      error
+}
+
+// rolloutDispatchGrace bounds how long a step waits for dispatches that
+// finish quickly (a node already on the target version answers at once),
+// so simple batches still complete in one step.
+const rolloutDispatchGrace = 15 * time.Second
+
+func (s *Server) flightFor(rolloutID, nodeID string) (chan rolloutOutcome, bool) {
+	s.rolloutMu.Lock()
+	defer s.rolloutMu.Unlock()
+	ch, ok := s.rolloutFlights[rolloutID+"/"+nodeID]
+	return ch, ok
+}
+
+func (s *Server) addFlight(rolloutID, nodeID string) chan rolloutOutcome {
+	s.rolloutMu.Lock()
+	defer s.rolloutMu.Unlock()
+	if s.rolloutFlights == nil {
+		s.rolloutFlights = map[string]chan rolloutOutcome{}
+	}
+	ch := make(chan rolloutOutcome, 1)
+	s.rolloutFlights[rolloutID+"/"+nodeID] = ch
+	return ch
+}
+
+func (s *Server) dropFlight(rolloutID, nodeID string) {
+	s.rolloutMu.Lock()
+	defer s.rolloutMu.Unlock()
+	delete(s.rolloutFlights, rolloutID+"/"+nodeID)
+}
+
+// collectRolloutOutcomes records any finished dispatches for r's batch.
+// It reports whether any dispatch is still in flight.
+func (s *Server) collectRolloutOutcomes(r *store.UpgradeRollout) bool {
+	pending := false
+	for _, id := range r.Batch.V {
+		ch, ok := s.flightFor(r.ID, id)
+		if !ok {
+			continue
+		}
+		select {
+		case out := <-ch:
+			s.dropFlight(r.ID, id)
+			// A late outcome must not overwrite a verdict the health
+			// watch already reached for this node.
+			if r.Results.V[out.id].State != "queued" {
+				continue
+			}
+			state, msg := "upgrading", ""
+			if out.err != nil {
+				state, msg = "failed", out.err.Error()
+			}
+			s.rolloutResult(r, out.id, state, msg, out.prev)
+			s.checkpointRollout(r)
+		default:
+			pending = true
+		}
+	}
+	return pending
+}
+
 func (s *Server) dispatchBatch(r *store.UpgradeRollout) {
 	if !s.rolloutActive(r) {
 		return
 	}
-	ctx, cancel := context.WithTimeout(s.ctxBG(), 4*time.Minute)
-	defer cancel()
-	type outcome struct {
-		id, prev string
-		err      error
-	}
-	results := make(chan outcome, len(r.Batch.V))
-	var wg sync.WaitGroup
+	s.collectRolloutOutcomes(r)
 	for _, id := range r.Batch.V {
 		if r.Results.V[id].State != "queued" {
 			continue
+		}
+		if _, flying := s.flightFor(r.ID, id); flying {
+			continue // an earlier step already dispatched this node
 		}
 		var n store.Node
 		if err := s.st.DB.First(&n, "id = ?", id).Error; err != nil {
 			s.rolloutResult(r, id, "failed", "读取节点失败", "")
 			continue
 		}
-		wg.Add(1)
-		go func(n store.Node, prev string) {
-			defer wg.Done()
-			if !s.rolloutActive(r) {
-				return
-			}
+		ch := s.addFlight(r.ID, id)
+		// The persisted result stays "queued" until the outcome lands:
+		// startBatch already checkpointed the batch and the queued
+		// intent before any remote side effect, and a command must
+		// never be issued against a node whose stored state says
+		// otherwise. The flight registry is what stops a later step
+		// from dispatching the same node twice.
+		go func(n store.Node, prev string, ch chan rolloutOutcome) {
+			ctx, cancel := context.WithTimeout(s.ctxBG(), 4*time.Minute)
+			defer cancel()
 			if r.Kind == "agent" && n.AgentVersion == r.Version {
-				results <- outcome{id: n.ID, prev: prev}
+				ch <- rolloutOutcome{id: n.ID, prev: prev}
 				return
 			}
 			_, err := s.upgradeOne(ctx, r, &n)
-			results <- outcome{id: n.ID, prev: prev, err: err}
-		}(n, r.Results.V[id].Prev)
+			ch <- rolloutOutcome{id: n.ID, prev: prev, err: err}
+		}(n, r.Results.V[id].Prev, ch)
 	}
-	go func() { wg.Wait(); close(results) }()
-	for out := range results {
-		state, msg := "upgrading", ""
-		if out.err != nil {
-			state, msg = "failed", out.err.Error()
-		}
-		s.rolloutResult(r, out.id, state, msg, out.prev)
-		s.checkpointRollout(r)
+	// Give fast dispatches a brief chance to land in this same step.
+	deadline := time.Now().Add(rolloutDispatchGrace)
+	for s.collectRolloutOutcomes(r) && time.Now().Before(deadline) {
+		time.Sleep(100 * time.Millisecond)
 	}
 	for _, id := range r.Batch.V {
 		if res := r.Results.V[id]; res.State == "failed" {
@@ -514,6 +581,9 @@ func (s *Server) failRollout(r *store.UpgradeRollout, msg string) {
 		return
 	}
 	r.State, r.BatchStarted, r.HealthySince = "rolling_back", &now, nil
+	for _, id := range r.Batch.V {
+		s.dropFlight(r.ID, id)
+	}
 	s.watchRollback(r, now)
 }
 
@@ -568,6 +638,9 @@ func (s *Server) watchRollback(r *store.UpgradeRollout, now time.Time) {
 func (s *Server) finishRollout(r *store.UpgradeRollout, state, msg string) {
 	r.State, r.LastError = state, msg
 	r.Batch, r.BatchStarted, r.HealthySince = store.NewJSON([]string{}), nil, nil
+	for _, id := range r.NodeIDs.V {
+		s.dropFlight(r.ID, id)
+	}
 }
 
 func (s *Server) announceRollout(r *store.UpgradeRollout) {

@@ -64,14 +64,16 @@ type Server struct {
 	hbMu                sync.Mutex
 	probeBusy           atomic.Bool // a probe round is running
 	cdnAddressCheckBusy atomic.Bool
-	statusCache         atomic.Pointer[statusSnap]  // public status page data
-	statusBuildMu       sync.Mutex                  // coalesce concurrent status rebuilds
-	svcCache            atomic.Pointer[svcSnap]     // public service status snapshot
-	svcBuildMu          sync.Mutex                  // coalesce concurrent service snapshot rebuilds
-	statsOvCache        atomic.Pointer[statsOvSnap] // dashboard aggregates (api_stats.go)
-	statsOvMu           sync.Mutex                  // coalesce concurrent stats rebuilds
-	usageMu             sync.Mutex                  // guards the global usage-count cache
-	usageCached         usageCounts                 // license server /usage.json (usage_stats.go)
+	statusCache         atomic.Pointer[statusSnap]     // public status page data
+	statusBuildMu       sync.Mutex                     // coalesce concurrent status rebuilds
+	svcCache            atomic.Pointer[svcSnap]        // public service status snapshot
+	svcBuildMu          sync.Mutex                     // coalesce concurrent service snapshot rebuilds
+	statsOvCache        atomic.Pointer[statsOvSnap]    // dashboard aggregates (api_stats.go)
+	statsOvMu           sync.Mutex                     // coalesce concurrent stats rebuilds
+	rolloutMu           sync.Mutex                     // guards rolloutFlights
+	rolloutFlights      map[string]chan rolloutOutcome // in-flight upgrade dispatches, by rollout/node
+	usageMu             sync.Mutex                     // guards the global usage-count cache
+	usageCached         usageCounts                    // license server /usage.json (usage_stats.go)
 	usageCachedAt       time.Time
 	restartHook         func()                              // tests: replaces the re-exec after a restore
 	hbCores             map[string]hbCoreState              // last core state written per node
