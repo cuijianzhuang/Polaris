@@ -149,7 +149,7 @@ export default function Settings() {
           </div></details>
           <details className="settings-disclosure"><summary>{t('使用统计')}</summary><div className="form-grid">
             <label className="chk"><input type="checkbox" checked={f.usage_stats !== 'false'} onChange={(e) => set('usage_stats', e.target.checked ? 'true' : 'false')} />{t('参与使用统计')}</label>
-            <div className="hint">{t('每天向授权服务器发送一次匿名上报（实例 ID、面板版本、版本类型），用于统计在用实例数并在 README 和仪表盘展示；不含用户、节点或地址，上报来源 IP 仅记录在授权后台的实例明细中，不对外公开。关闭后不再上报。未配置授权服务器时不上报。')}</div>
+            <div className="hint">{t('每 10 分钟向授权服务器发送一次匿名上报（实例 ID、面板版本、版本类型），用于统计在线实例数并在 README 和仪表盘展示；不含用户、节点或地址，上报来源 IP 仅记录在授权后台的实例明细中，不对外公开。关闭后不再上报。未配置授权服务器时不上报。')}</div>
           </div></details>
           <SettingsSaveBar loading={s.loading} dirty={generalDirty} busy={generalSaver.busy} error={generalSaver.error || s.error} disabled={s.loading || !s.data} onSave={saveGeneral} />
           </fieldset>

@@ -12,15 +12,15 @@ import (
 
 // Anonymous usage statistics: how many Polaris instances are in use.
 //
-// Once a day this panel sends one ping to the license server — only its
-// random instance id, its version, and its edition ("pro" or "community").
-// Nothing about its users, nodes or URLs is ever sent; the server stores
-// one row per instance and records the ping's source IP for the license
-// admin's instance list (never published). The ping is on by
-// default; the admin can turn it off in Settings → 常规 → 使用统计
-// (setting "usage_stats" = "false"). The same server also answers
-// GET /usage.json, which the dashboard reads to show the global
-// 30-day active instance count next to this panel's own numbers.
+// Every ten minutes this panel sends one ping to the license server —
+// only its random instance id, its version, and its edition ("pro" or
+// "community"). Nothing about its users, nodes or URLs is ever sent;
+// the server stores one row per instance and records the ping's source
+// IP for the license admin's instance list (never published). The ping
+// is on by default; the admin can turn it off in Settings → 常规 →
+// 使用统计 (setting "usage_stats" = "false"). The same server also
+// answers GET /usage.json, which the dashboard reads to show the
+// global online instance count next to this panel's own numbers.
 
 const usageStatsSetting = "usage_stats"
 
@@ -31,7 +31,10 @@ const usageCountsTTL = 10 * time.Minute
 
 // usageCounts is the license server's GET /usage.json document.
 type usageCounts struct {
-	Instances30d int            `json:"instances_30d"`
+	// InstancesOnline is absent (nil) on license servers too old to
+	// report it; the dashboard then falls back to the 30-day count.
+	InstancesOnline *int        `json:"instances_online"`
+	Instances30d    int         `json:"instances_30d"`
 	Instances7d  int            `json:"instances_7d"`
 	Pro30d       int            `json:"pro_30d"`
 	Community30d int            `json:"community_30d"`
@@ -45,7 +48,7 @@ type usageVersion struct {
 	Count   int    `json:"count"`
 }
 
-// usageStatsEnabled reports whether the daily anonymous ping is on.
+// usageStatsEnabled reports whether the anonymous ping is on.
 func (s *Server) usageStatsEnabled() bool {
 	return s.st.GetSetting(usageStatsSetting, "true") != "false"
 }

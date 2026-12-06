@@ -531,7 +531,7 @@ func (s *Server) startJobs() func() {
 	add("5 * * * * *", "plugins", s.checkPlugins)
 	add("0 5 * * * *", "reset", s.resetTrafficCycles)
 	add("0 17 3 * * *", "cleanup", s.cleanup)
-	add("0 53 3 * * *", "usage-stats", s.reportUsageStats) // one anonymous usage ping a day; no-op when telemetry is off
+	add("0 */10 * * * *", "usage-stats", s.reportUsageStats) // one anonymous usage ping every 10 minutes; no-op when telemetry is off
 	add("0 23 4 * * *", "certs", s.renewCertificates)
 	add("0 7 */6 * * *", "preferred-ips", s.refreshAllPreferredIPs)
 	add("0 37 */6 * * *", "cdn-dns", s.autoSyncCDNDNS)
