@@ -15,7 +15,7 @@ import (
 func TestPostUsagePing(t *testing.T) {
 	var got struct {
 		Method, Path, UA string
-		Body             map[string]string
+		Body             map[string]any
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got.Method, got.Path, got.UA = r.Method, r.URL.Path, r.Header.Get("User-Agent")
@@ -25,13 +25,13 @@ func TestPostUsagePing(t *testing.T) {
 	}))
 	defer srv.Close()
 	ctx := context.Background()
-	if err := postUsagePing(ctx, srv.Client(), srv.URL, "inst_test00001", "v0.1.0", "community"); err != nil {
+	if err := postUsagePing(ctx, srv.Client(), srv.URL, "inst_test00001", "v0.1.0", "community", 2); err != nil {
 		t.Fatal(err)
 	}
 	if got.Method != "POST" || got.Path != "/v1/usage" {
 		t.Fatalf("ping %s %s", got.Method, got.Path)
 	}
-	if got.Body["instance"] != "inst_test00001" || got.Body["version"] != "v0.1.0" || got.Body["edition"] != "community" {
+	if got.Body["instance"] != "inst_test00001" || got.Body["version"] != "v0.1.0" || got.Body["edition"] != "community" || got.Body["members"] != float64(2) {
 		t.Fatalf("payload %+v", got.Body)
 	}
 	if !strings.HasPrefix(got.UA, "polaris-panel/") {
@@ -42,7 +42,7 @@ func TestPostUsagePing(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer bad.Close()
-	if err := postUsagePing(ctx, bad.Client(), bad.URL, "inst_test00001", "v0.1.0", "community"); err == nil {
+	if err := postUsagePing(ctx, bad.Client(), bad.URL, "inst_test00001", "v0.1.0", "community", 1); err == nil {
 		t.Fatal("want error on 500")
 	}
 }
@@ -53,7 +53,7 @@ func TestFetchUsageCounts(t *testing.T) {
 			t.Errorf("path %s", r.URL.Path)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"instances_30d":42,"instances_7d":30,"pro_30d":10,"community_30d":32,"versions_30d":[{"version":"v0.1.310","count":40},{"version":"v0.1.309","count":2}]}`))
+		w.Write([]byte(`{"instances_online":7,"panels_online":9,"instances_30d":42,"instances_7d":30,"pro_30d":10,"community_30d":32,"versions_30d":[{"version":"v0.1.310","count":40},{"version":"v0.1.309","count":2}]}`))
 	}))
 	defer srv.Close()
 	c, err := fetchUsageCounts(context.Background(), srv.Client(), srv.URL)
@@ -62,6 +62,9 @@ func TestFetchUsageCounts(t *testing.T) {
 	}
 	if c.Instances30d != 42 || c.Instances7d != 30 || c.Pro30d != 10 || c.Community30d != 32 {
 		t.Fatalf("counts %+v", c)
+	}
+	if c.InstancesOnline == nil || *c.InstancesOnline != 7 || c.PanelsOnline == nil || *c.PanelsOnline != 9 {
+		t.Fatalf("online counts %+v", c)
 	}
 	if len(c.Versions30d) != 2 || c.Versions30d[0] != (usageVersion{Version: "v0.1.310", Count: 40}) || c.Versions30d[1] != (usageVersion{Version: "v0.1.309", Count: 2}) {
 		t.Fatalf("versions %+v", c.Versions30d)
