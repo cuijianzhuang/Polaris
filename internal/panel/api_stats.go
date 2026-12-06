@@ -63,6 +63,9 @@ func (s *Server) statsOverview(c *gin.Context) {
 		if uc.InstancesOnline != nil {
 			usage["instancesOnline"] = *uc.InstancesOnline
 		}
+		if uc.PanelsOnline != nil {
+			usage["panelsOnline"] = *uc.PanelsOnline
+		}
 		out["usage"] = usage
 	}
 	// Traffic-read tokens already access this route; do not expand that scope

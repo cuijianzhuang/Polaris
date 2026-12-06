@@ -33,8 +33,11 @@ const usageCountsTTL = 10 * time.Minute
 type usageCounts struct {
 	// InstancesOnline is absent (nil) on license servers too old to
 	// report it; the dashboard then falls back to the 30-day count.
-	InstancesOnline *int        `json:"instances_online"`
-	Instances30d    int         `json:"instances_30d"`
+	InstancesOnline *int `json:"instances_online"`
+	// PanelsOnline counts online panels by machine (cluster members
+	// summed); absent on license servers that predate member reports.
+	PanelsOnline *int           `json:"panels_online"`
+	Instances30d int            `json:"instances_30d"`
 	Instances7d  int            `json:"instances_7d"`
 	Pro30d       int            `json:"pro_30d"`
 	Community30d int            `json:"community_30d"`
@@ -66,8 +69,8 @@ var usageHTTPClient = &http.Client{Timeout: 10 * time.Second}
 // postUsagePing sends one anonymous usage ping. It never returns a
 // transport error to a caller that would surface it: the ping is
 // best-effort and must never break the panel.
-func postUsagePing(ctx context.Context, client *http.Client, base, instance, version, edition string) error {
-	body, err := json.Marshal(map[string]string{"instance": instance, "version": version, "edition": edition})
+func postUsagePing(ctx context.Context, client *http.Client, base, instance, version, edition string, members int) error {
+	body, err := json.Marshal(map[string]any{"instance": instance, "version": version, "edition": edition, "members": members})
 	if err != nil {
 		return err
 	}
@@ -89,9 +92,23 @@ func postUsagePing(ctx context.Context, client *http.Client, base, instance, ver
 	return nil
 }
 
-// reportUsageStats is the daily job: one anonymous ping, silently skipped
-// when telemetry is off or no license server is configured, and never
-// fatal when the server is unreachable.
+// usageMembers counts the panel machines currently sharing this
+// instance (cluster members seen online, this process included), so
+// the license server can count panels by machine as well as by
+// instance. A standalone panel reports 1.
+func (s *Server) usageMembers() int {
+	n := 0
+	for _, m := range s.clusterMembers() {
+		if m.Online {
+			n++
+		}
+	}
+	return max(n, 1)
+}
+
+// reportUsageStats is the 10-minute job: one anonymous ping, silently
+// skipped when telemetry is off or no license server is configured,
+// and never fatal when the server is unreachable.
 func (s *Server) reportUsageStats() {
 	if !s.usageStatsEnabled() {
 		return
@@ -102,7 +119,7 @@ func (s *Server) reportUsageStats() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if err := postUsagePing(ctx, usageHTTPClient, base, s.instanceID(), Version, s.usageEdition()); err != nil {
+	if err := postUsagePing(ctx, usageHTTPClient, base, s.instanceID(), Version, s.usageEdition(), s.usageMembers()); err != nil {
 		s.log.Warn("usage stats ping failed", "err", err)
 	}
 }
