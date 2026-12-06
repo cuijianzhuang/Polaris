@@ -185,6 +185,14 @@ func TestOperationalOverviewDiagnosticAgeAndDeployment(t *testing.T) {
 					state = issue.State
 				}
 			}
+			if tc.want == "stale" {
+				// Stale is a re-test reminder counted in Relays.Stale,
+				// not an anomaly issue.
+				if state != "passed" || summary.Relays.Stale != 1 {
+					t.Fatalf("stale chain leaked into issues or was not counted: state %s, %+v", state, summary.Relays)
+				}
+				return
+			}
 			if state != tc.want {
 				t.Fatalf("got %s want %s, %+v", state, tc.want, summary.Relays)
 			}

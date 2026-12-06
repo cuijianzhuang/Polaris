@@ -163,7 +163,12 @@ func (s *Server) loadOperationalOverview(now time.Time) (operationalOverview, er
 			default:
 				out.Relays.Untested++
 			}
-			if state != "passed" && state != "untested" && state != "inactive" {
+			// "stale" only means the last result aged out (15 minutes) or
+			// the configuration changed since it ran: the chain needs a
+			// re-test, which the Relays counters already report as 需重测.
+			// It is not an anomaly — listing it here kept a permanent
+			// issue on the dashboard until someone happened to re-test.
+			if state != "passed" && state != "untested" && state != "inactive" && state != "stale" {
 				out.Issues = append(out.Issues, overviewIssue{Kind: "relay_business", ResourceID: ch.ID, NodeID: nodeID, Label: ch.Name, State: state, Code: code, CheckedAt: checked})
 			}
 		}
