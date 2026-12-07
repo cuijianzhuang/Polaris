@@ -7,6 +7,7 @@ import { StackedBars } from '../components/Charts'
 import { Field, useAction, useLoad } from '../components/ui'
 import { bytes } from '../format'
 import { t } from '../i18n'
+import { Icon } from '../components/Icons'
 
 type Usage = { up: number; down: number }
 type Ranked = Usage & { id: string; name: string }
@@ -166,8 +167,8 @@ export default function Stats() {
         ) : <span className="mono small mute">{d?.from ?? from} ~ {d?.to ?? to}</span>}
         {(node || user) && <span className="row" style={{ gap: 6, marginLeft: 'auto' }}>
           <span className="small mute">{t('筛选')}</span>
-          {node && <button type="button" className="chip on" onClick={() => patch({ node: null })} title={t('清除')}>{t('节点：{name}', { name: d?.filter.nodeName || node })} ✕</button>}
-          {user && <button type="button" className="chip on" onClick={() => patch({ user: null })} title={t('清除')}>{t('用户：{name}', { name: d?.filter.userName || user })} ✕</button>}
+          {node && <button type="button" className="chip on" onClick={() => patch({ node: null })} title={t('清除')}>{t('节点：{name}', { name: d?.filter.nodeName || node })} <Icon.Close size={12} /></button>}
+          {user && <button type="button" className="chip on" onClick={() => patch({ user: null })} title={t('清除')}>{t('用户：{name}', { name: d?.filter.userName || user })} <Icon.Close size={12} /></button>}
         </span>}
       </section>
       {rep.error && <div className="note bad">{rep.error}</div>}

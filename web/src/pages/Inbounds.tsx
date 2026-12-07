@@ -758,7 +758,7 @@ export default function Inbounds() {
   const th = (k: string, label: string, title?: string) => (
     <th className="sortable" aria-sort={sort.k === k ? (sort.desc ? 'descending' : 'ascending') : 'none'} title={title}
       onClick={() => setSort((s) => (s.k === k ? { k, desc: !s.desc } : { k, desc: k === 'users' || k === 'traffic' }))}>
-      {label}<span className="sort-ind">{sort.k === k ? (sort.desc ? '↓' : '↑') : '↕'}</span>
+      {label}<span className="sort-ind">{sort.k === k ? (sort.desc ? <Icon.ArrowDown /> : <Icon.ArrowUp />) : <Icon.Sort />}</span>
     </th>
   )
   const totals = rows.reduce((a, i) => { const t = trafficOf.get(i.nodeId + '/' + i.tag); return t ? { up: a.up + t.up, down: a.down + t.down } : a }, { up: 0, down: 0 })

@@ -47,7 +47,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div key={t.id} {...glassHostProps()} className={'toast relative' + (t.err ? ' err' : '') + (t.leaving ? ' leaving' : '')}
             onClick={() => { if (!t.action && t.progress === undefined) dismiss(t.id) }}>
             <GlassLayerMount />
-            <span className="toast-ico" aria-hidden="true">{t.progress !== undefined ? <span className="spinner" /> : t.err ? '!' : '✓'}</span>
+            <span className="toast-ico" aria-hidden="true">{t.progress !== undefined ? <span className="spinner" /> : t.err ? <Icon.Alert /> : <Icon.Check />}</span>
             <span className="toast-text">{t.text}</span>
             {t.action && <button type="button" className="toast-act" onClick={(e) => { e.stopPropagation(); t.action!.fn(); dismiss(t.id) }}>{t.action.label}</button>}
             {t.action && t.ttl && <span className="toast-timer" style={{ animationDuration: t.ttl + 'ms' }} />}
@@ -448,7 +448,7 @@ export function QR({ text, size = 200 }: { text: string; size?: number }) {
 }
 
 export function Empty({ children, icon }: { children: ReactNode; icon?: ReactNode }) {
-  return <div className="empty"><div className="empty-ico" aria-hidden="true">{icon ?? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7l9-4 9 4-9 4-9-4z" /><path d="M3 12l9 4 9-4M3 17l9 4 9-4" /></svg>}</div>{children}</div>
+  return <div className="empty"><div className="empty-ico" aria-hidden="true">{icon ?? <Icon.Layers />}</div>{children}</div>
 }
 
 // Section is a collapsible group in a long form: a numbered header, a
@@ -498,7 +498,7 @@ export function TagInput({ value, onChange, placeholder, id }: { value: string[]
     <div className="tags" onClick={(e) => (e.currentTarget.querySelector('input') as HTMLInputElement | null)?.focus()}>
       {value.map((v, i) => (
         <span key={v} className="tag-item mono">{v}
-          <button type="button" aria-label={t('移除 {v}', { v })} onClick={() => onChange(value.filter((_, j) => j !== i))}>×</button>
+          <button type="button" aria-label={t('移除 {v}', { v })} onClick={() => onChange(value.filter((_, j) => j !== i))}><Icon.Close size={12} /></button>
         </span>
       ))}
       <input id={id} className="mono" value={text} placeholder={value.length ? '' : placeholder}
