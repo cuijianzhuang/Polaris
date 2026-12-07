@@ -1,5 +1,5 @@
 import { SettingsGate, useSettingsForm } from '../components/SettingsLoad'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glass'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { del, get, post, put } from '../api'
@@ -300,20 +300,20 @@ function Codes() {
           <div className="form-grid">
             {gen.kind === 'plan' ? (
               <Field label={t('套餐')} htmlFor="c-plan">
-                <select id="c-plan" className="input" value={gen.planId} onChange={(e) => setGen({ ...gen, planId: e.target.value })}>
+                <GlassSelectField id="c-plan" value={gen.planId} onChange={(e) => setGen({ ...gen, planId: e.target.value })}>
                   {(plans.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
+                </GlassSelectField>
               </Field>
             ) : (
               <Field label={t('流量包')} htmlFor="c-pack">
-                <select id="c-pack" className="input" value={gen.packId} onChange={(e) => setGen({ ...gen, packId: e.target.value })}>
+                <GlassSelectField id="c-pack" value={gen.packId} onChange={(e) => setGen({ ...gen, packId: e.target.value })}>
                   {(packs.data?.items ?? []).map((p) => <option key={p.id} value={p.id}>{p.name} · +{bytes(p.traffic)}</option>)}
-                </select>
+                </GlassSelectField>
               </Field>
             )}
-            <Field label={t('数量')} htmlFor="c-count" hint="1–1000"><input id="c-count" className="input mono" inputMode="numeric" value={gen.count} onChange={(e) => setGen({ ...gen, count: e.target.value })} /></Field>
-            <Field label={t('批次名')} htmlFor="c-batch" hint={t('例如销售渠道，便于筛选和作废')}><input id="c-batch" className="input" value={gen.batch} onChange={(e) => setGen({ ...gen, batch: e.target.value })} /></Field>
-            <Field label={t('有效天数')} htmlFor="c-exp" hint={t('多少天内必须兑换；留空为长期')}><input id="c-exp" className="input mono" inputMode="numeric" value={gen.expireDays} onChange={(e) => setGen({ ...gen, expireDays: e.target.value })} /></Field>
+            <Field label={t('数量')} htmlFor="c-count" hint="1–1000"><GlassFieldInput inputClassName="mono" id="c-count" inputMode="numeric" value={gen.count} onChange={(e) => setGen({ ...gen, count: e.target.value })} /></Field>
+            <Field label={t('批次名')} htmlFor="c-batch" hint={t('例如销售渠道，便于筛选和作废')}><GlassFieldInput id="c-batch" value={gen.batch} onChange={(e) => setGen({ ...gen, batch: e.target.value })} /></Field>
+            <Field label={t('有效天数')} htmlFor="c-exp" hint={t('多少天内必须兑换；留空为长期')}><GlassFieldInput inputClassName="mono" id="c-exp" inputMode="numeric" value={gen.expireDays} onChange={(e) => setGen({ ...gen, expireDays: e.target.value })} /></Field>
           </div>
           <div className="sub">{gen.kind === 'plan' ? t('用户在机器人里发送 /redeem 兑换码 即可开通（续费同一套餐顺延，换套餐清零已用流量）。') : t('用户在机器人里发送 /redeem 兑换码，流量加到本周期配额，下次流量重置或新周期时失效。')}</div>
         </Modal>
@@ -383,12 +383,12 @@ function Packs() {
           }, t('已保存'))}>{t('保存')}</GlassButton>
         </>}>
           <div className="form-grid">
-            <Field label={t('名称')} htmlFor="k-name"><input id="k-name" className="input" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder={t('例如 加油包 50G')} /></Field>
-            <Field label={t('流量 (GB)')} htmlFor="k-gb"><input id="k-gb" className="input mono" inputMode="decimal" value={edit.gb} onChange={(e) => setEdit({ ...edit, gb: e.target.value })} /></Field>
-            <Field label={t('Telegram Stars 价格')} htmlFor="k-stars"><input id="k-stars" className="input mono" inputMode="numeric" value={edit.priceStars} onChange={(e) => setEdit({ ...edit, priceStars: e.target.value })} /></Field>
-            <Field label={t('易支付价格（元）')} htmlFor="k-cny"><input id="k-cny" className="input mono" inputMode="decimal" value={edit.priceCny} onChange={(e) => setEdit({ ...edit, priceCny: e.target.value })} /></Field>
-            <Field label={t('USDT 价格')} htmlFor="k-usdt"><input id="k-usdt" className="input mono" inputMode="decimal" value={edit.priceUsdt} onChange={(e) => setEdit({ ...edit, priceUsdt: e.target.value })} /></Field>
-            <Field label={t('排序')} htmlFor="k-sort" hint={t('小的排前面')}><input id="k-sort" className="input mono" type="number" value={edit.sort} onChange={(e) => setEdit({ ...edit, sort: Number(e.target.value) || 0 })} /></Field>
+            <Field label={t('名称')} htmlFor="k-name"><GlassFieldInput id="k-name" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder={t('例如 加油包 50G')} /></Field>
+            <Field label={t('流量 (GB)')} htmlFor="k-gb"><GlassFieldInput inputClassName="mono" id="k-gb" inputMode="decimal" value={edit.gb} onChange={(e) => setEdit({ ...edit, gb: e.target.value })} /></Field>
+            <Field label={t('Telegram Stars 价格')} htmlFor="k-stars"><GlassFieldInput inputClassName="mono" id="k-stars" inputMode="numeric" value={edit.priceStars} onChange={(e) => setEdit({ ...edit, priceStars: e.target.value })} /></Field>
+            <Field label={t('易支付价格（元）')} htmlFor="k-cny"><GlassFieldInput inputClassName="mono" id="k-cny" inputMode="decimal" value={edit.priceCny} onChange={(e) => setEdit({ ...edit, priceCny: e.target.value })} /></Field>
+            <Field label={t('USDT 价格')} htmlFor="k-usdt"><GlassFieldInput inputClassName="mono" id="k-usdt" inputMode="decimal" value={edit.priceUsdt} onChange={(e) => setEdit({ ...edit, priceUsdt: e.target.value })} /></Field>
+            <Field label={t('排序')} htmlFor="k-sort" hint={t('小的排前面')}><GlassFieldInput inputClassName="mono" id="k-sort" type="number" value={edit.sort} onChange={(e) => setEdit({ ...edit, sort: Number(e.target.value) || 0 })} /></Field>
           </div>
           <Field label={t('适用套餐')} hint={t('不选 = 所有限流量的账号都能买')}>
             <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
@@ -440,13 +440,13 @@ function PaySettings({ status, onSaved }: { status?: ShopStatus; onSaved: () => 
         <div className="toggle"><span>{t('没有账号的 Telegram 用户付款后自动创建账号并绑定')}</span><Switch label={t('自动建号')} on={sw('shop_auto_create')} onChange={(v) => set('shop_auto_create', String(v))} /></div>
         <div className="toggle"><span>{t('允许购买时自动创建的账号自己修改用户名（机器人 /rename 或用户中心，7 天一次；订阅链接不变）')}</span><Switch label={t('自助改名')} on={sw('shop_user_rename')} onChange={(v) => set('shop_user_rename', String(v))} /></div>
         <div className="form-grid">
-          <Field label={t('新账号用户名前缀')} htmlFor="s-prefix" hint={t('用户名为 前缀 + Telegram ID')}><input id="s-prefix" className="input mono" value={f.shop_user_prefix ?? ''} onChange={(e) => set('shop_user_prefix', e.target.value)} /></Field>
-          <Field label={t('订单有效时间（分钟）')} htmlFor="s-ttl" hint={t('超时未付款的订单关闭；之后到账的付款仍会自动开通')}><input id="s-ttl" className="input mono" inputMode="numeric" value={f.shop_order_minutes ?? ''} onChange={(e) => set('shop_order_minutes', e.target.value)} /></Field>
+          <Field label={t('新账号用户名前缀')} htmlFor="s-prefix" hint={t('用户名为 前缀 + Telegram ID')}><GlassFieldInput inputClassName="mono" id="s-prefix" value={f.shop_user_prefix ?? ''} onChange={(e) => set('shop_user_prefix', e.target.value)} /></Field>
+          <Field label={t('订单有效时间（分钟）')} htmlFor="s-ttl" hint={t('超时未付款的订单关闭；之后到账的付款仍会自动开通')}><GlassFieldInput inputClassName="mono" id="s-ttl" inputMode="numeric" value={f.shop_order_minutes ?? ''} onChange={(e) => set('shop_order_minutes', e.target.value)} /></Field>
         </div>
         <Field label={t('购买条款')} htmlFor="s-terms" hint={t('用户在机器人里用 /terms 查看；付款即视为同意。Telegram 要求用 Stars 收款的机器人提供条款')}>
           <textarea id="s-terms" className="input" rows={4} value={f.shop_terms ?? ''} onChange={(e) => set('shop_terms', e.target.value)} placeholder={t('例如：套餐付款后立即开通，虚拟商品不支持无理由退款……')} />
         </Field>
-        <Field label={t('售后联系方式')} htmlFor="s-support" hint={t('用户在机器人里用 /paysupport 查看，例如 @your_support')}><input id="s-support" className="input" value={f.shop_support ?? ''} onChange={(e) => set('shop_support', e.target.value)} /></Field>
+        <Field label={t('售后联系方式')} htmlFor="s-support" hint={t('用户在机器人里用 /paysupport 查看，例如 @your_support')}><GlassFieldInput id="s-support" value={f.shop_support ?? ''} onChange={(e) => set('shop_support', e.target.value)} /></Field>
         <div className="sub">{t('在「用户 → 套餐」里给套餐勾选「在机器人售卖」并填写各付款方式的价格。')}</div>
         <div className="sub">{t('各支付开关同时作用于机器人和网页商店。关闭后不再提供新的付款入口，保留收款配置，已有订单到账继续处理。')}</div>
       </section>
@@ -458,12 +458,12 @@ function PaySettings({ status, onSaved }: { status?: ShopStatus; onSaved: () => 
       <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}><h2>{t('易支付 / EPay')}<ProTag on={payOK} /></h2><span className={'st ' + (status?.epay ? 'ok' : 'off')}>{status?.epay ? t('已启用') : t('未启用')}</span></div>
         <div className="toggle"><span>{t('启用易支付')}</span><Switch label={t('启用易支付')} on={sw('shop_epay_enabled')} onChange={(v) => set('shop_epay_enabled', String(v))} /></div>
-        <Field label={t('接口地址')} htmlFor="s-epay-url" hint={t('易支付网关地址，例如 https://pay.example.com')}><input id="s-epay-url" className="input mono" value={f.shop_epay_url ?? ''} onChange={(e) => set('shop_epay_url', e.target.value)} placeholder="https://pay.example.com" /></Field>
+        <Field label={t('接口地址')} htmlFor="s-epay-url" hint={t('易支付网关地址，例如 https://pay.example.com')}><GlassFieldInput inputClassName="mono" id="s-epay-url" value={f.shop_epay_url ?? ''} onChange={(e) => set('shop_epay_url', e.target.value)} placeholder="https://pay.example.com" /></Field>
         <div className="form-grid">
-          <Field label={t('商户 ID')} htmlFor="s-epay-pid"><input id="s-epay-pid" className="input mono" value={f.shop_epay_pid ?? ''} onChange={(e) => set('shop_epay_pid', e.target.value)} /></Field>
-          <Field label={t('商户密钥')} htmlFor="s-epay-key" hint={settings.data?.shop_epay_key_set ? t('已保存（留空不修改）') : t('加密存储')}><input id="s-epay-key" className="input mono" type="password" autoComplete="off" value={secrets.shop_epay_key} onChange={(e) => setSecrets({ ...secrets, shop_epay_key: e.target.value })} /></Field>
+          <Field label={t('商户 ID')} htmlFor="s-epay-pid"><GlassFieldInput inputClassName="mono" id="s-epay-pid" value={f.shop_epay_pid ?? ''} onChange={(e) => set('shop_epay_pid', e.target.value)} /></Field>
+          <Field label={t('商户密钥')} htmlFor="s-epay-key" hint={settings.data?.shop_epay_key_set ? t('已保存（留空不修改）') : t('加密存储')}><GlassFieldInput inputClassName="mono" id="s-epay-key" type="password" autoComplete="off" value={secrets.shop_epay_key} onChange={(e) => setSecrets({ ...secrets, shop_epay_key: e.target.value })} /></Field>
         </div>
-        <Field label={t('支付方式')} htmlFor="s-epay-types" hint={t('逗号分隔：alipay 支付宝、wxpay 微信、qqpay QQ 钱包')}><input id="s-epay-types" className="input mono" value={f.shop_epay_types ?? ''} onChange={(e) => set('shop_epay_types', e.target.value)} /></Field>
+        <Field label={t('支付方式')} htmlFor="s-epay-types" hint={t('逗号分隔：alipay 支付宝、wxpay 微信、qqpay QQ 钱包')}><GlassFieldInput inputClassName="mono" id="s-epay-types" value={f.shop_epay_types ?? ''} onChange={(e) => set('shop_epay_types', e.target.value)} /></Field>
         <div className="sub">{t('下列渠道与易支付总开关共同生效。关闭子渠道会保留其配置。')}</div>
         {epayTypes.map((type) => <div className="toggle" key={type}><span>{epayLabels[type] ?? type}</span><Switch label={`${t('易支付渠道')} ${epayLabels[type] ?? type}`} on={!disabledTypes.includes(type)} onChange={(v) => toggleType(type, v)} /></div>)}
         <Field label={t('异步通知地址')} hint={status?.publicUrl ? t('网关会自动使用这个地址，一般无需在商户后台另外填写') : t('未设置面板公网地址（POLARIS_PUBLIC_URL）：请确认这个地址能从公网访问')}><CopyBox text={status?.notifyUrl ?? ''} /></Field>
@@ -477,16 +477,16 @@ function PaySettings({ status, onSaved }: { status?: ShopStatus; onSaved: () => 
           <div className="toggle" key={n.id}><span>{n.name}</span><Switch label={n.short} on={chains.includes(n.id)} onChange={(v) => setChain(n.id, v)} /></div>
         ))}
         {chains.includes('tron') && <>
-          <Field label={t('TRON 收款地址')} htmlFor="s-usdt-addr" hint={t('TRON 网络地址（T 开头）')}><input id="s-usdt-addr" className="input mono" value={f.shop_usdt_address ?? ''} onChange={(e) => set('shop_usdt_address', e.target.value)} placeholder="T…" /></Field>
-          <Field label="TronGrid API Key" htmlFor="s-usdt-key" hint={settings.data?.shop_usdt_apikey_set ? t('已保存（留空不修改）') : t('在 trongrid.io 免费申请；不填也能用，但容易被限流')}><input id="s-usdt-key" className="input mono" type="password" autoComplete="off" value={secrets.shop_usdt_apikey} onChange={(e) => setSecrets({ ...secrets, shop_usdt_apikey: e.target.value })} /></Field>
+          <Field label={t('TRON 收款地址')} htmlFor="s-usdt-addr" hint={t('TRON 网络地址（T 开头）')}><GlassFieldInput inputClassName="mono" id="s-usdt-addr" value={f.shop_usdt_address ?? ''} onChange={(e) => set('shop_usdt_address', e.target.value)} placeholder="T…" /></Field>
+          <Field label="TronGrid API Key" htmlFor="s-usdt-key" hint={settings.data?.shop_usdt_apikey_set ? t('已保存（留空不修改）') : t('在 trongrid.io 免费申请；不填也能用，但容易被限流')}><GlassFieldInput inputClassName="mono" id="s-usdt-key" type="password" autoComplete="off" value={secrets.shop_usdt_apikey} onChange={(e) => setSecrets({ ...secrets, shop_usdt_apikey: e.target.value })} /></Field>
         </>}
         {evmOn && <>
-          <Field label={t('EVM 收款地址')} htmlFor="s-usdt-evm" hint={t('BEP20、Polygon、Arbitrum 共用一个 0x 地址。请用自己掌握私钥的钱包地址，不要用交易所充值地址')}><input id="s-usdt-evm" className="input mono" value={f.shop_usdt_evm_address ?? ''} onChange={(e) => set('shop_usdt_evm_address', e.target.value)} placeholder="0x…" /></Field>
+          <Field label={t('EVM 收款地址')} htmlFor="s-usdt-evm" hint={t('BEP20、Polygon、Arbitrum 共用一个 0x 地址。请用自己掌握私钥的钱包地址，不要用交易所充值地址')}><GlassFieldInput inputClassName="mono" id="s-usdt-evm" value={f.shop_usdt_evm_address ?? ''} onChange={(e) => set('shop_usdt_evm_address', e.target.value)} placeholder="0x…" /></Field>
           <details>
             <summary className="small">{t('自定义 RPC 节点（可选）')}</summary>
             <div className="sub" style={{ margin: '8px 0' }}>{t('默认使用公共 RPC；公共节点限流时可填自己的节点（如 Alchemy、QuickNode、Ankr）。')}</div>
             {usdtNets.filter((n) => n.evm && chains.includes(n.id)).map((n) => (
-              <Field key={n.id} label={n.name} htmlFor={'s-rpc-' + n.id}><input id={'s-rpc-' + n.id} className="input mono" value={f['shop_usdt_rpc_' + n.id] ?? ''} onChange={(e) => set('shop_usdt_rpc_' + n.id, e.target.value)} placeholder="https://…" /></Field>
+              <Field key={n.id} label={n.name} htmlFor={'s-rpc-' + n.id}><GlassFieldInput inputClassName="mono" id={'s-rpc-' + n.id} value={f['shop_usdt_rpc_' + n.id] ?? ''} onChange={(e) => set('shop_usdt_rpc_' + n.id, e.target.value)} placeholder="https://…" /></Field>
             ))}
           </details>
         </>}
@@ -606,12 +606,12 @@ function Coupons() {
               <button type="button" className={'chip' + (f.batch ? ' on' : '')} onClick={() => set({ batch: true })}>{t('批量生成')}</button>
             </div>}
             <div className="form-grid">
-              {!f.editing && !f.batch && <Field label={t('优惠码')} hint={t('3–32 位字母、数字、- 或 _，不区分大小写')}><input className="input mono" value={f.code} placeholder="NEWYEAR" onChange={(e) => set({ code: e.target.value.toUpperCase() })} /></Field>}
+              {!f.editing && !f.batch && <Field label={t('优惠码')} hint={t('3–32 位字母、数字、- 或 _，不区分大小写')}><GlassFieldInput inputClassName="mono" value={f.code} placeholder="NEWYEAR" onChange={(e) => set({ code: e.target.value.toUpperCase() })} /></Field>}
               {!f.editing && f.batch && <>
-                <Field label={t('前缀')} hint={t('可留空')}><input className="input mono" value={f.prefix} placeholder="VIP" onChange={(e) => set({ prefix: e.target.value.toUpperCase() })} /></Field>
-                <Field label={t('数量')}><input className="input mono" inputMode="numeric" value={f.count} onChange={(e) => set({ count: e.target.value })} /></Field>
+                <Field label={t('前缀')} hint={t('可留空')}><GlassFieldInput inputClassName="mono" value={f.prefix} placeholder="VIP" onChange={(e) => set({ prefix: e.target.value.toUpperCase() })} /></Field>
+                <Field label={t('数量')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.count} onChange={(e) => set({ count: e.target.value })} /></Field>
               </>}
-              <Field label={t('名称')} hint={t('只给管理员看，可留空')}><input className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+              <Field label={t('名称')} hint={t('只给管理员看，可留空')}><GlassFieldInput value={f.name} onChange={(e) => set({ name: e.target.value })} /></Field>
             </div>
             <div className="chips">
               <button type="button" className={'chip' + (f.mode === 'percent' ? ' on' : '')} onClick={() => set({ mode: 'percent' })}>{t('按比例')}</button>
@@ -619,11 +619,11 @@ function Coupons() {
             </div>
             <div className="form-grid">
               {f.mode === 'percent'
-                ? <Field label={t('减免比例（%）')} hint={t('20 表示减 20%（八折）；100 表示免费')}><input className="input mono" inputMode="numeric" value={f.percent} onChange={(e) => set({ percent: e.target.value })} /></Field>
+                ? <Field label={t('减免比例（%）')} hint={t('20 表示减 20%（八折）；100 表示免费')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.percent} onChange={(e) => set({ percent: e.target.value })} /></Field>
                 : <>
-                  <Field label={t('人民币减免（¥）')}><input className="input mono" inputMode="decimal" value={f.offCny} onChange={(e) => set({ offCny: e.target.value })} /></Field>
-                  <Field label={t('USDT 减免')}><input className="input mono" inputMode="decimal" value={f.offUsdt} onChange={(e) => set({ offUsdt: e.target.value })} /></Field>
-                  <Field label={t('Stars 减免')}><input className="input mono" inputMode="numeric" value={f.offStars} onChange={(e) => set({ offStars: e.target.value })} /></Field>
+                  <Field label={t('人民币减免（¥）')}><GlassFieldInput inputClassName="mono" inputMode="decimal" value={f.offCny} onChange={(e) => set({ offCny: e.target.value })} /></Field>
+                  <Field label={t('USDT 减免')}><GlassFieldInput inputClassName="mono" inputMode="decimal" value={f.offUsdt} onChange={(e) => set({ offUsdt: e.target.value })} /></Field>
+                  <Field label={t('Stars 减免')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.offStars} onChange={(e) => set({ offStars: e.target.value })} /></Field>
                 </>}
             </div>
             <div className="toggle"><span>{t('可用于套餐')}</span><Switch label={t('可用于套餐')} on={f.plans} onChange={(v) => set({ plans: v })} /></div>
@@ -635,10 +635,10 @@ function Coupons() {
             </Field>}
             <div className="toggle"><span>{t('可用于流量包')}</span><Switch label={t('可用于流量包')} on={f.packs} onChange={(v) => set({ packs: v })} /></div>
             <div className="form-grid">
-              <Field label={t('总次数')} hint={t('留空或 0 表示不限')}><input className="input mono" inputMode="numeric" value={f.maxUses} onChange={(e) => set({ maxUses: e.target.value })} /></Field>
-              <Field label={t('每人次数')} hint={t('0 表示不限；按账号、Telegram 或浏览器识别')}><input className="input mono" inputMode="numeric" value={f.perUser} onChange={(e) => set({ perUser: e.target.value })} /></Field>
-              <Field label={t('开始时间')} hint={t('留空表示立即生效')}><input className="input" type="datetime-local" value={f.startsAt} onChange={(e) => set({ startsAt: e.target.value })} /></Field>
-              <Field label={t('结束时间')} hint={t('留空表示长期有效')}><input className="input" type="datetime-local" value={f.expiresAt} onChange={(e) => set({ expiresAt: e.target.value })} /></Field>
+              <Field label={t('总次数')} hint={t('留空或 0 表示不限')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.maxUses} onChange={(e) => set({ maxUses: e.target.value })} /></Field>
+              <Field label={t('每人次数')} hint={t('0 表示不限；按账号、Telegram 或浏览器识别')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.perUser} onChange={(e) => set({ perUser: e.target.value })} /></Field>
+              <Field label={t('开始时间')} hint={t('留空表示立即生效')}><GlassFieldInput type="datetime-local" value={f.startsAt} onChange={(e) => set({ startsAt: e.target.value })} /></Field>
+              <Field label={t('结束时间')} hint={t('留空表示长期有效')}><GlassFieldInput type="datetime-local" value={f.expiresAt} onChange={(e) => set({ expiresAt: e.target.value })} /></Field>
             </div>
             <div className="toggle"><span>{t('启用')}</span><Switch label={t('启用')} on={f.enabled} onChange={(v) => set({ enabled: v })} /></div>
           </div>

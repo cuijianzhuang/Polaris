@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from './glass'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError, del, post, put } from '../api'
 import { ago } from '../format'
@@ -142,10 +142,10 @@ function InstallModal({ initialUrl = '', onClose, onDone }: { initialUrl?: strin
     </>}>
       <div style={{ display: 'grid', gap: 12 }}>
         <Field label={t('插件地址')} hint={t('插件服务的网址，面板会读取它的 /polaris-plugin.json。和面板在同一台服务器上时可以填 http://127.0.0.1:端口')}>
-          <input className="input mono" value={url} placeholder="https://" disabled={!!pv} onChange={(e) => setUrl(e.target.value)} />
+          <GlassFieldInput inputClassName="mono" value={url} placeholder="https://" disabled={!!pv} onChange={(e) => setUrl(e.target.value)} />
         </Field>
         <Field label={t('安装密钥（可选）')} hint={t('插件要求时填写，会随安装请求发给插件')}>
-          <input className="input mono" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} />
+          <GlassFieldInput inputClassName="mono" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} />
         </Field>
         {m && (
           <div className="card" style={{ background: 'var(--soft)', display: 'grid', gap: 8 }}>
@@ -187,7 +187,7 @@ function SettingsModal({ p, onClose }: { p: PluginInfo; onClose: () => void }) {
             {f.type === 'bool'
               ? <label className="chk"><input type="checkbox" checked={vals[f.key] === 'true'} onChange={(e) => set(f.key, e.target.checked ? 'true' : 'false')} />{t('启用')}</label>
               : f.type === 'select'
-                ? <select className="input" value={vals[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)}><option value="">—</option>{(f.options ?? []).map((o) => <option key={o} value={o}>{o}</option>)}</select>
+                ? <GlassSelectField value={vals[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)}><option value="">—</option>{(f.options ?? []).map((o) => <option key={o} value={o}>{o}</option>)}</GlassSelectField>
                 : f.type === 'text'
                   ? <textarea className="input" rows={4} value={vals[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)} />
                   : <input className={'input' + (f.type === 'secret' || f.type === 'url' ? ' mono' : '')} type={f.type === 'secret' ? 'password' : f.type === 'number' ? 'number' : 'text'} autoComplete="off"

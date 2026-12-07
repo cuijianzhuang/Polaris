@@ -3,6 +3,7 @@ import { get, put } from '../api'
 import { t } from '../i18n'
 import { SettingsSaveBar, useSettingsDraft, useSettingsSave } from './SettingsDrafts'
 import { Field, useLoad } from './ui'
+import { GlassFieldInput } from './glass'
 
 // Resource alerts threshold form (notifications tab). Values live in the
 // plain settings store (resource_alert_*); the evaluator on the leader
@@ -44,10 +45,10 @@ export function ResourceAlertSettings() {
       <fieldset className="settings-fields" disabled={saver.busy || info.loading || !baseline}>
         <label className="chk"><input type="checkbox" checked={f.resource_alert_enabled !== 'false'} onChange={(e) => set('resource_alert_enabled', e.target.checked ? 'true' : 'false')} />{t('启用资源告警')}</label>
         <div className="form-grid">
-          <Field label={t('CPU 阈值（%）')}><input className="input mono" inputMode="numeric" value={f.resource_alert_cpu ?? ''} onChange={(e) => set('resource_alert_cpu', e.target.value)} /></Field>
-          <Field label={t('内存阈值（%）')}><input className="input mono" inputMode="numeric" value={f.resource_alert_mem ?? ''} onChange={(e) => set('resource_alert_mem', e.target.value)} /></Field>
-          <Field label={t('磁盘阈值（%）')}><input className="input mono" inputMode="numeric" value={f.resource_alert_disk ?? ''} onChange={(e) => set('resource_alert_disk', e.target.value)} /></Field>
-          <Field label={t('持续时长（分钟）')} hint={t('阈值 50–100，时长 5–120')}><input className="input mono" inputMode="numeric" value={f.resource_alert_minutes ?? ''} onChange={(e) => set('resource_alert_minutes', e.target.value)} /></Field>
+          <Field label={t('CPU 阈值（%）')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.resource_alert_cpu ?? ''} onChange={(e) => set('resource_alert_cpu', e.target.value)} /></Field>
+          <Field label={t('内存阈值（%）')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.resource_alert_mem ?? ''} onChange={(e) => set('resource_alert_mem', e.target.value)} /></Field>
+          <Field label={t('磁盘阈值（%）')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.resource_alert_disk ?? ''} onChange={(e) => set('resource_alert_disk', e.target.value)} /></Field>
+          <Field label={t('持续时长（分钟）')} hint={t('阈值 50–100，时长 5–120')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.resource_alert_minutes ?? ''} onChange={(e) => set('resource_alert_minutes', e.target.value)} /></Field>
         </div>
         <SettingsSaveBar loading={info.loading} dirty={dirty} busy={saver.busy} error={saver.error || info.error} disabled={info.loading || !info.data || invalid} onSave={save} />
       </fieldset>

@@ -1,5 +1,5 @@
 import SnellSetup from '../components/SnellSetup'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glass'
 import { AIInbound } from '../components/AIAssistant'
 import OutboundIPField from '../components/OutboundIPField'
 import RelayManager, { RelayAccessFields } from '../components/RelayManager'
@@ -110,18 +110,18 @@ function Endpoints({ inbound, onChanged, onPendingChange, onManageRelay, relayVe
       <div className="form-grid" onChange={() => setDirty(true)}>
         {kind === 'cdn' && (
           <Field label={t('CDN 配置档')} full>
-            <select className="input" value={form.cdnProfileId} onChange={(e) => setForm({ ...form, cdnProfileId: e.target.value })}>
+            <GlassSelectField value={form.cdnProfileId} onChange={(e) => setForm({ ...form, cdnProfileId: e.target.value })}>
               <option value="">{t('选择配置档')}</option>
               {(cdn.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name} · {cdnScheme(c).toUpperCase()} · {c.originDomain}</option>)}
-            </select>
+            </GlassSelectField>
           </Field>
         )}
         {kind === 'relay' && (
           <Field label={t('中转链路')} full hint={t('仅显示落地为当前入站、已启用且尚未添加的线路。中转不会转换协议或替换落地认证。')}>
-            <select className="input" aria-label={t('中转链路')} disabled={chains.loading || !!chains.error} value={selectedChain?.id ?? ''} onChange={(e) => setForm({ ...form, relayChainId: e.target.value })}>
+            <GlassSelectField aria-label={t('中转链路')} disabled={chains.loading || !!chains.error} value={selectedChain?.id ?? ''} onChange={(e) => setForm({ ...form, relayChainId: e.target.value })}>
               <option value="">{t('选择链路')}</option>
               {availableChains.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+            </GlassSelectField>
             {chains.error && <div className="note bad">{tr(chains.error)}<button className="link" type="button" onClick={chains.reload}>{t('重试')}</button></div>}
             {!chains.loading && !chains.error && availableChains.length === 0 && <div className="hint">{t('没有可添加的中转线路。请在中转管理中为当前入站创建或启用线路；新建线路会自动发布入口。')}</div>}
             {selectedChain && <div className="note small" style={{ overflowWrap: 'anywhere' }}>
@@ -131,11 +131,11 @@ function Endpoints({ inbound, onChanged, onPendingChange, onManageRelay, relayVe
             <div><GlassButton size="sm" onClick={onManageRelay}>{t('中转管理')}</GlassButton></div>
           </Field>
         )}
-        <Field label={t('地址（可选）')}><input className="input mono" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder={t('覆盖默认地址')} /></Field>
-        <Field label={t('端口（可选）')} hint={kind === 'cdn' ? t('填写客户端连接 CDN 的端口；与回源入站端口不同且未用 Caddy 时，需先配置 CDN 回源端口改写规则。') : undefined}><input className="input mono" value={form.port} onChange={(e) => setForm({ ...form, port: e.target.value })} /></Field>
-        {kind === 'relay' && inbound.security.type === 'tls' && <Field label="TLS SNI" hint={t('留空沿用落地的证书名称，不使用中转机域名。')}><input className="input mono" aria-label="TLS SNI" placeholder={landingSNI} value={form.sni} onChange={(e) => setForm({ ...form, sni: e.target.value })} /></Field>}
-        <Field label={t('Host（可选）')}><input className="input mono" value={form.host} onChange={(e) => setForm({ ...form, host: e.target.value })} /></Field>
-        <Field label={t('备注')}><input className="input" value={form.remark} onChange={(e) => setForm({ ...form, remark: e.target.value })} /></Field>
+        <Field label={t('地址（可选）')}><GlassFieldInput inputClassName="mono" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder={t('覆盖默认地址')} /></Field>
+        <Field label={t('端口（可选）')} hint={kind === 'cdn' ? t('填写客户端连接 CDN 的端口；与回源入站端口不同且未用 Caddy 时，需先配置 CDN 回源端口改写规则。') : undefined}><GlassFieldInput inputClassName="mono" value={form.port} onChange={(e) => setForm({ ...form, port: e.target.value })} /></Field>
+        {kind === 'relay' && inbound.security.type === 'tls' && <Field label="TLS SNI" hint={t('留空沿用落地的证书名称，不使用中转机域名。')}><GlassFieldInput inputClassName="mono" aria-label="TLS SNI" placeholder={landingSNI} value={form.sni} onChange={(e) => setForm({ ...form, sni: e.target.value })} /></Field>}
+        <Field label={t('Host（可选）')}><GlassFieldInput inputClassName="mono" value={form.host} onChange={(e) => setForm({ ...form, host: e.target.value })} /></Field>
+        <Field label={t('备注')}><GlassFieldInput value={form.remark} onChange={(e) => setForm({ ...form, remark: e.target.value })} /></Field>
       </div>
       <div className="hint">{t('点击「添加入口」后立即保存；底部「保存并下发」只保存入站配置。')}</div>
       <div><GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || eps.loading || !!eps.error || (kind === 'cdn' && !form.cdnProfileId) || (kind === 'relay' && (!selectedChain || chains.loading || !!chains.error))} onClick={add}>{t('添加入口')}</GlassButton></div>
@@ -161,10 +161,10 @@ function NewCDNEntry({ value, onChange, grpc, tls, port }: { value: { profileId:
   const clientPort = p ? cdnClientPort(p, port) : 0
   return (
     <Field label={t('CDN 入口')} hint={t('可选：创建时同时加一个 CDN 入口，订阅里多出一个经 CDN 的节点。之后也可以在编辑里添加。')}>
-      <select className="input" value={value.profileId} onChange={(e) => { const tunnel = cdn.data?.find((x) => x.id === e.target.value)?.originMode === 'tunnel'; onChange({ ...value, profileId: e.target.value, only: tunnel || value.only }, tunnel) }}>
+      <GlassSelectField value={value.profileId} onChange={(e) => { const tunnel = cdn.data?.find((x) => x.id === e.target.value)?.originMode === 'tunnel'; onChange({ ...value, profileId: e.target.value, only: tunnel || value.only }, tunnel) }}>
         <option value="">{t('不走 CDN')}</option>
         {(cdn.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name} · {cdnScheme(c).toUpperCase()} · {c.originDomain}</option>)}
-      </select>
+      </GlassSelectField>
       {cdn.data?.length === 0 && <div className="hint">{t('还没有 CDN 配置档，先在「CDN」页添加。')}</div>}
       {p && <Switch disabled={p.originMode === 'tunnel'} on={value.only} onChange={(v) => onChange({ ...value, only: v })} label={t('只走 CDN（订阅里不出现直连节点，不暴露节点 IP）')} />}
       {p && <div className="hint">{t('客户端经 CDN 连 {scheme}://{domain}:{port}', { scheme: cdnScheme(p), domain: p.originDomain, port: clientPort })}</div>}
@@ -234,14 +234,14 @@ function FallbackEditor({ value, onChange, candidates, selfId }: { value: Fallba
       <div className="hint">{t('不是本入站协议的连接，按路径 / ALPN 转给子入站。子入站需在同一节点、监听 127.0.0.1、不开 TLS；客户端链接自动使用本入站的端口与 TLS。')}</div>
       {value.map((f, i) => (
         <div key={i} className="fb-row">
-          <select className="input" value={f.inboundId} onChange={(e) => set(i, { inboundId: e.target.value })} aria-label={t('子入站')}>
+          <GlassSelectField value={f.inboundId} onChange={(e) => set(i, { inboundId: e.target.value })} aria-label={t('子入站')}>
             <option value="">{t('选择子入站')}</option>
             {usable.map((c) => <option key={c.id} value={c.id}>{c.tag} · {inboundSummary(c)} · :{c.port}</option>)}
-          </select>
-          <input className="input mono" value={f.path ?? ''} placeholder={t('路径，如 /ws（空 = 不限）')} onChange={(e) => set(i, { path: e.target.value || undefined })} aria-label={t('路径')} />
-          <select className="input" value={f.alpn ?? ''} onChange={(e) => set(i, { alpn: e.target.value || undefined })} aria-label="ALPN">
+          </GlassSelectField>
+          <GlassFieldInput inputClassName="mono" value={f.path ?? ''} placeholder={t('路径，如 /ws（空 = 不限）')} onChange={(e) => set(i, { path: e.target.value || undefined })} aria-label={t('路径')} />
+          <GlassSelectField value={f.alpn ?? ''} onChange={(e) => set(i, { alpn: e.target.value || undefined })} aria-label="ALPN">
             <option value="">{t('ALPN 不限')}</option><option value="h2">h2</option><option value="http/1.1">http/1.1</option>
-          </select>
+          </GlassSelectField>
           <button className="icon-btn" type="button" aria-label={t('删除回落')} onClick={() => onChange(value.filter((_, j) => j !== i))}>×</button>
         </div>
       ))}
@@ -283,7 +283,7 @@ function BulkModal({ kind, ids, onClose, onDone }: { kind: 'port' | 'speed'; ids
         </div>
       ) : kind === 'speed' ? (
         <Field label={t('限速（Mbps）')} hint={t('每个入站端口各自的上下行上限，所有用户共享；0 或留空为不限速')}>
-          <input className="input mono" inputMode="numeric" autoFocus placeholder={t('不限速')} value={v.mbps} onChange={(e) => setV({ ...v, mbps: e.target.value.replace(/\D/g, '') })} />
+          <GlassFieldInput inputClassName="mono" inputMode="numeric" autoFocus placeholder={t('不限速')} value={v.mbps} onChange={(e) => setV({ ...v, mbps: e.target.value.replace(/\D/g, '') })} />
         </Field>
       ) : (
         <div style={{ display: 'grid', gap: 12 }}>
@@ -293,11 +293,11 @@ function BulkModal({ kind, ids, onClose, onDone }: { kind: 'port' | 'speed'; ids
             ))}
           </div>
           {mode === 'random' && <div className="form-grid">
-            <Field label={t('最小端口')}><input className="input mono" inputMode="numeric" value={v.min} onChange={(e) => setV({ ...v, min: e.target.value })} /></Field>
-            <Field label={t('最大端口')}><input className="input mono" inputMode="numeric" value={v.max} onChange={(e) => setV({ ...v, max: e.target.value })} /></Field>
+            <Field label={t('最小端口')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={v.min} onChange={(e) => setV({ ...v, min: e.target.value })} /></Field>
+            <Field label={t('最大端口')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={v.max} onChange={(e) => setV({ ...v, max: e.target.value })} /></Field>
           </div>}
-          {mode === 'sequential' && <Field label={t('起始端口')} hint={t('按列表顺序依次 +1')}><input className="input mono" inputMode="numeric" value={v.start} onChange={(e) => setV({ ...v, start: e.target.value })} /></Field>}
-          {mode === 'offset' && <Field label={t('偏移量')} hint={t('可为负数，如 -1000')}><input className="input mono" value={v.offset} onChange={(e) => setV({ ...v, offset: e.target.value })} /></Field>}
+          {mode === 'sequential' && <Field label={t('起始端口')} hint={t('按列表顺序依次 +1')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={v.start} onChange={(e) => setV({ ...v, start: e.target.value })} /></Field>}
+          {mode === 'offset' && <Field label={t('偏移量')} hint={t('可为负数，如 -1000')}><GlassFieldInput inputClassName="mono" value={v.offset} onChange={(e) => setV({ ...v, offset: e.target.value })} /></Field>}
           <div className="hint">{t('与同节点其他入站冲突的会跳过并列出原因。改端口后用户需要更新订阅（客户端自动更新时无需操作）。')}</div>
         </div>
       )}
@@ -478,36 +478,36 @@ function InboundDrawer({ nodes, editing, snellNode, onClose, onSaved, onDelete }
       {boundChains.length > 0 && <div className="note small"><b>{t('协议中转绑定')}</b>：{boundChains.map((c) => c.name).join(' · ')}<div>{t('这是链路复用的入口入站；客户端仍使用本入站的协议、端口与用户凭据。')}</div><Link className="link" to="/chains">{t('查看链路')}</Link></div>}
       <Section step={1} title={t('基础')} summary={[node?.name, tag, port && ':' + port, enabled ? '' : t('已停用')].filter(Boolean).join(' · ')}>
         <Field label={t('节点')} htmlFor="ib-node">
-          <select id="ib-node" className="input" value={nodeId} disabled={!!editing} onChange={(e) => setNodeId(e.target.value)}>
+          <GlassSelectField id="ib-node" value={nodeId} disabled={!!editing} onChange={(e) => setNodeId(e.target.value)}>
             {nodes.map((n) => <option key={n.id} value={n.id}>{n.name} · {t('已装 {cores}', { cores: n.cores.map((c) => `${coreShort[c.type]} v${c.version}`).join(' / ') || t('无内核') })}</option>)}
-          </select>
+          </GlassSelectField>
         </Field>
         <div className="form-grid">
-          <Field label={t('标签')} htmlFor="ib-tag"><input id="ib-tag" className="input mono" value={tag} onChange={(e) => setTag(e.target.value)} /></Field>
+          <Field label={t('标签')} htmlFor="ib-tag"><GlassFieldInput inputClassName="mono" id="ib-tag" value={tag} onChange={(e) => setTag(e.target.value)} /></Field>
           <Field label={t('端口')} htmlFor="ib-port" hint={t('点「随机」选一个节点上未被占用的端口（含其他程序占用的端口）；保存后自动在节点防火墙放行')}>
             <div className="joined">
-              <input id="ib-port" className="input mono" value={port} onChange={(e) => setPort(e.target.value)} inputMode="numeric" />
+              <input className="input mono" id="ib-port" value={port} onChange={(e) => setPort(e.target.value)} inputMode="numeric" />
               <GlassButton size="md" disabled={!nodeId} onClick={() => run(async () => {
                 const r = await get<{ port: number }>(`/nodes/${nodeId}/free-port`)
                 if (r.port) setPort(String(r.port))
               })}>{t('随机')}</GlassButton>
             </div>
           </Field>
-          <Field label={t('监听地址')} htmlFor="ib-listen"><input id="ib-listen" className="input mono" value={listen} onChange={(e) => setListen(e.target.value)} placeholder={t(':: (全部)')} /></Field>
-          <Field label={t('备注')} htmlFor="ib-remark"><input id="ib-remark" className="input" value={remark} onChange={(e) => setRemark(e.target.value)} /></Field>
+          <Field label={t('监听地址')} htmlFor="ib-listen"><GlassFieldInput inputClassName="mono" id="ib-listen" value={listen} onChange={(e) => setListen(e.target.value)} placeholder={t(':: (全部)')} /></Field>
+          <Field label={t('备注')} htmlFor="ib-remark"><GlassFieldInput id="ib-remark" value={remark} onChange={(e) => setRemark(e.target.value)} /></Field>
         </div>
         {muxEligibleDraft && (
           <Field label={t('SNI 复用组')} htmlFor="ib-mux" hint={t('加入后与同组入站共用组端口，节点按 ClientHello 的 SNI 分流（不解密）；端口自动与组一致。仅 TCP + TLS / REALITY 可加入')}>
-            <select id="ib-mux" className="input" value={muxGroupId} onChange={(e) => {
-              setMuxGroupId(e.target.value)
-              const g = (muxGroups.data ?? []).find((x) => x.id === e.target.value)
-              if (g) setPort(String(g.port))
-            }}>
+            <GlassSelectField id="ib-mux" value={muxGroupId} onChange={(e) => {
+ setMuxGroupId(e.target.value)
+ const g = (muxGroups.data ?? []).find((x) => x.id === e.target.value)
+ if (g) setPort(String(g.port))
+ }}>
               <option value="">{t('不加入（独占端口）')}</option>
               {(muxGroups.data ?? []).filter((g) => g.enabled || g.id === editing?.muxGroupId).map((g) => (
                 <option key={g.id} value={g.id}>{g.name} · :{g.port}{g.enabled ? '' : t('（已停用）')}</option>
               ))}
-            </select>
+            </GlassSelectField>
           </Field>
         )}
         <div className="toggle"><span>{t('启用')}</span><Switch label={t('启用')} on={enabled} onChange={setEnabled} /></div>
@@ -534,16 +534,16 @@ function InboundDrawer({ nodes, editing, snellNode, onClose, onSaved, onDelete }
           </div>
         </Field>
         <Field label={t('出口')} htmlFor="ib-out" hint={t('绑定后此入站的全部流量走指定出站（含负载均衡组），不再经过路由规则；默认由路由规则决定')}>
-          <select id="ib-out" className="input" value={outboundTag} onChange={(e) => setOutboundTag(e.target.value)}>
+          <GlassSelectField id="ib-out" value={outboundTag} onChange={(e) => setOutboundTag(e.target.value)}>
             <option value="">{t('按路由规则')}</option>
             <option value="direct">{t('direct · 直连')}</option>
             <option value="block">{t('block · 拦截')}</option>
             {(outbounds.data ?? []).map((o) => <option key={o.id} value={o.tag}>{o.tag} · {o.type === 'balancer' ? t('负载均衡') : o.type}</option>)}
-          </select>
+          </GlassSelectField>
         </Field>
         <OutboundIPField value={ipStrategy} onChange={setIPStrategy} />
         <Field label={t('限速（Mbps）')} htmlFor="ib-speed" hint={t('节点用 tc 限制这个端口的上传、下载带宽，所有用户共享；留空或 0 不限速。需要节点有 tc（iproute2）')}>
-          <input id="ib-speed" className="input mono" inputMode="numeric" placeholder={t('不限速')} value={speedLimit} onChange={(e) => setSpeedLimit(e.target.value.replace(/[^0-9]/g, ''))} />
+          <GlassFieldInput inputClassName="mono" id="ib-speed" inputMode="numeric" placeholder={t('不限速')} value={speedLimit} onChange={(e) => setSpeedLimit(e.target.value.replace(/[^0-9]/g, ''))} />
         </Field>
       </Section>
       <section className="card ops-stack">
@@ -609,34 +609,34 @@ function MuxGroupModal({ nodes, inbounds, editing, presetNode, onClose, onDone }
     </>}>
       <div className="form-grid">
         <Field label={t('节点')} htmlFor="mx-node">
-          <select id="mx-node" className="input" value={nodeId} disabled={!!editing} onChange={(e) => setNodeId(e.target.value)}>
+          <GlassSelectField id="mx-node" value={nodeId} disabled={!!editing} onChange={(e) => setNodeId(e.target.value)}>
             {nodes.filter((n) => !n.ownerId).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
-          </select>
+          </GlassSelectField>
         </Field>
-        <Field label={t('名称')} htmlFor="mx-name"><input id="mx-name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="443-main" /></Field>
+        <Field label={t('名称')} htmlFor="mx-name"><GlassFieldInput id="mx-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="443-main" /></Field>
         <Field label={t('端口')} htmlFor="mx-port" hint={hasMembers ? t('已有成员，不能改端口') : t('任意端口，默认 443；同节点同端口至多一组')}>
-          <input id="mx-port" className="input mono" value={port} disabled={hasMembers} onChange={(e) => setPort(e.target.value.replace(/[^0-9]/g, ''))} inputMode="numeric" />
+          <GlassFieldInput inputClassName="mono" id="mx-port" value={port} disabled={hasMembers} onChange={(e) => setPort(e.target.value.replace(/[^0-9]/g, ''))} inputMode="numeric" />
         </Field>
-        <Field label={t('监听地址')} htmlFor="mx-listen"><input id="mx-listen" className="input mono" value={listen} onChange={(e) => setListen(e.target.value)} placeholder={t(':: (全部)')} /></Field>
+        <Field label={t('监听地址')} htmlFor="mx-listen"><GlassFieldInput inputClassName="mono" id="mx-listen" value={listen} onChange={(e) => setListen(e.target.value)} placeholder={t(':: (全部)')} /></Field>
       </div>
       <Field label={t('未命中回落')} hint={t('SNI 对不上任何成员（或没有 SNI、不是 TLS）时的去向；透传到外部真站时对方看到的是探测流量，风险见手册')}>
-        <select className="input" value={kind} onChange={(e) => setKind(e.target.value)}>
+        <GlassSelectField value={kind} onChange={(e) => setKind(e.target.value)}>
           <option value="external">{t('外部真站透传')}</option>
           <option value="member">{t('组内成员兜底')}</option>
           <option value="">{t('不回落（直接断开）')}</option>
-        </select>
+        </GlassSelectField>
       </Field>
       {kind === 'external' && (
         <Field label={t('真站目标')} htmlFor="mx-target" hint={t('host:port，例如 www.example.com:443')}>
-          <input id="mx-target" className="input mono" value={fbTarget} onChange={(e) => setFbTarget(e.target.value)} placeholder="www.example.com:443" />
+          <GlassFieldInput inputClassName="mono" id="mx-target" value={fbTarget} onChange={(e) => setFbTarget(e.target.value)} placeholder="www.example.com:443" />
         </Field>
       )}
       {kind === 'member' && (
         <Field label={t('兜底成员')} htmlFor="mx-member" hint={memberCandidates.length === 0 ? t('先把入站加入本组，再回来选兜底成员') : undefined}>
-          <select id="mx-member" className="input" value={fbInbound} onChange={(e) => setFbInbound(e.target.value)}>
+          <GlassSelectField id="mx-member" value={fbInbound} onChange={(e) => setFbInbound(e.target.value)}>
             <option value="">{t('请选择')}</option>
             {memberCandidates.map((i) => <option key={i.id} value={i.id}>{i.tag}</option>)}
-          </select>
+          </GlassSelectField>
         </Field>
       )}
       <div className="toggle"><span>{t('启用')}</span><Switch label={t('启用')} on={enabled} onChange={setEnabled} /></div>

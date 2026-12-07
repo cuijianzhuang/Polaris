@@ -1,5 +1,5 @@
 import { SettingsGate, readSettings } from '../components/SettingsLoad'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glass'
 import { useState } from 'react'
 import { del, get, post, put } from '../api'
 import { useNodes } from '../App'
@@ -105,18 +105,18 @@ export default function Domains() {
         <div className="sub" style={{ marginTop: 0 }}>{t('新节点接入时自动绑定「节点名.根域名」（如 bwg-hk.node.example.com），IP 变化后自动更新。节点名里的中文会被去掉，重名自动加序号。')}</div>
         <div className="grid g2" style={{ marginTop: 12 }}>
           <Field label={t('DNS 服务商')}>
-            <select className="input" value={a.provider} onChange={(e) => setAuto({ ...a, provider: e.target.value })}>
+            <GlassSelectField value={a.provider} onChange={(e) => setAuto({ ...a, provider: e.target.value })}>
               <option value="">{t('不自动绑定')}</option>
               {(provs.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            </GlassSelectField>
           </Field>
           <Field label={t('根域名')} hint={t('需在该服务商下（Cloudflare 里有这个域名的 Zone）')}>
-            <input className="input mono" value={a.zone} placeholder="node.example.com" onChange={(e) => setAuto({ ...a, zone: e.target.value })} />
+            <GlassFieldInput inputClassName="mono" value={a.zone} placeholder="node.example.com" onChange={(e) => setAuto({ ...a, zone: e.target.value })} />
           </Field>
           <Field label={t('记录类型')}>
-            <select className="input" value={a.family} onChange={(e) => setAuto({ ...a, family: e.target.value })}>
+            <GlassSelectField value={a.family} onChange={(e) => setAuto({ ...a, family: e.target.value })}>
               {Object.entries(famLabel).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-            </select>
+            </GlassSelectField>
           </Field>
           <label className="row small" style={{ alignSelf: 'end', paddingBottom: 10 }}>
             <Switch label={t('设为节点域名')} on={a.address} onChange={(v) => setAuto({ ...a, address: v })} />{t('设为节点域名：订阅优先用域名（换 IP 后客户端无需更新订阅）')}
@@ -195,7 +195,7 @@ export default function Domains() {
             await (pf.id ? put('/dns-providers/' + pf.id, pf) : post('/dns-providers', pf)); setPf(null); provs.reload()
           }, t('已保存'))}>{t('保存')}</GlassButton>
         </>}>
-          <Field label={t('名称')}><input className="input" value={pf.name} onChange={(e) => setPf({ ...pf, name: e.target.value })} placeholder="cf-main" /></Field>
+          <Field label={t('名称')}><GlassFieldInput value={pf.name} onChange={(e) => setPf({ ...pf, name: e.target.value })} placeholder="cf-main" /></Field>
           <Field label={t('类型')}>
             <div className="seg">
               {(['cloudflare', 'webhook'] as const).map((k) => (
@@ -207,14 +207,14 @@ export default function Domains() {
           </Field>
           {pf.kind === 'cloudflare' ? (
             <Field label="API Token" hint={pf.hasToken ? t('已保存（留空不修改）') : t('可选：留空使用「系统设置」里的 Cloudflare DNS Token；另一个 Cloudflare 账号才需要单独填。权限：Zone.Zone 读取 + Zone.DNS 编辑')}>
-              <input className="input mono" type="password" autoComplete="off" value={pf.token} onChange={(e) => setPf({ ...pf, token: e.target.value })} />
+              <GlassFieldInput inputClassName="mono" type="password" autoComplete="off" value={pf.token} onChange={(e) => setPf({ ...pf, token: e.target.value })} />
             </Field>
           ) : <>
             <Field label={t('Webhook 地址')} hint={'POST JSON：{"action":"set|delete","domain","type":"A|AAAA","content","ttl","proxied"}'}>
-              <input className="input mono" value={pf.endpoint} onChange={(e) => setPf({ ...pf, endpoint: e.target.value })} placeholder="https://dns.example.com/hook" />
+              <GlassFieldInput inputClassName="mono" value={pf.endpoint} onChange={(e) => setPf({ ...pf, endpoint: e.target.value })} placeholder="https://dns.example.com/hook" />
             </Field>
             <Field label={t('Bearer Token（可选）')} hint={pf.hasToken ? t('已保存（留空不修改）') : t('作为 Authorization: Bearer 头发送')}>
-              <input className="input mono" type="password" autoComplete="off" value={pf.token} onChange={(e) => setPf({ ...pf, token: e.target.value })} />
+              <GlassFieldInput inputClassName="mono" type="password" autoComplete="off" value={pf.token} onChange={(e) => setPf({ ...pf, token: e.target.value })} />
             </Field>
           </>}
         </Modal>
@@ -225,24 +225,24 @@ export default function Domains() {
           <GlassButton size="md" onClick={() => setBf(null)}>{t('取消')}</GlassButton>
           <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !bf.domain || !bf.nodeId || !bf.providerId} onClick={() => saveBinding(bf)}>{busy ? t('写入中…') : t('保存并同步')}</GlassButton>
         </>}>
-          <Field label={t('域名')}><input className="input mono" value={bf.domain} onChange={(e) => setBf({ ...bf, domain: e.target.value })} placeholder="jp1.example.com" /></Field>
+          <Field label={t('域名')}><GlassFieldInput inputClassName="mono" value={bf.domain} onChange={(e) => setBf({ ...bf, domain: e.target.value })} placeholder="jp1.example.com" /></Field>
           <div className="form-grid">
             <Field label={t('节点')}>
-              <select className="input" value={bf.nodeId} onChange={(e) => setBf({ ...bf, nodeId: e.target.value })}>
+              <GlassSelectField value={bf.nodeId} onChange={(e) => setBf({ ...bf, nodeId: e.target.value })}>
                 {nodes.map((n) => <option key={n.id} value={n.id}>{n.name} {n.publicIpv4 ? `· ${n.publicIpv4}` : ''}</option>)}
-              </select>
+              </GlassSelectField>
             </Field>
             <Field label={t('DNS 服务商')}>
-              <select className="input" value={bf.providerId} onChange={(e) => setBf({ ...bf, providerId: e.target.value })}>
+              <GlassSelectField value={bf.providerId} onChange={(e) => setBf({ ...bf, providerId: e.target.value })}>
                 {(provs.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
+              </GlassSelectField>
             </Field>
             <Field label={t('记录类型')}>
-              <select className="input" value={bf.family} onChange={(e) => setBf({ ...bf, family: e.target.value })}>
+              <GlassSelectField value={bf.family} onChange={(e) => setBf({ ...bf, family: e.target.value })}>
                 {Object.entries(famLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
+              </GlassSelectField>
             </Field>
-            <Field label={t('TTL（秒）')} hint={t('1 或 0 为自动')}><input className="input mono" inputMode="numeric" value={bf.ttl} onChange={(e) => setBf({ ...bf, ttl: Number(e.target.value) || 0 })} /></Field>
+            <Field label={t('TTL（秒）')} hint={t('1 或 0 为自动')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={bf.ttl} onChange={(e) => setBf({ ...bf, ttl: Number(e.target.value) || 0 })} /></Field>
           </div>
           <label className="row small"><Switch label={t('CDN 代理')} on={bf.proxied} onChange={(v) => setBf({ ...bf, proxied: v })} />{t('开启 Cloudflare 代理（橙色云，直连协议请勿开启）')}</label>
           {!bf.id && <label className="row small"><Switch label={t('设为节点域名')} on={bf.setNodeDomain} onChange={(v) => setBf({ ...bf, setNodeDomain: v })} />{t('同时设为该节点的域名（用于证书与 {x} 入口）', { x: '{node.domain}' })}</label>}

@@ -7,6 +7,7 @@ import { coreShort } from '../../format'
 import type { Group, Inbound } from '../../types'
 import { t } from '../../i18n'
 import { GlassButton } from '../../components/glass'
+import { GlassFieldInput } from '../../components/glass'
 
 export function GroupsModal({ onClose, onChanged }: { onClose: () => void; onChanged: () => void }) {
   const speedOK = useFeature('speed_limit')
@@ -51,14 +52,14 @@ export function GroupsModal({ onClose, onChanged }: { onClose: () => void; onCha
       ) : (
         <>
           <div className="form-grid">
-            <Field label={t('名称')} htmlFor="g-name"><input id="g-name" className="input" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
+            <Field label={t('名称')} htmlFor="g-name"><GlassFieldInput id="g-name" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
             <Field label={t('等级')} htmlFor="g-level" hint={t('组内用户可用等级 1 到该等级的全部节点（在节点设置里给节点定等级）；0 表示不按等级')}>
-              <input id="g-level" className="input mono" type="number" min={0} max={99} value={edit.level} onChange={(e) => setEdit({ ...edit, level: Math.max(0, Math.min(99, Number(e.target.value) || 0)) })} />
+              <GlassFieldInput inputClassName="mono" id="g-level" type="number" min={0} max={99} value={edit.level} onChange={(e) => setEdit({ ...edit, level: Math.max(0, Math.min(99, Number(e.target.value) || 0)) })} />
             </Field>
             <Field label={<>{t('限速套餐 上行 / 下行 (Mbps)')}<ProTag on={speedOK} /></>} hint={t('组内没有单独设置限速的用户按此限速（属于多个分组取最高）；0 为不限')}>
               <div className="row" style={{ flexWrap: 'nowrap' }}>
-                <input aria-label={t('上行 Mbps')} disabled={!speedOK} className="input mono" inputMode="numeric" value={edit.speedUpMbps || ''} placeholder={t('上行')} onChange={(e) => setEdit({ ...edit, speedUpMbps: Math.max(0, Number(e.target.value) || 0) })} />
-                <input aria-label={t('下行 Mbps')} disabled={!speedOK} className="input mono" inputMode="numeric" value={edit.speedDownMbps || ''} placeholder={t('下行')} onChange={(e) => setEdit({ ...edit, speedDownMbps: Math.max(0, Number(e.target.value) || 0) })} />
+                <GlassFieldInput inputClassName="mono" aria-label={t('上行 Mbps')} disabled={!speedOK} inputMode="numeric" value={edit.speedUpMbps || ''} placeholder={t('上行')} onChange={(e) => setEdit({ ...edit, speedUpMbps: Math.max(0, Number(e.target.value) || 0) })} />
+                <GlassFieldInput inputClassName="mono" aria-label={t('下行 Mbps')} disabled={!speedOK} inputMode="numeric" value={edit.speedDownMbps || ''} placeholder={t('下行')} onChange={(e) => setEdit({ ...edit, speedDownMbps: Math.max(0, Number(e.target.value) || 0) })} />
               </div>
             </Field>
           </div>

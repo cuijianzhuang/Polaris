@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { put } from '../api'
 import { t } from '../i18n'
 import { Field, Switch, useAction, useLoad } from './ui'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput} from './glass'
 
 interface Asset { url: string; file: string }
 
@@ -45,8 +45,8 @@ export default function GeodataCard() {
       </div>
       <div className="note">{t('Xray 按计划下载这些 .dat 文件并热重载，无需重启（需 Xray 26.4.25+）。地址必须为 HTTPS；缺失的文件由 Agent 先下载一次。路由规则可用')} <code>ext:geosite_IR.dat:ir</code> {t('引用自定义文件。在节点页 Xray 内核旁可立即更新。')}</div>
       <div className="form-grid">
-        <Field label={t('更新计划（cron）')} hint={t('5 段，例如 0 4 * * * 为每天 4:00')}><input className="input mono" value={cron} disabled={!on} onChange={(e) => setCron(e.target.value)} /></Field>
-        <Field label={t('通过出站下载（可选）')} hint={t('出站标签，如 warp；留空直连')}><input className="input mono" value={outbound} disabled={!on} onChange={(e) => setOutbound(e.target.value)} /></Field>
+        <Field label={t('更新计划（cron）')} hint={t('5 段，例如 0 4 * * * 为每天 4:00')}><GlassFieldInput inputClassName="mono" value={cron} disabled={!on} onChange={(e) => setCron(e.target.value)} /></Field>
+        <Field label={t('通过出站下载（可选）')} hint={t('出站标签，如 warp；留空直连')}><GlassFieldInput inputClassName="mono" value={outbound} disabled={!on} onChange={(e) => setOutbound(e.target.value)} /></Field>
       </div>
       <div style={{ display: 'grid', gap: 8 }}>
         {assets.map((a, i) => (

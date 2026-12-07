@@ -5,7 +5,7 @@ import { NodeActivity } from './NodeCard'
 import { datetime } from '../format'
 import { t } from '../i18n'
 import type { Node } from '../types'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput} from './glass'
 
 // Staged upgrades: a canary batch first, then the rest a batch at a time,
 // each batch watched for a while before the next. See internal/panel/rollout.go.
@@ -32,9 +32,9 @@ export function StagedFields({ value, onChange }: { value: StagedOpts; onChange:
         : t('一次性升级全部所选节点。')}</div>
       {value.staged && (
         <div className="form-grid">
-          <Field label={t('首批节点数')}><input className="input" type="number" min={1} max={20} value={value.canary} onChange={(e) => set({ canary: clamp(+e.target.value, 1, 20) })} /></Field>
-          <Field label={t('之后每批')}><input className="input" type="number" min={1} max={20} value={value.batchSize} onChange={(e) => set({ batchSize: clamp(+e.target.value, 1, 20) })} /></Field>
-          <Field label={t('每批观察（秒）')}><input className="input" type="number" min={30} max={3600} value={value.soakSeconds} onChange={(e) => set({ soakSeconds: clamp(+e.target.value, 30, 3600) })} /></Field>
+          <Field label={t('首批节点数')}><GlassFieldInput type="number" min={1} max={20} value={value.canary} onChange={(e) => set({ canary: clamp(+e.target.value, 1, 20) })} /></Field>
+          <Field label={t('之后每批')}><GlassFieldInput type="number" min={1} max={20} value={value.batchSize} onChange={(e) => set({ batchSize: clamp(+e.target.value, 1, 20) })} /></Field>
+          <Field label={t('每批观察（秒）')}><GlassFieldInput type="number" min={30} max={3600} value={value.soakSeconds} onChange={(e) => set({ soakSeconds: clamp(+e.target.value, 30, 3600) })} /></Field>
           <Field label={t('入站探测')}><div className="row"><Switch on={value.probeInbounds} onChange={(v) => set({ probeInbounds: v })} label={t('升级后探测入站可连')} /><span className="small">{t('升级后探测入站可连')}</span></div></Field>
         </div>
       )}

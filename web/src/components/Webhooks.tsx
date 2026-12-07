@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from './glass'
 import { del, get, post, put } from '../api'
 import { ago, datetime } from '../format'
 import { t } from '../i18n'
@@ -68,19 +68,19 @@ export default function Webhooks() {
         </>}>
           <div style={{ display: 'grid', gap: 12 }}>
             <div className="form-grid">
-              <Field label={t('名称')}><input className="input" value={form.name} maxLength={64} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t('留空用域名')} /></Field>
+              <Field label={t('名称')}><GlassFieldInput value={form.name} maxLength={64} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t('留空用域名')} /></Field>
               <Field label={t('格式')}>
-                <select className="input" value={form.format} onChange={(e) => setForm({ ...form, format: e.target.value })}>
+                <GlassSelectField value={form.format} onChange={(e) => setForm({ ...form, format: e.target.value })}>
                   {(list.data?.formats ?? Object.keys(fl)).map((f) => <option key={f} value={f}>{fl[f] ?? f}</option>)}
-                </select>
+                </GlassSelectField>
               </Field>
             </div>
             <Field label={t('地址')} hint={form.format === 'json' ? t('收到 POST 请求，请求头 X-Polaris-Signature 为 t=时间戳,v1=HMAC-SHA256(密钥, "时间戳.请求体")') : t('机器人的 Webhook 地址')}>
-              <input className="input mono" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value.trim() })} placeholder="https://" />
+              <GlassFieldInput inputClassName="mono" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value.trim() })} placeholder="https://" />
             </Field>
             {(form.format === 'dingtalk' || form.format === 'feishu') && (
               <Field label={t('加签密钥（可选）')} hint={form.id ? t('留空不修改') : t('机器人安全设置里开启「加签」时填写')}>
-                <input className="input mono" type="password" autoComplete="off" value={form.secret ?? ''} onChange={(e) => setForm({ ...form, secret: e.target.value })} />
+                <GlassFieldInput inputClassName="mono" type="password" autoComplete="off" value={form.secret ?? ''} onChange={(e) => setForm({ ...form, secret: e.target.value })} />
               </Field>
             )}
             {form.id && form.format === 'json' && <label className="chk"><input type="checkbox" checked={!!form.rotateSecret} onChange={(e) => setForm({ ...form, rotateSecret: e.target.checked })} />{t('重新生成签名密钥（旧密钥立即失效）')}</label>}

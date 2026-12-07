@@ -1,5 +1,5 @@
 import TrafficMeterHealth from '../components/TrafficMeterHealth'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glass'
 import CountryFlag, { FlagText } from '../components/CountryFlag'
 import NodeNetworkTools from '../components/NodeNetworkTools'
 import { useEffect, useMemo, useState } from 'react'
@@ -198,7 +198,7 @@ function PickUsers({ exclude, onClose, onPick }: { exclude: string[]; onClose: (
       <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={!ids.length} onClick={() => onPick(ids)}>{t('绑定')} {ids.length || ''}</GlassButton>
     </>}>
       <div className="sub" style={{ margin: 0 }}>{t('整台绑定：用户可使用本节点的全部入站，以后新增的入站也自动生效。')}</div>
-      <input className="input" placeholder={t('搜索用户名')} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+      <GlassFieldInput placeholder={t('搜索用户名')} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
       <div className="pick-list">
         {shown.map((u) => (
           <label key={u.id} className="chk">
@@ -315,34 +315,34 @@ function NodeForm({ node, onClose, onSaved }: { node?: Node; onClose: () => void
       <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !(isUserNode ? f.displayName.trim() : f.name)} onClick={save}>{node ? t('保存') : t('创建并生成安装命令')}</GlassButton>
     </>}>
       <div className="form-grid">
-        <Field label={t('名称')} htmlFor="n-name"><input id="n-name" className="input" value={isUserNode ? f.displayName : f.name} onChange={(e) => set(isUserNode ? 'displayName' : 'name', e.target.value)} placeholder="tokyo-1" /></Field>
-        {!isUserNode && <Field label={t('公开名称')} htmlFor="n-publicname" hint={t('公开状态页的服务视图显示这个名字；留空则显示内部名称')}><input id="n-publicname" className="input" value={f.publicName} onChange={(e) => set('publicName', e.target.value)} placeholder={t('如：东京 01')} /></Field>}
-        <Field label={t('地区')} htmlFor="n-region"><input id="n-region" className="input" value={f.region} onChange={(e) => set('region', e.target.value)} placeholder={t('东京')} /></Field>
-        <Field label={t('公网地址')} htmlFor="n-addr" hint={t('没填节点域名时，订阅里客户端连接这个 IP 或域名；都留空则用 Agent 检测到的公网 IP')}><input id="n-addr" className="input mono" value={f.address} onChange={(e) => set('address', e.target.value)} placeholder="203.0.113.10" /></Field>
-        <Field label={t('节点域名')} htmlFor="n-domain" hint={t('填了就优先用于订阅（客户端连这个域名），也用于 ACME 证书与 {node.domain}')}><input id="n-domain" className="input mono" value={f.domain} onChange={(e) => set('domain', e.target.value)} placeholder="jp1.example.com" /></Field>
-        <Field label={t('国家代码')} htmlFor="n-flag" hint={t('如 JP，订阅显示旗帜')}><input id="n-flag" className="input mono" maxLength={2} value={f.flag} onChange={(e) => set('flag', e.target.value.toUpperCase())} /></Field>
+        <Field label={t('名称')} htmlFor="n-name"><GlassFieldInput id="n-name" value={isUserNode ? f.displayName : f.name} onChange={(e) => set(isUserNode ? 'displayName' : 'name', e.target.value)} placeholder="tokyo-1" /></Field>
+        {!isUserNode && <Field label={t('公开名称')} htmlFor="n-publicname" hint={t('公开状态页的服务视图显示这个名字；留空则显示内部名称')}><GlassFieldInput id="n-publicname" value={f.publicName} onChange={(e) => set('publicName', e.target.value)} placeholder={t('如：东京 01')} /></Field>}
+        <Field label={t('地区')} htmlFor="n-region"><GlassFieldInput id="n-region" value={f.region} onChange={(e) => set('region', e.target.value)} placeholder={t('东京')} /></Field>
+        <Field label={t('公网地址')} htmlFor="n-addr" hint={t('没填节点域名时，订阅里客户端连接这个 IP 或域名；都留空则用 Agent 检测到的公网 IP')}><GlassFieldInput inputClassName="mono" id="n-addr" value={f.address} onChange={(e) => set('address', e.target.value)} placeholder="203.0.113.10" /></Field>
+        <Field label={t('节点域名')} htmlFor="n-domain" hint={t('填了就优先用于订阅（客户端连这个域名），也用于 ACME 证书与 {node.domain}')}><GlassFieldInput inputClassName="mono" id="n-domain" value={f.domain} onChange={(e) => set('domain', e.target.value)} placeholder="jp1.example.com" /></Field>
+        <Field label={t('国家代码')} htmlFor="n-flag" hint={t('如 JP，订阅显示旗帜')}><GlassFieldInput inputClassName="mono" id="n-flag" maxLength={2} value={f.flag} onChange={(e) => set('flag', e.target.value.toUpperCase())} /></Field>
         <Field label={t('位置（纬度 / 经度）')} htmlFor="n-lat" hint={t('可选，用于节点地图；留空则按地区名或国家代码推算位置')}>
           <div className="row" style={{ flexWrap: 'nowrap' }}>
-            <input id="n-lat" className="input mono" inputMode="decimal" placeholder="35.68" aria-label={t('纬度')} value={f.lat} onChange={(e) => set('lat', e.target.value)} />
-            <input id="n-lng" className="input mono" inputMode="decimal" placeholder="139.76" aria-label={t('经度')} value={f.lng} onChange={(e) => set('lng', e.target.value)} />
+            <GlassFieldInput inputClassName="mono" id="n-lat" inputMode="decimal" placeholder="35.68" aria-label={t('纬度')} value={f.lat} onChange={(e) => set('lat', e.target.value)} />
+            <GlassFieldInput inputClassName="mono" id="n-lng" inputMode="decimal" placeholder="139.76" aria-label={t('经度')} value={f.lng} onChange={(e) => set('lng', e.target.value)} />
           </div>
         </Field>
-        <Field label={t('流量倍率')} htmlFor="n-rate" hint={t('结算时按倍率换算')}><input id="n-rate" className="input mono" type="number" step="0.1" min="0.1" value={f.trafficRate} onChange={(e) => set('trafficRate', e.target.value)} /></Field>
-        <Field label={t('服务器月流量')} htmlFor="n-netlimit" hint={t('服务商给的流量额度，GB；0 = 不限。统计整台服务器网卡的收发，达到提醒阈值和超出时 Telegram 提醒')}><input id="n-netlimit" className="input mono" type="number" min="0" step="1" value={f.netLimitGb} onChange={(e) => set('netLimitGb', e.target.value)} /></Field>
+        <Field label={t('流量倍率')} htmlFor="n-rate" hint={t('结算时按倍率换算')}><GlassFieldInput inputClassName="mono" id="n-rate" type="number" step="0.1" min="0.1" value={f.trafficRate} onChange={(e) => set('trafficRate', e.target.value)} /></Field>
+        <Field label={t('服务器月流量')} htmlFor="n-netlimit" hint={t('服务商给的流量额度，GB；0 = 不限。统计整台服务器网卡的收发，达到提醒阈值和超出时 Telegram 提醒')}><GlassFieldInput inputClassName="mono" id="n-netlimit" type="number" min="0" step="1" value={f.netLimitGb} onChange={(e) => set('netLimitGb', e.target.value)} /></Field>
         <Field label={t('计费方式')} htmlFor="n-netmode" hint={t('按服务商的统计规则选')}>
-          <select id="n-netmode" className="input" value={f.netMode} onChange={(e) => set('netMode', e.target.value)}>
+          <GlassSelectField id="n-netmode" value={f.netMode} onChange={(e) => set('netMode', e.target.value)}>
             <option value="sum">{t('上下行合计')}</option><option value="up">{t('只算上行（出站）')}</option><option value="down">{t('只算下行（入站）')}</option><option value="max">{t('上下行取较大值')}</option>
-          </select>
+          </GlassSelectField>
         </Field>
-        <Field label={t('每月重置日')} htmlFor="n-netreset" hint={t('1–31，月份没有这一天时按月底；0 = 不自动重置')}><input id="n-netreset" className="input mono" type="number" min="0" max="31" value={f.netResetDay} onChange={(e) => set('netResetDay', e.target.value)} /></Field>
-        <Field label={t('提醒阈值（%）')} htmlFor="n-netwarn"><input id="n-netwarn" className="input mono" type="number" min="1" max="100" value={f.netWarnPct} onChange={(e) => set('netWarnPct', e.target.value)} /></Field>
+        <Field label={t('每月重置日')} htmlFor="n-netreset" hint={t('1–31，月份没有这一天时按月底；0 = 不自动重置')}><GlassFieldInput inputClassName="mono" id="n-netreset" type="number" min="0" max="31" value={f.netResetDay} onChange={(e) => set('netResetDay', e.target.value)} /></Field>
+        <Field label={t('提醒阈值（%）')} htmlFor="n-netwarn"><GlassFieldInput inputClassName="mono" id="n-netwarn" type="number" min="1" max="100" value={f.netWarnPct} onChange={(e) => set('netWarnPct', e.target.value)} /></Field>
         {node && <Field label={t('本周期已用（GB）')} htmlFor="n-netused" hint={t('面板统计：↓ {rx} · ↑ {tx}。面板从节点接入后才开始统计，可改成服务商后台显示的数值来校准', { rx: bytes(node.netRx), tx: bytes(node.netTx) })}>
           <div className="row" style={{ flexWrap: 'nowrap' }}>
-            <input id="n-netused" className="input mono" type="number" min="0" step="0.01" value={f.netUsedGb} onChange={(e) => set('netUsedGb', e.target.value)} />
+            <GlassFieldInput inputClassName="mono" id="n-netused" type="number" min="0" step="0.01" value={f.netUsedGb} onChange={(e) => set('netUsedGb', e.target.value)} />
             <GlassButton size="sm" disabled={busy} onClick={() => run(async () => { await post(`/nodes/${node.id}/net-reset`); set('netUsedGb', 0) }, t('已清零本周期流量'))}>{t('清零')}</GlassButton>
           </div>
         </Field>}
-        <Field label={t('节点等级')} htmlFor="n-level" hint={t('等级不低于它的用户分组可用此节点；0 = 不分级，只按分组 / 用户的单独授权')}><input id="n-level" className="input mono" type="number" min={0} max={99} value={f.level} onChange={(e) => set('level', e.target.value)} /></Field>
+        <Field label={t('节点等级')} htmlFor="n-level" hint={t('等级不低于它的用户分组可用此节点；0 = 不分级，只按分组 / 用户的单独授权')}><GlassFieldInput inputClassName="mono" id="n-level" type="number" min={0} max={99} value={f.level} onChange={(e) => set('level', e.target.value)} /></Field>
         <Field label={<>DDNS<ProTag on={ddnsOK} /></>} full hint={t('开启后 Agent 上报的公网 IP 变化时，自动更新「域名与 DDNS」中绑定到此节点的记录；地址为空时订阅使用上报的 IP')}>
           <label className="row small"><Switch label="DDNS" on={f.ddns} disabled={!ddnsOK && !f.ddns} onChange={(v) => set('ddns', v)} />{t('自动跟随节点公网 IP')}</label>
         </Field>
@@ -363,7 +363,7 @@ function NodeForm({ node, onClose, onSaved }: { node?: Node; onClose: () => void
             {relayTargets.length === 0 && <div className="mute small">{t('没有其他可选节点')}</div>}
           </div>
         </Field>}
-        <Field label={t('标签')} htmlFor="n-labels" full hint={t('逗号分隔；模板可绑定标签，新节点上线后自动套用')}><input id="n-labels" className="input" value={f.labels} onChange={(e) => set('labels', e.target.value)} placeholder="asia, cn2" /></Field>
+        <Field label={t('标签')} htmlFor="n-labels" full hint={t('逗号分隔；模板可绑定标签，新节点上线后自动套用')}><GlassFieldInput id="n-labels" value={f.labels} onChange={(e) => set('labels', e.target.value)} placeholder="asia, cn2" /></Field>
       </div>
       {!node && (
         <div className="field">

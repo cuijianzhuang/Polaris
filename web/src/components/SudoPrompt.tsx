@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput} from './glass'
 import { get, post, setSudoHandler } from '../api'
 import { Modal } from './ui'
 import { t } from '../i18n'
@@ -50,8 +50,8 @@ export default function SudoPrompt() {
       <form id="sudo-form" style={{ display: 'grid', gap: 10 }} onSubmit={(e) => { e.preventDefault(); if (value) submit() }}>
         <div className="sub" style={{ margin: 0 }}>{totp ? t('这是敏感操作，请输入二次验证码（或一个恢复码）。') : t('这是敏感操作，请输入登录密码。')}{t('验证后 10 分钟内不再询问。')}</div>
         {totp
-          ? <input className="input mono" autoFocus autoComplete="one-time-code" placeholder={t('6 位验证码 / 恢复码')} value={value} onChange={(e) => setValue(e.target.value)} />
-          : <input className="input" type="password" autoFocus autoComplete="current-password" placeholder={t('登录密码')} value={value} onChange={(e) => setValue(e.target.value)} />}
+          ? <GlassFieldInput inputClassName="mono" autoFocus autoComplete="one-time-code" placeholder={t('6 位验证码 / 恢复码')} value={value} onChange={(e) => setValue(e.target.value)} />
+          : <GlassFieldInput type="password" autoFocus autoComplete="current-password" placeholder={t('登录密码')} value={value} onChange={(e) => setValue(e.target.value)} />}
         {err && <div className="note bad">{err}</div>}
       </form>
     </Modal>

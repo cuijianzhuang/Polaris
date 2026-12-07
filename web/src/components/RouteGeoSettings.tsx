@@ -7,7 +7,7 @@ import { geoLocationText, geoStateText, type GeoLocation } from '../geoip'
 import { t } from '../i18n'
 import RepositoryDatabaseInstall from './RepositoryDatabaseInstall'
 import { Field, Switch, useAction, useLoad } from './ui'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput} from './glass'
 
 type GeoInfo = { policy: { enabled: boolean; sha256: string; revision: number }; databaseState: string; database?: { databaseType: string; buildEpoch: number; ipVersion: number }; effectiveEnabled: boolean }
 type GeoLookup = { databaseSHA256: string; match: GeoLocation }
@@ -57,7 +57,7 @@ export default function RouteGeoSettings() {
     <section className="card ops-stack">
       <div className="ctitle"><h2>{t('验证地理归属')}</h2></div><div className="hint">{t('使用当前实例数据库进行本地查询，无需开启注释，不会修改设置或检测历史。')}</div>
       <form className="asn-lookup-form" onSubmit={(e) => { e.preventDefault(); setLookup(undefined); run(async () => setLookup(await post<GeoLookup>('/tools/route-geo/lookup', { ip: ip.trim() }))) }}>
-        <Field htmlFor="geo-lookup-ip" label={t('IPv4 / IPv6 地址')}><input id="geo-lookup-ip" className="input mono" maxLength={64} value={ip} placeholder="8.8.8.8 / 2001:4860:4860::8888" autoCapitalize="none" autoComplete="off" spellCheck={false} disabled={locked || !ready} onChange={(e) => { setIP(e.target.value); setLookup(undefined) }} /></Field><GlassButton size="md" disabled={locked || !ready || !ip.trim()} type="submit">{t('查询地理归属')}</GlassButton>
+        <Field htmlFor="geo-lookup-ip" label={t('IPv4 / IPv6 地址')}><GlassFieldInput inputClassName="mono" id="geo-lookup-ip" maxLength={64} value={ip} placeholder="8.8.8.8 / 2001:4860:4860::8888" autoCapitalize="none" autoComplete="off" spellCheck={false} disabled={locked || !ready} onChange={(e) => { setIP(e.target.value); setLookup(undefined) }} /></Field><GlassButton size="md" disabled={locked || !ready || !ip.trim()} type="submit">{t('查询地理归属')}</GlassButton>
       </form>
       {!ready && <div className="hint">{t('安装有效数据库后即可查询。')}</div>}
       {match && <div className="asn-lookup-result" role="status"><div className="mono ops-break">{match.ip}</div><strong>{match.state === 'matched' ? geoLocationText(match) : geoStateText(match.state)}</strong>{match.network && <div className="hint mono ops-break">{match.network}</div>}</div>}

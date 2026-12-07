@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput} from './glass'
 import { del, get, post, put } from '../api'
 import { Field, Modal, Switch, useAction, useConfirm, useLoad } from './ui'
 import { ago, bytes, datetime } from '../format'
@@ -89,9 +89,9 @@ function ProviderForm({ nodeId, p, onClose, onSaved }: { nodeId: string; p?: Pro
       }, t('已保存'))}>{t('检查并保存')}</GlassButton>
     </>}>
       <div className="sub" style={{ margin: 0 }}>{t('在 KiwiVM 控制面板左侧「API」页面生成 API Key，同页可看到 VEID。只调用只读接口，每 15 分钟读取一次。')}</div>
-      <Field label="VEID" htmlFor="bwh-veid"><input id="bwh-veid" className="input mono" value={veid} onChange={(e) => setVeid(e.target.value)} placeholder="1234567" /></Field>
+      <Field label="VEID" htmlFor="bwh-veid"><GlassFieldInput inputClassName="mono" id="bwh-veid" value={veid} onChange={(e) => setVeid(e.target.value)} placeholder="1234567" /></Field>
       <Field label="API Key" htmlFor="bwh-key" hint={p?.keySet ? t('已保存；留空则不修改') : undefined}>
-        <input id="bwh-key" className="input mono" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={p?.keySet ? '••••••••' : 'private_xxxxxxxx'} />
+        <GlassFieldInput inputClassName="mono" id="bwh-key" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={p?.keySet ? '••••••••' : 'private_xxxxxxxx'} />
       </Field>
       <Field label={t('同步节点流量')} hint={t('开启后节点的月流量额度、重置日和本周期已用量按服务商的数据校准（含计费倍率），超额提醒也以此为准')}>
         <label className="row small"><Switch label={t('同步节点流量')} on={sync} onChange={setSync} />{t('流量额度和已用量跟随服务商')}</label>

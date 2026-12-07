@@ -1,6 +1,6 @@
 // User management tools modelled on 3x-ui: bulk create, bulk adjust,
 // import / export and manual traffic correction.
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from './glass'
 import { useState } from 'react'
 import { ProTag, useFeature } from './License'
 import { post, put } from '../api'
@@ -45,21 +45,21 @@ export function BulkCreateModal({ groups, onClose, onDone }: { groups: Group[]; 
         </div>
       </Field>
       <div className="form-grid">
-        <Field label={t('前缀')}><input className="input mono" value={f.prefix} onChange={(e) => set('prefix', e.target.value)} /></Field>
-        <Field label={t('后缀')} hint={t('如 @shop')}><input className="input mono" value={f.postfix} onChange={(e) => set('postfix', e.target.value)} /></Field>
-        {f.method === 'seq' && <Field label={t('起始序号')}><input className="input mono" inputMode="numeric" value={f.start} onChange={(e) => set('start', e.target.value)} /></Field>}
-        <Field label={t('数量')} hint={t('最多 1000；已存在的用户名会跳过')}><input className="input mono" inputMode="numeric" value={f.count} onChange={(e) => set('count', e.target.value)} /></Field>
+        <Field label={t('前缀')}><GlassFieldInput inputClassName="mono" value={f.prefix} onChange={(e) => set('prefix', e.target.value)} /></Field>
+        <Field label={t('后缀')} hint={t('如 @shop')}><GlassFieldInput inputClassName="mono" value={f.postfix} onChange={(e) => set('postfix', e.target.value)} /></Field>
+        {f.method === 'seq' && <Field label={t('起始序号')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.start} onChange={(e) => set('start', e.target.value)} /></Field>}
+        <Field label={t('数量')} hint={t('最多 1000；已存在的用户名会跳过')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.count} onChange={(e) => set('count', e.target.value)} /></Field>
       </div>
       <div className="hint mono">{t('示例：')}{sample}</div>
       <div className="form-grid">
-        <Field label={t('流量 (GB)')} hint={t('0 为不限')}><input className="input mono" value={f.limitGB} onChange={(e) => set('limitGB', e.target.value)} /></Field>
-        <Field label={t('有效天数')} hint={t('0 为永不到期')}><input className="input mono" value={f.days} onChange={(e) => set('days', e.target.value)} /></Field>
-        <Field label={t('同时在线 IP')} hint={t('0 为不限')}><input className="input mono" value={f.ipLimit} onChange={(e) => set('ipLimit', e.target.value)} /></Field>
-        <Field label={t('设备数（HWID）')} hint={t('0 为不限')}><input className="input mono" value={f.deviceLimit} onChange={(e) => set('deviceLimit', e.target.value)} /></Field>
+        <Field label={t('流量 (GB)')} hint={t('0 为不限')}><GlassFieldInput inputClassName="mono" value={f.limitGB} onChange={(e) => set('limitGB', e.target.value)} /></Field>
+        <Field label={t('有效天数')} hint={t('0 为永不到期')}><GlassFieldInput inputClassName="mono" value={f.days} onChange={(e) => set('days', e.target.value)} /></Field>
+        <Field label={t('同时在线 IP')} hint={t('0 为不限')}><GlassFieldInput inputClassName="mono" value={f.ipLimit} onChange={(e) => set('ipLimit', e.target.value)} /></Field>
+        <Field label={t('设备数（HWID）')} hint={t('0 为不限')}><GlassFieldInput inputClassName="mono" value={f.deviceLimit} onChange={(e) => set('deviceLimit', e.target.value)} /></Field>
         <Field label={t('流量重置')}>
-          <select className="input" value={f.resetPolicy} onChange={(e) => set('resetPolicy', e.target.value)}>
+          <GlassSelectField value={f.resetPolicy} onChange={(e) => set('resetPolicy', e.target.value)}>
             <option value="none">{t('不重置')}</option><option value="daily">{t('每天')}</option><option value="weekly">{t('每周一')}</option><option value="monthly">{t('每月 1 号')}</option>
-          </select>
+          </GlassSelectField>
         </Field>
         <Field label={t('首次使用后开始计时')} hint={t('产生第一笔流量时才开始算有效天数')}>
           <label className="row small"><Switch label={t('首次使用后开始计时')} on={f.firstUse} onChange={(v) => set('firstUse', v)} />{f.firstUse ? t('开启') : t('关闭@@off')}</label>
@@ -98,23 +98,23 @@ export function AdjustModal({ ids, onClose, onDone }: { ids: string[]; onClose: 
       }, t('已调整'))}>{t('应用')}</GlassButton>
     </>}>
       <div className="form-grid">
-        <Field label={t('延长天数')} hint={t('从当前到期日（已过期则从今天）起算；永不到期的不变；负数为缩短')}><input className="input mono" value={f.days} onChange={(e) => set('days', e.target.value)} /></Field>
-        <Field label={t('增加流量 (GB)')} hint={t('只对有配额的用户生效；负数为减少')}><input className="input mono" value={f.addGB} onChange={(e) => set('addGB', e.target.value)} placeholder="0" /></Field>
+        <Field label={t('延长天数')} hint={t('从当前到期日（已过期则从今天）起算；永不到期的不变；负数为缩短')}><GlassFieldInput inputClassName="mono" value={f.days} onChange={(e) => set('days', e.target.value)} /></Field>
+        <Field label={t('增加流量 (GB)')} hint={t('只对有配额的用户生效；负数为减少')}><GlassFieldInput inputClassName="mono" value={f.addGB} onChange={(e) => set('addGB', e.target.value)} placeholder="0" /></Field>
       </div>
       <div className="form-grid">
         <Field label={<label className="row small"><input type="checkbox" checked={f.setLimit} onChange={(e) => set('setLimit', e.target.checked)} />{t('设置流量配额 (GB)')}</label>}>
-          <input className="input mono" disabled={!f.setLimit} value={f.limitGB} onChange={(e) => set('limitGB', e.target.value)} placeholder={t('0 为不限')} />
+          <GlassFieldInput inputClassName="mono" disabled={!f.setLimit} value={f.limitGB} onChange={(e) => set('limitGB', e.target.value)} placeholder={t('0 为不限')} />
         </Field>
         <Field label={<label className="row small"><input type="checkbox" checked={f.setIP} onChange={(e) => set('setIP', e.target.checked)} />{t('设置同时在线 IP')}</label>}>
-          <input className="input mono" disabled={!f.setIP} value={f.ip} onChange={(e) => set('ip', e.target.value)} />
+          <GlassFieldInput inputClassName="mono" disabled={!f.setIP} value={f.ip} onChange={(e) => set('ip', e.target.value)} />
         </Field>
         <Field label={<label className="row small"><input type="checkbox" checked={f.setDev} onChange={(e) => set('setDev', e.target.checked)} />{t('设置设备数')}</label>}>
-          <input className="input mono" disabled={!f.setDev} value={f.dev} onChange={(e) => set('dev', e.target.value)} />
+          <GlassFieldInput inputClassName="mono" disabled={!f.setDev} value={f.dev} onChange={(e) => set('dev', e.target.value)} />
         </Field>
         <Field label={<label className="row small"><input type="checkbox" disabled={!speedOK} checked={f.setSpeed} onChange={(e) => set('setSpeed', e.target.checked)} />{t('设置限速 上行 / 下行 (Mbps)')}<ProTag on={speedOK} /></label>} hint={t('留空或 0 为跟随分组套餐')}>
           <div className="row" style={{ flexWrap: 'nowrap' }}>
-            <input aria-label={t('上行 Mbps')} className="input mono" disabled={!f.setSpeed} value={f.up} placeholder={t('上行')} onChange={(e) => set('up', e.target.value)} />
-            <input aria-label={t('下行 Mbps')} className="input mono" disabled={!f.setSpeed} value={f.down} placeholder={t('下行')} onChange={(e) => set('down', e.target.value)} />
+            <GlassFieldInput inputClassName="mono" aria-label={t('上行 Mbps')} disabled={!f.setSpeed} value={f.up} placeholder={t('上行')} onChange={(e) => set('up', e.target.value)} />
+            <GlassFieldInput inputClassName="mono" aria-label={t('下行 Mbps')} disabled={!f.setSpeed} value={f.down} placeholder={t('下行')} onChange={(e) => set('down', e.target.value)} />
           </div>
         </Field>
       </div>

@@ -3,7 +3,7 @@ import { get, post, setToken, takeOAuthResult } from '../api'
 import { createPasskey, passkeysSupported } from '../passkeys'
 import { Field, useAction, useLoad } from './ui'
 import { t } from '../i18n'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput} from './glass'
 
 type PasskeyItem = { id: string; name: string; rpId: string; createdAt: string; lastUsedAt?: string }
 
@@ -146,8 +146,8 @@ export default function AccountBindings() {
       </div>}
       {regOpen && (
         <form style={{ display: 'grid', gap: 12, marginTop: 12 }} onSubmit={registerPasskey}>
-          <Field label={t('通行密钥名称')}><input className="input" value={regName} onChange={(e) => setRegName(e.target.value)} placeholder={t('如：我的手机')} maxLength={64} required /></Field>
-          {m?.password && <Field label={t('当前密码')}><input className="input" type="password" autoComplete="current-password" required value={regPw} onChange={(e) => setRegPw(e.target.value)} /></Field>}
+          <Field label={t('通行密钥名称')}><GlassFieldInput value={regName} onChange={(e) => setRegName(e.target.value)} placeholder={t('如：我的手机')} maxLength={64} required /></Field>
+          {m?.password && <Field label={t('当前密码')}><GlassFieldInput type="password" autoComplete="current-password" required value={regPw} onChange={(e) => setRegPw(e.target.value)} /></Field>}
           <div className="hint">{t('注册后可用这枚通行密钥直接登录面板，无需密码或验证码。')}</div>
           <div className="row">
             <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" disabled={busy}>{t('开始注册')}</GlassButton>
@@ -158,7 +158,7 @@ export default function AccountBindings() {
       {delKey && (
         <form style={{ display: 'grid', gap: 12, marginTop: 12 }} onSubmit={submitDeleteKey}>
           <div className="hint">{t('删除通行密钥「{name}」？删除后不能再用它登录，且所有设备的登录都会失效。', { name: delKey.name })}</div>
-          {m?.password && <Field label={t('当前密码')}><input className="input" type="password" autoComplete="current-password" required value={delPw} onChange={(e) => setDelPw(e.target.value)} /></Field>}
+          {m?.password && <Field label={t('当前密码')}><GlassFieldInput type="password" autoComplete="current-password" required value={delPw} onChange={(e) => setDelPw(e.target.value)} /></Field>}
           <div className="row">
             <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" disabled={busy}>{t('确认删除')}</GlassButton>
             <GlassButton size="md" disabled={busy} onClick={() => setDelKey(null)}>{t('取消')}</GlassButton>
@@ -167,7 +167,7 @@ export default function AccountBindings() {
       )}
       {renameKey && (
         <form style={{ display: 'grid', gap: 12, marginTop: 12 }} onSubmit={submitRenameKey}>
-          <Field label={t('通行密钥名称')}><input className="input" value={renameName} onChange={(e) => setRenameName(e.target.value)} maxLength={64} required /></Field>
+          <Field label={t('通行密钥名称')}><GlassFieldInput value={renameName} onChange={(e) => setRenameName(e.target.value)} maxLength={64} required /></Field>
           <div className="row">
             <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" disabled={busy}>{t('保存')}</GlassButton>
             <GlassButton size="md" disabled={busy} onClick={() => setRenameKey(null)}>{t('取消')}</GlassButton>
@@ -176,7 +176,7 @@ export default function AccountBindings() {
       )}
       {askPw && (
         <form style={{ display: 'grid', gap: 12, marginTop: 12 }} onSubmit={submitRemoval}>
-          <Field label={t('当前密码')}><input className="input" type="password" autoComplete="current-password" required value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+          <Field label={t('当前密码')}><GlassFieldInput type="password" autoComplete="current-password" required value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
           <div className="hint">{askPw === 'github' ? t('解绑后将不能再用 GitHub 登录本账号，且所有设备的登录都会失效。') : askPw === 'sso' ? t('解绑后将不能再用该单点登录方式登录本账号，且所有设备的登录都会失效。') : t('清除后将不能再用用户名和密码登录本账号，且所有设备的登录都会失效。')}</div>
           <div className="row">
             <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" disabled={busy}>{t('确认')}</GlassButton>

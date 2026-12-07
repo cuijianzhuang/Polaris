@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput} from './glass'
 import { del, get, post, put } from '../api'
 import { datetime } from '../format'
 import { t } from '../i18n'
@@ -89,10 +89,10 @@ export default function ViewGroups({ meta }: { meta?: { regions: { Code: string;
     {editing && <Drawer wide title={editing === 'new' ? t('新建视图组') : t('编辑视图组')} onClose={() => setEditing(undefined)} footer={<><GlassButton size="md" disabled={busy} onClick={() => setEditing(undefined)}>{t('取消')}</GlassButton><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !draft.name.trim()} onClick={save}>{t('保存')}</GlassButton></>}>
       <div className="ops-stack">
         <div className="form-grid">
-          <Field label={t('名称')}><input className="input" aria-label={t('视图组名称')} value={draft.name} onChange={(e) => change({ name: e.target.value })} /></Field>
-          <Field label={t('备注')}><input className="input" aria-label={t('视图组备注')} value={draft.remark} onChange={(e) => change({ remark: e.target.value })} /></Field>
-          <Field label={t('图标')} hint={t('emoji 或短文本，客户端分组用')}><input className="input" aria-label={t('视图组图标')} value={draft.icon} onChange={(e) => change({ icon: e.target.value })} /></Field>
-          <Field label={t('排序权重')} hint={t('小的排前面（列表排序，不影响绑定顺序）')}><input className="input mono" type="number" aria-label={t('视图组排序')} value={draft.sortOrder} onChange={(e) => change({ sortOrder: Number(e.target.value) || 0 })} /></Field>
+          <Field label={t('名称')}><GlassFieldInput aria-label={t('视图组名称')} value={draft.name} onChange={(e) => change({ name: e.target.value })} /></Field>
+          <Field label={t('备注')}><GlassFieldInput aria-label={t('视图组备注')} value={draft.remark} onChange={(e) => change({ remark: e.target.value })} /></Field>
+          <Field label={t('图标')} hint={t('emoji 或短文本，客户端分组用')}><GlassFieldInput aria-label={t('视图组图标')} value={draft.icon} onChange={(e) => change({ icon: e.target.value })} /></Field>
+          <Field label={t('排序权重')} hint={t('小的排前面（列表排序，不影响绑定顺序）')}><GlassFieldInput inputClassName="mono" type="number" aria-label={t('视图组排序')} value={draft.sortOrder} onChange={(e) => change({ sortOrder: Number(e.target.value) || 0 })} /></Field>
         </div>
         <div className="row">
           <Switch label={t('启用')} on={draft.enabled} onChange={(v) => change({ enabled: v })} />

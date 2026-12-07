@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from './glass'
 import { del, get, post, put } from '../api'
 import { Field, Modal, useAction, useConfirm, useLoad } from './ui'
 import { t } from '../i18n'
@@ -41,9 +41,9 @@ export default function AdminAccounts() {
         else await post('/admins', form)
         setForm(null); list.reload()
       }) }}>
-        <Field label={t('用户名')}><input className="input" required pattern="[A-Za-z0-9_.-]{3,32}" disabled={!!form.id} value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} /></Field>
-        {!form.id && <Field label={t('初始密码（至少 12 字节）')}><input className="input" type="password" required minLength={12} maxLength={72} autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></Field>}
-        <Field label={t('角色')}><select className="input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value, nodeIds: [] })}>{Object.entries(roleLabels()).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+        <Field label={t('用户名')}><GlassFieldInput required pattern="[A-Za-z0-9_.-]{3,32}" disabled={!!form.id} value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} /></Field>
+        {!form.id && <Field label={t('初始密码（至少 12 字节）')}><GlassFieldInput type="password" required minLength={12} maxLength={72} autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></Field>}
+        <Field label={t('角色')}><GlassSelectField value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value, nodeIds: [] })}>{Object.entries(roleLabels()).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</GlassSelectField></Field>
         <p className="hint">{roleDetails()[form.role]}</p>
         {nodeRole && <Field label={t('分配节点')}>
           <div style={{ display: 'grid', gap: 8, maxHeight: 240, overflowY: 'auto' }}>{(nodes.data ?? []).map((n) => <label className="chk" key={n.id}><input type="checkbox" checked={form.nodeIds.includes(n.id)} onChange={(e) => setForm({ ...form, nodeIds: e.target.checked ? [...form.nodeIds, n.id] : form.nodeIds.filter((id) => id !== n.id) })} />{n.name}</label>)}</div>
@@ -52,7 +52,7 @@ export default function AdminAccounts() {
       </form>
     </Modal>}
     {reset && <Modal title={t('重置密码')} onClose={() => { if (!busy) { setReset(null); setPassword('') } }} footer={<GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" form="staff-reset" disabled={busy}>{t('确认')}</GlassButton>}>
-      <form id="staff-reset" onSubmit={(e) => { e.preventDefault(); if (!busy) run(async () => { await post(`/admins/${reset.id}/password`, { password }); setReset(null); setPassword('') }) }}><Field label={t('初始密码（至少 12 字节）')}><input className="input" type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={password} onChange={(e) => setPassword(e.target.value)} /></Field></form>
+      <form id="staff-reset" onSubmit={(e) => { e.preventDefault(); if (!busy) run(async () => { await post(`/admins/${reset.id}/password`, { password }); setReset(null); setPassword('') }) }}><Field label={t('初始密码（至少 12 字节）')}><GlassFieldInput type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={password} onChange={(e) => setPassword(e.target.value)} /></Field></form>
     </Modal>}
   </section>
 }

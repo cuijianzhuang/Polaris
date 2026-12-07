@@ -1,5 +1,5 @@
 import { SettingsGate, useSettingsForm } from '../components/SettingsLoad'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glass'
 import { useRef, useState } from 'react'
 import { SettingsSaveBar, useSettingsDraft, useSettingsLeave, useSettingsSave } from '../components/SettingsDrafts'
 import { del, get, post, put } from '../api'
@@ -101,11 +101,11 @@ export default function SubTemplates() {
       <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={actions.busy || !create.name} onClick={() => actions.run(async () => {
         const row = await post<SubTemplate>('/sub-templates', { format: fmt, name: create.name, content: create.copy ? create.source.content : '' }); accept(row); setCreate(null); setSel(row.id); setDraft(null); list.reload()
       }, t('已创建'))}>{t('创建')}</GlassButton>
-    </>}><Field label={t('名称')}><input className="input" value={create.name} disabled={actions.busy} onChange={(event) => setCreate({ ...create, name: event.target.value })} placeholder={t('精简规则 / 游戏分流')} /></Field><label className="chk"><input type="checkbox" checked={create.copy} disabled={actions.busy} onChange={(event) => setCreate({ ...create, copy: event.target.checked })} />{t('复制当前模板内容（不勾选则使用内置默认内容）')}</label></Modal>}
+    </>}><Field label={t('名称')}><GlassFieldInput value={create.name} disabled={actions.busy} onChange={(event) => setCreate({ ...create, name: event.target.value })} placeholder={t('精简规则 / 游戏分流')} /></Field><label className="chk"><input type="checkbox" checked={create.copy} disabled={actions.busy} onChange={(event) => setCreate({ ...create, copy: event.target.checked })} />{t('复制当前模板内容（不勾选则使用内置默认内容）')}</label></Modal>}
     {rename && <Modal title={t('重命名模板')} dismissDisabled={actions.busy} onClose={() => setRename(null)} footer={<>
       <GlassButton size="md" disabled={actions.busy} onClick={() => setRename(null)}>{t('取消')}</GlassButton>
       <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={actions.busy || !rename.name} onClick={() => actions.run(async () => { accept(await put<SubTemplate>('/sub-templates/' + rename.source.id, { name: rename.name, revision: rename.source.revision })); setRename(null); list.reload() })}>{t('保存')}</GlassButton>
-    </>}><Field label={t('名称')}><input className="input" value={rename.name} disabled={actions.busy} onChange={(event) => setRename({ ...rename, name: event.target.value })} /></Field></Modal>}
+    </>}><Field label={t('名称')}><GlassFieldInput value={rename.name} disabled={actions.busy} onChange={(event) => setRename({ ...rename, name: event.target.value })} /></Field></Modal>}
   </>
 }
 
@@ -123,7 +123,7 @@ function NodeNameTemplate() {
   }
   useSettingsDraft({ label: t('节点名称模板'), dirty, busy: saver.busy, save, discard: () => setDraft(null) })
   return <section className="card"><h2>{t('节点名称模板')}</h2>
-    <Field label={t('模板')} hint={t('变量：{flag} 旗帜 · {region} 地区 · {node} 节点名 · {protocol} 协议 · {tag} 入站标签 · {kind} 入口类型 · {rate} 流量倍率')}><input className="input mono" value={value} disabled={!settings.data || !!settings.error} onChange={(event) => { const next = event.target.value; setDraft((current) => ({ value: next, base: current?.base ?? initial })) }} /></Field>
+    <Field label={t('模板')} hint={t('变量：{flag} 旗帜 · {region} 地区 · {node} 节点名 · {protocol} 协议 · {tag} 入站标签 · {kind} 入口类型 · {rate} 流量倍率')}><GlassFieldInput inputClassName="mono" value={value} disabled={!settings.data || !!settings.error} onChange={(event) => { const next = event.target.value; setDraft((current) => ({ value: next, base: current?.base ?? initial })) }} /></Field>
     {settings.error && <p className="note bad" role="alert">{settings.error}<GlassButton size="sm" onClick={settings.reload}>{t('重试')}</GlassButton></p>}
     <SettingsSaveBar dirty={dirty} busy={saver.busy} loading={!settings.data && settings.loading} error={saver.error} onSave={save} />
   </section>
@@ -167,10 +167,10 @@ function SubSettings() {
       </div>
       {!on('sub_enabled') && <div className="note warn">{t('已关闭：所有 /sub/ 链接返回 404，客户端将无法更新订阅。')}</div>}
       <div className="form-grid">
-        <Field label={t('订阅域名')} hint={t('订阅链接使用的地址，可与后台分开（如走 CDN 的独立域名），格式 https://sub.example.com；留空用公开地址。HTTPS 证书可在「设置 → 面板访问」一键配置')}><input className="input mono" value={f.sub_base_url ?? ''} onChange={(e) => set('sub_base_url', e.target.value)} placeholder={s.data?.public_url || 'https://sub.example.com'} /></Field>
-        <Field label={t('订阅标题')} hint={t('客户端里显示的配置名（profile-title），留空用站点标题')}><input className="input" value={f.sub_title ?? ''} onChange={(e) => set('sub_title', e.target.value)} placeholder={s.data?.site_title} /></Field>
-        <Field label={t('客户端自动更新间隔（小时）')} hint={t('客户端多久重新拉取一次订阅，用量和到期显示随之更新；建议 1')}><input className="input mono" inputMode="numeric" value={f.sub_update_interval ?? ''} onChange={(e) => set('sub_update_interval', e.target.value)} /></Field>
-        <Field label={t('客服 / 支持链接')} hint={t('support-url 头，信息页显示「联系客服」')}><input className="input mono" value={f.sub_support_url ?? ''} onChange={(e) => set('sub_support_url', e.target.value)} placeholder="https://t.me/your_support" /></Field>
+        <Field label={t('订阅域名')} hint={t('订阅链接使用的地址，可与后台分开（如走 CDN 的独立域名），格式 https://sub.example.com；留空用公开地址。HTTPS 证书可在「设置 → 面板访问」一键配置')}><GlassFieldInput inputClassName="mono" value={f.sub_base_url ?? ''} onChange={(e) => set('sub_base_url', e.target.value)} placeholder={s.data?.public_url || 'https://sub.example.com'} /></Field>
+        <Field label={t('订阅标题')} hint={t('客户端里显示的配置名（profile-title），留空用站点标题')}><GlassFieldInput value={f.sub_title ?? ''} onChange={(e) => set('sub_title', e.target.value)} placeholder={s.data?.site_title} /></Field>
+        <Field label={t('客户端自动更新间隔（小时）')} hint={t('客户端多久重新拉取一次订阅，用量和到期显示随之更新；建议 1')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.sub_update_interval ?? ''} onChange={(e) => set('sub_update_interval', e.target.value)} /></Field>
+        <Field label={t('客服 / 支持链接')} hint={t('support-url 头，信息页显示「联系客服」')}><GlassFieldInput inputClassName="mono" value={f.sub_support_url ?? ''} onChange={(e) => set('sub_support_url', e.target.value)} placeholder="https://t.me/your_support" /></Field>
       </div>
       {!!f.sub_base_url?.trim() && <label className="row small">
         <Switch label={t('订阅域名只开放订阅')} on={f.sub_host_strict !== '0'} onChange={(v) => set('sub_host_strict', v ? '1' : '0')} />
@@ -191,16 +191,16 @@ function SubSettings() {
       {on('portal_enabled') && <div className="toggle"><span>{t('开放用户名密码注册：显示注册入口，用户以用户名和密码创建账号（邮箱选填，不验证）；关闭后已设密码的账号仍可登录，不需要配置邮件')}</span><Switch label={t('用户名密码注册')} on={on('register_password')} onChange={(v) => set('register_password', String(v))} /></div>}
       {on('portal_enabled') && (on('portal_email_register') || on('register_password')) && <div className="form-grid">
         <Field label={t('试用套餐')} hint={t('新用户自动开通的套餐；不选则账号没有可用服务，需要先购买')}>
-          <select className="input" value={f.register_trial_plan ?? ''} onChange={(e) => set('register_trial_plan', e.target.value)}>
+          <GlassSelectField value={f.register_trial_plan ?? ''} onChange={(e) => set('register_trial_plan', e.target.value)}>
             <option value="">{t('不送试用')}</option>
             {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
+          </GlassSelectField>
         </Field>
-        <Field label={t('允许的邮箱域名')} hint={t('逗号分隔，如 gmail.com, qq.com；留空不限')}><input className="input mono" value={f.register_email_domains ?? ''} onChange={(e) => set('register_email_domains', e.target.value)} placeholder="gmail.com, qq.com, 163.com" /></Field>
-        <Field label={t('每个 IP 每天最多注册')} hint={t('防止批量注册；0 表示不限，默认 3')}><input className="input mono" inputMode="numeric" value={f.register_ip_daily ?? ''} onChange={(e) => set('register_ip_daily', e.target.value.replace(/[^\d]/g, ''))} placeholder="3" /></Field>
+        <Field label={t('允许的邮箱域名')} hint={t('逗号分隔，如 gmail.com, qq.com；留空不限')}><GlassFieldInput inputClassName="mono" value={f.register_email_domains ?? ''} onChange={(e) => set('register_email_domains', e.target.value)} placeholder="gmail.com, qq.com, 163.com" /></Field>
+        <Field label={t('每个 IP 每天最多注册')} hint={t('防止批量注册；0 表示不限，默认 3')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.register_ip_daily ?? ''} onChange={(e) => set('register_ip_daily', e.target.value.replace(/[^\d]/g, ''))} placeholder="3" /></Field>
       </div>}
       {on('portal_enabled') && s.data?.portal_url && <div className="hint">{t('用户登录地址：')}<a className="mono" href={s.data.portal_url + '/login'} target="_blank" rel="noreferrer">{s.data.portal_url + '/login'}</a>{t('（保存后生效；机器人发送订阅链接时也会附上）')}</div>}
-      {on('portal_enabled') && <Field label={t('用户中心公开地址')} hint={t('用户实际访问用户中心的 HTTPS 地址，如 https://sub.example.com；用于通行密钥的域名校验与链接生成。用户中心与面板不同域名时必须填写，否则用户中心无法使用通行密钥；通行密钥按域名区分，填错会导致该面通行密钥全部不可用')}><input className="input mono" value={f.portal_public_url ?? ''} onChange={(e) => set('portal_public_url', e.target.value)} placeholder={s.data?.portal_url || 'https://sub.example.com'} /></Field>}
+      {on('portal_enabled') && <Field label={t('用户中心公开地址')} hint={t('用户实际访问用户中心的 HTTPS 地址，如 https://sub.example.com；用于通行密钥的域名校验与链接生成。用户中心与面板不同域名时必须填写，否则用户中心无法使用通行密钥；通行密钥按域名区分，填错会导致该面通行密钥全部不可用')}><GlassFieldInput inputClassName="mono" value={f.portal_public_url ?? ''} onChange={(e) => set('portal_public_url', e.target.value)} placeholder={s.data?.portal_url || 'https://sub.example.com'} /></Field>}
       <Field label={t('公告')} hint={t('显示在订阅信息页顶部，并通过 announce 头推送给支持的客户端（Happ、Streisand 等）；开启「信息节点」时也会出现在节点列表')}>
         <textarea className="input" style={{ minHeight: 70 }} value={f.sub_announce ?? ''} onChange={(e) => set('sub_announce', e.target.value)} placeholder={t('例：本周六 02:00–04:00 维护，请提前更新订阅')} />
       </Field>

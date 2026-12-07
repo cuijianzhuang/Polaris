@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { get, post, put } from '../../api'
 import { Field, useAction, useConfirm, useLoad } from '../../components/ui'
 import { t } from '../../i18n'
+import { GlassFieldInput, GlassSelectField } from '../../components/glass'
 
 // DefaultVersion picks the version new nodes install: "latest" follows the
 // newest stable release, or pin one of the five most recent ones.
@@ -20,10 +21,10 @@ export function DefaultVersion({ label, type, value, onChange }: { label: string
   const opts = cur !== 'latest' && !recent.includes(cur) ? [...recent, cur] : recent
   return (
     <Field label={label} hint={vers === null ? t('正在获取版本列表…') : vers.length === 0 ? t('无法获取版本列表（可配置 GitHub 镜像）') : t('「自动」时新节点安装最新稳定版')}>
-      <select className="input mono" value={cur} onChange={(e) => onChange(e.target.value)}>
+      <GlassSelectField mono value={cur} onChange={(e) => onChange(e.target.value)}>
         <option value="latest">{recent[0] ? t('自动（最新：v{v}）', { v: recent[0] }) : t('自动（最新）')}</option>
         {opts.map((v, i) => <option key={v} value={v}>v{v}{i === 0 && recent[0] === v ? ' · ' + t('最新') : ''}{!recent.includes(v) ? ' · ' + t('自定义') : ''}</option>)}
-      </select>
+      </GlassSelectField>
     </Field>
   )
 }
@@ -77,20 +78,20 @@ export function Updates() {
       </div>
       <SettingsGate state={s} ready={!!baseline}><div className="form-grid">
         <Field label={t('自动更新')} hint={t('新版本发布后：通知会发给 Telegram 超级管理员（每个版本一次）')}>
-          <select className="input" disabled={busy || s.loading || !baseline} value={m} onChange={(e) => setMode(e.target.value)}>
+          <GlassSelectField disabled={busy || s.loading || !baseline} value={m} onChange={(e) => setMode(e.target.value)}>
             <option value="off">{t('关闭')}</option>
             <option value="notify">{t('只通知新版本')}</option>
             <option value="panel">{t('自动升级面板')}</option>
             <option value="all">{t('自动升级面板和全部节点')}</option>
-          </select>
+          </GlassSelectField>
         </Field>
         <Field label={t('自动升级时间')} hint={t('服务器本地时间；某个版本自动升级失败后不再自动重试，可手动升级')}>
-          <select className="input mono" value={h} disabled={busy || s.loading || !baseline || (m !== 'panel' && m !== 'all')} onChange={(e) => setHour(e.target.value)}>
+          <GlassSelectField mono value={h} disabled={busy || s.loading || !baseline || (m !== 'panel' && m !== 'all')} onChange={(e) => setHour(e.target.value)}>
             {Array.from({ length: 24 }, (_, i) => <option key={i} value={String(i)}>{String(i).padStart(2, '0')}:00</option>)}
-          </select>
+          </GlassSelectField>
         </Field>
         <Field label={t('版本通知群组')} hint={t('把机器人拉进群后，在群里发送 /chatid 获取群 ID；发现新版本时同步在群里公告，留空不发')}>
-          <input className="input mono" value={ch} disabled={busy || s.loading || !baseline} onChange={(e) => setChat(e.target.value)} placeholder="-1001234567890" inputMode="numeric" />
+          <GlassFieldInput inputClassName="mono" value={ch} disabled={busy || s.loading || !baseline} onChange={(e) => setChat(e.target.value)} placeholder="-1001234567890" inputMode="numeric" />
         </Field>
       </div>
       <SettingsSaveBar loading={s.loading} dirty={dirty} busy={saver.busy} error={saver.error || s.error} disabled={busy || s.loading || !s.data} onSave={save} /></SettingsGate>

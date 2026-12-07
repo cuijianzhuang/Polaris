@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from './glass'
 import { del, get, post, put } from '../api'
 import { useNodes } from '../App'
 import { ProTag, useFeature } from './License'
@@ -144,40 +144,40 @@ export function PlansPanel({ onChanged }: { onChanged?: () => void }) {
           </Field>
         )}
         <div className="form-grid">
-          <Field label={t('名称')} htmlFor="p-name"><input id="p-name" className="input" value={edit.name} onChange={(e) => set('name', e.target.value)} placeholder={t('例如 专业版')} /></Field>
-          <Field label={t('售价')} htmlFor="p-price" hint={t('只用于展示，支付插件也会读取')}><input id="p-price" className="input" value={edit.price} onChange={(e) => set('price', e.target.value)} placeholder="¥15" /></Field>
-          <Field label={t('流量 (GB)')} htmlFor="p-limit" hint={t('留空或 0 为不限')}><input id="p-limit" className="input mono" inputMode="decimal" value={edit.limitGB} onChange={(e) => set('limitGB', e.target.value)} /></Field>
-          <Field label={t('时长（天）')} htmlFor="p-days" hint={t('留空或 0 为不限期，适合免费版')}><input id="p-days" className="input mono" inputMode="numeric" value={edit.days} onChange={(e) => set('days', e.target.value)} /></Field>
+          <Field label={t('名称')} htmlFor="p-name"><GlassFieldInput id="p-name" value={edit.name} onChange={(e) => set('name', e.target.value)} placeholder={t('例如 专业版')} /></Field>
+          <Field label={t('售价')} htmlFor="p-price" hint={t('只用于展示，支付插件也会读取')}><GlassFieldInput id="p-price" value={edit.price} onChange={(e) => set('price', e.target.value)} placeholder="¥15" /></Field>
+          <Field label={t('流量 (GB)')} htmlFor="p-limit" hint={t('留空或 0 为不限')}><GlassFieldInput inputClassName="mono" id="p-limit" inputMode="decimal" value={edit.limitGB} onChange={(e) => set('limitGB', e.target.value)} /></Field>
+          <Field label={t('时长（天）')} htmlFor="p-days" hint={t('留空或 0 为不限期，适合免费版')}><GlassFieldInput inputClassName="mono" id="p-days" inputMode="numeric" value={edit.days} onChange={(e) => set('days', e.target.value)} /></Field>
           <Field label={t('流量重置')} htmlFor="p-reset">
-            <select id="p-reset" className="input" value={edit.resetPolicy} onChange={(e) => set('resetPolicy', e.target.value)}>
+            <GlassSelectField id="p-reset" value={edit.resetPolicy} onChange={(e) => set('resetPolicy', e.target.value)}>
               <option value="none">{t('不重置')}</option><option value="daily">{t('每天')}</option><option value="weekly">{t('每周固定日')}</option>
               <option value="monthly">{t('每月固定日')}</option><option value="cycle">{t('按周期滚动')}</option>
-            </select>
+            </GlassSelectField>
           </Field>
           {edit.resetPolicy !== 'none' && edit.resetPolicy !== 'daily' && (
             <Field label={edit.resetPolicy === 'weekly' ? t('每周几（1–7）') : edit.resetPolicy === 'monthly' ? t('每月几号') : t('周期（天）')} htmlFor="p-rday">
-              <input id="p-rday" className="input mono" inputMode="numeric" value={edit.resetDay} onChange={(e) => set('resetDay', e.target.value)} />
+              <GlassFieldInput inputClassName="mono" id="p-rday" inputMode="numeric" value={edit.resetDay} onChange={(e) => set('resetDay', e.target.value)} />
             </Field>
           )}
-          <Field label={t('设备数（HWID）')} htmlFor="p-dev" hint={t('0 为不限')}><input id="p-dev" className="input mono" inputMode="numeric" value={edit.deviceLimit} onChange={(e) => set('deviceLimit', e.target.value)} /></Field>
-          <Field label={t('同时在线 IP 数')} htmlFor="p-ip" hint={t('0 为不限')}><input id="p-ip" className="input mono" inputMode="numeric" value={edit.ipLimit} onChange={(e) => set('ipLimit', e.target.value)} /></Field>
-          <Field label={t('自有节点上限')} htmlFor="p-nodes" hint={t('该套餐用户可自助接入的 VPS 台数；0 = 不额外限制（只受许可证上限，社区版 3 台）')}><input id="p-nodes" className="input mono" inputMode="numeric" value={edit.nodeLimit} onChange={(e) => set('nodeLimit', e.target.value)} /></Field>
+          <Field label={t('设备数（HWID）')} htmlFor="p-dev" hint={t('0 为不限')}><GlassFieldInput inputClassName="mono" id="p-dev" inputMode="numeric" value={edit.deviceLimit} onChange={(e) => set('deviceLimit', e.target.value)} /></Field>
+          <Field label={t('同时在线 IP 数')} htmlFor="p-ip" hint={t('0 为不限')}><GlassFieldInput inputClassName="mono" id="p-ip" inputMode="numeric" value={edit.ipLimit} onChange={(e) => set('ipLimit', e.target.value)} /></Field>
+          <Field label={t('自有节点上限')} htmlFor="p-nodes" hint={t('该套餐用户可自助接入的 VPS 台数；0 = 不额外限制（只受许可证上限，社区版 3 台）')}><GlassFieldInput inputClassName="mono" id="p-nodes" inputMode="numeric" value={edit.nodeLimit} onChange={(e) => set('nodeLimit', e.target.value)} /></Field>
           <Field label={<>{t('限速 上行 / 下行 (Mbps)')}<ProTag on={speedOK} /></>} hint={t('留空为不限')}>
             <div className="row" style={{ flexWrap: 'nowrap' }}>
-              <input aria-label={t('上行 Mbps')} disabled={!speedOK} className="input mono" inputMode="numeric" value={edit.speedUp} placeholder={t('上行')} onChange={(e) => set('speedUp', e.target.value)} />
-              <input aria-label={t('下行 Mbps')} disabled={!speedOK} className="input mono" inputMode="numeric" value={edit.speedDown} placeholder={t('下行')} onChange={(e) => set('speedDown', e.target.value)} />
+              <GlassFieldInput inputClassName="mono" aria-label={t('上行 Mbps')} disabled={!speedOK} inputMode="numeric" value={edit.speedUp} placeholder={t('上行')} onChange={(e) => set('speedUp', e.target.value)} />
+              <GlassFieldInput inputClassName="mono" aria-label={t('下行 Mbps')} disabled={!speedOK} inputMode="numeric" value={edit.speedDown} placeholder={t('下行')} onChange={(e) => set('speedDown', e.target.value)} />
             </div>
           </Field>
           <Field label={t('到期后')} htmlFor="p-fallback" hint={t('到期时自动换成这个套餐（例如免费版），不选则账号到期停用')}>
-            <select id="p-fallback" className="input" value={edit.fallbackId} onChange={(e) => set('fallbackId', e.target.value)}>
+            <GlassSelectField id="p-fallback" value={edit.fallbackId} onChange={(e) => set('fallbackId', e.target.value)}>
               <option value="">{t('停用账号')}</option>
               {list.filter((p) => p.id !== edit.id).map((p) => <option key={p.id} value={p.id}>{t('降级为 {name}', { name: p.name })}</option>)}
-            </select>
+            </GlassSelectField>
           </Field>
           <Field label={t('节点等级')} htmlFor="p-level" hint={t('可用等级 1 到该等级的全部节点（在节点设置里给节点定等级）；0 表示不按等级')}>
-            <input id="p-level" className="input mono" type="number" min={0} max={99} value={edit.level} onChange={(e) => set('level', Math.max(0, Math.min(99, Number(e.target.value) || 0)))} />
+            <GlassFieldInput inputClassName="mono" id="p-level" type="number" min={0} max={99} value={edit.level} onChange={(e) => set('level', Math.max(0, Math.min(99, Number(e.target.value) || 0)))} />
           </Field>
-          <Field label={t('排序')} htmlFor="p-sort" hint={t('小的排前面')}><input id="p-sort" className="input mono" type="number" value={edit.sort} onChange={(e) => set('sort', Number(e.target.value) || 0)} /></Field>
+          <Field label={t('排序')} htmlFor="p-sort" hint={t('小的排前面')}><GlassFieldInput inputClassName="mono" id="p-sort" type="number" value={edit.sort} onChange={(e) => set('sort', Number(e.target.value) || 0)} /></Field>
         </div>
         <Field label={t('另外授权整个节点')} hint={t('不论等级，套餐用户可用这些节点')}>
           <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
@@ -192,9 +192,9 @@ export function PlansPanel({ onChanged }: { onChanged?: () => void }) {
         <div className="toggle"><span>{t('在 Telegram 机器人售卖（价格留空表示不支持该付款方式；付款方式在「用户 → 售卖 → 支付设置」里开启）')}</span><Switch label={t('售卖')} on={edit.sale} onChange={(v) => set('sale', v)} /></div>
         {edit.sale && (
           <div className="form-grid">
-            <Field label={t('Telegram Stars 价格')} htmlFor="p-stars" hint={t('整数，单位 ⭐')}><input id="p-stars" className="input mono" inputMode="numeric" value={edit.priceStars} onChange={(e) => set('priceStars', e.target.value)} /></Field>
-            <Field label={t('易支付价格（元）')} htmlFor="p-cny"><input id="p-cny" className="input mono" inputMode="decimal" value={edit.priceCny} onChange={(e) => set('priceCny', e.target.value)} /></Field>
-            <Field label={t('USDT 价格')} htmlFor="p-usdt" hint={t('实付会多 0.0001–0.05 用于对账')}><input id="p-usdt" className="input mono" inputMode="decimal" value={edit.priceUsdt} onChange={(e) => set('priceUsdt', e.target.value)} /></Field>
+            <Field label={t('Telegram Stars 价格')} htmlFor="p-stars" hint={t('整数，单位 ⭐')}><GlassFieldInput inputClassName="mono" id="p-stars" inputMode="numeric" value={edit.priceStars} onChange={(e) => set('priceStars', e.target.value)} /></Field>
+            <Field label={t('易支付价格（元）')} htmlFor="p-cny"><GlassFieldInput inputClassName="mono" id="p-cny" inputMode="decimal" value={edit.priceCny} onChange={(e) => set('priceCny', e.target.value)} /></Field>
+            <Field label={t('USDT 价格')} htmlFor="p-usdt" hint={t('实付会多 0.0001–0.05 用于对账')}><GlassFieldInput inputClassName="mono" id="p-usdt" inputMode="decimal" value={edit.priceUsdt} onChange={(e) => set('priceUsdt', e.target.value)} /></Field>
           </div>
         )}
         <div className="note">{t('可用节点：')}{reach.map((n) => n.name).join('、') || t('暂无（给节点设置等级，或在上面选择节点）')}</div>
@@ -214,17 +214,17 @@ export function PlansPanel({ onChanged }: { onChanged?: () => void }) {
         )}
         <Field label={<>{t('端口转发')}<ProTag on={addonsOK} /></>} hint={t('用户可在用户中心自助添加端口转发（GOST），只能用在上面这些可用节点上；转发流量单独计算，用完后转发暂停、代理不受影响。条数为 0 = 不开放。')}>
           <div className="form-grid">
-            <Field label={t('最多条数')} htmlFor="p-fwd-max"><input id="p-fwd-max" className="input mono" inputMode="numeric" disabled={!addonsOK} placeholder="0" value={edit.fwdMax} onChange={(e) => set('fwdMax', e.target.value)} /></Field>
-            <Field label={t('每周期转发流量 (GB)')} htmlFor="p-fwd-gb" hint={t('留空为不限')}><input id="p-fwd-gb" className="input mono" inputMode="decimal" disabled={!addonsOK} value={edit.fwdGB} onChange={(e) => set('fwdGB', e.target.value)} /></Field>
+            <Field label={t('最多条数')} htmlFor="p-fwd-max"><GlassFieldInput inputClassName="mono" id="p-fwd-max" inputMode="numeric" disabled={!addonsOK} placeholder="0" value={edit.fwdMax} onChange={(e) => set('fwdMax', e.target.value)} /></Field>
+            <Field label={t('每周期转发流量 (GB)')} htmlFor="p-fwd-gb" hint={t('留空为不限')}><GlassFieldInput inputClassName="mono" id="p-fwd-gb" inputMode="decimal" disabled={!addonsOK} value={edit.fwdGB} onChange={(e) => set('fwdGB', e.target.value)} /></Field>
             <Field label={t('端口范围')} hint={t('留空为 10000–60000')}>
               <div className="row" style={{ flexWrap: 'nowrap', gap: 6 }}>
-                <input className="input mono" inputMode="numeric" aria-label={t('起始端口')} disabled={!addonsOK} placeholder="10000" value={edit.fwdPortLo} onChange={(e) => set('fwdPortLo', e.target.value)} />
+                <GlassFieldInput inputClassName="mono" inputMode="numeric" aria-label={t('起始端口')} disabled={!addonsOK} placeholder="10000" value={edit.fwdPortLo} onChange={(e) => set('fwdPortLo', e.target.value)} />
                 <span className="mute">–</span>
-                <input className="input mono" inputMode="numeric" aria-label={t('结束端口')} disabled={!addonsOK} placeholder="60000" value={edit.fwdPortHi} onChange={(e) => set('fwdPortHi', e.target.value)} />
+                <GlassFieldInput inputClassName="mono" inputMode="numeric" aria-label={t('结束端口')} disabled={!addonsOK} placeholder="60000" value={edit.fwdPortHi} onChange={(e) => set('fwdPortHi', e.target.value)} />
               </div>
             </Field>
-            <Field label={t('转发倍率')} htmlFor="p-fwd-rate" hint={t('在节点倍率之上再乘；留空为 1')}><input id="p-fwd-rate" className="input mono" inputMode="decimal" disabled={!addonsOK} placeholder="1" value={edit.fwdRate} onChange={(e) => set('fwdRate', e.target.value)} /></Field>
-            <Field label={t('每条限速 (Mbps)')} htmlFor="p-fwd-speed" hint={t('上下行各自限速；留空为不限')}><input id="p-fwd-speed" className="input mono" inputMode="numeric" disabled={!addonsOK} value={edit.fwdSpeed} onChange={(e) => set('fwdSpeed', e.target.value)} /></Field>
+            <Field label={t('转发倍率')} htmlFor="p-fwd-rate" hint={t('在节点倍率之上再乘；留空为 1')}><GlassFieldInput inputClassName="mono" id="p-fwd-rate" inputMode="decimal" disabled={!addonsOK} placeholder="1" value={edit.fwdRate} onChange={(e) => set('fwdRate', e.target.value)} /></Field>
+            <Field label={t('每条限速 (Mbps)')} htmlFor="p-fwd-speed" hint={t('上下行各自限速；留空为不限')}><GlassFieldInput inputClassName="mono" id="p-fwd-speed" inputMode="numeric" disabled={!addonsOK} value={edit.fwdSpeed} onChange={(e) => set('fwdSpeed', e.target.value)} /></Field>
           </div>
         </Field>
         <ViewGroupPicker value={edit.viewGroups} onChange={(v) => set('viewGroups', v)} />
@@ -316,10 +316,10 @@ export function UserPlanModal({ ids, current, onClose, onDone }: { ids: string[]
     </>}>
       {plans.data && plans.data.length === 0 && <div className="note">{t('还没有套餐，请先在「套餐」里新建。')}</div>}
       <Field label={t('套餐')} htmlFor="up-plan">
-        <select id="up-plan" className="input" value={planId} onChange={(e) => setPlanId(e.target.value)}>
+        <GlassSelectField id="up-plan" value={planId} onChange={(e) => setPlanId(e.target.value)}>
           <option value="">{t('选择套餐')}</option>
           {(plans.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.name}{x.price ? ` · ${x.price}` : ''}</option>)}
-        </select>
+        </GlassSelectField>
       </Field>
       {p && <div className="note">{planSummary(p)}</div>}
       {one.data?.fwdSource === 'grant' && <div className="note bad">{t('该用户有管理员直授的中转额度，开通套餐后将被套餐的转发条款整组覆盖（会留下审计记录）。')}</div>}

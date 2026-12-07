@@ -1,7 +1,7 @@
 import type { Operator } from '../types'
 import { t } from '../i18n'
 import { Field, Switch } from './ui'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput} from './glass'
 const protos = ['vless', 'vmess', 'trojan', 'shadowsocks', 'hysteria2', 'tuic', 'anytls', 'snell', 'socks', 'http', 'wireguard']
 const opLabel: Record<Operator['type'], string> = { filter: t('过滤'), rename: t('重命名'), sort: t('排序'), dedup: t('去重') }
 
@@ -29,8 +29,8 @@ export default function OperatorChain({ ops, onChange, meta, maxSteps }: { ops: 
           {o.type === 'filter' && <>
             <label className="chk"><input type="checkbox" checked={!!o.dropInfo} onChange={(e) => set(i, { ...o, dropInfo: e.target.checked })} />{t('去掉「剩余流量 / 到期时间 / 官网」等信息节点')}</label>
             <div className="form-grid">
-              <Field label={t('保留名称匹配（正则）')}><input className="input mono" value={o.include ?? ''} onChange={(e) => set(i, { ...o, include: e.target.value })} placeholder={t('香港|日本|IEPL')} /></Field>
-              <Field label={t('排除名称匹配（正则）')}><input className="input mono" value={o.exclude ?? ''} onChange={(e) => set(i, { ...o, exclude: e.target.value })} placeholder={t('(?i)倍率|x[3-9]|测试')} /></Field>
+              <Field label={t('保留名称匹配（正则）')}><GlassFieldInput inputClassName="mono" value={o.include ?? ''} onChange={(e) => set(i, { ...o, include: e.target.value })} placeholder={t('香港|日本|IEPL')} /></Field>
+              <Field label={t('排除名称匹配（正则）')}><GlassFieldInput inputClassName="mono" value={o.exclude ?? ''} onChange={(e) => set(i, { ...o, exclude: e.target.value })} placeholder={t('(?i)倍率|x[3-9]|测试')} /></Field>
             </div>
             <Field label={t('只保留协议（不选为全部）')}>
               <div className="row">{protos.map((p) => <button key={p} type="button" className={'chip' + (o.protocols?.includes(p) ? ' on' : '')} onClick={() => set(i, { ...o, protocols: toggleIn(o.protocols, p) })}>{p}</button>)}</div>
@@ -42,17 +42,17 @@ export default function OperatorChain({ ops, onChange, meta, maxSteps }: { ops: 
               <div className="row">{[['direct', t('直连')], ['cdn', 'CDN'], ['relay', t('中转')]].map(([k, l]) => <button key={k} type="button" className={'chip' + (o.kinds?.includes(k) ? ' on' : '')} onClick={() => set(i, { ...o, kinds: toggleIn(o.kinds, k) })}>{l}</button>)}</div>
             </Field>
             <div className="form-grid">
-              <Field label={t('只保留入站标签')} hint={t('逗号分隔，与入站 Tag 完全一致才保留')}><input className="input mono" value={(o.tags ?? []).join(',')} onChange={(e) => set(i, { ...o, tags: e.target.value.split(/[,，\s]+/).filter(Boolean) })} placeholder="hk-iepl, jp-bgp" /></Field>
-              <Field label={t('倍率上限')} hint={t('只保留倍率不超过此值的节点，留空不限')}><input className="input mono" inputMode="decimal" value={o.maxRate ?? ''} onChange={(e) => set(i, { ...o, maxRate: e.target.value === '' ? undefined : Number(e.target.value) })} placeholder="1.5" /></Field>
+              <Field label={t('只保留入站标签')} hint={t('逗号分隔，与入站 Tag 完全一致才保留')}><GlassFieldInput inputClassName="mono" value={(o.tags ?? []).join(',')} onChange={(e) => set(i, { ...o, tags: e.target.value.split(/[,，\s]+/).filter(Boolean) })} placeholder="hk-iepl, jp-bgp" /></Field>
+              <Field label={t('倍率上限')} hint={t('只保留倍率不超过此值的节点，留空不限')}><GlassFieldInput inputClassName="mono" inputMode="decimal" value={o.maxRate ?? ''} onChange={(e) => set(i, { ...o, maxRate: e.target.value === '' ? undefined : Number(e.target.value) })} placeholder="1.5" /></Field>
             </div>
           </>}
           {o.type === 'rename' && <>
             <div className="form-grid">
-              <Field label={t('查找（正则）')}><input className="input mono" value={o.pattern ?? ''} onChange={(e) => set(i, { ...o, pattern: e.target.value })} placeholder="^\[.*?\]\s*" /></Field>
-              <Field label={t('替换为')} hint={t('支持 $1')}><input className="input mono" value={o.replace ?? ''} onChange={(e) => set(i, { ...o, replace: e.target.value })} /></Field>
+              <Field label={t('查找（正则）')}><GlassFieldInput inputClassName="mono" value={o.pattern ?? ''} onChange={(e) => set(i, { ...o, pattern: e.target.value })} placeholder="^\[.*?\]\s*" /></Field>
+              <Field label={t('替换为')} hint={t('支持 $1')}><GlassFieldInput inputClassName="mono" value={o.replace ?? ''} onChange={(e) => set(i, { ...o, replace: e.target.value })} /></Field>
             </div>
             <Field label={t('或：名称模板')} hint={t('变量 {emoji} 旗帜 · {region} 地区代码 · {regionZh} 中文地区 · {name} 原名 · {protocol} · {source} 来源 · {index} 地区内序号 · {server} · {port} · {kind} 形态 · {chain} 中转链 · {group} 视图组')}>
-              <input className="input mono" value={o.template ?? ''} onChange={(e) => set(i, { ...o, template: e.target.value })} placeholder="{emoji} {regionZh} {index}" />
+              <GlassFieldInput inputClassName="mono" value={o.template ?? ''} onChange={(e) => set(i, { ...o, template: e.target.value })} placeholder="{emoji} {regionZh} {index}" />
             </Field>
           </>}
           {o.type === 'sort' && <>
@@ -62,7 +62,7 @@ export default function OperatorChain({ ops, onChange, meta, maxSteps }: { ops: 
                 return <button key={k} type="button" className={'chip' + (idx >= 0 ? ' on' : '')} onClick={() => set(i, { ...o, sortBy: toggleIn(o.sortBy, k) })}>{idx >= 0 ? `${idx + 1}. ` : ''}{l}</button>
               })}</div>
             </Field>
-            <Field label={t('地区优先级')} hint={t('逗号分隔的地区代码，未列出的排在后面')}><input className="input mono" value={(o.regionOrder ?? []).join(',')} onChange={(e) => set(i, { ...o, regionOrder: e.target.value.split(/[,\s]+/).filter(Boolean).map((x) => x.toUpperCase()) })} placeholder="HK,TW,JP,SG,US" /></Field>
+            <Field label={t('地区优先级')} hint={t('逗号分隔的地区代码，未列出的排在后面')}><GlassFieldInput inputClassName="mono" value={(o.regionOrder ?? []).join(',')} onChange={(e) => set(i, { ...o, regionOrder: e.target.value.split(/[,\s]+/).filter(Boolean).map((x) => x.toUpperCase()) })} placeholder="HK,TW,JP,SG,US" /></Field>
             <label className="chk"><input type="checkbox" checked={!!o.desc} onChange={(e) => set(i, { ...o, desc: e.target.checked })} />{t('倒序')}</label>
           </>}
           {o.type === 'dedup' && <div className="hint">{t('按「协议 + 地址 + 端口 + 凭据 + 路径」去掉重复节点；输出时重名节点自动加序号。')}</div>}

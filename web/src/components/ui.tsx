@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from 'react-dom'
 import QRCode from 'qrcode'
 import { Icon } from './Icons'
-import { GlassButton, GlassLayerMount, GlassSwitch, glassHostProps } from './glass'
+import {GlassButton, GlassLayerMount, GlassSwitch, glassHostProps, GlassSelectField} from './glass'
 import { errMsg } from '../format'
 import { ApiError } from '../api'
 import { t } from '../i18n'
@@ -233,9 +233,9 @@ export function RefreshPicker({ ms, onChange, onNow }: { ms: number; onChange: (
   return (
     <span className="row refresh-picker">
       <GlassButton size="md" className="w-10 !px-0" onClick={onNow} title={t('立即刷新')} aria-label={t('立即刷新')} icon={<Icon.Refresh />} iconPosition="start" />
-      <select className="input" value={ms} onChange={(e) => onChange(Number(e.target.value))} aria-label={t('自动刷新频率')}>
+      <GlassSelectField value={ms} onChange={(e) => onChange(Number(e.target.value))} aria-label={t('自动刷新频率')}>
         {refreshChoices.map((v) => <option key={v} value={v}>{v ? t('每 {n} 秒刷新', { n: v / 1000 }) : t('不自动刷新')}</option>)}
-      </select>
+      </GlassSelectField>
     </span>
   )
 }

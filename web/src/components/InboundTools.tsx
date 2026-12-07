@@ -1,6 +1,6 @@
 // Inbound tools modelled on 3x-ui: clone (to other nodes), import.
 import { useState } from 'react'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from './glass'
 import { post } from '../api'
 import type { Inbound, Node } from '../types'
 import { Field, Modal, useAction } from './ui'
@@ -32,7 +32,7 @@ export function CloneModal({ inbound, nodes, onClose, onDone }: { inbound: Inbou
           </div>
         </Field>
         <Field label={t('端口')} hint={t('留空则沿用 {port}，被占用时自动顺延', { port: inbound.port })}>
-          <input className="input mono" inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value)} placeholder={String(inbound.port)} />
+          <GlassFieldInput inputClassName="mono" inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value)} placeholder={String(inbound.port)} />
         </Field>
       </> : (
         <table>
@@ -72,7 +72,7 @@ export function ImportInboundModal({ nodes, onClose, onDone }: { nodes: Node[]; 
       {!res ? <>
         <div className="hint">{t('粘贴或选择本面板「导出」的入站 JSON（可以是一个或一组）。密钥会保留，原有客户端配置继续可用；标签或端口冲突时导入失败。')}</div>
         <Field label={t('导入到节点')}>
-          <select className="input" value={node} onChange={(e) => setNode(e.target.value)}>{nodes.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</select>
+          <GlassSelectField value={node} onChange={(e) => setNode(e.target.value)}>{nodes.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</GlassSelectField>
         </Field>
         <input type="file" accept="application/json,.json" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setText(await f.text()) }} />
         <textarea className="input mono" style={{ minHeight: 220, fontSize: 12 }} value={text} onChange={(e) => setText(e.target.value)} />

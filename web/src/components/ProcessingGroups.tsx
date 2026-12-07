@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from './glass'
 import { api, get, post } from '../api'
 import { datetime } from '../format'
 import { t } from '../i18n'
@@ -16,10 +16,10 @@ const draftFor = (g: SubProcessingGroup): Draft => ({ name: g.name, remark: g.re
 function RefRow({ value, groups, onChange, onRemove, move, first, last }: { value: SubProcessingRef; groups: SubProcessingGroup[]; onChange: (v: SubProcessingRef) => void; onRemove: () => void; move: (d: number) => void; first: boolean; last: boolean }) {
   const versions = useLoad((signal) => get<{ versions: Version[] }>(`/sub-processing-groups/${encodeURIComponent(value.groupId)}/versions`, signal), [value.groupId])
   return <div className="ops-summary ops-stack">
-    <select className="input" aria-label={t('选择处理组')} value={value.groupId} onChange={(e) => onChange({ groupId: e.target.value, revision: 0 })}>
+    <GlassSelectField aria-label={t('选择处理组')} value={value.groupId} onChange={(e) => onChange({ groupId: e.target.value, revision: 0 })}>
       {!groups.some((g) => g.id === value.groupId) && <option value={value.groupId}>{t('不可用，请重新选择')} · {value.groupId}</option>}
       {groups.map((g) => <option key={g.id} value={g.id}>{g.name} · v{g.revision}</option>)}
-    </select>
+    </GlassSelectField>
     <div className="row"><select className="input" aria-label={t('处理组版本')} style={{ flex: 1 }} value={value.revision} onChange={(e) => onChange({ ...value, revision: Number(e.target.value) })}>
       <option value={0}>{t('跟随最新版本')}</option>
       {(versions.data?.versions ?? []).map((v) => <option key={v.revision} value={v.revision}>{t('固定版本')} v{v.revision}</option>)}
@@ -71,7 +71,7 @@ export default function ProcessingGroups({ meta }: { meta?: { regions: { Code: s
     {list.data?.length === 0 && <Empty>{t('暂无处理组')}</Empty>}
     {(list.data ?? []).map((g) => <section className="card ops-stack" key={g.id}><div className="row"><h2>{g.name}</h2><span className="tag">v{g.revision}</span><span className="small mute">{t('{n} 步', { n: g.operators?.length ?? 0 })}</span></div>{g.remark && <div className="small mute">{g.remark}</div>}<div className="row"><GlassButton size="sm" disabled={!ok} onClick={() => edit(g)}>{t('编辑与影响预览')}</GlassButton><GlassButton size="sm" onClick={() => setHistory(g)}>{t('版本历史')}</GlassButton><GlassButton size="sm" danger disabled={!ok} onClick={() => edit(g, true)}>{t('删除')}</GlassButton></div></section>)}
     {editing && <Drawer wide title={removing ? t('删除处理组') : editing === 'new' ? t('新建处理组') : t('编辑处理组')} onClose={() => setEditing(undefined)} footer={<><GlassButton size="md" disabled={busy} onClick={() => setEditing(undefined)}>{t('取消')}</GlassButton>{editing !== 'new' && <GlassButton size="md" disabled={busy || !draft.name.trim()} onClick={preview}>{t('预览影响范围')}</GlassButton>}<button className={'btn ' + (removing ? 'danger' : 'pri')} disabled={busy || !ok || !draft.name.trim() || (editing !== 'new' && !impact) || (removing && !!impact?.references.length)} onClick={save}>{removing ? t('确认删除') : t('保存')}</button></>}>
-      <div className="ops-stack"><Field label={t('名称')}><input className="input" aria-label={t('处理组名称')} disabled={removing} value={draft.name} onChange={(e) => change({ name: e.target.value })} /></Field><Field label={t('备注')}><input className="input" aria-label={t('处理组备注')} disabled={removing} value={draft.remark} onChange={(e) => change({ remark: e.target.value })} /></Field>
+      <div className="ops-stack"><Field label={t('名称')}><GlassFieldInput aria-label={t('处理组名称')} disabled={removing} value={draft.name} onChange={(e) => change({ name: e.target.value })} /></Field><Field label={t('备注')}><GlassFieldInput aria-label={t('处理组备注')} disabled={removing} value={draft.remark} onChange={(e) => change({ remark: e.target.value })} /></Field>
       {!removing && <OperatorChain ops={draft.operators} onChange={(operators) => change({ operators })} meta={meta} maxSteps={64} />}
       {impact && <div className="ops-stack"><div className="note">{t('{n} 个订阅跟随最新版本', { n: impact.affected })} · {t('固定版本引用不随更新改变')}</div>{impact.references.length === 0 && <div>{t('没有订阅引用此处理组')}</div>}{impact.references.map((ref) => <div className="ops-summary" key={ref.id}><b>{ref.name}</b> · {ref.followsLatest ? t('跟随最新版本') : t('固定版本') + ' v' + ref.revision} · {ref.enabled ? t('启用') : t('已停用')}</div>)}{removing && impact.references.length > 0 && <div className="note warn">{t('包含已停用和固定版本的引用；解除全部引用后才能删除。')}</div>}</div>}
       </div>

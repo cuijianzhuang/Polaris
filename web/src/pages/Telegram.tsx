@@ -1,5 +1,5 @@
 import { SettingsSaveBar, useSettingsDraft, useSettingsSave } from '../components/SettingsDrafts'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput} from '../components/glass'
 import { SettingsGate, useSettingsForm } from '../components/SettingsLoad'
 import { useFeature } from '../components/License'
 import { useEffect, useState } from 'react'
@@ -60,18 +60,18 @@ export default function Telegram() {
           {st.data?.error && <div className="note bad">{st.data.error}</div>}
           <div className="toggle"><span>{t('启用机器人')}</span><Switch label={t('启用')} on={f.tg_enabled === 'true'} onChange={(v) => setF({ ...f, tg_enabled: String(v) })} /></div>
           <Field label="Bot Token" hint={settings.data?.tg_token_set ? t('已保存（留空不修改）') : t('在 @BotFather 创建机器人获取；加密存储')}>
-            <input className="input mono" type="password" autoComplete="off" value={f.tg_token} onChange={(e) => setF({ ...f, tg_token: e.target.value })} placeholder="123456:ABC-DEF…" />
+            <GlassFieldInput inputClassName="mono" type="password" autoComplete="off" value={f.tg_token} onChange={(e) => setF({ ...f, tg_token: e.target.value })} placeholder="123456:ABC-DEF…" />
           </Field>
           <Field label={t('API 地址（可选）')} hint={t('主控无法直连 api.telegram.org 时填反代地址')}>
-            <input className="input mono" value={f.tg_api_base} onChange={(e) => setF({ ...f, tg_api_base: e.target.value })} placeholder="https://api.telegram.org" />
+            <GlassFieldInput inputClassName="mono" value={f.tg_api_base} onChange={(e) => setF({ ...f, tg_api_base: e.target.value })} placeholder="https://api.telegram.org" />
           </Field>
           <div className="toggle"><span>{t('向绑定用户推送提醒与状态变化（流量将满、即将到期、已暂停 / 已恢复）')}</span><Switch label={t('用户提醒')} on={f.tg_notify_users === 'true'} onChange={(v) => setF({ ...f, tg_notify_users: String(v) })} /></div>
           <div className="form-grid">
-            <Field label={t('流量提醒阈值（%）')} hint={t('用到这个比例时提醒一次；0 关闭')}><input className="input mono" inputMode="numeric" value={f.remind_usage_pct} onChange={(e) => setF({ ...f, remind_usage_pct: e.target.value })} /></Field>
-            <Field label={t('到期提前提醒（天）')} hint={t('到期前第几天各提醒一次，逗号分隔，如 7,3,1；提醒附带续费按钮；0 关闭')}><input className="input mono" value={f.remind_expire_days} onChange={(e) => setF({ ...f, remind_expire_days: e.target.value })} /></Field>
+            <Field label={t('流量提醒阈值（%）')} hint={t('用到这个比例时提醒一次；0 关闭')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.remind_usage_pct} onChange={(e) => setF({ ...f, remind_usage_pct: e.target.value })} /></Field>
+            <Field label={t('到期提前提醒（天）')} hint={t('到期前第几天各提醒一次，逗号分隔，如 7,3,1；提醒附带续费按钮；0 关闭')}><GlassFieldInput inputClassName="mono" value={f.remind_expire_days} onChange={(e) => setF({ ...f, remind_expire_days: e.target.value })} /></Field>
           </div>
           <div className="toggle"><span>{t('每日报告：每天向超级管理员发送节点、流量与需要关注的用户（超额 / 到期 / 将满）')}</span><Switch label={t('每日报告')} on={f.tg_daily_report === 'true'} onChange={(v) => setF({ ...f, tg_daily_report: String(v) })} /></div>
-          {f.tg_daily_report === 'true' && <Field label={t('每日报告时间（点）')} hint={t('服务器本地时间 0–23')}><input className="input mono" inputMode="numeric" value={f.tg_daily_report_hour} onChange={(e) => setF({ ...f, tg_daily_report_hour: e.target.value })} /></Field>}
+          {f.tg_daily_report === 'true' && <Field label={t('每日报告时间（点）')} hint={t('服务器本地时间 0–23')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.tg_daily_report_hour} onChange={(e) => setF({ ...f, tg_daily_report_hour: e.target.value })} /></Field>}
           <div className="row">
             <SettingsSaveBar dirty={dirty} busy={saver.busy} loading={settings.loading} error={saver.error} onSave={save} />
             <GlassButton size="md" disabled={busy || !running} onClick={() => run(async () => { const r = await post<{ sent: number }>('/telegram/test'); return r }, t('测试消息已发送给所有管理员'))}>{t('发送测试消息')}</GlassButton>
@@ -196,7 +196,7 @@ function ReminderTemplates() {
 
 function RoleFields({ v, onChange, nodes }: { v: BindReq; onChange: (v: BindReq) => void; nodes: { id: string; name: string }[] }) {
   return <>
-    <Field label={t('名称')}><input className="input" value={v.name} onChange={(e) => onChange({ ...v, name: e.target.value })} placeholder={t('运维小王')} /></Field>
+    <Field label={t('名称')}><GlassFieldInput value={v.name} onChange={(e) => onChange({ ...v, name: e.target.value })} placeholder={t('运维小王')} /></Field>
     <Field label={t('角色')}>
       <div className="seg">
         {(['owner', 'operator'] as const).map((r) => (

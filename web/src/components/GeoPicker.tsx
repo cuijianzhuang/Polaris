@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput} from './glass'
 import { get } from '../api'
 import { Modal, useLoad } from './ui'
 import { t } from '../i18n'
@@ -47,8 +47,8 @@ export default function GeoPicker({ kind, value, onChange, onClose }: {
           ? t('内置 v2fly 分类，Xray 和 sing-box 通用。点「查看」看分类里的域名；带 @ 的属性（如 google@cn）只匹配其中一部分。输入域名可反查它属于哪些分类。')
           : t('内置 v2fly geoip 分类。sing-box 只有国家代码和 private 的规则集，其余分类只在 Xray 下生效。')}
       </div>
-      <input className="input mono" autoFocus value={q} onChange={(e) => setQ(e.target.value)}
-        placeholder={kind === 'geosite' ? t('搜索分类，或输入域名反查，如 chat.openai.com') : t('搜索，如 cn、jp、telegram')} aria-label={t('搜索分类')} />
+      <GlassFieldInput inputClassName="mono" autoFocus value={q} onChange={(e) => setQ(e.target.value)}
+ placeholder={kind === 'geosite' ? t('搜索分类，或输入域名反查，如 chat.openai.com') : t('搜索，如 cn、jp、telegram')} aria-label={t('搜索分类')} />
       {!q.trim() && (
         <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
           <span className="small sub">{t('常用：')}</span>

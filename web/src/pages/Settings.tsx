@@ -1,5 +1,5 @@
 import AdminAccounts from '../components/AdminAccounts'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput} from '../components/glass'
 import { SettingsSaveBar, useSettingsDraft, useSettingsSave } from '../components/SettingsDrafts'
 import { useLocation, useNavigate } from 'react-router-dom'
 import Passkeys from '../components/Passkeys'
@@ -122,13 +122,13 @@ export default function Settings() {
           <h2>{t('常规')}</h2>
           <fieldset className="settings-fields" disabled={generalSaver.busy || s.loading || !generalBaseline}>
           <div className="form-grid">
-            <Field label={t('站点标题')} full><input className="input" value={f.site_title ?? ''} onChange={(e) => set('site_title', e.target.value)} /></Field>
-            <Field label={t('订阅更新间隔（小时）')}><input className="input mono" value={f.sub_update_interval ?? ''} onChange={(e) => set('sub_update_interval', e.target.value)} /></Field>
+            <Field label={t('站点标题')} full><GlassFieldInput value={f.site_title ?? ''} onChange={(e) => set('site_title', e.target.value)} /></Field>
+            <Field label={t('订阅更新间隔（小时）')}><GlassFieldInput inputClassName="mono" value={f.sub_update_interval ?? ''} onChange={(e) => set('sub_update_interval', e.target.value)} /></Field>
             <DefaultVersion label={t('默认 Xray 版本')} type="xray" value={f.default_xray ?? ''} onChange={(v) => set('default_xray', v)} />
             <DefaultVersion label={t('默认 sing-box 版本')} type="singbox" value={f.default_singbox ?? ''} onChange={(v) => set('default_singbox', v)} />
           </div>
           <details className="settings-disclosure"><summary>{t('高级访问限制')}</summary><div className="form-grid">
-            <Field label={t('IP 超限封禁（分钟）')} hint={t('0 为只告警不封禁')}><input className="input mono" value={f.ip_ban_minutes ?? ''} onChange={(e) => set('ip_ban_minutes', e.target.value)} /></Field>
+            <Field label={t('IP 超限封禁（分钟）')} hint={t('0 为只告警不封禁')}><GlassFieldInput inputClassName="mono" value={f.ip_ban_minutes ?? ''} onChange={(e) => set('ip_ban_minutes', e.target.value)} /></Field>
             <Field label={t('IP 限制受信任地址')} full hint={t('每行一个 IP 或 CIDR，不计入用户的同时在线 IP 数（如家庭 / 公司出口、自己的中转节点）')}>
               <textarea className="input mono" style={{ minHeight: 56 }} value={f.ip_limit_trusted ?? ''} onChange={(e) => set('ip_limit_trusted', e.target.value)} placeholder={'203.0.113.10\n198.51.100.0/24'} />
             </Field>
@@ -137,15 +137,15 @@ export default function Settings() {
           <b>ACME（Let's Encrypt）</b>
           <div className="hint" style={{ marginTop: -6 }}>{t('只填邮箱即可用 HTTP 验证签发（由域名指向的节点在 80 端口应答）；再填 Cloudflare Token 则改用 DNS 验证，支持泛域名、无需 80 端口。')}</div>
           <div className="form-grid">
-            <Field label={t('邮箱')}><input className="input" type="email" value={f.acme_email ?? ''} onChange={(e) => set('acme_email', e.target.value)} /></Field>
+            <Field label={t('邮箱')}><GlassFieldInput type="email" value={f.acme_email ?? ''} onChange={(e) => set('acme_email', e.target.value)} /></Field>
             <Field label="Cloudflare DNS Token" hint={s.data?.acme_cf_token_set ? t('已保存（留空不修改）') : t('可选 · 权限：Zone.Zone 读取 + Zone.DNS 编辑。用于 ACME 的 DNS 验证，也是「域名」页 Cloudflare DNS 服务商的默认 Token。CDN 用的 Token 权限更多，在「CDN 配置档」页单独填写')}>
-              <input className="input mono" type="password" autoComplete="off" value={f.acme_cf_token ?? ''} onChange={(e) => set('acme_cf_token', e.target.value)} />
+              <GlassFieldInput inputClassName="mono" type="password" autoComplete="off" value={f.acme_cf_token ?? ''} onChange={(e) => set('acme_cf_token', e.target.value)} />
             </Field>
           </div>
           </div></details>
           <details className="settings-disclosure" id="shodan"><summary>{t('Shodan')}</summary><div className="form-grid">
             <Field label="Shodan API Key" full hint={s.data?.shodan_api_key_set ? t('已保存（留空不修改）') : t('可选 · 用于 REALITY 目标扫描的「从 Shodan 发现」和 CDN 配置档的「第三方反代 IP」。每页搜索结果消耗 1 个查询额度')}>
-              <input className="input mono" type="password" autoComplete="off" value={f.shodan_api_key ?? ''} onChange={(e) => set('shodan_api_key', e.target.value)} />
+              <GlassFieldInput inputClassName="mono" type="password" autoComplete="off" value={f.shodan_api_key ?? ''} onChange={(e) => set('shodan_api_key', e.target.value)} />
             </Field>
           </div></details>
           <details className="settings-disclosure"><summary>{t('使用统计')}</summary><div className="form-grid">
@@ -177,9 +177,9 @@ export default function Settings() {
  <Passkeys />
         <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <h2>{t('修改密码')} · {me.data?.username}</h2>
-          <Field label={t('原密码')}><input className="input" type={showPw ? 'text' : 'password'} autoComplete="current-password" autoCapitalize="none" spellCheck={false} value={pw.old} onChange={(e) => setPw({ ...pw, old: e.target.value })} /></Field>
-          <Field label={t('新密码')} hint={pw.new && pw.new.trim() !== pw.new ? t('首尾不能有空格') : t('至少 8 位')}><input className="input" type={showPw ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" spellCheck={false} value={pw.new} onChange={(e) => setPw({ ...pw, new: e.target.value })} /></Field>
-          <Field label={t('确认新密码')} hint={pw.again && pw.again !== pw.new ? t('两次输入的新密码不一致') : undefined}><input className="input" type={showPw ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" spellCheck={false} value={pw.again} onChange={(e) => setPw({ ...pw, again: e.target.value })} /></Field>
+          <Field label={t('原密码')}><GlassFieldInput type={showPw ? 'text' : 'password'} autoComplete="current-password" autoCapitalize="none" spellCheck={false} value={pw.old} onChange={(e) => setPw({ ...pw, old: e.target.value })} /></Field>
+          <Field label={t('新密码')} hint={pw.new && pw.new.trim() !== pw.new ? t('首尾不能有空格') : t('至少 8 位')}><GlassFieldInput type={showPw ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" spellCheck={false} value={pw.new} onChange={(e) => setPw({ ...pw, new: e.target.value })} /></Field>
+          <Field label={t('确认新密码')} hint={pw.again && pw.again !== pw.new ? t('两次输入的新密码不一致') : undefined}><GlassFieldInput type={showPw ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" spellCheck={false} value={pw.again} onChange={(e) => setPw({ ...pw, again: e.target.value })} /></Field>
           <label className="chk"><input type="checkbox" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} />{t('显示密码')}</label>
           <div><GlassButton size="md" disabled={busy || !pw.old || pw.new.length < 8 || pw.new !== pw.again || pw.new.trim() !== pw.new} onClick={() => run(async () => { const r = await post<{ token: string }>('/auth/password', { old: pw.old, new: pw.new }); setToken(r.token); setPw({ old: '', new: '', again: '' }) }, t('密码已修改，下次请用新密码登录；其他设备上的登录已退出'))}>{t('修改密码')}</GlassButton></div>
         </section>
@@ -197,7 +197,7 @@ export default function Settings() {
             <>
               <QR text={totp.url} size={180} />
               <CopyBox text={totp.secret} />
-              <Field label={t('验证码')}><input className="input mono" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} /></Field>
+              <Field label={t('验证码')}><GlassFieldInput inputClassName="mono" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} /></Field>
               <div className="row">
                 <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || code.length < 6} onClick={() => run(async () => { const r = await post<{ recoveryCodes: string[] }>('/auth/totp/enable', { code, enable: true }); setTotp(null); setCode(''); me.reload(); setCodes(r.recoveryCodes) }, t('二次验证已开启'))}>{t('开启')}</GlassButton>
               </div>
@@ -224,8 +224,8 @@ export default function Settings() {
               <div className="hint">{t('在 GitHub → Settings → Developer settings → OAuth Apps 新建应用，「Authorization callback URL」填写下方地址，然后填入 Client ID 与 Client Secret。')}</div>
               <CopyBox text={gh.data?.callbackUrl ?? ''} />
               <div className="form-grid">
-                <Field label="Client ID"><input className="input mono" autoComplete="off" disabled={busy || !gh.data} value={ghId} onChange={(e) => setGhForm({ ...ghForm, id: e.target.value.trim() })} /></Field>
-                <Field label="Client Secret" hint={gh.data?.enabled ? t('已保存（留空不修改）') : undefined}><input className="input mono" type="password" autoComplete="new-password" disabled={busy || !gh.data} value={ghForm.secret} onChange={(e) => setGhForm({ ...ghForm, secret: e.target.value.trim() })} /></Field>
+                <Field label="Client ID"><GlassFieldInput inputClassName="mono" autoComplete="off" disabled={busy || !gh.data} value={ghId} onChange={(e) => setGhForm({ ...ghForm, id: e.target.value.trim() })} /></Field>
+                <Field label="Client Secret" hint={gh.data?.enabled ? t('已保存（留空不修改）') : undefined}><GlassFieldInput inputClassName="mono" type="password" autoComplete="new-password" disabled={busy || !gh.data} value={ghForm.secret} onChange={(e) => setGhForm({ ...ghForm, secret: e.target.value.trim() })} /></Field>
               </div>
               <div><GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !gh.data || !ghId || !ghDirty} onClick={() => run(async () => {
                 await put('/settings', ghForm.secret ? { github_client_id: ghId, github_client_secret: ghForm.secret } : { github_client_id: ghId })

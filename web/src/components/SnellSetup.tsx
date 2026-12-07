@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GlassButton } from './glass'
+import {GlassButton, GlassSelectField} from './glass'
 import { Link } from 'react-router-dom'
 import { get } from '../api'
 import { t } from '../i18n'
@@ -15,7 +15,7 @@ export default function SnellSetup({ nodes, initialNode, onClose, onCreate }: { 
     <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={ready.loading || !ready.data?.ready} onClick={() => onCreate(nodeId)}>{t('配置 Snell 入站')}</GlassButton>
   </>}>
     <div className="note">{t('Snell 入口位于入站的协议选择中。Surge 请使用独立 PSK / 端口模式；无需另装官方 Snell 服务端。')}</div>
-    <Field label={t('节点')} htmlFor="snell-setup-node"><select id="snell-setup-node" className="input" value={nodeId} onChange={(e) => setNodeId(e.target.value)}>{nodes.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</select></Field>
+    <Field label={t('节点')} htmlFor="snell-setup-node"><GlassSelectField id="snell-setup-node" value={nodeId} onChange={(e) => setNodeId(e.target.value)}>{nodes.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</GlassSelectField></Field>
     <ErrorNote error={ready.error} />
     {ready.data?.ready ? <div className="note">{t('节点已满足 Snell 的 Agent、内核和用户计费要求。')}</div> : <>
       <ul>{(ready.data?.reasons ?? []).map((reason) => <li key={reason}>{reason}</li>)}</ul>

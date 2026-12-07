@@ -1,7 +1,7 @@
 // Newer Xray inbound options: VLESS Encryption, Vision testseed, REALITY
 // limits / ML-DSA-65 signatures, and the REALITY target scanner.
 import { useEffect, useState } from 'react'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from './glass'
 import { Link } from 'react-router-dom'
 import { get, post, put } from '../api'
 import type { CapSet, LimitFallback, ProtocolSpec, RealityScanResult, SecuritySpec, SniffSpec } from '../types'
@@ -61,9 +61,9 @@ function LimitRow({ label, v, set }: { label: string; v?: LimitFallback; set: (v
   }
   return (
     <div className="form-grid">
-      <Field label={t('{label} · 起始字节数', { label })}><input className="input mono" inputMode="numeric" value={cur.afterBytes ?? ''} onChange={(e) => upd('afterBytes', e.target.value)} /></Field>
-      <Field label={t('每秒字节数')}><input className="input mono" inputMode="numeric" value={cur.bytesPerSec ?? ''} onChange={(e) => upd('bytesPerSec', e.target.value)} /></Field>
-      <Field label={t('突发每秒字节数')}><input className="input mono" inputMode="numeric" value={cur.burstBytesPerSec ?? ''} onChange={(e) => upd('burstBytesPerSec', e.target.value)} /></Field>
+      <Field label={t('{label} · 起始字节数', { label })}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={cur.afterBytes ?? ''} onChange={(e) => upd('afterBytes', e.target.value)} /></Field>
+      <Field label={t('每秒字节数')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={cur.bytesPerSec ?? ''} onChange={(e) => upd('bytesPerSec', e.target.value)} /></Field>
+      <Field label={t('突发每秒字节数')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={cur.burstBytesPerSec ?? ''} onChange={(e) => upd('burstBytesPerSec', e.target.value)} /></Field>
     </div>
   )
 }
@@ -75,12 +75,12 @@ export function RealityAdvanced({ s, setS, mldsa }: { s: SecuritySpec; setS: (x:
       <summary>{t('REALITY 高级选项')}</summary>
       <div style={{ display: 'grid', gap: 12, marginTop: 10 }}>
       <div className="form-grid">
-        <Field label={t('最大时间差 (ms)')} hint={t('0 = 不限制')}><input className="input mono" inputMode="numeric" value={s.realityMaxTimeDiff ?? ''} onChange={(e) => setS({ realityMaxTimeDiff: numOr(e.target.value) })} placeholder="0" /></Field>
-        <Field label="SpiderX" hint={t('客户端爬虫初始路径')}><input className="input mono" value={s.realitySpiderX ?? ''} onChange={(e) => setS({ realitySpiderX: e.target.value || undefined })} placeholder="/" /></Field>
+        <Field label={t('最大时间差 (ms)')} hint={t('0 = 不限制')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={s.realityMaxTimeDiff ?? ''} onChange={(e) => setS({ realityMaxTimeDiff: numOr(e.target.value) })} placeholder="0" /></Field>
+        <Field label="SpiderX" hint={t('客户端爬虫初始路径')}><GlassFieldInput inputClassName="mono" value={s.realitySpiderX ?? ''} onChange={(e) => setS({ realitySpiderX: e.target.value || undefined })} placeholder="/" /></Field>
         <Field label={t('最小客户端版本')} hint={t('留空则不限制（Xray 26.7.x 自带的 26.3.27 下限会拒绝 sing-box / Clash 客户端，面板会自动放开）')}>
-          <input className="input mono" value={s.realityMinClientVer ?? ''} onChange={(e) => setS({ realityMinClientVer: e.target.value || undefined })} placeholder="x.y.z" />
+          <GlassFieldInput inputClassName="mono" value={s.realityMinClientVer ?? ''} onChange={(e) => setS({ realityMinClientVer: e.target.value || undefined })} placeholder="x.y.z" />
         </Field>
-        <Field label={t('最大客户端版本')} hint={t('一般留空：设置后更高版本的客户端都会被拒绝')}><input className="input mono" value={s.realityMaxClientVer ?? ''} onChange={(e) => setS({ realityMaxClientVer: e.target.value || undefined })} placeholder="x.y.z" /></Field>
+        <Field label={t('最大客户端版本')} hint={t('一般留空：设置后更高版本的客户端都会被拒绝')}><GlassFieldInput inputClassName="mono" value={s.realityMaxClientVer ?? ''} onChange={(e) => setS({ realityMaxClientVer: e.target.value || undefined })} placeholder="x.y.z" /></Field>
       </div>
       {s.realityMaxClientVer && verLess(s.realityMaxClientVer, '26.0.0') && (
         <div className="note bad">{t('最大客户端版本 {ver} 会拒绝所有新版 Xray 客户端（v2rayN、Xray 26.x 等），这些客户端将连不上。', { ver: s.realityMaxClientVer })}
@@ -168,7 +168,7 @@ export function RealityScanner({ nodeId, initial, onPick, onClose }: {
       <div className="hint" style={{ marginBottom: 8 }}>{t('验证域名，或扫描 IP / CIDR 范围（每段最多 256 个地址），从证书中发现新的 REALITY 目标；可用逗号或空格分隔多个。留空则探测默认候选。节点在线时由节点发起，延迟以节点为准。')}</div>
       <div className="joined">
         <input className="input mono" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('IP、CIDR 或域名 — 留空使用默认候选')}
-          onKeyDown={(e) => { if (e.key === 'Enter') scan() }} aria-label={t('扫描目标')} />
+ onKeyDown={(e) => { if (e.key === 'Enter') scan() }} aria-label={t('扫描目标')} />
         <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => scan()}>{busy ? t('扫描中…') : t('扫描')}</GlassButton>
       </div>
       {editing && (
@@ -264,20 +264,20 @@ function ShodanPanel({ info, nodeId, busy, run, onInfo, onResult }: {
       {info.configured && <>
         <div className="form-grid">
           <Field label={t('ASN（可选）')} hint={t('按运营商网络筛选，例如 AS13335；同 ASN 不代表同机房')}>
-            <input className="input mono" value={asn} onChange={(e) => setAsn(e.target.value.toUpperCase())} placeholder="AS13335" />
+            <GlassFieldInput inputClassName="mono" value={asn} onChange={(e) => setAsn(e.target.value.toUpperCase())} placeholder="AS13335" />
           </Field>
           <Field label={t('网段（可选）')} hint={t('只查询 Shodan 索引内该 CIDR 的站点，例如 203.0.113.0/24')}>
-            <input className="input mono" value={network} onChange={(e) => setNetwork(e.target.value)} placeholder="203.0.113.0/24" />
+            <GlassFieldInput inputClassName="mono" value={network} onChange={(e) => setNetwork(e.target.value)} placeholder="203.0.113.0/24" />
           </Field>
           <Field label={t('国家 / 地区')} hint={t('两位代码，如 JP、SG、US；选离节点近的更好')}>
-            <input className="input mono" maxLength={2} value={country} onChange={(e) => setCountry(e.target.value.toUpperCase())} placeholder="JP" />
+            <GlassFieldInput inputClassName="mono" maxLength={2} value={country} onChange={(e) => setCountry(e.target.value.toUpperCase())} placeholder="JP" />
           </Field>
           <Field label={t('页数')} hint={t('每页最多 100 个候选，消耗 1 个查询额度')}>
-            <select className="input" value={pages} onChange={(e) => setPages(Number(e.target.value))}>{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select>
+            <GlassSelectField value={pages} onChange={(e) => setPages(Number(e.target.value))}>{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</GlassSelectField>
           </Field>
         </div>
         <Field label={t('自定义查询（可选）')} hint={t('留空使用：{q}。可加 org:、asn:、ssl.cert.issuer.cn: 等 Shodan 过滤条件', { q: info.defaultQuery })}>
-          <input className="input mono" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={info.defaultQuery} />
+          <GlassFieldInput inputClassName="mono" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={info.defaultQuery} />
         </Field>
         <div><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={discover}>{busy ? t('发现并验证中…') : t('发现并验证')}</GlassButton></div>
       </>}

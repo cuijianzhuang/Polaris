@@ -7,6 +7,7 @@ import { ApiError, del, download, get, post, put, upload } from '../../api'
 import { Empty, Field, Modal, Switch, useAction, useConfirm, useLoad, useToast } from '../../components/ui'
 import { bytes, datetime } from '../../format'
 import { t } from '../../i18n'
+import { GlassFieldInput, GlassSelectField } from '../../components/glass'
 
 export type RestoreDrill = { needPassphrase?: boolean; id: string; source: string; status: string; startedAt: string; backupAt?: string; durationMs: number; checks: { name: string; state: string; detail?: string }[]; error?: string }
 
@@ -122,7 +123,7 @@ export function Backups() {
       <div className="toggle"><span>{t('推送到 GitHub Gist（加密备份的异地副本，Gist 里只保留最新一份，历史在修订记录中）')}</span><Switch label="GitHub Gist" on={f.backup_gist === 'true'} onChange={(v) => set('backup_gist', String(v))} /></div>
       {f.backup_gist === 'true' && !isSet('backup_passphrase') && !sec.backup_passphrase && <div className="note warn">{t('Gist 只接受加密备份：请先在上方设置备份口令，未设置口令时此目标不会生效。')}</div>}
       <div className="form-grid">
-        <Field label={t('GitHub 令牌')} hint={isSet('backup_gist_token') ? t('已保存（留空不修改）') : t('个人访问令牌，只勾 gist 权限即可')}><input className="input mono" type="password" autoComplete="off" value={sec.backup_gist_token ?? ''} onChange={(e) => setSec({ ...sec, backup_gist_token: e.target.value })} /></Field>
+        <Field label={t('GitHub 令牌')} hint={isSet('backup_gist_token') ? t('已保存（留空不修改）') : t('个人访问令牌，只勾 gist 权限即可')}><GlassFieldInput inputClassName="mono" type="password" autoComplete="off" value={sec.backup_gist_token ?? ''} onChange={(e) => setSec({ ...sec, backup_gist_token: e.target.value })} /></Field>
       </div>
       <div className="hint">{t('备份口令就是 Gist 备份的唯一钥匙：口令丢失，Gist 上的备份全部无法恢复，请离线另存一份。轮换口令后旧修订仍能被旧口令解开，届时需要在 GitHub 上删除整个 Gist 重新开始。原档超过 50 MB 时 Gist 推送会失败，请改用 S3 / WebDAV。')}</div>
       <div className="row">
@@ -134,12 +135,12 @@ export function Backups() {
   const s3Fields = (
     <div style={{ display: 'grid', gap: 12 }}>
       <div className="form-grid">
-        <Field label={t('S3 端点')} hint={t('AWS 留空；Cloudflare R2：https://<账户 ID>.r2.cloudflarestorage.com；MinIO / B2 填其地址')}><input className="input mono" value={f.backup_s3_endpoint || ''} placeholder="https://s3.amazonaws.com" onChange={(e) => set('backup_s3_endpoint', e.target.value.trim())} /></Field>
-        <Field label={t('区域')} hint={t('R2 填 auto')}><input className="input mono" value={f.backup_s3_region || ''} placeholder="us-east-1" onChange={(e) => set('backup_s3_region', e.target.value.trim())} /></Field>
-        <Field label={t('存储桶')}><input className="input mono" value={f.backup_s3_bucket || ''} onChange={(e) => set('backup_s3_bucket', e.target.value.trim())} /></Field>
-        <Field label={t('路径前缀')} hint={t('如 polaris/')}><input className="input mono" value={f.backup_s3_prefix || ''} onChange={(e) => set('backup_s3_prefix', e.target.value.trim())} /></Field>
-        <Field label="Access Key ID"><input className="input mono" value={f.backup_s3_access_key || ''} onChange={(e) => set('backup_s3_access_key', e.target.value.trim())} /></Field>
-        <Field label="Secret Access Key" hint={isSet('backup_s3_secret_key') ? t('已保存（留空不修改）') : undefined}><input className="input mono" type="password" autoComplete="off" value={sec.backup_s3_secret_key ?? ''} onChange={(e) => setSec({ ...sec, backup_s3_secret_key: e.target.value })} /></Field>
+        <Field label={t('S3 端点')} hint={t('AWS 留空；Cloudflare R2：https://<账户 ID>.r2.cloudflarestorage.com；MinIO / B2 填其地址')}><GlassFieldInput inputClassName="mono" value={f.backup_s3_endpoint || ''} placeholder="https://s3.amazonaws.com" onChange={(e) => set('backup_s3_endpoint', e.target.value.trim())} /></Field>
+        <Field label={t('区域')} hint={t('R2 填 auto')}><GlassFieldInput inputClassName="mono" value={f.backup_s3_region || ''} placeholder="us-east-1" onChange={(e) => set('backup_s3_region', e.target.value.trim())} /></Field>
+        <Field label={t('存储桶')}><GlassFieldInput inputClassName="mono" value={f.backup_s3_bucket || ''} onChange={(e) => set('backup_s3_bucket', e.target.value.trim())} /></Field>
+        <Field label={t('路径前缀')} hint={t('如 polaris/')}><GlassFieldInput inputClassName="mono" value={f.backup_s3_prefix || ''} onChange={(e) => set('backup_s3_prefix', e.target.value.trim())} /></Field>
+        <Field label="Access Key ID"><GlassFieldInput inputClassName="mono" value={f.backup_s3_access_key || ''} onChange={(e) => set('backup_s3_access_key', e.target.value.trim())} /></Field>
+        <Field label="Secret Access Key" hint={isSet('backup_s3_secret_key') ? t('已保存（留空不修改）') : undefined}><GlassFieldInput inputClassName="mono" type="password" autoComplete="off" value={sec.backup_s3_secret_key ?? ''} onChange={(e) => setSec({ ...sec, backup_s3_secret_key: e.target.value })} /></Field>
       </div>
       <div className="toggle"><span>{t('路径风格地址（端点/存储桶/文件，MinIO 等需要；关闭则用「存储桶.端点」）')}</span><Switch label={t('路径风格地址')} on={f.backup_s3_path_style !== 'false'} onChange={(v) => set('backup_s3_path_style', String(v))} /></div>
       <div className="row"><GlassButton size="sm" disabled={busy} onClick={testS3}>{t('测试连接')}</GlassButton></div>
@@ -156,24 +157,24 @@ export function Backups() {
       {restoring && <div className="note warn"><span className="spinner" /> {t('正在应用备份并重启面板，完成后自动刷新…')}</div>}
       <div className="form-grid">
         <Field label={t('自动备份')}>
-          <select className="input" value={f.backup_schedule || 'off'} onChange={(e) => set('backup_schedule', e.target.value)}>
+          <GlassSelectField value={f.backup_schedule || 'off'} onChange={(e) => set('backup_schedule', e.target.value)}>
             <option value="off">{t('关闭')}</option><option value="daily">{t('每天')}</option><option value="weekly">{t('每周一')}</option>
-          </select>
+          </GlassSelectField>
         </Field>
-        <Field label={t('备份时间（点）')} hint={t('服务器本地时间 0–23')}><input className="input mono" inputMode="numeric" value={f.backup_hour || ''} placeholder="4" onChange={(e) => set('backup_hour', e.target.value)} /></Field>
-        <Field label={t('保留份数')} hint={t('超出后删除最旧的；恢复前快照不会被删除')}><input className="input mono" inputMode="numeric" value={f.backup_keep || ''} placeholder="7" onChange={(e) => set('backup_keep', e.target.value)} /></Field>
+        <Field label={t('备份时间（点）')} hint={t('服务器本地时间 0–23')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.backup_hour || ''} placeholder="4" onChange={(e) => set('backup_hour', e.target.value)} /></Field>
+        <Field label={t('保留份数')} hint={t('超出后删除最旧的；恢复前快照不会被删除')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.backup_keep || ''} placeholder="7" onChange={(e) => set('backup_keep', e.target.value)} /></Field>
         <Field label={t('备份口令')} hint={isSet('backup_passphrase') ? t('已设置：备份已加密（留空不修改）') : t('设置后备份用口令加密（scrypt + AES-GCM）并附带密钥，可恢复到任何服务器；口令丢失无法找回')}>
           <div style={{ display: 'grid', gap: 6 }}>
-            <input className="input mono" type="password" autoComplete="new-password" value={sec.backup_passphrase ?? ''} placeholder={isSet('backup_passphrase') ? '••••••••' : t('不加密')} onChange={(e) => setSec({ ...sec, backup_passphrase: e.target.value })} />
+            <GlassFieldInput inputClassName="mono" type="password" autoComplete="new-password" value={sec.backup_passphrase ?? ''} placeholder={isSet('backup_passphrase') ? '••••••••' : t('不加密')} onChange={(e) => setSec({ ...sec, backup_passphrase: e.target.value })} />
             {isSet('backup_passphrase') && !sec.backup_passphrase && <div><GlassButton size="sm" danger onClick={clearPassphrase}>{t('清除口令')}</GlassButton></div>}
           </div>
         </Field>
       </div>
       <div style={{ display: 'grid', gap: 12 }}>
         <Field label={t('备份存储位置')} hint={inS3 ? t('备份直接存到 S3 对象存储，每个主控实例都能列出、下载和恢复') : t('备份保存在本机数据目录')}>
-          <select className="input" value={inS3 ? 's3' : 'local'} onChange={(e) => set('backup_store', e.target.value)}>
+          <GlassSelectField value={inS3 ? 's3' : 'local'} onChange={(e) => set('backup_store', e.target.value)}>
             <option value="local">{t('本机')}</option><option value="s3">{t('S3 对象存储')}</option>
-          </select>
+          </GlassSelectField>
         </Field>
         {!inS3 && d?.db === 'postgres' && <div className="note warn">{t('运行多个主控实例时，请把备份存到 S3：存在本机时，每台只能看到自己机器上的备份。')}</div>}
         {d?.storeError && <div className="note warn">{t('备份存储不可用：{err}', { err: d.storeError })}</div>}
@@ -186,9 +187,9 @@ export function Backups() {
           {!pushOK && <div className="note warn">{t('备份推送需要专业版许可证；未授权时只保存本地备份（许可证页面）。')}</div>}
           <div className="toggle"><span>{t('发送到 Telegram（超级管理员，单个文件 50 MB 以内）')}</span><Switch label="Telegram" on={f.backup_tg === 'true'} onChange={(v) => set('backup_tg', String(v))} /></div>
           <div className="form-grid">
-            <Field label={t('WebDAV 文件夹地址')} hint={t('如坚果云 https://dav.jianguoyun.com/dav/polaris/（文件夹需已存在）')}><input className="input mono" value={f.backup_webdav_url || ''} placeholder="https://dav.example.com/backups/" onChange={(e) => set('backup_webdav_url', e.target.value.trim())} /></Field>
-            <Field label={t('WebDAV 用户名')}><input className="input mono" value={f.backup_webdav_user || ''} onChange={(e) => set('backup_webdav_user', e.target.value.trim())} /></Field>
-            <Field label={t('WebDAV 密码')} hint={isSet('backup_webdav_pass') ? t('已保存（留空不修改）') : t('应用密码')}><input className="input mono" type="password" autoComplete="off" value={sec.backup_webdav_pass ?? ''} onChange={(e) => setSec({ ...sec, backup_webdav_pass: e.target.value })} /></Field>
+            <Field label={t('WebDAV 文件夹地址')} hint={t('如坚果云 https://dav.jianguoyun.com/dav/polaris/（文件夹需已存在）')}><GlassFieldInput inputClassName="mono" value={f.backup_webdav_url || ''} placeholder="https://dav.example.com/backups/" onChange={(e) => set('backup_webdav_url', e.target.value.trim())} /></Field>
+            <Field label={t('WebDAV 用户名')}><GlassFieldInput inputClassName="mono" value={f.backup_webdav_user || ''} onChange={(e) => set('backup_webdav_user', e.target.value.trim())} /></Field>
+            <Field label={t('WebDAV 密码')} hint={isSet('backup_webdav_pass') ? t('已保存（留空不修改）') : t('应用密码')}><GlassFieldInput inputClassName="mono" type="password" autoComplete="off" value={sec.backup_webdav_pass ?? ''} onChange={(e) => setSec({ ...sec, backup_webdav_pass: e.target.value })} /></Field>
           </div>
           {gistFields}
           {inS3 ? <div className="hint">{t('S3 已用作备份存储，不再重复推送到 S3。')}</div> : s3Fields}
@@ -249,7 +250,7 @@ export function Backups() {
       {drillAsk && <Modal title={t('输入备份口令')} onClose={() => { if (!busy) { setDrillAsk(null); setDrillPass('') } }} footer={<GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" form="drill-pass" disabled={busy || !drillPass}>{t('恢复演练')}</GlassButton>}>
         <form id="drill-pass" onSubmit={(e) => { e.preventDefault(); if (!busy) drill(drillAsk, drillPass) }}>
           <p className="hint">{t('仅在隔离数据库中检查备份，当前数据不受影响。')}</p>
-          <input className="input" type="password" autoFocus aria-label={t('备份口令')} value={drillPass} onChange={(e) => setDrillPass(e.target.value)} disabled={busy} />
+          <GlassFieldInput type="password" autoFocus aria-label={t('备份口令')} value={drillPass} onChange={(e) => setDrillPass(e.target.value)} disabled={busy} />
         </form>
       </Modal>}
       {ask && (
@@ -259,7 +260,7 @@ export function Backups() {
         </>}>
           <form id="bk-pass" style={{ display: 'grid', gap: 10 }} onSubmit={(e) => { e.preventDefault(); const go = ask.go; run(async () => { try { await go(pass); setAsk(null); afterRestore() } catch (err) { if (err instanceof ApiError && err.data?.needPassphrase) throw err; setAsk(null); throw err } }, t('备份校验通过，面板正在重启…')) }}>
             <div className="sub" style={{ margin: 0 }}>{t('「{label}」是加密备份，请输入创建它时的备份口令。', { label: ask.label })}</div>
-            <input className="input mono" type="password" autoFocus value={pass} onChange={(e) => setPass(e.target.value)} />
+            <GlassFieldInput inputClassName="mono" type="password" autoFocus value={pass} onChange={(e) => setPass(e.target.value)} />
           </form>
         </Modal>
       )}

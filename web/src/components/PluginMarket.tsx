@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput} from './glass'
 import { useSearchParams } from 'react-router-dom'
 import { get, put } from '../api'
 import { ago } from '../format'
@@ -144,7 +144,7 @@ function SourceModal({ r, onClose, onSaved }: { r: Registry; onClose: () => void
       <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !url.trim()} onClick={() => run(async () => { await put('/plugin-registry', { url: url.trim() }); onSaved() }, t('已保存'))}>{t('保存')}</GlassButton>
     </>}>
       <Field label={t('目录地址')} hint={t('https:// 开头的 JSON 文件，格式与官方目录相同。留空使用默认目录：{url}', { url: r.defaultUrl })}>
-        <input className="input mono" value={url} placeholder={r.defaultUrl} onChange={(e) => setUrl(e.target.value)} />
+        <GlassFieldInput inputClassName="mono" value={url} placeholder={r.defaultUrl} onChange={(e) => setUrl(e.target.value)} />
       </Field>
     </Modal>
   )

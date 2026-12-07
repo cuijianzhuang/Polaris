@@ -4,7 +4,7 @@ import { t } from '../i18n'
 import { datetime } from '../format'
 import { Drawer, Empty, ErrorNote, Field, Modal, Switch, useAction, useConfirm, useLoad } from './ui'
 import type { Inbound, Node, SourceNode, SourceRefresh } from '../types'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from './glass'
 
 const changes: Record<string, string> = { added: t('新增'), removed: t('移除'), updated: t('变更'), restored: t('恢复') }
 const fields: Record<string, string> = { name: t('名称'), endpoint: t('地址'), transport: t('传输'), tls: 'TLS', credentials: t('凭据'), options: t('选项') }
@@ -63,9 +63,9 @@ function SourceReference({ node, onClose, onSaved }: { node: SourceNode; onClose
   return <Modal title={t('引用节点 · {name}', { name: node.name })} onClose={onClose}>
     <ErrorNote error={nodes.error || inbounds.error} />
     <div className="note">{t('留空入站时创建服务器出站；选择入站时同时绑定为协议中转，沿用该入站的用户授权和流量计费。')}</div>
-    <Field label={t('服务器')} htmlFor="source-ref-node"><select id="source-ref-node" className="input" value={nodeId} onChange={(e) => { setNodeId(e.target.value); setInboundId('') }}><option value="">{t('选择节点')}</option>{(nodes.data ?? []).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</select></Field>
-    <Field label={t('出站标签')} htmlFor="source-ref-tag"><input id="source-ref-tag" className="input mono" value={tag} onChange={(e) => setTag(e.target.value)} /></Field>
-    <Field label={t('中转入站（可选）')} htmlFor="source-ref-inbound"><select id="source-ref-inbound" className="input" value={inboundId} onChange={(e) => setInboundId(e.target.value)}><option value="">{t('仅创建出站')}</option>{(inbounds.data ?? []).filter((i) => i.nodeId === nodeId && !i.outboundTag).map((i) => <option key={i.id} value={i.id}>{i.tag} · {i.protocol.type}</option>)}</select></Field>
+    <Field label={t('服务器')} htmlFor="source-ref-node"><GlassSelectField id="source-ref-node" value={nodeId} onChange={(e) => { setNodeId(e.target.value); setInboundId('') }}><option value="">{t('选择节点')}</option>{(nodes.data ?? []).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</GlassSelectField></Field>
+    <Field label={t('出站标签')} htmlFor="source-ref-tag"><GlassFieldInput inputClassName="mono" id="source-ref-tag" value={tag} onChange={(e) => setTag(e.target.value)} /></Field>
+    <Field label={t('中转入站（可选）')} htmlFor="source-ref-inbound"><GlassSelectField id="source-ref-inbound" value={inboundId} onChange={(e) => setInboundId(e.target.value)}><option value="">{t('仅创建出站')}</option>{(inbounds.data ?? []).filter((i) => i.nodeId === nodeId && !i.outboundTag).map((i) => <option key={i.id} value={i.id}>{i.tag} · {i.protocol.type}</option>)}</GlassSelectField></Field>
     <div className="row" style={{ justifyContent: 'flex-end' }}><GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !nodeId || !tag.trim()} onClick={() => run(async () => { await post(`/sub-source-nodes/${node.id}/references`, { nodeId, tag, inboundId }); onSaved() }, t('已保存并下发'))}>{t('创建引用')}</GlassButton></div>
   </Modal>
 }
