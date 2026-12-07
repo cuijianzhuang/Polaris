@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { GlassButton } from '../components/glass'
 import { del, get, post, put } from '../api'
 import { Drawer, Empty, Field, Switch, fromLines, toLines, useAction, useConfirm, useLoad } from '../components/ui'
 import { ago } from '../format'
@@ -26,8 +27,8 @@ function RuleSetDrawer({ rs, onClose, onSaved }: { rs?: RuleSet; onClose: () => 
   }, t('规则集已保存，正在下发到节点'))
   return (
     <Drawer title={rs ? t('编辑规则集 {tag}', { tag: rs.tag }) : t('新建规则集')} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || !f.tag || (remote && !f.sourceUrl)} onClick={save}>{t('保存')}</button>
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !f.tag || (remote && !f.sourceUrl)} onClick={save}>{t('保存')}</GlassButton>
     </>}>
       <div className="form-grid">
         <Field label={t('标签')} hint={t('路由规则和 DNS 里用它引用，例如 ruleset:ai')}><input className="input mono" value={f.tag} onChange={(e) => set('tag', e.target.value.toLowerCase())} placeholder="ai" /></Field>

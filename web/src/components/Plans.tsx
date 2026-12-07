@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { GlassButton } from './glass'
 import { del, get, post, put } from '../api'
 import { useNodes } from '../App'
 import { ProTag, useFeature } from './License'
@@ -132,8 +133,8 @@ export function PlansPanel({ onChanged }: { onChanged?: () => void }) {
     const reach = planNodes({ id: '', name: '', remark: '', inboundIds: [], userCount: 0, level: edit.level, nodeIds: edit.nodeIds }, nodes)
     return (
       <Modal title={edit.id ? t('编辑套餐 · {name}', { name: edit.name }) : t('新建套餐')} onClose={onClose} wide footer={<>
-        <button className="btn" type="button" onClick={() => setEdit(null)}>{t('返回')}</button>
-        <button className="btn pri" type="button" disabled={busy || !edit.name.trim()} onClick={() => save(edit)}>{t('保存')}</button>
+        <GlassButton size="md" onClick={() => setEdit(null)}>{t('返回')}</GlassButton>
+        <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !edit.name.trim()} onClick={() => save(edit)}>{t('保存')}</GlassButton>
       </>}>
         {!edit.id && (
           <Field label={t('从模板开始')} hint={t('点一下自动填好，再按需修改；Lv.1 普通线路、Lv.2 优质线路、Lv.3 专线')}>
@@ -306,12 +307,12 @@ export function UserPlanModal({ ids, current, onClose, onDone }: { ids: string[]
   const same = !!current && current === planId
   return (
     <Modal title={ids.length === 1 ? t('开通 / 续费套餐') : t('为 {n} 个用户开通套餐', { n: ids.length })} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || !planId} onClick={() => run(async () => {
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !planId} onClick={() => run(async () => {
         if (ids.length === 1) await post(`/users/${ids[0]}/plan`, { planId, mode })
         else await post('/users/bulk', { action: 'plan', ids, planId, mode })
         onDone()
-      }, t('已开通'))}>{same && mode === 'renew' ? t('续费') : t('开通')}</button>
+      }, t('已开通'))}>{same && mode === 'renew' ? t('续费') : t('开通')}</GlassButton>
     </>}>
       {plans.data && plans.data.length === 0 && <div className="note">{t('还没有套餐，请先在「套餐」里新建。')}</div>}
       <Field label={t('套餐')} htmlFor="up-plan">

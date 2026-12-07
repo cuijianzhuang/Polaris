@@ -1,4 +1,5 @@
 import { SettingsGate, useSettingsForm } from '../components/SettingsLoad'
+import { GlassButton } from '../components/glass'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { del, get, post, put } from '../api'
@@ -139,16 +140,16 @@ function Orders() {
       {open && (
         <Modal title={t('订单 {id}', { id: open.id })} onClose={() => setOpen(null)} footer={<>
           {(open.status === 'pending' || open.status === 'expired' || open.status === 'cancelled') && open.method !== 'code' && (
-            <button className="btn" type="button" disabled={busy} onClick={async () => {
+            <GlassButton size="md" disabled={busy} onClick={async () => {
               if (await confirm(t('确认已经收到这笔付款（{amount}），手动开通套餐 {plan}？', { amount: `${open.amount} ${open.currency}`, plan: open.planName }), { ok: t('手动开通') }))
                 run(async () => { await post(`/orders/${open.id}/fulfil`); setOpen(null); list.reload() }, t('已开通'))
-            }}>{t('手动开通')}</button>
+            }}>{t('手动开通')}</GlassButton>
           )}
           {open.status === 'pending' && (
-            <button className="btn" type="button" disabled={busy} onClick={async () => {
+            <GlassButton size="md" disabled={busy} onClick={async () => {
               if (await confirm(t('取消订单 {id}？买家将不能再用 Stars 付款；易支付 / USDT 如果仍然付款，到账后照常开通。', { id: open.id }), { danger: true, ok: t('取消订单') }))
                 run(async () => { await post(`/orders/${open.id}/cancel`); setOpen(null); list.reload() }, t('订单已取消'))
-            }}>{t('取消订单')}</button>
+            }}>{t('取消订单')}</GlassButton>
           )}
           {open.status === 'paid' && open.method === 'stars' && (
             <button className="btn danger" type="button" disabled={busy} onClick={async () => {
@@ -156,9 +157,9 @@ function Orders() {
                 run(async () => { await post(`/orders/${open.id}/refund`); setOpen(null); list.reload() }, t('退款申请已提交'))
             }}>{t('退款')}</button>
           )}
-          {open.status === 'failed' && d?.paymentRecovery?.[open.id]?.status === 'review' && <button className="btn" type="button" disabled={busy} onClick={() => run(async () => { await post(`/orders/${open.id}/retry`); setOpen(null); list.reload() }, t('已提交处理'))}>{t('重试交付')}</button>}
+          {open.status === 'failed' && d?.paymentRecovery?.[open.id]?.status === 'review' && <GlassButton size="md" disabled={busy} onClick={() => run(async () => { await post(`/orders/${open.id}/retry`); setOpen(null); list.reload() }, t('已提交处理'))}>{t('重试交付')}</GlassButton>}
           {open.deletable && <button className="btn danger" type="button" disabled={busy} onClick={() => removeOrders([open.id])}>{t('删除记录')}</button>}
-          <button className="btn pri" type="button" onClick={() => setOpen(null)}>{t('关闭')}</button>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setOpen(null)}>{t('关闭')}</GlassButton>
         </>}>
           <dl className="kv" style={{ marginTop: 0 }}>
             <dt>{t('状态')}</dt><dd><span className={'st ' + (statusLabel[open.status]?.[1] ?? '')}>{statusLabel[open.status]?.[0] ?? open.status}</span></dd>
@@ -281,12 +282,12 @@ function Codes() {
       {list.data && list.data.total > items.length && <div className="small mute" style={{ textAlign: 'center' }}>{t('共 {n} 个，显示前 {m} 个；请用搜索或批次筛选', { n: list.data.total, m: items.length })}</div>}
       {gen && (
         <Modal title={t('生成兑换码')} onClose={() => setGen(null)} footer={<>
-          <button className="btn" type="button" onClick={() => setGen(null)}>{t('取消')}</button>
-          <button className="btn pri" type="button" disabled={busy || (gen.kind === 'plan' ? !gen.planId : !gen.packId)} onClick={() => run(async () => {
+          <GlassButton size="md" onClick={() => setGen(null)}>{t('取消')}</GlassButton>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || (gen.kind === 'plan' ? !gen.planId : !gen.packId)} onClick={() => run(async () => {
             const target = gen.kind === 'plan' ? { planId: gen.planId } : { packId: gen.packId }
             const r = await post<{ codes: string[] }>('/redeem-codes', { ...target, count: Number(gen.count) || 0, batch: gen.batch.trim(), expireDays: Number(gen.expireDays) || 0 })
             setGen(null); setMade(r.codes); list.reload()
-          })}>{t('生成')}</button>
+          })}>{t('生成')}</GlassButton>
         </>}>
           <Field label={t('兑换内容')}>
             <div className="seg">
@@ -372,14 +373,14 @@ function Packs() {
       </div>
       {edit && (
         <Modal title={edit.id ? t('编辑流量包') : t('新建流量包')} onClose={() => setEdit(null)} footer={<>
-          <button className="btn" type="button" onClick={() => setEdit(null)}>{t('取消')}</button>
-          <button className="btn pri" type="button" disabled={busy || !edit.name.trim() || !(Number(edit.gb) > 0)} onClick={() => run(async () => {
+          <GlassButton size="md" onClick={() => setEdit(null)}>{t('取消')}</GlassButton>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !edit.name.trim() || !(Number(edit.gb) > 0)} onClick={() => run(async () => {
             const body = { name: edit.name.trim(), traffic: Math.round(Number(edit.gb) * GB), planIds: edit.planIds, sale: edit.sale,
               priceStars: Math.round(Number(edit.priceStars) || 0), priceCny: Number(edit.priceCny) || 0, priceUsdt: Number(edit.priceUsdt) || 0, sort: edit.sort }
             if (edit.id) await put('/traffic-packs/' + edit.id, body)
             else await post('/traffic-packs', body)
             setEdit(null); list.reload()
-          }, t('已保存'))}>{t('保存')}</button>
+          }, t('已保存'))}>{t('保存')}</GlassButton>
         </>}>
           <div className="form-grid">
             <Field label={t('名称')} htmlFor="k-name"><input id="k-name" className="input" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder={t('例如 加油包 50G')} /></Field>
@@ -596,8 +597,8 @@ function Coupons() {
       </div>
       {f && (
         <Modal title={f.editing ? t('编辑优惠券 {code}', { code: f.code }) : t('新建优惠券')} onClose={() => setF(null)} footer={<>
-          <button className="btn" type="button" onClick={() => setF(null)}>{t('取消')}</button>
-          <button className="btn pri" type="button" disabled={busy} onClick={save}>{t('保存')}</button>
+          <GlassButton size="md" onClick={() => setF(null)}>{t('取消')}</GlassButton>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={save}>{t('保存')}</GlassButton>
         </>}>
           <div style={{ display: 'grid', gap: 12 }}>
             {!f.editing && <div className="chips">
@@ -645,14 +646,14 @@ function Coupons() {
       )}
       {made && (
         <Modal title={t('已生成 {n} 个优惠码', { n: made.length })} onClose={() => setMade(null)} footer={<>
-          <button className="btn" type="button" onClick={() => downloadText('coupons.txt', made.join('\n') + '\n')}>{t('导出')}</button>
-          <button className="btn pri" type="button" onClick={() => setMade(null)}>{t('完成')}</button>
+          <GlassButton size="md" onClick={() => downloadText('coupons.txt', made.join('\n') + '\n')}>{t('导出')}</GlassButton>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setMade(null)}>{t('完成')}</GlassButton>
         </>}>
           <CopyBox text={made.join('\n')} />
         </Modal>
       )}
       {uses && (
-        <Modal title={t('{code} 的使用记录', { code: uses.code })} onClose={() => setUses(null)} footer={<button className="btn pri" type="button" onClick={() => setUses(null)}>{t('关闭')}</button>}>
+        <Modal title={t('{code} 的使用记录', { code: uses.code })} onClose={() => setUses(null)} footer={<GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setUses(null)}>{t('关闭')}</GlassButton>}>
           {uses.orders.length === 0 ? <Empty>{t('还没有人用过')}</Empty> : (
             <table className="rtable">
               <thead><tr><th>{t('订单号')}</th><th>{t('账号')}</th><th>{t('商品')}</th><th>{t('金额')}</th><th>{t('时间')}</th></tr></thead>

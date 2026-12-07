@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { GlassButton } from './glass'
 import { del, get, post, put } from '../api'
 import CDNRegionSelect from './CDNRegionSelect'
 import CDNCheckSchedule, { CDNCheckSummary, type CDNSchedule } from './CDNCheckSchedule'
@@ -20,8 +21,8 @@ function Policy({ p, onClose, onSaved }: { p: CDNProfile; onClose: () => void; o
   const [policy, setPolicy] = useState(p.stalePolicy || 'source')
   const { busy, run } = useAction()
   return <Modal title={t('地址失效与禁用策略')} onClose={onClose} footer={<>
-    <button className="btn" disabled={busy} onClick={onClose}>{t('取消')}</button>
-    <button className="btn pri" disabled={busy} onClick={() => run(async () => { await put(`/cdn-profiles/${p.id}/address-policy`, { blockedHosts: fromLines(blocked), stalePolicy: policy }); onSaved() }, t('已保存'))}>{t('保存')}</button>
+    <GlassButton size="md" disabled={busy} onClick={onClose}>{t('取消')}</GlassButton>
+    <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => run(async () => { await put(`/cdn-profiles/${p.id}/address-policy`, { blockedHosts: fromLines(blocked), stalePolicy: policy }); onSaved() }, t('已保存'))}>{t('保存')}</GlassButton>
   </>}>
     <Field label={t('测速结果过期后')} htmlFor="cdn-stale-policy"><select id="cdn-stale-policy" className="input" value={policy} onChange={(e) => setPolicy(e.target.value as 'keep' | 'source')}>
       <option value="source">{t('尝试来源 URL，失败保留旧列表')}</option><option value="keep">{t('保留旧列表，等待测速恢复')}</option>

@@ -1,4 +1,5 @@
 import { SettingsGate, useSettingsForm } from '../components/SettingsLoad'
+import { GlassButton } from '../components/glass'
 import { useRef, useState } from 'react'
 import { SettingsSaveBar, useSettingsDraft, useSettingsLeave, useSettingsSave } from '../components/SettingsDrafts'
 import { del, get, post, put } from '../api'
@@ -96,14 +97,14 @@ export default function SubTemplates() {
       </div>
     </section>}
     {create && <Modal title={t('新建 {format} 模板', { format: formats[fmt]?.label })} dismissDisabled={actions.busy} onClose={() => setCreate(null)} footer={<>
-      <button className="btn" type="button" disabled={actions.busy} onClick={() => setCreate(null)}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={actions.busy || !create.name} onClick={() => actions.run(async () => {
+      <GlassButton size="md" disabled={actions.busy} onClick={() => setCreate(null)}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={actions.busy || !create.name} onClick={() => actions.run(async () => {
         const row = await post<SubTemplate>('/sub-templates', { format: fmt, name: create.name, content: create.copy ? create.source.content : '' }); accept(row); setCreate(null); setSel(row.id); setDraft(null); list.reload()
-      }, t('已创建'))}>{t('创建')}</button>
+      }, t('已创建'))}>{t('创建')}</GlassButton>
     </>}><Field label={t('名称')}><input className="input" value={create.name} disabled={actions.busy} onChange={(event) => setCreate({ ...create, name: event.target.value })} placeholder={t('精简规则 / 游戏分流')} /></Field><label className="chk"><input type="checkbox" checked={create.copy} disabled={actions.busy} onChange={(event) => setCreate({ ...create, copy: event.target.checked })} />{t('复制当前模板内容（不勾选则使用内置默认内容）')}</label></Modal>}
     {rename && <Modal title={t('重命名模板')} dismissDisabled={actions.busy} onClose={() => setRename(null)} footer={<>
-      <button className="btn" type="button" disabled={actions.busy} onClick={() => setRename(null)}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={actions.busy || !rename.name} onClick={() => actions.run(async () => { accept(await put<SubTemplate>('/sub-templates/' + rename.source.id, { name: rename.name, revision: rename.source.revision })); setRename(null); list.reload() })}>{t('保存')}</button>
+      <GlassButton size="md" disabled={actions.busy} onClick={() => setRename(null)}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={actions.busy || !rename.name} onClick={() => actions.run(async () => { accept(await put<SubTemplate>('/sub-templates/' + rename.source.id, { name: rename.name, revision: rename.source.revision })); setRename(null); list.reload() })}>{t('保存')}</GlassButton>
     </>}><Field label={t('名称')}><input className="input" value={rename.name} disabled={actions.busy} onChange={(event) => setRename({ ...rename, name: event.target.value })} /></Field></Modal>}
   </>
 }

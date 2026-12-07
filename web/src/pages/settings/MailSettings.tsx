@@ -1,4 +1,5 @@
 import { SettingsGate, readSettings } from '../../components/SettingsLoad'
+import { GlassButton } from '../../components/glass'
 import { SettingsSaveBar, useSettingsDraft, useSettingsSave } from '../../components/SettingsDrafts'
 import { useEffect, useState } from 'react'
 import { post, put } from '../../api'
@@ -105,7 +106,7 @@ export function MailSettings() {
       <SettingsSaveBar loading={s.loading} dirty={dirty} busy={saver.busy} error={saver.error || s.error} disabled={s.loading || !s.data || invalidPort} onSave={save} />
       <div className="row">
         <input className="input mono" style={{ width: 'auto', minWidth: 200 }} type="email" value={to} placeholder={t('测试收件地址')} onChange={(e) => setTo(e.target.value)} aria-label={t('测试收件地址')} />
-        <button className="btn" type="button" disabled={busy || !to} onClick={test}>{t('发送测试邮件')}</button>
+        <GlassButton size="md" disabled={busy || !to} onClick={test}>{t('发送测试邮件')}</GlassButton>
       </div>
       </fieldset>
     </section>

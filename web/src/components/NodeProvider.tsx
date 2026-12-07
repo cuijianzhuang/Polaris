@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { GlassButton } from './glass'
 import { del, get, post, put } from '../api'
 import { Field, Modal, Switch, useAction, useConfirm, useLoad } from './ui'
 import { ago, bytes, datetime } from '../format'
@@ -82,10 +83,10 @@ function ProviderForm({ nodeId, p, onClose, onSaved }: { nodeId: string; p?: Pro
   const { busy, run } = useAction()
   return (
     <Modal title={t('搬瓦工 API')} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || !veid || (!key && !p?.keySet)} onClick={() => run(async () => {
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !veid || (!key && !p?.keySet)} onClick={() => run(async () => {
         await put(`/nodes/${nodeId}/provider`, { kind: 'bandwagon', veid, apiKey: key, sync }); onSaved()
-      }, t('已保存'))}>{t('检查并保存')}</button>
+      }, t('已保存'))}>{t('检查并保存')}</GlassButton>
     </>}>
       <div className="sub" style={{ margin: 0 }}>{t('在 KiwiVM 控制面板左侧「API」页面生成 API Key，同页可看到 VEID。只调用只读接口，每 15 分钟读取一次。')}</div>
       <Field label="VEID" htmlFor="bwh-veid"><input id="bwh-veid" className="input mono" value={veid} onChange={(e) => setVeid(e.target.value)} placeholder="1234567" /></Field>

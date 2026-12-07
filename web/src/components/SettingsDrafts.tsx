@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { GlassButton } from './glass'
 import { useBlocker } from 'react-router-dom'
 import { errMsg } from '../format'
 import { t } from '../i18n'
@@ -65,9 +66,9 @@ export function SettingsDraftProvider({ children }: { children: ReactNode }) {
   return <DraftContext.Provider value={{ register, update, leave }}>
     {children}
     {open && <Modal focusTrap instantClose dismissDisabled={saving} title={t('有尚未保存的更改')} onClose={() => finish(false)} footer={<>
-      <button className="btn" type="button" disabled={saving} onClick={() => finish(false)} data-initial-focus>{t('继续编辑')}</button>
+      <GlassButton size="md" disabled={saving} onClick={() => finish(false)} data-initial-focus>{t('继续编辑')}</GlassButton>
       <button className="btn danger" type="button" disabled={saving || busy} onClick={() => finish(true)}>{t('放弃修改')}</button>
-      <button className="btn pri" type="button" disabled={saving || !canSave} onClick={saveAndLeave}>{saving ? t('保存中…') : t('保存后离开')}</button>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={saving || !canSave} onClick={saveAndLeave}>{saving ? t('保存中…') : t('保存后离开')}</GlassButton>
     </>}>
       <p>{active.map((d) => d.label).join(t('、'))}</p>
       {busy ? <p className="hint">{t('正在提交操作，请等待完成。')}</p> : !canSave && <p className="hint">{t('请先在当前页面修正输入或逐项应用更改。')}</p>}

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { GlassButton } from './glass'
 import { del, get, post, put } from '../api'
 import { ago, datetime } from '../format'
 import { t } from '../i18n'
@@ -62,8 +63,8 @@ export default function Webhooks() {
       ))}
       {form && (
         <Modal title={form.id ? t('编辑 Webhook') : t('添加 Webhook')} wide onClose={() => setForm(null)} footer={<>
-          <button className="btn" type="button" onClick={() => setForm(null)}>{t('取消')}</button>
-          <button className="btn pri" type="button" disabled={busy || !form.url.trim()} onClick={save}>{t('保存')}</button>
+          <GlassButton size="md" onClick={() => setForm(null)}>{t('取消')}</GlassButton>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !form.url.trim()} onClick={save}>{t('保存')}</GlassButton>
         </>}>
           <div style={{ display: 'grid', gap: 12 }}>
             <div className="form-grid">
@@ -100,7 +101,7 @@ export default function Webhooks() {
         </Modal>
       )}
       {secret && (
-        <Modal title={t('签名密钥')} onClose={() => setSecret('')} footer={<button className="btn pri" type="button" onClick={() => setSecret('')}>{t('我已保存')}</button>}>
+        <Modal title={t('签名密钥')} onClose={() => setSecret('')} footer={<GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setSecret('')}>{t('我已保存')}</GlassButton>}>
           <div className="sub" style={{ margin: '0 0 10px' }}>{t('用它校验请求头 X-Polaris-Signature。密钥')}<b>{t('只显示这一次')}</b>{t('，丢失后可在编辑时重新生成。')}</div>
           <div className="row" style={{ flexWrap: 'nowrap' }}><code style={{ flex: 1, wordBreak: 'break-all' }}>{secret}</code><button className="btn sm" type="button" onClick={() => copyText(secret)}>{t('复制')}</button></div>
         </Modal>

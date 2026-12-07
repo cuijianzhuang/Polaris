@@ -1,4 +1,5 @@
 import AdminAccounts from '../components/AdminAccounts'
+import { GlassButton } from '../components/glass'
 import { SettingsSaveBar, useSettingsDraft, useSettingsSave } from '../components/SettingsDrafts'
 import { useLocation, useNavigate } from 'react-router-dom'
 import Passkeys from '../components/Passkeys'
@@ -180,7 +181,7 @@ export default function Settings() {
           <Field label={t('新密码')} hint={pw.new && pw.new.trim() !== pw.new ? t('首尾不能有空格') : t('至少 8 位')}><input className="input" type={showPw ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" spellCheck={false} value={pw.new} onChange={(e) => setPw({ ...pw, new: e.target.value })} /></Field>
           <Field label={t('确认新密码')} hint={pw.again && pw.again !== pw.new ? t('两次输入的新密码不一致') : undefined}><input className="input" type={showPw ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" spellCheck={false} value={pw.again} onChange={(e) => setPw({ ...pw, again: e.target.value })} /></Field>
           <label className="chk"><input type="checkbox" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} />{t('显示密码')}</label>
-          <div><button className="btn" type="button" disabled={busy || !pw.old || pw.new.length < 8 || pw.new !== pw.again || pw.new.trim() !== pw.new} onClick={() => run(async () => { const r = await post<{ token: string }>('/auth/password', { old: pw.old, new: pw.new }); setToken(r.token); setPw({ old: '', new: '', again: '' }) }, t('密码已修改，下次请用新密码登录；其他设备上的登录已退出'))}>{t('修改密码')}</button></div>
+          <div><GlassButton size="md" disabled={busy || !pw.old || pw.new.length < 8 || pw.new !== pw.again || pw.new.trim() !== pw.new} onClick={() => run(async () => { const r = await post<{ token: string }>('/auth/password', { old: pw.old, new: pw.new }); setToken(r.token); setPw({ old: '', new: '', again: '' }) }, t('密码已修改，下次请用新密码登录；其他设备上的登录已退出'))}>{t('修改密码')}</GlassButton></div>
         </section>
         <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <h2>{t('二次验证（TOTP）')}</h2>
@@ -189,8 +190,8 @@ export default function Settings() {
           {me.data?.totpEnabled && !totp && (me.data.recoveryCodesLeft ?? 0) < 4 && <div className="note warn">{t('恢复码快用完了，建议重新生成并保存。')}</div>}
           {!totp ? (
             <div className="row">
-              <button className="btn" type="button" disabled={busy} onClick={() => run(async () => setTotp(await post('/auth/totp/setup')))}>{me.data?.totpEnabled ? t('重新绑定') : t('开始绑定')}</button>
-              {me.data?.totpEnabled && <button className="btn" type="button" disabled={busy} onClick={() => run(async () => { setCodes((await post<{ recoveryCodes: string[] }>('/auth/totp/recovery-codes')).recoveryCodes); me.reload() })}>{t('重新生成恢复码')}</button>}
+              <GlassButton size="md" disabled={busy} onClick={() => run(async () => setTotp(await post('/auth/totp/setup')))}>{me.data?.totpEnabled ? t('重新绑定') : t('开始绑定')}</GlassButton>
+              {me.data?.totpEnabled && <GlassButton size="md" disabled={busy} onClick={() => run(async () => { setCodes((await post<{ recoveryCodes: string[] }>('/auth/totp/recovery-codes')).recoveryCodes); me.reload() })}>{t('重新生成恢复码')}</GlassButton>}
             </div>
           ) : (
             <>
@@ -198,7 +199,7 @@ export default function Settings() {
               <CopyBox text={totp.secret} />
               <Field label={t('验证码')}><input className="input mono" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} /></Field>
               <div className="row">
-                <button className="btn pri" type="button" disabled={busy || code.length < 6} onClick={() => run(async () => { const r = await post<{ recoveryCodes: string[] }>('/auth/totp/enable', { code, enable: true }); setTotp(null); setCode(''); me.reload(); setCodes(r.recoveryCodes) }, t('二次验证已开启'))}>{t('开启')}</button>
+                <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || code.length < 6} onClick={() => run(async () => { const r = await post<{ recoveryCodes: string[] }>('/auth/totp/enable', { code, enable: true }); setTotp(null); setCode(''); me.reload(); setCodes(r.recoveryCodes) }, t('二次验证已开启'))}>{t('开启')}</GlassButton>
               </div>
             </>
           )}
@@ -214,7 +215,7 @@ export default function Settings() {
           ) : gh.data?.enabled ? (
             <div className="row">
               <span className="small mute">{t('绑定后可在登录页一键用 GitHub 登录')}</span><span className="spacer" />
-              <button className="btn sm" type="button" disabled={busy} onClick={() => run(async () => { location.href = (await post<{ url: string }>('/auth/github/bind-url')).url })}><Icon.GitHub />{t('绑定 GitHub')}</button>
+              <GlassButton size="sm" disabled={busy} onClick={() => run(async () => { location.href = (await post<{ url: string }>('/auth/github/bind-url')).url })}><Icon.GitHub />{t('绑定 GitHub')}</GlassButton>
             </div>
           ) : null}
           <details className="more" open={!gh.data?.enabled}>
@@ -226,10 +227,10 @@ export default function Settings() {
                 <Field label="Client ID"><input className="input mono" autoComplete="off" disabled={busy || !gh.data} value={ghId} onChange={(e) => setGhForm({ ...ghForm, id: e.target.value.trim() })} /></Field>
                 <Field label="Client Secret" hint={gh.data?.enabled ? t('已保存（留空不修改）') : undefined}><input className="input mono" type="password" autoComplete="new-password" disabled={busy || !gh.data} value={ghForm.secret} onChange={(e) => setGhForm({ ...ghForm, secret: e.target.value.trim() })} /></Field>
               </div>
-              <div><button className="btn sm pri" type="button" disabled={busy || !gh.data || !ghId || !ghDirty} onClick={() => run(async () => {
+              <div><GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !gh.data || !ghId || !ghDirty} onClick={() => run(async () => {
                 await put('/settings', ghForm.secret ? { github_client_id: ghId, github_client_secret: ghForm.secret } : { github_client_id: ghId })
                 setGhSavedId(ghId); setGhForm({ id: null, secret: '' }); gh.reload()
-              }, t('GitHub 登录配置已保存'))}>{t('保存')}</button></div>
+              }, t('GitHub 登录配置已保存'))}>{t('保存')}</GlassButton></div>
             </div>
           </details>
           {me.data?.totpEnabled && !totp && (

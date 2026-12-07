@@ -57,8 +57,8 @@ function RuleDrawer({ rule, onClose, onSaved }: { rule?: Rule; onClose: () => vo
       {rule && <button className="btn danger" type="button" style={{ marginRight: 'auto' }} onClick={async () => {
         if (await confirm(t('删除转发规则 {name}？', { name: rule.name }), { danger: true, ok: t('删除') })) run(async () => { await del('/forwards/' + rule.id); onSaved() }, t('已删除'))
       }}>{t('删除')}</button>}
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || !f.nodeId} onClick={save}>{t('保存')}</button>
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !f.nodeId} onClick={save}>{t('保存')}</GlassButton>
     </>}>
       <Field label={t('转发引擎')}>
         <div className="seg">

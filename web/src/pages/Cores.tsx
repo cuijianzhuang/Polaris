@@ -154,7 +154,7 @@ export default function Cores() {
       {batch && <BatchCoreUpgrade nodes={nodes} latest={lv} onClose={() => setBatch(false)} onDone={() => { setBatch(false); setTick((x) => x + 1); refresh() }} />}
       {switching && <CoreForm node={switching.node} core={switching.core} onClose={() => setSwitching(null)} onSaved={() => { setSwitching(null); refresh() }} />}
       {preview && (
-        <Modal wide title={preview.title} onClose={() => setPreview(null)} footer={<button className="btn" type="button" onClick={() => setPreview(null)}>{t('关闭')}</button>}>
+        <Modal wide title={preview.title} onClose={() => setPreview(null)} footer={<GlassButton size="md" onClick={() => setPreview(null)}>{t('关闭')}</GlassButton>}>
           <pre className="mono" style={{ maxHeight: '60vh', overflow: 'auto', margin: 0, fontSize: 12, whiteSpace: 'pre-wrap' }}>{preview.text}</pre>
         </Modal>
       )}

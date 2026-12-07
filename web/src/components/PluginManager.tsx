@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { GlassButton } from './glass'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError, del, post, put } from '../api'
 import { ago } from '../format'
@@ -131,13 +132,13 @@ function InstallModal({ initialUrl = '', onClose, onDone }: { initialUrl?: strin
   const m = pv?.manifest
   return (
     <Modal title={t('安装插件')} wide onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
       {!pv
-        ? <button className="btn pri" type="button" disabled={busy || !url.trim()} onClick={() => run(async () => { setPv(await post<Preview>('/plugins/preview', { baseUrl: url.trim() })) })}>{t('读取插件信息')}</button>
-        : <button className="btn pri" type="button" disabled={busy || pv.installed} onClick={() => run(async () => {
+        ? <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !url.trim()} onClick={() => run(async () => { setPv(await post<Preview>('/plugins/preview', { baseUrl: url.trim() })) })}>{t('读取插件信息')}</GlassButton>
+        : <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || pv.installed} onClick={() => run(async () => {
           const r = await post<InstallResult>('/plugins', { baseUrl: pv.baseUrl, installKey: key.trim() })
           await refreshPlugins(); onDone(r)
-        }, t('已安装'))}>{t('授权并安装')}</button>}
+        }, t('已安装'))}>{t('授权并安装')}</GlassButton>}
     </>}>
       <div style={{ display: 'grid', gap: 12 }}>
         <Field label={t('插件地址')} hint={t('插件服务的网址，面板会读取它的 /polaris-plugin.json。和面板在同一台服务器上时可以填 http://127.0.0.1:端口')}>
@@ -172,13 +173,13 @@ function SettingsModal({ p, onClose }: { p: PluginInfo; onClose: () => void }) {
   const set = (k: string, v: string) => setVals((x) => ({ ...x, [k]: v }))
   return (
     <Modal title={t('{name} 设置', { name: p.name })} wide onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy} onClick={() => run(async () => {
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => run(async () => {
         const r = await put<{ pushed: boolean; pushError: string }>(`/plugins/${p.id}/settings`, { values: vals })
         await refreshPlugins()
         if (!r.pushed) throw new Error(t('已保存，但没能通知插件：{err}。插件重启后会自行读取。', { err: r.pushError }))
         onClose()
-      }, t('已保存并通知插件'))}>{t('保存')}</button>
+      }, t('已保存并通知插件'))}>{t('保存')}</GlassButton>
     </>}>
       <div className="form-grid">
         {fields.map((f) => (
@@ -203,7 +204,7 @@ function CredentialsModal({ r, onClose }: { r: InstallResult; onClose: () => voi
   const rows: [string, string][] = [[t('面板 API 地址'), c.apiBase], [t('API 令牌'), c.token], [t('插件密钥'), c.pluginSecret]]
   if (c.webhookSecret) rows.push([t('Webhook 签名密钥'), c.webhookSecret])
   return (
-    <Modal title={t('把凭据填到插件里')} wide onClose={onClose} footer={<button className="btn pri" type="button" onClick={onClose}>{t('我已保存')}</button>}>
+    <Modal title={t('把凭据填到插件里')} wide onClose={onClose} footer={<GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={onClose}>{t('我已保存')}</GlassButton>}>
       <div className="note warn" style={{ marginBottom: 10 }}>{t('插件已安装，但它没有自动接收凭据：{detail}', { detail: r.detail ?? '' })}</div>
       <div className="sub" style={{ margin: '0 0 10px' }}>{t('请把下面的内容配置到插件里。这些凭据')}<b>{t('只显示这一次')}</b>{t('。插件上线后状态会自动变为「运行中」。')}</div>
       <div style={{ display: 'grid', gap: 8 }}>

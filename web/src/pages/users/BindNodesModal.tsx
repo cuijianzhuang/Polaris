@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { GlassButton } from '../../components/glass'
 import { useNodes } from '../../App'
 import { Modal } from '../../components/ui'
 import type { Node } from '../../types'
@@ -11,7 +12,7 @@ export function BindNodesModal({ count, detach, onClose, onSubmit }: { count: nu
   const [ids, setIds] = useState<string[]>([])
   return (
     <Modal title={detach ? t('解绑节点 · {n} 个用户', { n: count }) : t('绑定节点 · {n} 个用户', { n: count })} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
       <button className={'btn ' + (detach ? 'danger solid' : 'pri')} type="button" disabled={!ids.length} onClick={() => onSubmit(ids)}>{detach ? t('解绑') : t('绑定')}</button>
     </>}>
       <div className="sub" style={{ margin: 0 }}>{detach ? t('移除所选用户对这些节点的整台绑定（分组与单独入站授权不受影响）。') : t('所选用户获得这些节点上全部入站的使用权，节点以后新增的入站也自动生效。')}</div>

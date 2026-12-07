@@ -1,4 +1,5 @@
 import { ProTag, useFeature } from '../../components/License'
+import { GlassButton } from '../../components/glass'
 import { del, put } from '../../api'
 import { Icon } from '../../components/Icons'
 import { accents, styles, useTheme, type ThemeMode } from '../../theme'
@@ -85,10 +86,10 @@ export function BrandLogoCard() {
               <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden disabled={!ok || busy}
                 onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
             </label>
-            {logo && <button type="button" className="btn" disabled={busy} onClick={async () => {
+            {logo && <GlassButton size="md" disabled={busy} onClick={async () => {
               if (!await confirm(t('恢复为默认的 Polaris Logo？'), { ok: t('恢复默认') })) return
               run(async () => { await del('/brand/logo'); refreshBrand() }, t('已恢复默认 Logo'))
-            }}>{t('恢复默认')}</button>}
+            }}>{t('恢复默认')}</GlassButton>}
           </div>
         </div>
       </div>

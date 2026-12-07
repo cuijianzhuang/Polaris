@@ -1,4 +1,5 @@
 import OutboundIPField from '../components/OutboundIPField'
+import { GlassButton } from '../components/glass'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { del, get, post, put } from '../api'
 import { useNodes } from '../App'
@@ -63,13 +64,13 @@ function TemplateEditor({ tpl, groups, onClose, onSaved }: { tpl?: InboundTempla
   const isCopy = tpl?.builtin
   return (
     <Drawer wide title={tpl && !isCopy ? t('编辑模板 · {name}', { name: tpl.name }) : isCopy ? t('另存为自定义模板') : t('新建模板')} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || !name || !items.length} onClick={() => run(async () => {
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !name || !items.length} onClick={() => run(async () => {
         const body = { name, description: desc, items, groups: tplGroups, boundLabels: labels.split(/[,\s]+/).filter(Boolean) }
         if (tpl && !isCopy) await put('/templates/' + tpl.id, body)
         else await post('/templates', body)
         onSaved()
-      }, t('模板已保存'))}>{t('保存')}</button>
+      }, t('模板已保存'))}>{t('保存')}</GlassButton>
     </>}>
       <div className="form-grid">
         <Field label={t('名称')}><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></Field>
@@ -162,15 +163,15 @@ function SyncModal({ tpl, onClose }: { tpl: InboundTemplate; onClose: () => void
   const pending = changes.filter((c) => (c.details ?? []).some((d) => selected.has(key(c.inboundId, d.field))))
   const valueText = (value: unknown) => value == null ? '—' : typeof value === 'boolean' ? (value ? t('启用') : t('停用')) : typeof value === 'object' ? JSON.stringify(value) : tr(String(value))
   return <Modal wide title={t('同步模板 · {name}', { name: tpl.name })} onClose={onClose} footer={<>
-    <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-    <button className="btn pri" type="button" disabled={busy || !pending.length} onClick={() => run(async () => {
+    <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+    <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !pending.length} onClick={() => run(async () => {
       const selections = Object.fromEntries(pending.map((c) => [c.inboundId, (c.details ?? []).filter((d) => selected.has(key(c.inboundId, d.field))).map((d) => d.field)]))
       const expected = Object.fromEntries(pending.map((c) => [c.inboundId, c.hash]))
       const result = await post<Diff>(`/templates/${tpl.id}/sync`, { confirm: true, overwrite, selections, expected, templateHash: diff.data?.templateHash })
       const failed = result.changes.filter((c) => c.error)
       if (failed.length) { setFailures(Object.fromEntries(failed.map((c) => [c.inboundId, c.error!]))); throw new Error(t('部分入站同步失败，请查看具体原因')) }
       onClose()
-    }, t('同步配置已保存，等待节点应用'))}>{t('确认同步 {n} 个入站', { n: pending.length })}</button>
+    }, t('同步配置已保存，等待节点应用'))}>{t('确认同步 {n} 个入站', { n: pending.length })}</GlassButton>
   </>}>
     <div className="sub" style={{ margin: 0 }}>{t('逐字段选择同步内容；手动修改只保护对应字段，密钥内容不会展示。')}</div>
     <label className="chk"><input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} />{t('允许选择手动修改过的字段')}</label>
@@ -499,10 +500,10 @@ function TemplateHistory({ tpl, onClose }: { tpl: InboundTemplate; onClose: () =
     return () => { active = false; window.clearInterval(timer) }
   }, [tpl.id, selected])
   return <Modal wide title={t('应用记录 · {name}', { name: tpl.name })} onClose={onClose} footer={<>
-    <button className="btn" onClick={onClose}>{t('关闭')}</button>
-    <button className="btn pri" disabled={busy || !details?.plans.some((p) => p.applyStatus === 'error')} onClick={() => run(async () => {
+    <GlassButton size="md" onClick={onClose}>{t('关闭')}</GlassButton>
+    <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !details?.plans.some((p) => p.applyStatus === 'error')} onClick={() => run(async () => {
       setDetails(await post<TemplatePlan>(`/templates/${tpl.id}/runs/${selected}/retry`))
-    }, t('已重试失败节点'))}>{t('只重试失败节点')}</button>
+    }, t('已重试失败节点'))}>{t('只重试失败节点')}</GlassButton>
   </>}>
     <Field label={t('最近 20 次应用，保留 30 天')}>
       <select className="input" value={selected} onChange={(e) => setSelected(e.target.value)}>

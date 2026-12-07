@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { GlassButton } from './glass'
 import { get, put } from '../api'
 import { t } from '../i18n'
 import type { CDNProfile, Node } from '../types'
@@ -26,11 +27,11 @@ export default function CDNTunnelAgent({ profile, onClose, onSaved }: { profile:
   const supplied = mode === 'remote' ? token.trim() : credentials
   const canSave = !busy && !state.loading && !state.error && (!enabled || (!fileError && nodeId && supported && (supplied || state.data?.hasCredentials) && !moving && !modeChanging))
   return <Modal title={t('Agent 托管隧道')} onClose={onClose} footer={<>
-    <button className="btn" type="button" disabled={busy} onClick={onClose}>{t('取消')}</button>
-    <button className="btn pri" type="button" disabled={!canSave} onClick={() => run(async () => {
+    <GlassButton size="md" disabled={busy} onClick={onClose}>{t('取消')}</GlassButton>
+    <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={!canSave} onClick={() => run(async () => {
       await put(`/cdn-profiles/${profile.id}/tunnel-agent`, { enabled, nodeId, credentialMode: mode, ...(enabled && mode === 'remote' && token.trim() ? { token: token.trim() } : {}), ...(enabled && mode === 'local' && credentials ? { credentials } : {}) })
       setCredentials(''); setToken(''); onSaved()
-    }, t('托管设置已保存，等待 Agent 同步'))}>{mode === 'remote' && enabled && !profile.tunnelManaged ? t('一键安装并启动') : t('保存')}</button>
+    }, t('托管设置已保存，等待 Agent 同步'))}>{mode === 'remote' && enabled && !profile.tunnelManaged ? t('一键安装并启动') : t('保存')}</GlassButton>
   </>}>
     <p className="hint">{t('Agent 自动安装并校验 cloudflared，维护连接器进程。选择本地 JSON 或远程 Token；远程回源规则仍由 Cloudflare 管理。')}</p>
     <Switch label={t('由 Agent 托管 cloudflared')} on={enabled} onChange={setEnabled} disabled={busy} />

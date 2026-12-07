@@ -1,4 +1,5 @@
 import { SettingsGate, readSettings } from '../../components/SettingsLoad'
+import { GlassButton } from '../../components/glass'
 import { SettingsSaveBar, useSettingsDraft, useSettingsSave } from '../../components/SettingsDrafts'
 import { useEffect, useState } from 'react'
 import { get, post, put } from '../../api'
@@ -70,9 +71,9 @@ export function Updates() {
       {d && !d.updater && <div className="note warn">{t('这台服务器还没有安装在线升级组件：在服务器上执行')} <code>polaris update --force</code> {t('安装（只需一次，之后的版本都能在这里或 Telegram 里一键升级）。Docker 部署请更新镜像。')}</div>}
       {d?.pending && <div className="note">{t('升级进行中…完成后刷新页面。')}</div>}
       <div className="row">
-        <button className="btn pri" type="button" disabled={busy || !d?.newer || !d?.updater || !!d?.pending} onClick={() => start(false)}>{t('升级面板')}</button>
-        <button className="btn" type="button" disabled={busy || !d?.newer || !d?.updater || !!d?.pending} onClick={() => start(true)}>{t('升级面板和全部节点')}</button>
-        <button className="btn" type="button" disabled={busy} onClick={() => info.reload()}>{t('检查更新')}</button>
+        <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !d?.newer || !d?.updater || !!d?.pending} onClick={() => start(false)}>{t('升级面板')}</GlassButton>
+        <GlassButton size="md" disabled={busy || !d?.newer || !d?.updater || !!d?.pending} onClick={() => start(true)}>{t('升级面板和全部节点')}</GlassButton>
+        <GlassButton size="md" disabled={busy} onClick={() => info.reload()}>{t('检查更新')}</GlassButton>
       </div>
       <SettingsGate state={s} ready={!!baseline}><div className="form-grid">
         <Field label={t('自动更新')} hint={t('新版本发布后：通知会发给 Telegram 超级管理员（每个版本一次）')}>

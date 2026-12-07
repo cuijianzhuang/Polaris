@@ -1,4 +1,5 @@
 import { SettingsGate, useSettingsForm } from '../components/SettingsLoad'
+import { GlassButton } from '../components/glass'
 import SourceResources from '../components/SourceResources'
 import OpChain from '../components/OperatorChain'
 import ProcessingGroups, { ProcessingGroupPicker } from '../components/ProcessingGroups'
@@ -95,13 +96,13 @@ function Sources({ list }: { list: ReturnType<typeof useLoad<SubSource[]>> }) {
       </div>
       {form && (
         <Drawer title={form.id ? t('编辑订阅源') : t('添加订阅源')} onClose={() => setForm(null)} footer={<>
-          <button className="btn" type="button" onClick={() => setForm(null)}>{t('取消')}</button>
-          <button className="btn pri" type="button" disabled={busy || !form.name || (form.kind === 'url' ? !form.url && !form.hasUrl : !form.content && !form.hasContent)} onClick={() => run(async () => {
+          <GlassButton size="md" onClick={() => setForm(null)}>{t('取消')}</GlassButton>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !form.name || (form.kind === 'url' ? !form.url && !form.hasUrl : !form.content && !form.hasContent)} onClick={() => run(async () => {
             const r = await (form.id ? put('/sub-sources/' + form.id, form) : post('/sub-sources', form))
             setForm(null); list.reload()
             if (r?.warning) toast(t('已保存，但拉取失败：{error}', { error: r.warning }), true)
             else toast(t('已保存，解析到 {n} 个节点', { n: r?.source?.nodeCount ?? 0 }))
-          })}>{busy ? t('拉取中…') : t('保存并解析')}</button>
+          })}>{busy ? t('拉取中…') : t('保存并解析')}</GlassButton>
         </>}>
           <div className="form-grid">
             <Field label={t('名称')}><input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t('机场 A')} /></Field>
@@ -214,13 +215,13 @@ function Profiles({ meta, sources }: { meta?: Meta; sources: SubSource[] }) {
 
       {form && (
         <Drawer wide title={form.id ? t('编辑订阅组 · {name}', { name: form.name }) : t('新建订阅组')} onClose={() => setForm(null)} footer={<>
-          <button className="btn" type="button" disabled={busy} onClick={() => run(async () => {
+          <GlassButton size="md" disabled={busy} onClick={() => run(async () => {
             const r = await post<{ nodes: NodeRow[]; info: any }>('/sub-profiles/preview', form); setPreview({ rows: r.nodes, info: r.info })
-          })}>{t('预览节点')}</button>
-          <button className="btn" type="button" onClick={() => setForm(null)}>{t('取消')}</button>
-          <button className="btn pri" type="button" disabled={busy || !form.name} onClick={() => run(async () => {
+          })}>{t('预览节点')}</GlassButton>
+          <GlassButton size="md" onClick={() => setForm(null)}>{t('取消')}</GlassButton>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !form.name} onClick={() => run(async () => {
             await (form.id ? put('/sub-profiles/' + form.id, form) : post('/sub-profiles', form)); setForm(null); list.reload()
-          }, t('已保存'))}>{t('保存')}</button>
+          }, t('已保存'))}>{t('保存')}</GlassButton>
         </>}>
           <div className="form-grid">
             <Field label={t('名称')}><input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t('全家桶')} /></Field>
