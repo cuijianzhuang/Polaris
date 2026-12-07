@@ -4,9 +4,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { get } from '../api'
 import { useNodes } from '../App'
 import { RefreshPicker, useLoad, usePoll, useRefresh, useWidth } from '../components/ui'
-import { GlassButton, GlassLayerMount, GlassTabs, glassHostProps } from '../components/glass'
+import { GlassButton, GlassTabs } from '../components/glass'
 import TagTraffic from '../components/TagTraffic'
-import { Icon } from '../components/Icons'
 import { bps, bytes, coreLabel, coreShort, coreTagClass, nodeStatus, ago } from '../format'
 import type { Node, NodeTraffic } from '../types'
 import { t } from '../i18n'
@@ -215,18 +214,17 @@ export default function Dashboard() {
           <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => nav('/users?new=1')}>{t('新建用户')}</GlassButton>
         </div>
       </div>
-      <section className="grid dashboard-metrics" aria-label={t('概览')}>
-        <Link to="/nodes" className="card kpi" {...glassHostProps()}><GlassLayerMount /><span className="kpi-ico ok"><Icon.Server /></span><div className="label">{t('在线节点')}</div><div className="val">{data?.nodes.online ?? '—'}<span className="of"> / {data?.nodes.total ?? '—'}</span></div><div className="foot">{data?.nodes.timeout ? t('{n} 个离线', { n: data.nodes.timeout }) : t('全部在线')}{data?.nodes.error ? ' · ' + t('{n} 个下发失败', { n: data.nodes.error }) : ''}</div></Link>
-        <Link to="/users?filter=online" className="card kpi" {...glassHostProps()}><GlassLayerMount /><span className="kpi-ico"><Icon.Users /></span><div className="label">{t('在线用户')}</div><div className="val">{data?.users.online ?? '—'}</div><div className="foot">{t('有效 {active} · 共 {total} 个用户', { active: data?.users.active ?? 0, total: data?.users.total ?? 0 })}</div></Link>
-        {data?.usage && <div className="card kpi" {...glassHostProps()}><GlassLayerMount /><span className="kpi-ico violet"><Icon.Globe /></span><div className="label">{data.usage.instancesOnline != null ? t('在线实例') : t('在用实例')}</div><div className="val">{data.usage.instancesOnline ?? data.usage.instances30d}</div><div className="foot">{data.usage.panelsOnline != null ? t('在线面板 {panels} 台 · 30 天内活跃 {total} · Pro {pro} · 社区版 {community}', { panels: data.usage.panelsOnline, total: data.usage.instances30d, pro: data.usage.pro30d, community: data.usage.community30d }) : t('30 天内活跃 {total} · Pro {pro} · 社区版 {community}', { total: data.usage.instances30d, pro: data.usage.pro30d, community: data.usage.community30d })}</div>{!!data.usage.versions30d?.length && <div className="foot mono">{(data.usage.versions30d ?? []).slice(0, 3).map((v) => `${v.version || '?'} · ${v.count}`).join('  ')}{(data.usage.versions30d?.length ?? 0) > 3 ? `  +${(data.usage.versions30d?.length ?? 0) - 3}` : ''}</div>}</div>}
-        <div className="card kpi" {...glassHostProps()}><GlassLayerMount /><span className="kpi-ico violet"><Icon.Download /></span><div className="label">{t('今日流量')}</div><div className="val">{bytes((data?.today.Up ?? 0) + (data?.today.Down ?? 0))}</div><div className="foot">↑ {bytes(data?.today.Up)} · ↓ {bytes(data?.today.Down)} · {t('本月 {v}', { v: bytes((data?.month.Up ?? 0) + (data?.month.Down ?? 0)) })}</div></div>
-        <div className="card kpi" {...glassHostProps()}><GlassLayerMount /><span className="kpi-ico warn"><Icon.Cpu /></span><div className="label">{t('实时速率')}</div><div className="val">{bps(rx + tx)}</div><div className="foot">↓ {bps(rx)} · ↑ {bps(tx)}{data?.rate.peakNode ? ' · ' + t('峰值 {node}', { node: data.rate.peakNode }) : ''}</div></div>
+      <section className="card stat-strip" aria-label={t('概览')}>
+        <Link to="/nodes" className="stat"><div className="label">{t('在线节点')}</div><div className="val">{data?.nodes.online ?? '—'}<span className="of"> / {data?.nodes.total ?? '—'}</span></div><div className="foot">{data?.nodes.timeout ? t('{n} 个离线', { n: data.nodes.timeout }) : t('全部在线')}{data?.nodes.error ? ' · ' + t('{n} 个下发失败', { n: data.nodes.error }) : ''}</div></Link>
+        <Link to="/users?filter=online" className="stat"><div className="label">{t('在线用户')}</div><div className="val">{data?.users.online ?? '—'}</div><div className="foot">{t('有效 {active} · 共 {total} 个用户', { active: data?.users.active ?? 0, total: data?.users.total ?? 0 })}</div></Link>
+        {data?.usage && <div className="stat"><div className="label">{data.usage.instancesOnline != null ? t('在线实例') : t('在用实例')}</div><div className="val">{data.usage.instancesOnline ?? data.usage.instances30d}</div><div className="foot">{data.usage.panelsOnline != null ? t('在线面板 {panels} 台 · 30 天内活跃 {total} · Pro {pro} · 社区版 {community}', { panels: data.usage.panelsOnline, total: data.usage.instances30d, pro: data.usage.pro30d, community: data.usage.community30d }) : t('30 天内活跃 {total} · Pro {pro} · 社区版 {community}', { total: data.usage.instances30d, pro: data.usage.pro30d, community: data.usage.community30d })}</div>{!!data.usage.versions30d?.length && <div className="foot mono">{(data.usage.versions30d ?? []).slice(0, 3).map((v) => `${v.version || '?'} · ${v.count}`).join('  ')}{(data.usage.versions30d?.length ?? 0) > 3 ? `  +${(data.usage.versions30d?.length ?? 0) - 3}` : ''}</div>}</div>}
+        <div className="stat"><div className="label">{t('今日流量')}</div><div className="val">{bytes((data?.today.Up ?? 0) + (data?.today.Down ?? 0))}</div><div className="foot">↑ {bytes(data?.today.Up)} · ↓ {bytes(data?.today.Down)} · {t('本月 {v}', { v: bytes((data?.month.Up ?? 0) + (data?.month.Down ?? 0)) })}</div></div>
+        <div className="stat"><div className="label">{t('实时速率')}</div><div className="val">{bps(rx + tx)}</div><div className="foot">↓ {bps(rx)} · ↑ {bps(tx)}{data?.rate.peakNode ? ' · ' + t('峰值 {node}', { node: data.rate.peakNode }) : ''}</div></div>
       </section>
       {data && <Attention d={data} />}
       {data && <OperationalOverview data={data.operational} />}
       <section className="grid g3 dashboard-insights">
-        <div {...glassHostProps()} className="card" style={{ gridColumn: 'span 2', minWidth: 0 }}>
-          <GlassLayerMount />
+        <div className="card" style={{ gridColumn: 'span 2', minWidth: 0 }}>
           <div className="ctitle">
             <span>{t('流量趋势')}</span>
             <span className="row" style={{ gap: 12 }}>
@@ -236,8 +234,7 @@ export default function Dashboard() {
           </div>
           {data && <Trend data={data.trend} />}
         </div>
-        <div {...glassHostProps()} className="card">
-          <GlassLayerMount />
+        <div className="card">
           <div className="ctitle"><span>{t('今日用户排行')}</span><Link to="/users" style={{ fontSize: 13, fontWeight: 500 }}>{t('全部用户')}</Link></div>
           {data && <TopUsers list={data.topUsers} />}
         </div>
