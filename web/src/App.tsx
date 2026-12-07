@@ -389,12 +389,10 @@ function Layout({ user, avatarURL, onLogout, children }: { user: string; avatarU
         <ThemeToggle themesOK={themesOK} />
       </header>
       <div className={'side-mask' + (menu ? ' on' : '')} onClick={() => setMenu(false)} aria-hidden="true" />
-      <nav id="console-sidebar" {...glassHostProps()} className={'side' + (menu ? ' open' : '')} aria-label={t('主导航')}>
-        {/* The glass layer comes off while the mobile drawer is open: the
-            drawer rides a transform over the scrim, and the engine's
-            backdrop snapshot mis-registers transformed hosts. On desktop
-            the sidebar is in flow and keeps its glass. */}
-        {!menu && <GlassLayerMount />}
+      <nav id="console-sidebar" className={'side' + (menu ? ' open' : '')} aria-label={t('主导航')}>
+        {/* No glass layer on the sidebar: it is a full-height layout
+            surface, and the engine's backdrop snapshot mis-registers on
+            it (diagonal smears on real GPUs). Glass stays on controls. */}
         <div className="brand"><Icon.Brand size={30} /><span className="brand-name">{title}</span><button type="button" className="side-close" aria-label={t('关闭菜单')} onClick={() => setMenu(false)}><Icon.Close /></button></div>
         <div className="side-menu">
           {scoped ? (
