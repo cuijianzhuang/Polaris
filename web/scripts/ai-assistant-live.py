@@ -9,6 +9,12 @@ control=os.environ['POLARIS_AI_TEST_CONTROL']
 shots=Path(os.environ.get('POLARIS_AI_ARTIFACTS','/tmp/polaris-ai-browser'))
 shots.mkdir(parents=True,exist_ok=True)
 
+# WebKit in CI renders and hydrates far slower than Chromium (software GL);
+# the default 5s assertion window missed at unrelated steps across runs
+# (dashboard h1, AI heading, model pressed state). Widen the assertion
+# window for the whole scenario instead of chasing single steps.
+expect.set_options(timeout=20000)
+
 def fits(page):
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+2'), 'horizontal overflow'
 
@@ -18,7 +24,7 @@ def run_engine(p, engine, browser):
     for width in [320,390,1440]:
         request=p.request.new_context();fixture=request.post(control+'/fixture').json();request.dispose()
         context=browser.new_context(viewport=dict(width=width,height=960),locale='zh-CN')
-        context.add_init_script("localStorage.setItem('polaris.lang','zh');localStorage.setItem('polaris.refresh','0');localStorage.setItem('polaris.theme','light')")
+        context.add_init_script("localStorage.setItem('polaris.lang','zh');localStorage.setItem('polaris.refresh','0');localStorage.setItem('polaris.theme','light');localStorage.setItem('polaris.glass','off')")
         context.route('https://www.gravatar.com/**',lambda route:route.abort())
         page=context.new_page();errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
         page.goto(base+'/')
