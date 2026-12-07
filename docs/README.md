@@ -11,6 +11,7 @@
 | 想做的事 | 章节 |
 | --- | --- |
 | 第一次部署主控、接入节点 | [安装与部署](user-guide.md#installation)、[首次配置](user-guide.md#first-connection) |
+| 把后台安装到桌面 / 手机主屏幕（PWA） | [把后台安装为应用](user-guide.md#pwa) |
 | 拿到订阅后连接 | [客户端使用](user-guide.md#client-use)、[用户中心](user-guide.md#user-center) |
 | 管理节点、内核、探针、回程检测 | [节点与内核管理](user-guide.md#nodes) |
 | 入站、模板、证书、Snell | [入站、模板与证书](user-guide.md#inbounds) |
@@ -33,6 +34,7 @@
 | [公共 CDN 固定地址与来源维护](operations/cdn-preferred-domains.md) | 固定／自动地址、配置保存时保留最新测速结果与订阅筛选 |
 | [用户启用、禁用与连接排查](operations/user-availability.md) | 独立开关、节点应用状态、内核重载和共享链路排查 |
 | [后台账号与角色](operations/admin-roles.md) | 超级管理员、节点运维、只读运维、客服、财务只读的权限范围 |
+| [滥用与 P2P 形态检测](operations/abuse-detection.md) | IP 跳变、异地同登、订阅外传、令牌枚举、多账号与 P2P 形态检测的设置键、默认值和通知事件（只通知不处置） |
 | [付款恢复、退款和运行健康](operations/recovery-and-health.md) | 在线订单的补单、退款流程和运行健康检查 |
 | [高可用（主备）](user-guide/ha.md) | 主备一键部署、见证节点仲裁、看门狗三条件规则、故障切换与恢复 |
 | [CI 调度、失败材料与共用 UI 规范](operations/ci-and-ui-primitives.md) | 按改动调度、浏览器失败材料、共用 UI 令牌，以及在线用例（活测）清单与统计 |
@@ -67,6 +69,7 @@
 | [管理界面：运维与中转功能接入](design/operations-ui.md) | 各运维功能的界面入口与接口对照 |
 | [控制台布局与主题](design/console-ui.md) | 参考 1Panel 的工作区布局、主题兼容与桌面／手机效果图 |
 | [服务器网卡流量与成本统计](design/server-network-accounting.md) | 服务器成本页的统计方式 |
+| [BT/P2P 流量形态检测](design/p2p-shape-detection.md) | 节点侧按用户聚合目标形态、分核数据源（mihomo / sing-box / xray）与检测规则（已实现，#511、#512） |
 
 ### 入站、路由与中转
 
