@@ -1,4 +1,5 @@
 import CountryFlag, { FlagText } from '../components/CountryFlag'
+import { GlassButton } from '../components/glass'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import NetCollectionHealth from '../components/NetCollectionHealth'
@@ -129,7 +130,7 @@ export default function Costs() {
     <>
       <div className="top">
         <div><h1>{t('服务器成本')}</h1><div className="sub">{t('每台节点服务器的价格、付费周期和到期日；汇总折算成 {base}，到期前 Telegram 提醒', { base })}</div></div>
-        <div className="row"><button className="btn" type="button" onClick={data.reload} disabled={data.loading}>{t('刷新')}</button><button className="btn" type="button" onClick={() => setSettings(true)} disabled={!d}>{t('汇率与提醒')}</button></div>
+        <div className="row"><GlassButton size="md" onClick={data.reload} disabled={data.loading}>{t('刷新')}</GlassButton><GlassButton size="md" onClick={() => setSettings(true)} disabled={!d}>{t('汇率与提醒')}</GlassButton></div>
       </div>
       {data.error && <div className="note bad" role="alert">{t('服务器成本加载失败，请重试')} <button className="link" type="button" disabled={data.loading} onClick={data.reload}>{t('重试')}</button></div>}
       {d && (

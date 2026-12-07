@@ -1,4 +1,5 @@
 import { SettingsGate, useSettingsForm } from '../components/SettingsLoad'
+import { GlassButton } from '../components/glass'
 import { useEffect, useState } from 'react'
 import { del, get, post, put } from '../api'
 import { Empty, Field, Modal, Switch, useAction, useConfirm, useLoad } from '../components/ui'
@@ -85,7 +86,7 @@ export default function Tickets({ staff = false }: { staff?: boolean }) {
     <>
       <div className="top">
         <div><h1>{t('工单')}</h1><div className="sub">{t('用户在用户中心或机器人里提交的问题')}</div></div>
-        {!staff && <div className="row"><button className="btn" type="button" onClick={() => setSettings((v) => !v)}>{t('工单设置')}</button></div>}
+        {!staff && <div className="row"><GlassButton size="md" onClick={() => setSettings((v) => !v)}>{t('工单设置')}</GlassButton></div>}
       </div>
       {!staff && list.data && !list.data.enabled && <div className="note warn" style={{ marginBottom: 12 }}>{t('工单未开启：在「工单设置」里打开后，用户中心和机器人才会出现工单入口。')}</div>}
       {!staff && settings && <div style={{ marginBottom: 12 }}><TicketSettings onSaved={list.reload} /></div>}

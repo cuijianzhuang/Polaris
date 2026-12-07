@@ -1,6 +1,7 @@
 // Port forwarding (realm) on nodes, after realm-xwPF: several targets with
 // load balancing and failover, ws / tls / wss tunnels, PROXY protocol.
 import { useState } from 'react'
+import { GlassButton } from '../components/glass'
 import { del, get, post, put } from '../api'
 import { useNodes } from '../App'
 import { Icon } from '../components/Icons'
@@ -183,7 +184,7 @@ export default function Forwards() {
     <>
       <div className="top">
         <div><h1>{t('端口转发')}</h1><div className="sub">{t('节点上的端口转发，可选 realm 或 GOST 引擎：多目标负载均衡与故障转移、中转 ↔ 落地加密隧道；GOST 另支持 UDP 隧道、限速限连和流量统计；端口自动在防火墙放行')}</div></div>
-        <button className="btn pri" type="button" disabled={!nodes.length} onClick={() => setDrawer('new')}>{t('+ 添加转发')}</button>
+        <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={!nodes.length} onClick={() => setDrawer('new')}>{t('+ 添加转发')}</GlassButton>
       </div>
       <div className="card flush scroll">
         {rows.length === 0 ? <Empty>{list.loading ? t('加载中…') : t('还没有转发规则。中转机把端口转到落地机，或把服务端口映射出去，都可以在这里配置。')}</Empty> : (

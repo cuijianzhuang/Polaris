@@ -1,4 +1,5 @@
 import { SettingsSaveBar, useSettingsDraft, useSettingsSave } from '../components/SettingsDrafts'
+import { GlassButton } from '../components/glass'
 import { SettingsGate, useSettingsForm } from '../components/SettingsLoad'
 import { useFeature } from '../components/License'
 import { useEffect, useState } from 'react'
@@ -44,7 +45,7 @@ export default function Telegram() {
     <>
       <div className="top">
         <div><h1>{t('Telegram 机器人')}</h1><div className="sub">{t('管理员远程查看节点、重启内核、管理用户；用户绑定订阅后自助查询流量与到期、获取订阅链接')}</div></div>
-        <button className="btn pri" type="button" disabled={!running} onClick={() => setBind({ role: 'operator', name: '', nodeIds: [] })}>{t('+ 绑定管理员')}</button>
+        <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={!running} onClick={() => setBind({ role: 'operator', name: '', nodeIds: [] })}>{t('+ 绑定管理员')}</GlassButton>
       </div>
       {!menuOK && <div className="note warn">{t('机器人的管理菜单（节点管理、用户列表、排行、版本更新）需要专业版许可证；告警通知、账号绑定和用户自助照常可用。')}</div>}
       <div className="grid g2">

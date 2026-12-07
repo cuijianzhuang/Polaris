@@ -1,4 +1,5 @@
 import TrafficMeterHealth from '../components/TrafficMeterHealth'
+import { GlassButton } from '../components/glass'
 // Cores across every node: versions, status, upgrades and rollbacks in one
 // place (per-node management stays on the node page).
 import { useMemo, useState } from 'react'
@@ -47,8 +48,8 @@ export default function Cores() {
       <div className="top">
         <div><h1>{t('内核')}</h1><div className="sub">{t('全部节点上的内核实例、版本与升级；单个节点的安装与卸载在「节点」页')}</div></div>
         <div className="row">
-          <button className="btn" type="button" onClick={() => latest.reload()}>{t('刷新最新版本')}</button>
-          {rows.length > 0 && <button className="btn pri" type="button" onClick={() => setBatch(true)}>{t('批量升级')}</button>}
+          <GlassButton size="md" onClick={() => latest.reload()}>{t('刷新最新版本')}</GlassButton>
+          {rows.length > 0 && <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setBatch(true)}>{t('批量升级')}</GlassButton>}
         </div>
       </div>
       <RolloutPanel nodes={nodes} refresh={tick} />

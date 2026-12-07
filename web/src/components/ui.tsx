@@ -428,9 +428,9 @@ export async function copyText(text: string): Promise<void> {
 export function Copy({ text, label = t('复制') }: { text: string; label?: string }) {
   const toast = useToast()
   return (
-    <button className="btn sm" type="button" onClick={async () => {
+    <GlassButton size="sm" onClick={async () => {
       try { await copyText(text); toast(t('已复制')) } catch { window.prompt(t('复制失败，请手动复制：'), text) }
-    }}>{label}</button>
+    }}>{label}</GlassButton>
   )
 }
 
