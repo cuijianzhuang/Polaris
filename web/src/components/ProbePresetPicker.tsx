@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { t } from '../i18n'
 import { probeCatalogUpdatedAt, probePresets, type ProbeCarrier, type ProbeFamily, type ProbeLevel, type ProbePreset } from '../probeTargets'
 import { Field } from './ui'
+import { GlassSelectField } from './glass'
 
 type Filters = Pick<ProbePreset, 'level' | 'province' | 'city' | 'carrier' | 'family'>
 const distinct = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b, 'zh-CN'))
@@ -25,23 +26,23 @@ export default function ProbePresetPicker({ initial, onChange }: { initial?: Pro
   return <>
     <div className="small mute"><a className="link" href="https://www.zstaticcdn.com/" target="_blank" rel="noopener noreferrer">Zstatic</a> · {t('目录更新于 {date}', { date: probeCatalogUpdatedAt })}</div>
     <div className="form-grid">
-      <Field label={t('节点级别')} htmlFor="pp-level"><select id="pp-level" className="input" value={f.level} onChange={(e) => change({ level: e.target.value as ProbeLevel })}>
+      <Field label={t('节点级别')} htmlFor="pp-level"><GlassSelectField id="pp-level" value={f.level} onChange={(e) => change({ level: e.target.value as ProbeLevel })}>
         <option value="province">{t('省级')}</option><option value="city">{t('市级')}</option>
-      </select></Field>
-      <Field label={t('省份')} htmlFor="pp-province"><select id="pp-province" className="input" value={f.province} onChange={(e) => change({ province: e.target.value })}>
+      </GlassSelectField></Field>
+      <Field label={t('省份')} htmlFor="pp-province"><GlassSelectField id="pp-province" value={f.province} onChange={(e) => change({ province: e.target.value })}>
         <option value="">{t('请选择省份')}</option>{provinces.map((p) => <option key={p} value={p}>{p}</option>)}
-      </select></Field>
-      {f.level === 'city' && <Field label={t('城市')} htmlFor="pp-city"><select id="pp-city" className="input" value={f.city} disabled={!f.province} onChange={(e) => change({ city: e.target.value })}>
+      </GlassSelectField></Field>
+      {f.level === 'city' && <Field label={t('城市')} htmlFor="pp-city"><GlassSelectField id="pp-city" value={f.city} disabled={!f.province} onChange={(e) => change({ city: e.target.value })}>
         <option value="">{t('请选择城市')}</option>{cities.map((city) => <option key={city} value={city}>{city}</option>)}
-      </select></Field>}
-      <Field label={t('运营商')} htmlFor="pp-carrier"><select id="pp-carrier" className="input" value={candidates.length ? f.carrier : ''} disabled={!candidates.length} onChange={(e) => change({ carrier: e.target.value as ProbeCarrier })}>
+      </GlassSelectField></Field>}
+      <Field label={t('运营商')} htmlFor="pp-carrier"><GlassSelectField id="pp-carrier" value={candidates.length ? f.carrier : ''} disabled={!candidates.length} onChange={(e) => change({ carrier: e.target.value as ProbeCarrier })}>
         {!candidates.length && <option value="">{t('请先选择地区')}</option>}
         {carriers.filter((c) => candidates.some((p) => p.carrier === c.v)).map((c) => <option key={c.v} value={c.v}>{c.label}</option>)}
-      </select></Field>
+      </GlassSelectField></Field>
       <Field label={t('IP 协议')} htmlFor="pp-family" full={f.level === 'city'} hint={f.level === 'city' ? t('市级目录目前仅提供 IPv4 节点') : undefined}>
-        <select id="pp-family" className="input" value={f.family} disabled={f.level === 'city'} onChange={(e) => change({ family: e.target.value as ProbeFamily })}>
+        <GlassSelectField id="pp-family" value={f.family} disabled={f.level === 'city'} onChange={(e) => change({ family: e.target.value as ProbeFamily })}>
           <option value="ipv4">IPv4</option>{f.level === 'province' && <><option value="ipv6">IPv6</option><option value="dual">{t('双栈')}</option></>}
-        </select>
+        </GlassSelectField>
       </Field>
     </div>
   </>

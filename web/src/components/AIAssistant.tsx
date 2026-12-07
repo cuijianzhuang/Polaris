@@ -6,7 +6,7 @@ import { Field, useLoad } from './ui'
 import type { CoreType, Protocol, Security, Transport } from '../types'
 import { t, tr } from '../i18n'
 import { datetime } from '../format'
-import { GlassButton } from './glass'
+import {GlassButton, GlassSelectField} from './glass'
 
 export type AIPlan = { core: CoreType; protocol: Protocol; transport: Transport; security: Security; port: number; serverName?: string; tag?: string; certificateId?: string }
 type Mode = 'diagnose' | 'review' | 'summary' | 'ticket' | 'draft'
@@ -54,7 +54,7 @@ export function AIInbound({ nodeId, inboundId, draft, onApply }: { nodeId: strin
   const status = useLoad((signal) => get<{ enabled: boolean }>('/ai/status', signal))
   const [mode, setMode] = useState<Mode>(inboundId ? 'review' : 'draft')
   if (!status.data?.enabled) return null
-  return <details className="ai-inline"><summary>{t('AI 辅助创建与检查')}</summary><div className="ai-composer"><Field label={t('任务')}><select className="input" value={mode} onChange={(e) => setMode(e.target.value as Mode)}>{!inboundId && <option value="draft">{t('创建入站草稿')}</option>}<option value="review">{t('配置检查')}</option><option value="diagnose">{t('故障诊断')}</option></select></Field><AIComposer mode={mode} nodeId={nodeId} inboundId={inboundId} draft={mode === 'review' ? draft : undefined} onDraft={onApply} /></div></details>
+  return <details className="ai-inline"><summary>{t('AI 辅助创建与检查')}</summary><div className="ai-composer"><Field label={t('任务')}><GlassSelectField value={mode} onChange={(e) => setMode(e.target.value as Mode)}>{!inboundId && <option value="draft">{t('创建入站草稿')}</option>}<option value="review">{t('配置检查')}</option><option value="diagnose">{t('故障诊断')}</option></GlassSelectField></Field><AIComposer mode={mode} nodeId={nodeId} inboundId={inboundId} draft={mode === 'review' ? draft : undefined} onDraft={onApply} /></div></details>
 }
 
 export function AITicket({ id, onReply }: { id: string; onReply: (text: string) => void }) {
@@ -65,5 +65,5 @@ export function AITicket({ id, onReply }: { id: string; onReply: (text: string) 
 export function AIWorkbench() {
   const { nodes } = useNodes(), [nodeId, setNodeId] = useState(''), [inboundId, setInboundId] = useState(''), [mode, setMode] = useState<Mode>('summary')
   const inbounds = useLoad((signal) => nodeId ? get<{ id: string; tag: string }[]>('/inbounds?node=' + encodeURIComponent(nodeId), signal) : Promise.resolve([]), [nodeId])
-  return <section className="card ai-workbench"><div className="ctitle"><h2>{t('AI 运维助手')}</h2><Link className="btn sm" to="/inbounds">{t('创建入站草稿')}</Link></div><div className="form-grid"><Field label={t('任务')}><select className="input" value={mode} onChange={(e) => setMode(e.target.value as Mode)}><option value="summary">{t('运维摘要')}</option><option value="diagnose">{t('故障诊断')}</option><option value="review">{t('配置检查')}</option></select></Field>{mode !== 'summary' && <Field label={t('节点')}><select className="input" value={nodeId} onChange={(e) => { setNodeId(e.target.value); setInboundId('') }}><option value="">{t('请选择')}</option>{nodes.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</select></Field>}{mode !== 'summary' && <Field label={t('入站（可选）')}><select className="input" value={inboundId} onChange={(e) => setInboundId(e.target.value)}><option value="">{t('全部')}</option>{(inbounds.data ?? []).map((inbound) => <option key={inbound.id} value={inbound.id}>{inbound.tag}</option>)}</select></Field>}</div><AIComposer mode={mode} nodeId={mode === 'summary' ? undefined : nodeId} inboundId={mode === 'summary' ? undefined : inboundId || undefined} /></section>
+  return <section className="card ai-workbench"><div className="ctitle"><h2>{t('AI 运维助手')}</h2><Link className="btn sm" to="/inbounds">{t('创建入站草稿')}</Link></div><div className="form-grid"><Field label={t('任务')}><GlassSelectField value={mode} onChange={(e) => setMode(e.target.value as Mode)}><option value="summary">{t('运维摘要')}</option><option value="diagnose">{t('故障诊断')}</option><option value="review">{t('配置检查')}</option></GlassSelectField></Field>{mode !== 'summary' && <Field label={t('节点')}><GlassSelectField value={nodeId} onChange={(e) => { setNodeId(e.target.value); setInboundId('') }}><option value="">{t('请选择')}</option>{nodes.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</GlassSelectField></Field>}{mode !== 'summary' && <Field label={t('入站（可选）')}><GlassSelectField value={inboundId} onChange={(e) => setInboundId(e.target.value)}><option value="">{t('全部')}</option>{(inbounds.data ?? []).map((inbound) => <option key={inbound.id} value={inbound.id}>{inbound.tag}</option>)}</GlassSelectField></Field>}</div><AIComposer mode={mode} nodeId={mode === 'summary' ? undefined : nodeId} inboundId={mode === 'summary' ? undefined : inboundId || undefined} /></section>
 }

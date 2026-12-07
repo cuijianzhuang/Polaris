@@ -6,7 +6,7 @@ import { bytes, datetime } from '../format'
 import { t } from '../i18n'
 import RepositoryDatabaseInstall from './RepositoryDatabaseInstall'
 import { Field, Switch, useAction, useLoad } from './ui'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput} from './glass'
 
 type ASNInfo = {
   policy: { enabled: boolean; sha256: string; revision: number }
@@ -96,7 +96,7 @@ export function RouteASNSettings() {
       <div className="ctitle"><h2>{t('验证 IP 归属')}</h2></div>
       <div className="hint">{t('使用当前实例数据库进行本地查询，无需开启注释，不会修改设置或检测历史。')}</div>
       <form className="asn-lookup-form" onSubmit={(e) => { e.preventDefault(); setLookup(undefined); run(async () => setLookup(await post<Lookup>('/tools/route-asn/lookup', { ip: ip.trim() }))) }}>
-        <Field htmlFor="asn-lookup-ip" label={t('IPv4 / IPv6 地址')}><input id="asn-lookup-ip" className="input mono" value={ip} maxLength={64} placeholder="1.1.1.1 / 2606:4700:4700::1111" autoCapitalize="none" autoComplete="off" spellCheck={false} disabled={locked || !ready} onChange={(e) => { setIP(e.target.value); setLookup(undefined) }} /></Field>
+        <Field htmlFor="asn-lookup-ip" label={t('IPv4 / IPv6 地址')}><GlassFieldInput inputClassName="mono" id="asn-lookup-ip" value={ip} maxLength={64} placeholder="1.1.1.1 / 2606:4700:4700::1111" autoCapitalize="none" autoComplete="off" spellCheck={false} disabled={locked || !ready} onChange={(e) => { setIP(e.target.value); setLookup(undefined) }} /></Field>
         <GlassButton size="md" type="submit" disabled={locked || !ready || !ip.trim()}>{t('查询归属')}</GlassButton>
       </form>
       {!ready && <div className="hint">{t('安装有效数据库后即可查询。')}</div>}

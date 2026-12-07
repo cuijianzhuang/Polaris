@@ -1,5 +1,5 @@
 import OutboundIPField from '../components/OutboundIPField'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glass'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { del, get, post, put } from '../api'
 import { useNodes } from '../App'
@@ -73,14 +73,14 @@ function TemplateEditor({ tpl, groups, onClose, onSaved }: { tpl?: InboundTempla
       }, t('模板已保存'))}>{t('保存')}</GlassButton>
     </>}>
       <div className="form-grid">
-        <Field label={t('名称')}><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        <Field label={t('说明')}><input className="input" value={desc} onChange={(e) => setDesc(e.target.value)} /></Field>
+        <Field label={t('名称')}><GlassFieldInput value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label={t('说明')}><GlassFieldInput value={desc} onChange={(e) => setDesc(e.target.value)} /></Field>
         <Field label={t('生成后自动授权的分组')} full>
           <div className="row">{groups.map((g) => (
             <button key={g.id} type="button" className={'chip' + (tplGroups.includes(g.id) ? ' on' : '')} onClick={() => setGroups((x) => x.includes(g.id) ? x.filter((y) => y !== g.id) : [...x, g.id])}>{tr(g.name)}</button>
           ))}</div>
         </Field>
-        <Field label={t('绑定节点标签')} full hint={t('带这些标签的新节点注册上线后自动套用（装好 Agent 即可用）')}><input className="input" value={labels} onChange={(e) => setLabels(e.target.value)} /></Field>
+        <Field label={t('绑定节点标签')} full hint={t('带这些标签的新节点注册上线后自动套用（装好 Agent 即可用）')}><GlassFieldInput value={labels} onChange={(e) => setLabels(e.target.value)} /></Field>
       </div>
       <div className="tabs">
         {items.map((x, i) => <button key={x.key} type="button" className={'tab' + (i === idx ? ' on' : '')} onClick={() => setIdx(i)}>{itemName(x)}</button>)}
@@ -97,7 +97,7 @@ function TemplateEditor({ tpl, groups, onClose, onSaved }: { tpl?: InboundTempla
             <GlassButton size="sm" disabled={idx === 0} onClick={() => { const next = [...items]; [next[idx-1], next[idx]] = [next[idx], next[idx-1]]; setItems(next); setIdx(idx-1) }}>{t('上移')}</GlassButton>
             <GlassButton size="sm" disabled={idx === items.length-1} onClick={() => { const next = [...items]; [next[idx+1], next[idx]] = [next[idx], next[idx+1]]; setItems(next); setIdx(idx+1) }}>{t('下移')}</GlassButton>
           </div>
-          <Field label={t('入站名称（可选）')} htmlFor="template-item-name"><input id="template-item-name" className="input" maxLength={64} value={it.name ?? ''} placeholder={itemTag(it)} onChange={(e) => setIt({ name: e.target.value })} /></Field>
+          <Field label={t('入站名称（可选）')} htmlFor="template-item-name"><GlassFieldInput id="template-item-name" maxLength={64} value={it.name ?? ''} placeholder={itemTag(it)} onChange={(e) => setIt({ name: e.target.value })} /></Field>
           <OutboundIPField value={it.outboundIPStrategy} onChange={(outboundIPStrategy) => setIt({ outboundIPStrategy })} />
           <div className="note">{itemTag(it)} · {portText(it)} · {it.protocol.flow || t('无流控')}{it.protocol.visionUDP443 && ' · UDP 443'}</div>
           <InboundFields draft={{ core: it.core, protocol: it.protocol, transport: it.transport, security: it.security, sniffing: it.sniffing }}
@@ -107,7 +107,7 @@ function TemplateEditor({ tpl, groups, onClose, onSaved }: { tpl?: InboundTempla
             coreChoices={[{ core: 'auto', hint: t('按节点已装内核与能力自动选') }, ...proxyCaps.map((c) => ({ core: c.core, version: c.version }))]} />
           <div className="form-grid">
             <Field label={t('标签模板')} hint={t('变量：{node.name} {node.region} {node.domain} {node.ip} {protocol}')}>
-              <input className="input mono" value={it.tagPattern} onChange={(e) => setIt({ tagPattern: e.target.value })} />
+              <GlassFieldInput inputClassName="mono" value={it.tagPattern} onChange={(e) => setIt({ tagPattern: e.target.value })} />
             </Field>
             <Field label={t('端口策略')}>
               <div className="row">
@@ -123,11 +123,11 @@ function TemplateEditor({ tpl, groups, onClose, onSaved }: { tpl?: InboundTempla
               </div>
             </Field>
             <Field label={t('证书策略')}>
-              <select className="input" value={it.cert} onChange={(e) => setIt({ cert: e.target.value })}>
+              <GlassSelectField value={it.cert} onChange={(e) => setIt({ cert: e.target.value })}>
                 {it.security.type === 'tls' ? <><option value="acme">{t('每节点 ACME 签 {node.domain}')}</option><option value="selfsigned">{t('自签')}</option>
                   {(certificates.data ?? []).map((c) => <option key={c.id} value={'wildcard:'+c.id}>{t('已有证书：{domain}', { domain: c.domain })}</option>)}
                 </> : it.security.type === 'reality' ? <option value="reality">{t('REALITY（无需证书）')}</option> : <option value="none">{t('无需证书')}</option>}
-              </select>
+              </GlassSelectField>
             </Field>
             <Field label={t('入口')}>
               <div className="row">
@@ -280,7 +280,7 @@ export default function Templates() {
 
       {step === 1 && (
         <>
-          <Field label={t('搜索模板')}><input className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('名称、说明或协议')} /></Field>
+          <Field label={t('搜索模板')}><GlassFieldInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('名称、说明或协议')} /></Field>
           <div className="row">{[{ id: 'all', label: t('全部') }, { id: 'reality', label: t('REALITY 直连') }, { id: 'cdn', label: t('CDN 备用') }, { id: 'quic', label: 'Hy2 / TUIC' }, { id: 'custom', label: t('自定义') }].map((s) => <button key={s.id} className={'chip' + (scenario === s.id ? ' on' : '')} onClick={() => setScenario(s.id)}>{s.label}</button>)}</div>
           {visibleTemplates.length === 0 && <Empty>{t('没有匹配的模板')}</Empty>}
           <div className="grid g2">
@@ -347,8 +347,8 @@ export default function Templates() {
                 const value = realityOverrides[n.id]?.[item.key]
                 const change = (patch: Partial<{ dest: string; serverNames: string[] }>) => setRealityOverrides((old) => ({ ...old, [n.id]: { ...old[n.id], [item.key]: { dest: value?.dest ?? item.security.realityDest ?? '', serverNames: value?.serverNames ?? item.security.realityServerNames ?? [], ...patch } } }))
                 return <div className="form-grid" key={item.key}>
-                  <Field label={t('目标 · {name}', { name: itemTag(item) })}><input className="input mono" value={value?.dest ?? ''} placeholder={item.security.realityDest} onChange={(e) => change({ dest: e.target.value })} /></Field>
-                  <Field label="SNI"><input className="input mono" value={value?.serverNames.join(', ') ?? ''} placeholder={item.security.realityServerNames?.join(', ')} onChange={(e) => change({ serverNames: e.target.value.split(/[,，\s]+/).filter(Boolean) })} /></Field>
+                  <Field label={t('目标 · {name}', { name: itemTag(item) })}><GlassFieldInput inputClassName="mono" value={value?.dest ?? ''} placeholder={item.security.realityDest} onChange={(e) => change({ dest: e.target.value })} /></Field>
+                  <Field label="SNI"><GlassFieldInput inputClassName="mono" value={value?.serverNames.join(', ') ?? ''} placeholder={item.security.realityServerNames?.join(', ')} onChange={(e) => change({ serverNames: e.target.value.split(/[,，\s]+/).filter(Boolean) })} /></Field>
                   {value && <GlassButton size="sm" onClick={() => setRealityOverrides((old) => { const entries = { ...old[n.id] }; delete entries[item.key]; return { ...old, [n.id]: entries } })}>{t('恢复模板目标')}</GlassButton>}
                 </div>
               })}
@@ -386,9 +386,9 @@ export default function Templates() {
                 <label className="chk"><input type="checkbox" checked={opt.bind} disabled={!label} onChange={(e) => setOpt({ ...opt, bind: e.target.checked })} />{t('把模板绑定到节点标签')}{label ? t('「{label}」', { label }) : t('（先按标签选节点）')}</label>
                 {needsCDN && (
                   <Field label={t('CDN 入口使用的配置档')}>
-                    <select className="input" value={opt.cdnProfileId} onChange={(e) => setOpt({ ...opt, cdnProfileId: e.target.value })}>
+                    <GlassSelectField value={opt.cdnProfileId} onChange={(e) => setOpt({ ...opt, cdnProfileId: e.target.value })}>
                       <option value="">{t('不添加 CDN 入口')}</option>{(cdn.data ?? []).filter((c) => c.originMode !== 'tunnel').map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                    </select>
+                    </GlassSelectField>
                   </Field>
                 )}
                 <GlassButton size="sm" style={{ alignSelf: 'flex-start', marginTop: 6 }} disabled={busy} onClick={doPreview}>{t('按选项重新预览')}</GlassButton>
@@ -506,9 +506,9 @@ function TemplateHistory({ tpl, onClose }: { tpl: InboundTemplate; onClose: () =
     }, t('已重试失败节点'))}>{t('只重试失败节点')}</GlassButton>
   </>}>
     <Field label={t('最近 20 次应用，保留 30 天')}>
-      <select className="input" value={selected} onChange={(e) => setSelected(e.target.value)}>
+      <GlassSelectField value={selected} onChange={(e) => setSelected(e.target.value)}>
         {(history.data?.runs ?? []).map((r) => <option key={r.id} value={r.id}>{new Date(r.createdAt).toLocaleString()} · {r.id.slice(0, 8)}</option>)}
-      </select>
+      </GlassSelectField>
     </Field>
     {error && <div className="note">{error}</div>}
     {details ? <div className="card flush scroll"><table><tbody>{details.plans.map((p) => <PlanRows key={p.nodeId} p={p} />)}</tbody></table></div> : <Empty>{history.loading || selected ? t('加载中…') : t('暂无应用记录')}</Empty>}

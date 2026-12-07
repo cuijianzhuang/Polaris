@@ -1,5 +1,5 @@
 import { SettingsGate, useSettingsForm } from '../components/SettingsLoad'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput} from '../components/glass'
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { download, get, put } from '../api'
@@ -84,9 +84,9 @@ function SpikeSettings() {
       <h2>{t('流量异常提醒')}</h2>
       <div className="sub" style={{ margin: 0 }}>{t('每小时检查一次：用户近 24 小时的流量超过过去 7 天日均的若干倍（且不少于下限）时，通过 Telegram 通知管理员，每个用户每天最多一次。常用于发现共享或泄露的账号。')}</div>
       <div className="form-grid">
-        <Field label={t('倍数')} hint={t('0 为关闭')}><input className="input mono" inputMode="decimal" value={f.traffic_spike_factor} onChange={(e) => setF({ ...f, traffic_spike_factor: e.target.value.replace(/[^0-9.]/g, '') })} /></Field>
-        <Field label={t('最少流量（GB）')} hint={t('低于这个量不提醒')}><input className="input mono" inputMode="decimal" value={f.traffic_spike_min_gb} onChange={(e) => setF({ ...f, traffic_spike_min_gb: e.target.value.replace(/[^0-9.]/g, '') })} /></Field>
-        <Field label={t('无基线配额占比（%）')} hint={t('新账号没有 7 天基线时，近 24 小时用量达到配额的这个百分比才提醒，0 为关闭')}><input className="input mono" inputMode="numeric" value={f.traffic_spike_new_pct} onChange={(e) => setF({ ...f, traffic_spike_new_pct: e.target.value.replace(/[^0-9]/g, '') })} /></Field>
+        <Field label={t('倍数')} hint={t('0 为关闭')}><GlassFieldInput inputClassName="mono" inputMode="decimal" value={f.traffic_spike_factor} onChange={(e) => setF({ ...f, traffic_spike_factor: e.target.value.replace(/[^0-9.]/g, '') })} /></Field>
+        <Field label={t('最少流量（GB）')} hint={t('低于这个量不提醒')}><GlassFieldInput inputClassName="mono" inputMode="decimal" value={f.traffic_spike_min_gb} onChange={(e) => setF({ ...f, traffic_spike_min_gb: e.target.value.replace(/[^0-9.]/g, '') })} /></Field>
+        <Field label={t('无基线配额占比（%）')} hint={t('新账号没有 7 天基线时，近 24 小时用量达到配额的这个百分比才提醒，0 为关闭')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.traffic_spike_new_pct} onChange={(e) => setF({ ...f, traffic_spike_new_pct: e.target.value.replace(/[^0-9]/g, '') })} /></Field>
       </div>
       <div><GlassButton size="md" disabled={busy} onClick={() => run(() => put('/settings', { traffic_spike_factor: f.traffic_spike_factor || '0', traffic_spike_min_gb: f.traffic_spike_min_gb || '0', traffic_spike_new_pct: f.traffic_spike_new_pct || '0' }), t('已保存'))}>{t('保存')}</GlassButton></div>
     </section></fieldset></SettingsGate>
@@ -102,12 +102,12 @@ function AbuseSettings() {
       <h2>{t('滥用检测')}</h2>
       <div className="sub" style={{ margin: 0 }}>{t('每小时检查一次，只提醒不自动封号。IP 跳变看 24 小时内出现过的不同 IP 数；异地同登需要已启用线路地理数据库；订阅外传看 24 小时内拉取订阅的不同 IP 与客户端数。')}</div>
       <div className="form-grid">
-        <Field label={t('24h 不同 IP 上限')} hint={t('超过这个数提醒，0 为关闭')}><input className="input mono" inputMode="numeric" {...num('abuse_churn_ips_24h')} /></Field>
-        <Field label={t('同时在线国家数')} hint={t('同时在线 IP 跨这么多国家就提醒，至少 2，0 为关闭')}><input className="input mono" inputMode="numeric" {...num('abuse_geo_countries')} /></Field>
-        <Field label={t('订阅 24h 拉取 IP 上限')} hint={t('超过这个数提醒，0 为关闭')}><input className="input mono" inputMode="numeric" {...num('abuse_sub_ips_24h')} /></Field>
-        <Field label={t('订阅 24h 客户端数上限')} hint={t('超过这个数提醒，0 为关闭')}><input className="input mono" inputMode="numeric" {...num('abuse_sub_uas_24h')} /></Field>
-        <Field label={t('P2P 形态单小时目标 IP 上限')} hint={t('一小时内连接超过这个数个不同目标 IP，该小时计为形态异常，0 为关闭')}><input className="input mono" inputMode="numeric" {...num('abuse_p2p_dst_1h')} /></Field>
-        <Field label={t('P2P 形态 24h 异常小时数')} hint={t('24 小时内异常小时达到这个数才提醒，需与上一项同时设置，0 为关闭')}><input className="input mono" inputMode="numeric" {...num('abuse_p2p_hours_24h')} /></Field>
+        <Field label={t('24h 不同 IP 上限')} hint={t('超过这个数提醒，0 为关闭')}><GlassFieldInput inputClassName="mono" inputMode="numeric" {...num('abuse_churn_ips_24h')} /></Field>
+        <Field label={t('同时在线国家数')} hint={t('同时在线 IP 跨这么多国家就提醒，至少 2，0 为关闭')}><GlassFieldInput inputClassName="mono" inputMode="numeric" {...num('abuse_geo_countries')} /></Field>
+        <Field label={t('订阅 24h 拉取 IP 上限')} hint={t('超过这个数提醒，0 为关闭')}><GlassFieldInput inputClassName="mono" inputMode="numeric" {...num('abuse_sub_ips_24h')} /></Field>
+        <Field label={t('订阅 24h 客户端数上限')} hint={t('超过这个数提醒，0 为关闭')}><GlassFieldInput inputClassName="mono" inputMode="numeric" {...num('abuse_sub_uas_24h')} /></Field>
+        <Field label={t('P2P 形态单小时目标 IP 上限')} hint={t('一小时内连接超过这个数个不同目标 IP，该小时计为形态异常，0 为关闭')}><GlassFieldInput inputClassName="mono" inputMode="numeric" {...num('abuse_p2p_dst_1h')} /></Field>
+        <Field label={t('P2P 形态 24h 异常小时数')} hint={t('24 小时内异常小时达到这个数才提醒，需与上一项同时设置，0 为关闭')}><GlassFieldInput inputClassName="mono" inputMode="numeric" {...num('abuse_p2p_hours_24h')} /></Field>
       </div>
       <div><GlassButton size="md" disabled={busy} onClick={() => run(() => put('/settings', { abuse_churn_ips_24h: f.abuse_churn_ips_24h || '0', abuse_geo_countries: f.abuse_geo_countries || '0', abuse_sub_ips_24h: f.abuse_sub_ips_24h || '0', abuse_sub_uas_24h: f.abuse_sub_uas_24h || '0', abuse_p2p_dst_1h: f.abuse_p2p_dst_1h || '0', abuse_p2p_hours_24h: f.abuse_p2p_hours_24h || '0' }), t('已保存'))}>{t('保存')}</GlassButton></div>
     </section></fieldset></SettingsGate>

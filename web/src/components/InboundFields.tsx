@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { RealityAdvanced, RealityScanner, SniffExtras, TestSeed, VlessEncryption, hasFeature } from './XrayExtras'
 import { t } from '../i18n'
 import SnellOwner from './SnellOwner'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from './glass'
 
 export interface InboundDraft {
   core: CoreType
@@ -130,10 +130,10 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
       {/* protocol specific */}
       {flowable && (
         <Field label={t('流控')} htmlFor="f-flow" hint={showFlowHint ? t('Vision 仅用于 TCP + TLS/REALITY') : undefined}>
-          <select id="f-flow" className="input mono" value={p.flow ?? ''} onChange={(e) => set({ protocol: { ...p, flow: e.target.value || undefined } })}>
+          <GlassSelectField mono id="f-flow" value={p.flow ?? ''} onChange={(e) => set({ protocol: { ...p, flow: e.target.value || undefined } })}>
             <option value="xtls-rprx-vision">xtls-rprx-vision</option>
             <option value="">{t('无')}</option>
-          </select>
+          </GlassSelectField>
         </Field>
       )}
       {flowable && p.flow === 'xtls-rprx-vision' && (
@@ -150,47 +150,47 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
       )}
       {p.type === 'shadowsocks' && (
         <Field label={t('加密方式')} htmlFor="f-ss" hint={t('多用户需 2022 系列；每个用户自动生成对应长度的 PSK')}>
-          <select id="f-ss" className="input mono" value={p.method} onChange={(e) => setP({ method: e.target.value })}>
+          <GlassSelectField mono id="f-ss" value={p.method} onChange={(e) => setP({ method: e.target.value })}>
             {SS_METHODS.map((m) => <option key={m}>{m}</option>)}
-          </select>
+          </GlassSelectField>
         </Field>
       )}
       {p.type === 'snell' && (
         <>
           <div className="notice">{t('Snell 需要 sing-box 1.14+ 和支持按用户计费的内核。每个用户使用独立密钥；停用、到期或超额后撤销授权。用户变更会重载内核并断开现有连接。')}</div>
           <Field label={t('Snell 授权模式')} htmlFor="f-snell-auth" hint={t('独立 PSK 模式每个入站只服务一名指定用户，占用独立端口；其他用户即使在同一分组也不会获得此节点。')}>
-            <select id="f-snell-auth" className="input" value={p.snellAuth ?? 'userkey'} onChange={(e) => setP({ snellAuth: e.target.value as 'userkey' | 'psk', snellUserId: undefined, snellMode: p.snellMode === 'unsafe-raw' ? undefined : p.snellMode })}>
+            <GlassSelectField id="f-snell-auth" value={p.snellAuth ?? 'userkey'} onChange={(e) => setP({ snellAuth: e.target.value as 'userkey' | 'psk', snellUserId: undefined, snellMode: p.snellMode === 'unsafe-raw' ? undefined : p.snellMode })}>
               <option value="userkey">{t('多用户 userkey（sing-box）')}</option><option value="psk">{t('独立 PSK / 端口（Surge 兼容）')}</option>
-            </select>
+            </GlassSelectField>
           </Field>
           {p.snellAuth === 'psk' && !hideSnellOwner && <SnellOwner value={p.snellUserId ?? ''} onChange={(v) => setP({ snellUserId: v })} />}
           <Field label={t('Snell 服务端版本')} htmlFor="f-snell-version" hint={t('v5 输出 v4 客户端协议。Surge 使用独立 PSK 模式；v6 需 Surge iOS 5.20+ 或 Mac 6.7+，并仍需实际客户端验收。')}>
-            <select id="f-snell-version" className="input" value={p.snellVersion ?? 5} onChange={(e) => setP({ snellVersion: Number(e.target.value) as 5 | 6, snellMode: undefined, snellObfs: undefined })}>
+            <GlassSelectField id="f-snell-version" value={p.snellVersion ?? 5} onChange={(e) => setP({ snellVersion: Number(e.target.value) as 5 | 6, snellMode: undefined, snellObfs: undefined })}>
               <option value="5">Snell v5 (v4)</option><option value="6">Snell v6</option>
-            </select>
+            </GlassSelectField>
           </Field>
-          {p.snellVersion === 6 ? <Field label={t('流量整形')} htmlFor="f-snell-mode"><select id="f-snell-mode" className="input" value={p.snellMode ?? 'default'} onChange={(e) => setP({ snellMode: e.target.value })}><option>default</option><option>unshaped</option>{p.snellAuth !== 'psk' && <option>unsafe-raw</option>}</select></Field>
-            : <Field label={t('Snell 混淆')} htmlFor="f-snell-obfs"><select id="f-snell-obfs" className="input" value={p.snellObfs ?? 'none'} onChange={(e) => setP({ snellObfs: e.target.value })}><option>none</option><option>http</option></select></Field>}
+          {p.snellVersion === 6 ? <Field label={t('流量整形')} htmlFor="f-snell-mode"><GlassSelectField id="f-snell-mode" value={p.snellMode ?? 'default'} onChange={(e) => setP({ snellMode: e.target.value })}><option>default</option><option>unshaped</option>{p.snellAuth !== 'psk' && <option>unsafe-raw</option>}</GlassSelectField></Field>
+            : <Field label={t('Snell 混淆')} htmlFor="f-snell-obfs"><GlassSelectField id="f-snell-obfs" value={p.snellObfs ?? 'none'} onChange={(e) => setP({ snellObfs: e.target.value })}><option>none</option><option>http</option></GlassSelectField></Field>}
         </>
       )}
       {p.type === 'hysteria2' && (
         <div className="form-grid">
-          <Field label={t('上行带宽 (Mbps)')} htmlFor="f-up"><input id="f-up" className="input mono" type="number" value={p.upMbps ?? ''} onChange={(e) => setP({ upMbps: Number(e.target.value) || undefined })} /></Field>
-          <Field label={t('下行带宽 (Mbps)')} htmlFor="f-down"><input id="f-down" className="input mono" type="number" value={p.downMbps ?? ''} onChange={(e) => setP({ downMbps: Number(e.target.value) || undefined })} /></Field>
+          <Field label={t('上行带宽 (Mbps)')} htmlFor="f-up"><GlassFieldInput inputClassName="mono" id="f-up" type="number" value={p.upMbps ?? ''} onChange={(e) => setP({ upMbps: Number(e.target.value) || undefined })} /></Field>
+          <Field label={t('下行带宽 (Mbps)')} htmlFor="f-down"><GlassFieldInput inputClassName="mono" id="f-down" type="number" value={p.downMbps ?? ''} onChange={(e) => setP({ downMbps: Number(e.target.value) || undefined })} /></Field>
           <label className="chk full"><input type="checkbox" checked={p.obfs === 'salamander'} onChange={(e) => setP({ obfs: e.target.checked ? 'salamander' : undefined })} />{t('Salamander 混淆（密码自动生成）')}</label>
         </div>
       )}
       {p.type === 'tuic' && (
         <Field label={t('拥塞控制')} htmlFor="f-cc">
-          <select id="f-cc" className="input mono" value={p.congestionControl ?? 'bbr'} onChange={(e) => setP({ congestionControl: e.target.value })}>
+          <GlassSelectField mono id="f-cc" value={p.congestionControl ?? 'bbr'} onChange={(e) => setP({ congestionControl: e.target.value })}>
             <option>bbr</option><option>cubic</option><option>new_reno</option>
-          </select>
+          </GlassSelectField>
         </Field>
       )}
       {p.type === 'shadowtls' && (
         <div className="form-grid">
-          <Field label={t('握手服务器')} htmlFor="f-hs"><input id="f-hs" className="input mono" value={p.handshakeServer ?? ''} onChange={(e) => setP({ handshakeServer: e.target.value })} placeholder="www.example.com:443" /></Field>
-          <Field label={t('内层入站标签')} htmlFor="f-det" hint={t('常与 SS 2022 串联')}><input id="f-det" className="input mono" value={p.detour ?? ''} onChange={(e) => setP({ detour: e.target.value })} /></Field>
+          <Field label={t('握手服务器')} htmlFor="f-hs"><GlassFieldInput inputClassName="mono" id="f-hs" value={p.handshakeServer ?? ''} onChange={(e) => setP({ handshakeServer: e.target.value })} placeholder="www.example.com:443" /></Field>
+          <Field label={t('内层入站标签')} htmlFor="f-det" hint={t('常与 SS 2022 串联')}><GlassFieldInput inputClassName="mono" id="f-det" value={p.detour ?? ''} onChange={(e) => setP({ detour: e.target.value })} /></Field>
         </div>
       )}
       {p.type === 'socks' && <label className="chk"><input type="checkbox" checked={!!p.udp} onChange={(e) => setP({ udp: e.target.checked })} />{t('允许 UDP')}</label>}
@@ -198,13 +198,13 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
       {/* transport specific */}
       {(tp.type === 'ws' || tp.type === 'httpupgrade' || tp.type === 'xhttp') && (
         <div className="form-grid">
-          <Field label={t('路径')} htmlFor="f-path" hint={t('留空则随机生成')}><input id="f-path" className="input mono" value={tp.path ?? ''} onChange={(e) => setT({ path: e.target.value })} placeholder={t('/随机')} /></Field>
-          <Field label="Host" htmlFor="f-host"><input id="f-host" className="input mono" value={tp.host ?? ''} onChange={(e) => setT({ host: e.target.value })} /></Field>
+          <Field label={t('路径')} htmlFor="f-path" hint={t('留空则随机生成')}><GlassFieldInput inputClassName="mono" id="f-path" value={tp.path ?? ''} onChange={(e) => setT({ path: e.target.value })} placeholder={t('/随机')} /></Field>
+          <Field label="Host" htmlFor="f-host"><GlassFieldInput inputClassName="mono" id="f-host" value={tp.host ?? ''} onChange={(e) => setT({ host: e.target.value })} /></Field>
           {tp.type === 'xhttp' && (
             <Field label={t('XHTTP 模式')} htmlFor="f-mode">
-              <select id="f-mode" className="input mono" value={tp.mode ?? 'auto'} onChange={(e) => setT({ mode: e.target.value })}>
+              <GlassSelectField mono id="f-mode" value={tp.mode ?? 'auto'} onChange={(e) => setT({ mode: e.target.value })}>
                 <option>auto</option><option>packet-up</option><option>stream-up</option><option>stream-one</option>
-              </select>
+              </GlassSelectField>
             </Field>
           )}
         </div>
@@ -214,20 +214,20 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
           {t('接收 PROXY protocol（前面有 HAProxy / Nginx stream / 中转并发送 PROXY 头时开启，否则直连客户端会失败）')}</label>
       )}
       {tp.type === 'grpc' && (
-        <Field label="Service Name" htmlFor="f-svc" hint={t('留空则随机生成')}><input id="f-svc" className="input mono" value={tp.serviceName ?? ''} onChange={(e) => setT({ serviceName: e.target.value })} /></Field>
+        <Field label="Service Name" htmlFor="f-svc" hint={t('留空则随机生成')}><GlassFieldInput inputClassName="mono" id="f-svc" value={tp.serviceName ?? ''} onChange={(e) => setT({ serviceName: e.target.value })} /></Field>
       )}
 
       {/* security specific */}
       {s.type === 'tls' && (
         <div className="form-grid">
-          <Field label={t('SNI / 证书域名')} htmlFor="f-sni"><input id="f-sni" className="input mono" value={s.serverName ?? ''} onChange={(e) => setS({ serverName: e.target.value })} placeholder={t('默认节点域名')} /></Field>
-          <Field label="ALPN" htmlFor="f-alpn"><input id="f-alpn" className="input mono" value={(s.alpn ?? []).join(',')} onChange={(e) => setS({ alpn: fromLines(e.target.value) })} placeholder="h2,http/1.1" /></Field>
+          <Field label={t('SNI / 证书域名')} htmlFor="f-sni"><GlassFieldInput inputClassName="mono" id="f-sni" value={s.serverName ?? ''} onChange={(e) => setS({ serverName: e.target.value })} placeholder={t('默认节点域名')} /></Field>
+          <Field label="ALPN" htmlFor="f-alpn"><GlassFieldInput inputClassName="mono" id="f-alpn" value={(s.alpn ?? []).join(',')} onChange={(e) => setS({ alpn: fromLines(e.target.value) })} placeholder="h2,http/1.1" /></Field>
           {certs && (
             <Field label={t('证书')} htmlFor="f-cert" full hint={t('不选则为该域名自动签发自签证书（客户端将跳过校验）')}>
-              <select id="f-cert" className="input" value={s.certificateId ?? ''} onChange={(e) => setS({ certificateId: e.target.value || undefined })}>
+              <GlassSelectField id="f-cert" value={s.certificateId ?? ''} onChange={(e) => setS({ certificateId: e.target.value || undefined })}>
                 <option value="">{t('自动（自签）')}</option>
                 {certs.map((c) => <option key={c.id} value={c.id}>{c.domain} · {c.provider}</option>)}
-              </select>
+              </GlassSelectField>
             </Field>
           )}
         </div>

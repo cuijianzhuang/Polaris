@@ -1,5 +1,5 @@
 import { SettingsGate, useSettingsForm } from '../components/SettingsLoad'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glass'
 import SourceResources from '../components/SourceResources'
 import OpChain from '../components/OperatorChain'
 import ProcessingGroups, { ProcessingGroupPicker } from '../components/ProcessingGroups'
@@ -105,8 +105,8 @@ function Sources({ list }: { list: ReturnType<typeof useLoad<SubSource[]>> }) {
           })}>{busy ? t('拉取中…') : t('保存并解析')}</GlassButton>
         </>}>
           <div className="form-grid">
-            <Field label={t('名称')}><input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t('机场 A')} /></Field>
-            <Field label={t('分组标签')} hint={t('可用于重命名模板 {source}')}><input className="input" value={form.group} onChange={(e) => setForm({ ...form, group: e.target.value })} /></Field>
+            <Field label={t('名称')}><GlassFieldInput value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t('机场 A')} /></Field>
+            <Field label={t('分组标签')} hint={t('可用于重命名模板 {source}')}><GlassFieldInput value={form.group} onChange={(e) => setForm({ ...form, group: e.target.value })} /></Field>
           </div>
           <Field label={t('类型')}>
             <div className="seg">
@@ -116,15 +116,15 @@ function Sources({ list }: { list: ReturnType<typeof useLoad<SubSource[]>> }) {
           </Field>
           {form.id && <div className="note">{t('已保存的订阅地址和节点凭据不回显；留空保留，填写新内容后替换。')}</div>}
           {form.kind === 'url' ? <>
-            <Field label={t('订阅地址')} htmlFor="source-url" hint={t('只允许公网地址（可在转换设置中放开内网）')}><input id="source-url" className="input mono" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://example.com/api/v1/client/subscribe?token=…" /></Field>
+            <Field label={t('订阅地址')} htmlFor="source-url" hint={t('只允许公网地址（可在转换设置中放开内网）')}><GlassFieldInput inputClassName="mono" id="source-url" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://example.com/api/v1/client/subscribe?token=…" /></Field>
             <div className="form-grid">
-              <Field label="User-Agent" hint={t('部分机场按 UA 返回不同格式')}><input className="input mono" value={form.userAgent} onChange={(e) => setForm({ ...form, userAgent: e.target.value })} placeholder="clash.meta" /></Field>
-              <Field label={t('自动更新（分钟）')} hint={t('0 为仅手动更新')}><input className="input mono" inputMode="numeric" value={form.refreshMin} onChange={(e) => setForm({ ...form, refreshMin: Number(e.target.value) || 0 })} /></Field>
+              <Field label="User-Agent" hint={t('部分机场按 UA 返回不同格式')}><GlassFieldInput inputClassName="mono" value={form.userAgent} onChange={(e) => setForm({ ...form, userAgent: e.target.value })} placeholder="clash.meta" /></Field>
+              <Field label={t('自动更新（分钟）')} hint={t('0 为仅手动更新')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={form.refreshMin} onChange={(e) => setForm({ ...form, refreshMin: Number(e.target.value) || 0 })} /></Field>
             </div>
           </> : (
             <Field label={t('节点内容')} htmlFor="source-content"><textarea id="source-content" className="input mono" style={{ minHeight: 240 }} spellCheck={false} value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} placeholder={'vless://…\nhysteria2://…\nss://…'} /></Field>
           )}
-          <Field label={t('备注')}><input className="input" value={form.remark} onChange={(e) => setForm({ ...form, remark: e.target.value })} /></Field>
+          <Field label={t('备注')}><GlassFieldInput value={form.remark} onChange={(e) => setForm({ ...form, remark: e.target.value })} /></Field>
         </Drawer>
       )}
       {nodes && <SourceResources id={nodes.id} name={nodes.title} onClose={() => setNodes(null)} />}
@@ -224,14 +224,14 @@ function Profiles({ meta, sources }: { meta?: Meta; sources: SubSource[] }) {
           }, t('已保存'))}>{t('保存')}</GlassButton>
         </>}>
           <div className="form-grid">
-            <Field label={t('名称')}><input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t('全家桶')} /></Field>
-            <Field label={t('备注')}><input className="input" value={form.remark} onChange={(e) => setForm({ ...form, remark: e.target.value })} /></Field>
+            <Field label={t('名称')}><GlassFieldInput value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t('全家桶')} /></Field>
+            <Field label={t('备注')}><GlassFieldInput value={form.remark} onChange={(e) => setForm({ ...form, remark: e.target.value })} /></Field>
           </div>
           <Field label={t('包含面板用户的节点')} hint={t('该用户有权限的全部入口（含 CDN / 中转），流量与到期信息也取自此用户')}>
-            <select className="input" value={form.panelUserId} onChange={(e) => setForm({ ...form, panelUserId: e.target.value })}>
+            <GlassSelectField value={form.panelUserId} onChange={(e) => setForm({ ...form, panelUserId: e.target.value })}>
               <option value="">{t('不包含')}</option>
               {(users.data?.items ?? []).map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
-            </select>
+            </GlassSelectField>
           </Field>
           <Field label={t('订阅源')} hint={t('按选择顺序合并')}>
             <div className="row">
@@ -252,10 +252,10 @@ function Profiles({ meta, sources }: { meta?: Meta; sources: SubSource[] }) {
             <div className="form-grid">
               {tplFormats.map((f) => (
                 <Field key={f} label={fmtLabel[f] ?? f}>
-                  <select className="input" value={form.templates[f] ?? ''} onChange={(e) => setForm({ ...form, templates: { ...form.templates, [f]: e.target.value } })}>
+                  <GlassSelectField value={form.templates[f] ?? ''} onChange={(e) => setForm({ ...form, templates: { ...form.templates, [f]: e.target.value } })}>
                     <option value="">{t('默认模板')}</option>
                     {(tpls.data ?? []).filter((tp) => tp.format === f).map((tp) => <option key={tp.id} value={tp.id}>{tp.name}{tp.isDefault ? t('（默认）') : ''}</option>)}
-                  </select>
+                  </GlassSelectField>
                 </Field>
               ))}
             </div>
@@ -280,8 +280,8 @@ function Profiles({ meta, sources }: { meta?: Meta; sources: SubSource[] }) {
           </Field>
           {form.converter === 'external' && (
             <div className="form-grid">
-              <Field label={t('后端地址（留空用全局）')}><input className="input mono" value={form.backend} onChange={(e) => setForm({ ...form, backend: e.target.value })} placeholder="https://api.v1.mk" /></Field>
-              <Field label={t('远程配置（留空用规则方案）')}><input className="input mono" value={form.backendConfig} onChange={(e) => setForm({ ...form, backendConfig: e.target.value })} placeholder="https://…/ACL4SSR_Online.ini" /></Field>
+              <Field label={t('后端地址（留空用全局）')}><GlassFieldInput inputClassName="mono" value={form.backend} onChange={(e) => setForm({ ...form, backend: e.target.value })} placeholder="https://api.v1.mk" /></Field>
+              <Field label={t('远程配置（留空用规则方案）')}><GlassFieldInput inputClassName="mono" value={form.backendConfig} onChange={(e) => setForm({ ...form, backendConfig: e.target.value })} placeholder="https://…/ACL4SSR_Online.ini" /></Field>
             </div>
           )}
         </Drawer>
@@ -327,10 +327,10 @@ function SchemePicker({ value, onChange, presets, inherit }: { value: string; on
   const preset = presets?.find((p) => p.id === value)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <select className="input" value={sel} onChange={(e) => {
-        const v = e.target.value
-        if (v === 'custom') { setCustom(true); if (!isURL) onChange('') } else { setCustom(false); onChange(v) }
-      }}>
+      <GlassSelectField value={sel} onChange={(e) => {
+ const v = e.target.value
+ if (v === 'custom') { setCustom(true); if (!isURL) onChange('') } else { setCustom(false); onChange(v) }
+ }}>
         {inherit && <option value="">{t('跟随全局')}</option>}
         <option value={inherit ? 'none' : ''}>{t('不使用方案（按订阅模板）')}</option>
         {groups.map((g) => (
@@ -339,8 +339,8 @@ function SchemePicker({ value, onChange, presets, inherit }: { value: string; on
           </optgroup>
         ))}
         <option value="custom">{t('自定义输入（ini URL）')}</option>
-      </select>
-      {(custom || isURL) && <input className="input mono" value={value} onChange={(e) => onChange(e.target.value.trim())} placeholder={t('https://raw.githubusercontent.com/…/config.ini（subconverter / ACL4SSR 格式）')} />}
+      </GlassSelectField>
+      {(custom || isURL) && <GlassFieldInput inputClassName="mono" value={value} onChange={(e) => onChange(e.target.value.trim())} placeholder={t('https://raw.githubusercontent.com/…/config.ini（subconverter / ACL4SSR 格式）')} />}
       {preset && <div className="hint">{preset.desc}</div>}
       {value && value !== 'none' && (
         <div className="row" style={{ alignItems: 'flex-start' }}>
@@ -394,9 +394,9 @@ function ConvertSettings({ meta }: { meta?: Meta }) {
         </div>
         {f.converter_mode === 'external' && <>
           <div className="note warn">{t('第三方后端通过短时效回调地址（3 分钟内最多 3 次）从主控拉取节点链接，拿不到用户的永久订阅地址；但节点信息本身会经过该后端，请使用自建或可信的服务。')}</div>
-          <Field label={t('后端地址')}><input className="input mono" value={f.converter_backend ?? ''} onChange={(e) => set('converter_backend', e.target.value)} placeholder="https://sub.example.com" /></Field>
-          <Field label={t('远程配置 URL')} hint={t('config 参数，留空时使用下方规则方案')}><input className="input mono" value={f.converter_config ?? ''} onChange={(e) => set('converter_config', e.target.value)} placeholder="https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online.ini" /></Field>
-          <Field label={t('附加参数')}><input className="input mono" value={f.converter_params ?? ''} onChange={(e) => set('converter_params', e.target.value)} placeholder="emoji=true&udp=true&scv=true" /></Field>
+          <Field label={t('后端地址')}><GlassFieldInput inputClassName="mono" value={f.converter_backend ?? ''} onChange={(e) => set('converter_backend', e.target.value)} placeholder="https://sub.example.com" /></Field>
+          <Field label={t('远程配置 URL')} hint={t('config 参数，留空时使用下方规则方案')}><GlassFieldInput inputClassName="mono" value={f.converter_config ?? ''} onChange={(e) => set('converter_config', e.target.value)} placeholder="https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online.ini" /></Field>
+          <Field label={t('附加参数')}><GlassFieldInput inputClassName="mono" value={f.converter_params ?? ''} onChange={(e) => set('converter_params', e.target.value)} placeholder="emoji=true&udp=true&scv=true" /></Field>
           <div className="toggle"><span>{t('普通用户订阅（/sub/token）也走第三方后端')}</span><Switch label={t('用户订阅')} on={f.converter_for_users === 'true'} onChange={(v) => set('converter_for_users', String(v))} /></div>
         </>}
         <h2 style={{ marginTop: 8 }}>{t('规则与配置方案')}</h2>

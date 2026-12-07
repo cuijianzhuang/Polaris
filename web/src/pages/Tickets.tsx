@@ -1,5 +1,5 @@
 import { SettingsGate, useSettingsForm } from '../components/SettingsLoad'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput} from '../components/glass'
 import { useEffect, useState } from 'react'
 import { del, get, post, put } from '../api'
 import { Empty, Field, Modal, Switch, useAction, useConfirm, useLoad } from '../components/ui'
@@ -28,8 +28,8 @@ function TicketSettings({ onSaved }: { onSaved: () => void }) {
       <fieldset className="settings-fields" disabled={busy || s.loading}>
       <div className="toggle"><span>{t('开启工单：用户可在用户中心「🎫 工单」或机器人 /ticket 提交问题')}</span><Switch label={t('开启工单')} on={f.tickets_enabled === 'true'} onChange={(v) => set('tickets_enabled', String(v))} /></div>
       <div className="form-grid">
-        <Field label={t('每人同时未关闭的工单')} hint={t('0 表示不限，默认 3')}><input className="input mono" inputMode="numeric" value={f.ticket_max_open ?? ''} placeholder="3" onChange={(e) => set('ticket_max_open', e.target.value.replace(/[^\d]/g, ''))} /></Field>
-        <Field label={t('已回复后自动关闭（天）')} hint={t('回复后用户多少天没再回复就自动关闭；0 表示不自动关闭，默认 7')}><input className="input mono" inputMode="numeric" value={f.ticket_autoclose_days ?? ''} placeholder="7" onChange={(e) => set('ticket_autoclose_days', e.target.value.replace(/[^\d]/g, ''))} /></Field>
+        <Field label={t('每人同时未关闭的工单')} hint={t('0 表示不限，默认 3')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.ticket_max_open ?? ''} placeholder="3" onChange={(e) => set('ticket_max_open', e.target.value.replace(/[^\d]/g, ''))} /></Field>
+        <Field label={t('已回复后自动关闭（天）')} hint={t('回复后用户多少天没再回复就自动关闭；0 表示不自动关闭，默认 7')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.ticket_autoclose_days ?? ''} placeholder="7" onChange={(e) => set('ticket_autoclose_days', e.target.value.replace(/[^\d]/g, ''))} /></Field>
       </div>
       <div><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => run(async () => { await put('/settings', f); s.reload(); onSaved() }, t('已保存'))}>{t('保存')}</GlassButton></div>
       </fieldset>

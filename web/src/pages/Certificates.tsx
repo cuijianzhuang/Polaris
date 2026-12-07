@@ -1,5 +1,5 @@
 import { SettingsGate, readSettings } from '../components/SettingsLoad'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glass'
 import { useState } from 'react'
 import { del, get, post } from '../api'
 import { useNodes } from '../App'
@@ -71,7 +71,7 @@ export default function Certificates() {
               ))}
             </div>
           </Field>
-          <Field label={t('域名')} htmlFor="ct-domain"><input id="ct-domain" className="input mono" value={form.domain} onChange={(e) => setForm({ ...form, domain: e.target.value })} placeholder={t('jp1.example.com、*.example.com 或节点 IP')} /></Field>
+          <Field label={t('域名')} htmlFor="ct-domain"><GlassFieldInput inputClassName="mono" id="ct-domain" value={form.domain} onChange={(e) => setForm({ ...form, domain: e.target.value })} placeholder={t('jp1.example.com、*.example.com 或节点 IP')} /></Field>
           {form.provider === 'acme' && (() => {
             const wildcard = form.domain.startsWith('*.')
             const ip = isIP(form.domain)
@@ -87,10 +87,10 @@ export default function Certificates() {
               </Field>
               {method === 'http' && (
                 <Field label={t('应答节点')} hint={auto ? t('按域名自动匹配到「{name}」', { name: auto.name }) : t('域名需解析到所选节点，且该节点 80 端口空闲（签发时临时监听几秒）')}>
-                  <select className="input" value={form.nodeId} onChange={(e) => setForm({ ...form, nodeId: e.target.value })}>
+                  <GlassSelectField value={form.nodeId} onChange={(e) => setForm({ ...form, nodeId: e.target.value })}>
                     <option value="">{auto ? t('自动（{name}）', { name: auto.name }) : t('选择节点')}</option>
                     {nodes.map((n) => <option key={n.id} value={n.id} disabled={n.status !== 'online'}>{n.name}{n.status !== 'online' ? t('（离线）') : ''}</option>)}
-                  </select>
+                  </GlassSelectField>
                 </Field>
               )}
               {wildcard && method !== 'dns' && <div className="note warn">{t('泛域名证书只能用 DNS 验证，请在「设置」填写 Cloudflare Token。')}</div>}

@@ -16,6 +16,7 @@
    fields. Glass controls draw their own focus state; keep the outline off
    for fields inside a glass host. */
 [data-glass-host] input:focus-visible,
+[data-glass-host] select:focus-visible,
 [data-glass-host] textarea:focus-visible {
   outline: none;
 }
@@ -24,6 +25,7 @@
    the browser's own field border survives inside kit inputs. The glass
    host draws the only border a glass field should have. */
 [data-glass-host] input,
+[data-glass-host] select,
 [data-glass-host] textarea {
   border: 0;
 }
@@ -41,4 +43,19 @@
    surface hosts get it here. */
 [data-glass-host]:is(.card, .kpi, .menu-list, .toast, .drawer, .modal, .side, .mtabs) {
   isolation: isolate;
+}
+
+/* The wrapped native select in GlassSelectField keeps its keyboard focus
+   visible on the glass shell. */
+[data-glass-host].gselect:focus-within {
+  outline: 2px solid var(--pri);
+  outline-offset: 1px;
+}
+
+/* Glass field hosts are divs with width:100%; inside a flex row they must
+   shrink like the classic inputs they replaced, or paired fields (up/down
+   speed limits) squeeze each other out. */
+.row > .gfield {
+  flex: 1 1 0;
+  min-width: 0;
 }

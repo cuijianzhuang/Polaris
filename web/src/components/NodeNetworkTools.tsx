@@ -8,7 +8,7 @@ import type { Node } from '../types'
 import ProbePresetPicker from './ProbePresetPicker'
 import RouteToolSetup, { routeIssueText, type RouteToolStatus } from './RouteToolSetup'
 import { Empty, Field, Modal, Switch, useAction, useLoad, usePoll } from './ui'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from './glass'
 
 export type ProbeTarget = { name: string; carrier: string; addr: string }
 type ProbePolicy = { mode: 'inherit' | 'custom' | 'off'; targets: ProbeTarget[]; effectiveTargets: ProbeTarget[] }
@@ -40,15 +40,15 @@ function ProbePolicyEditor({ nodeId }: { nodeId: string }) {
   return <div className="ops-stack">
     {info.error && <div className="note warn" role="alert">{info.error}<button className="link" onClick={info.reload}>{t('重试')}</button></div>}
     <Field label={t('节点测试点策略')} hint={t('全局探测开关优先；关闭此处不会停止代理服务。测试为 TCP 连接，不是 ICMP 丢包。')}>
-      <select className="input" aria-label={t('节点测试点策略')} value={mode} disabled={!info.data || busy} onChange={(e) => setMode(e.target.value as ProbePolicy['mode'])}>
+      <GlassSelectField aria-label={t('节点测试点策略')} value={mode} disabled={!info.data || busy} onChange={(e) => setMode(e.target.value as ProbePolicy['mode'])}>
         <option value="inherit">{t('继承全局')}</option><option value="custom">{t('独立测试点')}</option><option value="off">{t('关闭探测')}</option>
-      </select>
+      </GlassSelectField>
     </Field>
     {mode === 'custom' && <>
       {targets.map((target, i) => <div className="ops-target" key={i}>
-        <input className="input" aria-label={t('名称')} value={target.name} onChange={(e) => setTargets(targets.map((x, j) => i === j ? { ...x, name: e.target.value } : x))} />
-        <select className="input" aria-label={t('运营商')} value={target.carrier} onChange={(e) => setTargets(targets.map((x, j) => i === j ? { ...x, carrier: e.target.value } : x))}><option value="">{t('自定义')}</option><option value="ct">{t('电信')}</option><option value="cu">{t('联通')}</option><option value="cm">{t('移动')}</option></select>
-        <input className="input mono" aria-label={t('测试地址')} value={target.addr} onChange={(e) => setTargets(targets.map((x, j) => i === j ? { ...x, addr: e.target.value } : x))} />
+        <GlassFieldInput aria-label={t('名称')} value={target.name} onChange={(e) => setTargets(targets.map((x, j) => i === j ? { ...x, name: e.target.value } : x))} />
+        <GlassSelectField aria-label={t('运营商')} value={target.carrier} onChange={(e) => setTargets(targets.map((x, j) => i === j ? { ...x, carrier: e.target.value } : x))}><option value="">{t('自定义')}</option><option value="ct">{t('电信')}</option><option value="cu">{t('联通')}</option><option value="cm">{t('移动')}</option></GlassSelectField>
+        <GlassFieldInput inputClassName="mono" aria-label={t('测试地址')} value={target.addr} onChange={(e) => setTargets(targets.map((x, j) => i === j ? { ...x, addr: e.target.value } : x))} />
         <GlassButton size="sm" onClick={() => setTargets(targets.filter((_, j) => i !== j))}>{t('删除')}</GlassButton>
       </div>)}
       <div className="row"><GlassButton size="sm" disabled={targets.length >= 20} onClick={() => setTargets([...targets, { name: '', carrier: '', addr: '' }])}>{t('添加自定义测试点')}</GlassButton><GlassButton size="sm" disabled={targets.length >= 20} onClick={() => setPreset(!preset)}>{t('从省市运营商选择')}</GlassButton></div>
@@ -116,19 +116,19 @@ function RouteTools({ nodeId }: { nodeId: string }) {
     <RouteToolSetup nodeId={nodeId} onStatus={setTool} />
     {schedule.error && <div className="note warn" role="alert">{schedule.error}<button className="link" onClick={schedule.reload}>{t('重试')}</button></div>}
     {schedule.data && !capable && <div className="note warn">{t('节点 Agent 不支持回程检测，请先升级')}</div>}
-    <div className="form-grid"><Field label={t('IPv4 检测目标')}><input className="input mono" aria-label={t('IPv4 检测目标')} value={targets.ipv4} placeholder="1.1.1.1" onChange={(e) => setTargets({ ...targets, ipv4: e.target.value.trim() })} /></Field><Field label={t('IPv6 检测目标')}><input className="input mono" aria-label={t('IPv6 检测目标')} value={targets.ipv6} placeholder="2606:4700:4700::1111" onChange={(e) => setTargets({ ...targets, ipv6: e.target.value.trim() })} /></Field></div>
+    <div className="form-grid"><Field label={t('IPv4 检测目标')}><GlassFieldInput inputClassName="mono" aria-label={t('IPv4 检测目标')} value={targets.ipv4} placeholder="1.1.1.1" onChange={(e) => setTargets({ ...targets, ipv4: e.target.value.trim() })} /></Field><Field label={t('IPv6 检测目标')}><GlassFieldInput inputClassName="mono" aria-label={t('IPv6 检测目标')} value={targets.ipv6} placeholder="2606:4700:4700::1111" onChange={(e) => setTargets({ ...targets, ipv6: e.target.value.trim() })} /></Field></div>
     <div className="row"><GlassButton size="md" disabled={busy || !!toolBlocked || !capable || !schedule.data?.online || (!targets.ipv4 && !targets.ipv6)} onClick={traceNow}>{busy ? t('检测中…') : t('立即检测回程')}</GlassButton><GlassButton size="md" disabled={busy} onClick={refresh}>{t('刷新')}</GlassButton></div>
     {schedule.data && !targets.ipv4 && !targets.ipv6 && <div className="small sub">{t('请至少填写一个检测目标')}</div>}
     {schedule.data && !schedule.data.online && <div className="small sub">{t('节点离线，暂时无法检测')}</div>}
     {traceError && <div className="note warn" role="alert">{traceError}</div>}
     {latest.map((r, i) => <div className={'note' + (r.state === 'reached' ? ' ok-note' : ' warn')} key={i}><b>{r.family?.toUpperCase()} · {r.target} · {stateText(r.state)}</b>{r.issue && <div>{routeIssueText(r.issue)}</div>}{r.raw && <details><summary>{t('原始检测输出')}</summary><pre className="code ops-raw">{r.raw}</pre></details>}</div>)}
     <div className="toggle"><span>{t('定时回程检测')}</span><Switch label={t('定时回程检测')} on={enabled} onChange={setEnabled} /></div>
-    <Field label={t('检测间隔（分钟）')} hint={t('范围 5–1440 分钟；保存后等待一个间隔，不补跑遗漏任务。')}><input className="input mono" aria-label={t('检测间隔（分钟）')} type="number" min={5} max={1440} value={interval} onChange={(e) => setInterval(Number(e.target.value))} /></Field>
+    <Field label={t('检测间隔（分钟）')} hint={t('范围 5–1440 分钟；保存后等待一个间隔，不补跑遗漏任务。')}><GlassFieldInput inputClassName="mono" aria-label={t('检测间隔（分钟）')} type="number" min={5} max={1440} value={interval} onChange={(e) => setInterval(Number(e.target.value))} /></Field>
     {schedule.data?.pausedByGlobalProbeSwitch && <div className="note warn">{t('全局探测已关闭，定时回程暂停；手动检测仍可使用。')}</div>}
     <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !schedule.data || (enabled && (!capable || (!targets.ipv4 && !targets.ipv6))) || interval < 5 || interval > 1440} onClick={() => run(async () => { try { await put(`/nodes/${nodeId}/route-schedule`, { enabled, targets, intervalMinutes: interval, expectedRevision: schedule.data!.policy.revision }); schedule.reload() } catch (e) { if ((e as { status?: number }).status === 409) schedule.reload(); throw e } }, t('已保存'))}>{t('保存定时策略')}</GlassButton>
     {schedule.data?.runtime && <div className="small mute">{t('下次检测')}：{datetime(schedule.data.runtime.nextAt)} · {t('上次任务')}：{stateText(schedule.data.runtime.lastState || '—')}</div>}
     <div className="hint">{t('开启 ASN 或地理归属后，新的回程历史详情会显示注释；旧记录不会补算。')} <Link to="/settings#network" className="link">{t('配置归属数据库')}</Link></div>
-    <h3>{t('回程历史')}</h3><div className="row"><select className="input" style={{ width: 'auto' }} aria-label={t('地址族筛选')} value={family} onChange={(e) => { setFamily(e.target.value); setBefore(undefined) }}><option value="">{t('全部')}</option><option value="ipv4">IPv4</option><option value="ipv6">IPv6</option></select><input className="input mono" aria-label={t('目标 IP 筛选')} placeholder={t('目标 IP 筛选')} value={filterDraft} onChange={(e) => setFilterDraft(e.target.value)} /><GlassButton size="md" onClick={() => { setTargetFilter(filterDraft.trim()); setBefore(undefined) }}>{t('筛选')}</GlassButton></div>
+    <h3>{t('回程历史')}</h3><div className="row"><select className="input" style={{ width: 'auto' }} aria-label={t('地址族筛选')} value={family} onChange={(e) => { setFamily(e.target.value); setBefore(undefined) }}><option value="">{t('全部')}</option><option value="ipv4">IPv4</option><option value="ipv6">IPv6</option></select><GlassFieldInput inputClassName="mono" aria-label={t('目标 IP 筛选')} placeholder={t('目标 IP 筛选')} value={filterDraft} onChange={(e) => setFilterDraft(e.target.value)} /><GlassButton size="md" onClick={() => { setTargetFilter(filterDraft.trim()); setBefore(undefined) }}>{t('筛选')}</GlassButton></div>
     {history.error && <div className="note warn" role="alert">{history.error}</div>}
     <div className="scroll"><table><thead><tr><th>{t('时间')}</th><th>{t('目标')}</th><th>{t('来源')}</th><th>{t('状态')}</th><th>{t('线路')}</th><th>{t('路径对比')}</th><th /></tr></thead><tbody>{(history.data?.items ?? []).map((row) => <tr key={row.id}><td>{datetime(row.startedAt)}</td><td className="mono">{row.target}</td><td>{stateText(row.source)}</td><td>{stateText(row.result?.state || row.state)}</td><td>{routeLineText(row.line, row.confidence)}</td><td>{stateText(row.comparison.state)}</td><td><button className="link" disabled={busy} onClick={() => run(async () => setDetail(await get<Trace>(`/nodes/${nodeId}/route-traces/${row.id}`)))}>{t('详情')}</button></td></tr>)}</tbody></table></div>
     {!history.loading && !history.error && !history.data?.items.length && <Empty>{t('暂无回程记录')}</Empty>}

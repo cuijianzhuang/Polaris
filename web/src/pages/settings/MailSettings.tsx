@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { post, put } from '../../api'
 import { Field, Switch, useAction, useLoad } from '../../components/ui'
 import { t } from '../../i18n'
+import { GlassFieldInput, GlassSelectField } from '../../components/glass'
 
 export const mailKeys = ['mail_provider', 'smtp_host', 'smtp_port', 'smtp_security', 'smtp_user', 'smtp_from', 'smtp_from_name', 'resend_from', 'resend_from_name', 'cf_mail_account_id', 'cf_mail_from', 'cf_mail_from_name', 'mail_notify_users', 'mail_notify_admin', 'mail_admin_to'] as const
 
@@ -63,43 +64,43 @@ export function MailSettings() {
       <div className="hint">{t('配置后，填了邮箱的用户会收到和 Telegram 相同的提醒（流量、到期、停用、恢复），以及订单开通通知。提醒阈值在「Telegram」页设置，两边共用。')}</div>
       <div className="form-grid">
         <Field label={t('发送通道')} hint={t('全站邮件只走所选通道，不自动切换')}>
-          <select className="input" value={provider} onChange={(e) => set('mail_provider', e.target.value)}>
+          <GlassSelectField value={provider} onChange={(e) => set('mail_provider', e.target.value)}>
             <option value="smtp">SMTP</option><option value="resend">Resend</option><option value="cloudflare">Cloudflare</option>
-          </select>
+          </GlassSelectField>
         </Field>
       </div>
       {provider === 'smtp' && (
         <div className="form-grid">
-          <Field label={t('SMTP 服务器')}><input className="input mono" value={f.smtp_host || ''} placeholder="smtp.example.com" onChange={(e) => set('smtp_host', e.target.value.trim())} /></Field>
+          <Field label={t('SMTP 服务器')}><GlassFieldInput inputClassName="mono" value={f.smtp_host || ''} placeholder="smtp.example.com" onChange={(e) => set('smtp_host', e.target.value.trim())} /></Field>
           <Field label={t('加密方式')}>
-            <select className="input" value={security} onChange={(e) => set('smtp_security', e.target.value)}>
+            <GlassSelectField value={security} onChange={(e) => set('smtp_security', e.target.value)}>
               <option value="starttls">STARTTLS（587）</option><option value="tls">SSL/TLS（465）</option><option value="none">{t('不加密（25，仅限内网中继）')}</option>
-            </select>
+            </GlassSelectField>
           </Field>
-          <Field label={t('端口')} hint={invalidPort ? <span role="alert" className="field-error">{t('端口须为 1–65535，或留空使用默认值。')}</span> : t('留空按加密方式使用默认端口')}><input className="input mono" inputMode="numeric" aria-invalid={invalidPort} value={f.smtp_port || ''} placeholder={security === 'tls' ? '465' : security === 'none' ? '25' : '587'} onChange={(e) => set('smtp_port', e.target.value.replace(/[^\d]/g, ''))} /></Field>
-          <Field label={t('用户名')} hint={t('通常是完整邮箱地址；中继不需要时留空')}><input className="input mono" autoComplete="off" value={f.smtp_user || ''} onChange={(e) => set('smtp_user', e.target.value.trim())} /></Field>
-          <Field label={t('密码 / 授权码')} hint={passSet ? t('已保存（留空不修改）') : t('QQ / 163 邮箱填授权码，Gmail 填应用专用密码')}><input className="input mono" type="password" autoComplete="new-password" value={pass} placeholder={passSet ? '••••••••' : ''} onChange={(e) => setPass(e.target.value)} /></Field>
-          <Field label={t('发件地址')}><input className="input mono" value={f.smtp_from || ''} placeholder="noreply@example.com" onChange={(e) => set('smtp_from', e.target.value.trim())} /></Field>
-          <Field label={t('发件人名称')} hint={t('可留空')}><input className="input" value={f.smtp_from_name || ''} onChange={(e) => set('smtp_from_name', e.target.value)} /></Field>
+          <Field label={t('端口')} hint={invalidPort ? <span role="alert" className="field-error">{t('端口须为 1–65535，或留空使用默认值。')}</span> : t('留空按加密方式使用默认端口')}><GlassFieldInput inputClassName="mono" inputMode="numeric" aria-invalid={invalidPort} value={f.smtp_port || ''} placeholder={security === 'tls' ? '465' : security === 'none' ? '25' : '587'} onChange={(e) => set('smtp_port', e.target.value.replace(/[^\d]/g, ''))} /></Field>
+          <Field label={t('用户名')} hint={t('通常是完整邮箱地址；中继不需要时留空')}><GlassFieldInput inputClassName="mono" autoComplete="off" value={f.smtp_user || ''} onChange={(e) => set('smtp_user', e.target.value.trim())} /></Field>
+          <Field label={t('密码 / 授权码')} hint={passSet ? t('已保存（留空不修改）') : t('QQ / 163 邮箱填授权码，Gmail 填应用专用密码')}><GlassFieldInput inputClassName="mono" type="password" autoComplete="new-password" value={pass} placeholder={passSet ? '••••••••' : ''} onChange={(e) => setPass(e.target.value)} /></Field>
+          <Field label={t('发件地址')}><GlassFieldInput inputClassName="mono" value={f.smtp_from || ''} placeholder="noreply@example.com" onChange={(e) => set('smtp_from', e.target.value.trim())} /></Field>
+          <Field label={t('发件人名称')} hint={t('可留空')}><GlassFieldInput value={f.smtp_from_name || ''} onChange={(e) => set('smtp_from_name', e.target.value)} /></Field>
         </div>
       )}
       {provider === 'resend' && (
         <div className="form-grid">
-          <Field label={t('API 密钥')} hint={resendSet ? t('已保存（留空不修改）') : t('在 Resend 后台创建，发件域名需先在 Resend 验证')}><input className="input mono" type="password" autoComplete="new-password" value={resendKey} placeholder={resendSet ? '••••••••' : 're_…'} onChange={(e) => setResendKey(e.target.value)} /></Field>
-          <Field label={t('发件地址')} hint={t('留空时使用 SMTP 的发件地址')}><input className="input mono" value={f.resend_from || ''} placeholder="noreply@example.com" onChange={(e) => set('resend_from', e.target.value.trim())} /></Field>
-          <Field label={t('发件人名称')} hint={t('留空时使用 SMTP 的发件人名称')}><input className="input" value={f.resend_from_name || ''} onChange={(e) => set('resend_from_name', e.target.value)} /></Field>
+          <Field label={t('API 密钥')} hint={resendSet ? t('已保存（留空不修改）') : t('在 Resend 后台创建，发件域名需先在 Resend 验证')}><GlassFieldInput inputClassName="mono" type="password" autoComplete="new-password" value={resendKey} placeholder={resendSet ? '••••••••' : 're_…'} onChange={(e) => setResendKey(e.target.value)} /></Field>
+          <Field label={t('发件地址')} hint={t('留空时使用 SMTP 的发件地址')}><GlassFieldInput inputClassName="mono" value={f.resend_from || ''} placeholder="noreply@example.com" onChange={(e) => set('resend_from', e.target.value.trim())} /></Field>
+          <Field label={t('发件人名称')} hint={t('留空时使用 SMTP 的发件人名称')}><GlassFieldInput value={f.resend_from_name || ''} onChange={(e) => set('resend_from_name', e.target.value)} /></Field>
         </div>
       )}
       {provider === 'cloudflare' && (
         <div className="form-grid">
-          <Field label={t('Cloudflare 账户 ID')}><input className="input mono" autoComplete="off" value={f.cf_mail_account_id || ''} onChange={(e) => set('cf_mail_account_id', e.target.value.trim())} /></Field>
-          <Field label={t('API 令牌')} hint={cfSet ? t('已保存（留空不修改）') : t('需要 Email Sending 权限，发件域名需先在 Cloudflare 开通 Email Sending')}><input className="input mono" type="password" autoComplete="new-password" value={cfToken} placeholder={cfSet ? '••••••••' : ''} onChange={(e) => setCfToken(e.target.value)} /></Field>
-          <Field label={t('发件地址')} hint={t('留空时使用 SMTP 的发件地址')}><input className="input mono" value={f.cf_mail_from || ''} placeholder="noreply@example.com" onChange={(e) => set('cf_mail_from', e.target.value.trim())} /></Field>
-          <Field label={t('发件人名称')} hint={t('留空时使用 SMTP 的发件人名称')}><input className="input" value={f.cf_mail_from_name || ''} onChange={(e) => set('cf_mail_from_name', e.target.value)} /></Field>
+          <Field label={t('Cloudflare 账户 ID')}><GlassFieldInput inputClassName="mono" autoComplete="off" value={f.cf_mail_account_id || ''} onChange={(e) => set('cf_mail_account_id', e.target.value.trim())} /></Field>
+          <Field label={t('API 令牌')} hint={cfSet ? t('已保存（留空不修改）') : t('需要 Email Sending 权限，发件域名需先在 Cloudflare 开通 Email Sending')}><GlassFieldInput inputClassName="mono" type="password" autoComplete="new-password" value={cfToken} placeholder={cfSet ? '••••••••' : ''} onChange={(e) => setCfToken(e.target.value)} /></Field>
+          <Field label={t('发件地址')} hint={t('留空时使用 SMTP 的发件地址')}><GlassFieldInput inputClassName="mono" value={f.cf_mail_from || ''} placeholder="noreply@example.com" onChange={(e) => set('cf_mail_from', e.target.value.trim())} /></Field>
+          <Field label={t('发件人名称')} hint={t('留空时使用 SMTP 的发件人名称')}><GlassFieldInput value={f.cf_mail_from_name || ''} onChange={(e) => set('cf_mail_from_name', e.target.value)} /></Field>
         </div>
       )}
       <div className="form-grid">
-        <Field label={t('管理员收件地址')} hint={t('可留空；开启管理员邮件通知后，新订单、备份失败、升级结果、节点告警等通知发送到这里')}><input className="input mono" value={f.mail_admin_to || ''} placeholder="ops@example.com" onChange={(e) => set('mail_admin_to', e.target.value.trim())} /></Field>
+        <Field label={t('管理员收件地址')} hint={t('可留空；开启管理员邮件通知后，新订单、备份失败、升级结果、节点告警等通知发送到这里')}><GlassFieldInput inputClassName="mono" value={f.mail_admin_to || ''} placeholder="ops@example.com" onChange={(e) => set('mail_admin_to', e.target.value.trim())} /></Field>
       </div>
       <div className="toggle"><span>{t('给用户发提醒邮件')}</span><Switch label={t('给用户发提醒邮件')} on={f.mail_notify_users === 'true'} onChange={(v) => set('mail_notify_users', String(v))} /></div>
       <div className="toggle"><span>{t('给管理员发通知邮件')}</span><Switch label={t('给管理员发通知邮件')} on={f.mail_notify_admin === 'true'} onChange={(v) => set('mail_notify_admin', String(v))} /></div>

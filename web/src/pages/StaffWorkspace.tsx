@@ -10,7 +10,7 @@ import { roleDetails, roleLabels } from '../components/AdminAccounts'
 const Tickets = lazy(() => import('./Tickets'))
 import { bytes, datetime } from '../format'
 import { t } from '../i18n'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput} from '../components/glass'
 
 export function StaffAccount() {
   const me = useLoad((signal) => get<{ totpEnabled: boolean; role?: string }>('/auth/me', signal))
@@ -22,16 +22,16 @@ export function StaffAccount() {
   return <div style={{ display: 'grid', gap: 16 }}><AvatarSettings />
     {me.data?.role === 'member' && <AccountBindings />}
     <section className="card"><h2>{t('修改密码')}</h2><form style={{ display: 'grid', gap: 12 }} onSubmit={(e) => { e.preventDefault(); if (!busy && pw.next === pw.again) run(async () => { const r = await post<{ token: string }>('/auth/password', { old: pw.old, new: pw.next }); setToken(r.token); setPw({ old: '', next: '', again: '' }) }, t('密码已修改')) }}>
-      <Field label={t('原密码')}><input className="input" type="password" autoComplete="current-password" required value={pw.old} onChange={(e) => setPw({ ...pw, old: e.target.value })} /></Field>
-      <Field label={t('新密码')}><input className="input" type="password" autoComplete="new-password" required minLength={12} maxLength={72} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></Field>
-      <Field label={t('确认新密码')}><input className="input" type="password" autoComplete="new-password" required value={pw.again} onChange={(e) => setPw({ ...pw, again: e.target.value })} /></Field>
+      <Field label={t('原密码')}><GlassFieldInput type="password" autoComplete="current-password" required value={pw.old} onChange={(e) => setPw({ ...pw, old: e.target.value })} /></Field>
+      <Field label={t('新密码')}><GlassFieldInput type="password" autoComplete="new-password" required minLength={12} maxLength={72} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></Field>
+      <Field label={t('确认新密码')}><GlassFieldInput type="password" autoComplete="new-password" required value={pw.again} onChange={(e) => setPw({ ...pw, again: e.target.value })} /></Field>
       <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || pw.next !== pw.again}>{t('修改密码')}</GlassButton>
     </form></section>
     <section className="card"><h2>{t('二次验证（TOTP）')}</h2>
       <div className="hint">{me.data?.totpEnabled ? t('已开启') : t('未开启')}</div>
       <div className="row"><GlassButton size="md" disabled={busy} onClick={() => run(async () => setTotp(await post('/auth/totp/setup')))}>{t('开始绑定')}</GlassButton>
       {me.data?.totpEnabled && <GlassButton size="md" disabled={busy} onClick={() => run(async () => setCodes((await post<{ recoveryCodes: string[] }>('/auth/totp/recovery-codes')).recoveryCodes))}>{t('重新生成恢复码')}</GlassButton>}</div>
-      {totp && <div style={{ display: 'grid', gap: 10, marginTop: 12 }}><QR text={totp.url} size={180} /><CopyBox text={totp.secret} /><Field label={t('验证码')}><input className="input" inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} /></Field><GlassButton size="md" disabled={busy || code.length < 6} onClick={() => run(async () => { const r = await post<{ recoveryCodes: string[] }>('/auth/totp/enable', { enable: true, code }); setTotp(null); setCode(''); setCodes(r.recoveryCodes); me.reload() })}>{t('开启')}</GlassButton></div>}
+      {totp && <div style={{ display: 'grid', gap: 10, marginTop: 12 }}><QR text={totp.url} size={180} /><CopyBox text={totp.secret} /><Field label={t('验证码')}><GlassFieldInput inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} /></Field><GlassButton size="md" disabled={busy || code.length < 6} onClick={() => run(async () => { const r = await post<{ recoveryCodes: string[] }>('/auth/totp/enable', { enable: true, code }); setTotp(null); setCode(''); setCodes(r.recoveryCodes); me.reload() })}>{t('开启')}</GlassButton></div>}
       {codes && <RecoveryCodesModal codes={codes} onClose={() => setCodes(null)} />}
     </section>
     <Passkeys /><Sessions />
@@ -43,7 +43,7 @@ function CustomerSummary() {
   const [q, setQ] = useState(''), [search, setSearch] = useState(''), [offset, setOffset] = useState(0)
   const data = useLoad((signal) => get<StaffUser[]>(`/staff/users?q=${encodeURIComponent(search)}&offset=${offset}`, signal), [search, offset])
   return <section className="card"><h2>{t('用户摘要')}</h2>
-    <form className="row" onSubmit={(e) => { e.preventDefault(); setSearch(q); setOffset(0) }}><input className="input" aria-label={t('搜索用户名')} value={q} onChange={(e) => setQ(e.target.value)} /><GlassButton size="md">{t('搜索')}</GlassButton></form>
+    <form className="row" onSubmit={(e) => { e.preventDefault(); setSearch(q); setOffset(0) }}><GlassFieldInput aria-label={t('搜索用户名')} value={q} onChange={(e) => setQ(e.target.value)} /><GlassButton size="md">{t('搜索')}</GlassButton></form>
     {data.error && <div className="note bad" role="alert">{data.error}</div>}
     <div className="scroll"><table><thead><tr><th>{t('用户名')}</th><th>{t('状态')}</th><th>{t('已用流量')}</th><th>{t('流量配额')}</th><th>{t('到期时间')}</th></tr></thead><tbody>{(data.data ?? []).map((u) => <tr key={u.id}><td>{u.username}</td><td>{u.status}</td><td>{bytes(u.usedUp + u.usedDown)}</td><td>{u.trafficLimit ? bytes(u.trafficLimit) : '∞'}</td><td>{datetime(u.expireAt)}</td></tr>)}</tbody></table></div>
     <div className="row"><GlassButton size="md" disabled={!offset} onClick={() => setOffset(offset - 100)}>{t('上一页')}</GlassButton><GlassButton size="md" disabled={data.loading || (data.data?.length ?? 0) < 100} onClick={() => setOffset(offset + 100)}>{t('下一页')}</GlassButton></div>

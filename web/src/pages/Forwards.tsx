@@ -1,7 +1,7 @@
 // Port forwarding (realm) on nodes, after realm-xwPF: several targets with
 // load balancing and failover, ws / tls / wss tunnels, PROXY protocol.
 import { useState } from 'react'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glass'
 import { del, get, post, put } from '../api'
 import { useNodes } from '../App'
 import { Icon } from '../components/Icons'
@@ -68,11 +68,11 @@ function RuleDrawer({ rule, onClose, onSaved }: { rule?: Rule; onClose: () => vo
       </Field>
       <div className="form-grid">
         <Field label={t('节点')} full>
-          <select className="input" value={f.nodeId} disabled={!!rule} onChange={(e) => set('nodeId', e.target.value)}>
+          <GlassSelectField value={f.nodeId} disabled={!!rule} onChange={(e) => set('nodeId', e.target.value)}>
             {nodes.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
-          </select>
+          </GlassSelectField>
         </Field>
-        <Field label={t('名称')}><input className="input" value={f.name} onChange={(e) => set('name', e.target.value)} placeholder={t('例如 hk-to-jp')} /></Field>
+        <Field label={t('名称')}><GlassFieldInput value={f.name} onChange={(e) => set('name', e.target.value)} placeholder={t('例如 hk-to-jp')} /></Field>
         <Field label={t('监听端口')} hint={t('留空自动选择节点上未占用的端口；保存后自动在防火墙放行')}>
           <div className="joined">
             <input className="input mono" inputMode="numeric" value={f.listenPort} onChange={(e) => set('listenPort', e.target.value)} placeholder={t('自动')} />
@@ -84,7 +84,7 @@ function RuleDrawer({ rule, onClose, onSaved }: { rule?: Rule; onClose: () => vo
             <button key={n} type="button" className={'opt' + (f.network === n ? ' on' : '')} onClick={() => set('network', n)}>{netLabel[n]}</button>
           ))}</div>
         </Field>
-        <Field label={t('监听地址')} hint={t('留空监听全部地址')}><input className="input mono" value={f.listenIp} onChange={(e) => set('listenIp', e.target.value)} placeholder="0.0.0.0 / ::" /></Field>
+        <Field label={t('监听地址')} hint={t('留空监听全部地址')}><GlassFieldInput inputClassName="mono" value={f.listenIp} onChange={(e) => set('listenIp', e.target.value)} placeholder="0.0.0.0 / ::" /></Field>
       </div>
 
       <Field label={t('转发目标')} full hint={t('host:port；可添加多个，按负载方式分配。权重只在轮询 / IP 哈希时生效')}>
@@ -104,9 +104,9 @@ function RuleDrawer({ rule, onClose, onSaved }: { rule?: Rule; onClose: () => vo
       {multi && (
         <div className="form-grid">
           <Field label={t('负载方式')}>
-            <select className="input" value={f.balance} onChange={(e) => set('balance', e.target.value)}>
+            <GlassSelectField value={f.balance} onChange={(e) => set('balance', e.target.value)}>
               <option value="">{t('主备（只用第一个可用目标）')}</option><option value="roundrobin">{t('轮询（按权重）')}</option><option value="iphash">{t('IP 哈希（同一来源固定目标）')}</option>
-            </select>
+            </GlassSelectField>
           </Field>
           <Field label={t('故障转移')} hint={gost ? t('GOST 内置：连接目标失败即暂时跳过 30 秒') : t('每 20 秒从节点探测各目标，连续 2 次不通就暂时移出，恢复后加回')}>
             <label className="row small"><Switch label={t('故障转移')} on={f.failover} onChange={(v) => set('failover', v)} />{f.failover ? t('开启') : t('关闭')}</label>
@@ -126,17 +126,17 @@ function RuleDrawer({ rule, onClose, onSaved }: { rule?: Rule; onClose: () => vo
       {f.tunnelRole && (
         <div className="form-grid">
           <Field label={t('类型')}>
-            <select className="input" value={f.tunnelType} onChange={(e) => set('tunnelType', e.target.value)}>
+            <GlassSelectField value={f.tunnelType} onChange={(e) => set('tunnelType', e.target.value)}>
               {tunnels.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
+            </GlassSelectField>
           </Field>
-          {['ws', 'wss', 'mwss'].includes(f.tunnelType) && <Field label="Host"><input className="input mono" value={f.tunnelHost} onChange={(e) => set('tunnelHost', e.target.value)} /></Field>}
-          {['ws', 'wss', 'mwss', 'grpc'].includes(f.tunnelType) && <Field label="Path"><input className="input mono" value={f.tunnelPath} onChange={(e) => set('tunnelPath', e.target.value)} /></Field>}
-          {f.tunnelType !== 'ws' && f.tunnelType !== 'kcp' && <Field label="SNI" hint={t('留空同 Host；落地端用自签证书，中转端跳过校验')}><input className="input mono" value={f.tunnelSni} onChange={(e) => set('tunnelSni', e.target.value)} /></Field>}
+          {['ws', 'wss', 'mwss'].includes(f.tunnelType) && <Field label="Host"><GlassFieldInput inputClassName="mono" value={f.tunnelHost} onChange={(e) => set('tunnelHost', e.target.value)} /></Field>}
+          {['ws', 'wss', 'mwss', 'grpc'].includes(f.tunnelType) && <Field label="Path"><GlassFieldInput inputClassName="mono" value={f.tunnelPath} onChange={(e) => set('tunnelPath', e.target.value)} /></Field>}
+          {f.tunnelType !== 'ws' && f.tunnelType !== 'kcp' && <Field label="SNI" hint={t('留空同 Host；落地端用自签证书，中转端跳过校验')}><GlassFieldInput inputClassName="mono" value={f.tunnelSni} onChange={(e) => set('tunnelSni', e.target.value)} /></Field>}
           {gost && (
             <Field label={t('隧道密码')} hint={t('两端相同；落地端设置后只接受带此密码的中转端，防止被当作开放代理')}>
               <div className="joined">
-                <input className="input mono" value={f.tunnelAuth} onChange={(e) => set('tunnelAuth', e.target.value)} placeholder={t('建议设置')} />
+                <GlassFieldInput inputClassName="mono" value={f.tunnelAuth} onChange={(e) => set('tunnelAuth', e.target.value)} placeholder={t('建议设置')} />
                 <GlassButton size="md" onClick={() => set('tunnelAuth', randPass())}>{t('生成')}</GlassButton>
               </div>
             </Field>
@@ -148,21 +148,21 @@ function RuleDrawer({ rule, onClose, onSaved }: { rule?: Rule; onClose: () => vo
         <summary>{t('高级选项')}</summary>
         <div className="form-grid" style={{ marginTop: 10 }}>
           {gost ? <>
-            <Field label={t('上行限速 (KB/s)')} hint={t('整条规则合计；留空不限')}><input className="input mono" inputMode="numeric" value={f.rateIn} onChange={(e) => set('rateIn', e.target.value)} /></Field>
-            <Field label={t('下行限速 (KB/s)')}><input className="input mono" inputMode="numeric" value={f.rateOut} onChange={(e) => set('rateOut', e.target.value)} /></Field>
-            <Field label={t('最大并发连接')} hint={t('留空不限')}><input className="input mono" inputMode="numeric" value={f.maxConns} onChange={(e) => set('maxConns', e.target.value)} /></Field>
+            <Field label={t('上行限速 (KB/s)')} hint={t('整条规则合计；留空不限')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.rateIn} onChange={(e) => set('rateIn', e.target.value)} /></Field>
+            <Field label={t('下行限速 (KB/s)')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.rateOut} onChange={(e) => set('rateOut', e.target.value)} /></Field>
+            <Field label={t('最大并发连接')} hint={t('留空不限')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={f.maxConns} onChange={(e) => set('maxConns', e.target.value)} /></Field>
           </> : (
             <Field label={t('发送 PROXY protocol')} hint={t('把客户端真实 IP 传给目标（目标需开启接收）')}>
-              <select className="input" value={f.sendProxy} onChange={(e) => set('sendProxy', e.target.value)}>
+              <GlassSelectField value={f.sendProxy} onChange={(e) => set('sendProxy', e.target.value)}>
                 <option value="0">{t('关闭')}</option><option value="1">v1</option><option value="2">v2</option>
-              </select>
+              </GlassSelectField>
             </Field>
           )}
           <Field label={t('接收 PROXY protocol')} hint={t('前面还有一层转发并发送 PROXY 头时开启')}>
             <label className="row small"><Switch label={t('接收 PROXY protocol')} on={f.acceptProxy} onChange={(v) => set('acceptProxy', v)} />{f.acceptProxy ? t('开启') : t('关闭')}</label>
           </Field>
-          {!gost && <Field label={t('出口地址')} hint={t('多 IP 机器指定出站源 IP')}><input className="input mono" value={f.through} onChange={(e) => set('through', e.target.value)} /></Field>}
-          <Field label={t('备注')}><input className="input" value={f.remark} onChange={(e) => set('remark', e.target.value)} /></Field>
+          {!gost && <Field label={t('出口地址')} hint={t('多 IP 机器指定出站源 IP')}><GlassFieldInput inputClassName="mono" value={f.through} onChange={(e) => set('through', e.target.value)} /></Field>}
+          <Field label={t('备注')}><GlassFieldInput value={f.remark} onChange={(e) => set('remark', e.target.value)} /></Field>
         </div>
       </details>
     </Drawer>

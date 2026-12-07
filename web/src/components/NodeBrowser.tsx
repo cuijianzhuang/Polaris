@@ -6,7 +6,7 @@ import type { Node, NodeTraffic } from '../types'
 import NodeCard, { NetUsage, nodeDisplayName, NodeReviewBadge } from './NodeCard'
 import { Icon } from './Icons'
 import { Empty } from './ui'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from './glass'
 
 const VIEW_KEY = 'polaris.nodes.view'
 type View = 'cards' | 'list'
@@ -86,20 +86,20 @@ export default function NodeBrowser({ nodes, selected, traffic, open, onOpen, on
     </div>
     <div id="node-browser-content" hidden={!open}>
       <div className="node-filters" id="node-filter-controls" hidden={!filtersOpen}>
-        <label className="node-search"><Icon.Search /><input className="input" type="search" aria-label={t('搜索节点')} placeholder={t('名称、地址、地区或标签')} value={query} onChange={(e) => setQuery(e.target.value)} /></label>
-        <select className="input" aria-label={t('节点状态')} value={status} onChange={(e) => setStatus(e.target.value)}>
+        <label className="node-search"><Icon.Search /><GlassFieldInput type="search" aria-label={t('搜索节点')} placeholder={t('名称、地址、地区或标签')} value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+        <GlassSelectField aria-label={t('节点状态')} value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{t('全部状态')}</option><option value="attention">{t('需关注')}</option>
           {Object.entries(nodeStatus).map(([key, s]) => <option key={key} value={key}>{s.label}</option>)}
-        </select>
-        <select className="input" aria-label={t('节点地区')} value={region} onChange={(e) => setRegion(e.target.value)}><option value="">{t('全部地区')}</option>{regions.map((r) => <option key={r}>{r}</option>)}</select>
-        <select className="input" aria-label={t('节点内核')} value={core} onChange={(e) => setCore(e.target.value)}><option value="">{t('全部内核')}</option>{cores.map((c) => <option key={c} value={c}>{coreLabel[c] ?? c}</option>)}</select>
-        <select className="input" aria-label={t('节点归属')} value={owner} onChange={(e) => onOwnerChange(e.target.value)}>
+        </GlassSelectField>
+        <GlassSelectField aria-label={t('节点地区')} value={region} onChange={(e) => setRegion(e.target.value)}><option value="">{t('全部地区')}</option>{regions.map((r) => <option key={r}>{r}</option>)}</GlassSelectField>
+        <GlassSelectField aria-label={t('节点内核')} value={core} onChange={(e) => setCore(e.target.value)}><option value="">{t('全部内核')}</option>{cores.map((c) => <option key={c} value={c}>{coreLabel[c] ?? c}</option>)}</GlassSelectField>
+        <GlassSelectField aria-label={t('节点归属')} value={owner} onChange={(e) => onOwnerChange(e.target.value)}>
           <option value="">{t('全部归属')}</option><option value="admin">{t('管理员')}</option><option value="user">{t('用户节点')}</option>
           {owners.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-        </select>
-        <select className="input" aria-label={t('节点排序')} value={sort} onChange={(e) => setSort(e.target.value)}>
+        </GlassSelectField>
+        <GlassSelectField aria-label={t('节点排序')} value={sort} onChange={(e) => setSort(e.target.value)}>
           <option value="default">{t('默认顺序')}</option><option value="name">{t('名称排序')}</option><option value="attention">{t('需关注优先')}</option><option value="cpu">{t('CPU 从高到低')}</option><option value="mem">{t('内存从高到低')}</option><option value="traffic">{t('服务器流量从高到低')}</option>
-        </select>
+        </GlassSelectField>
       </div>
       {(active || nodes.length > size) && <div className="node-browser-meta"><span role="status">{t('显示 {from}–{to} / {total} 个节点', { from: filtered.length ? (current - 1) * size + 1 : 0, to: Math.min(current * size, filtered.length), total: filtered.length })}</span>{active && <button className="link" type="button" onClick={clear}>{t('清除筛选')}</button>}{!selectedVisible && <span>{t('当前节点不在筛选结果中')}</span>}</div>}
       {filtered.length === 0 ? <div className="card"><Empty>{t('没有匹配的节点')}<GlassButton size="sm" onClick={clear}>{t('清除筛选')}</GlassButton></Empty></div> : view === 'cards' ? <div className="nodes" role="group" aria-label={t('选择节点')}>
@@ -129,7 +129,7 @@ export default function NodeBrowser({ nodes, selected, traffic, open, onOpen, on
         </table>
       </div></div>}
       {(nodes.length > 12 || size !== 12) && <nav className="node-pagination" aria-label={t('节点分页')}>
-        <label>{t('每页节点数')}<select className="input" value={size} onChange={(e) => setSize(Number(e.target.value))}>{[12, 24, 48].map((n) => <option key={n}>{n}</option>)}</select></label>
+        <label>{t('每页节点数')}<GlassSelectField value={size} onChange={(e) => setSize(Number(e.target.value))}>{[12, 24, 48].map((n) => <option key={n}>{n}</option>)}</GlassSelectField></label>
         <span className="mute">{t('第 {page} / {pages} 页', { page: current, pages })}</span>
         <GlassButton size="sm" disabled={current === 1} onClick={() => setPage(current - 1)}>{t('上一页')}</GlassButton><GlassButton size="sm" disabled={current >= pages} onClick={() => setPage(current + 1)}>{t('下一页')}</GlassButton>
       </nav>}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from './glass'
 import { SettingsSaveBar, useSettingsDraft, useSettingsSave } from './SettingsDrafts'
 import { del, get, post, put } from '../api'
 import { ago } from '../format'
@@ -86,7 +86,7 @@ export function LoginProtection() {
       <h2>{t('登录防护')}</h2>
       <div className="sub" style={{ margin: 0 }}>{t('同一 IP 15 分钟内登录失败达到次数即封禁，首次 15 分钟，之后每次翻倍（最长 7 天），重启不会清除；账号本身失败 5 次锁定 15 分钟。白名单内的地址永不封禁。')}</div>
       <div className="form-grid">
-        <Field label={t('封禁阈值（次）')}><input disabled={saver.busy || info.loading || !baseline} className="input mono" inputMode="numeric" value={f.fails} onChange={(e) => setF({ ...f, fails: e.target.value.replace(/\D/g, '') })} /></Field>
+        <Field label={t('封禁阈值（次）')}><GlassFieldInput inputClassName="mono" disabled={saver.busy || info.loading || !baseline} inputMode="numeric" value={f.fails} onChange={(e) => setF({ ...f, fails: e.target.value.replace(/\D/g, '') })} /></Field>
         <Field label={t('登录白名单')} hint={t('IP 或网段，逗号 / 换行分隔。你现在的地址：{ip}', { ip: d?.yourIp ?? '…' })}>
           <textarea disabled={saver.busy || info.loading || !baseline} className="input mono" style={{ minHeight: 60 }} value={f.allow} placeholder={d?.yourIp} onChange={(e) => setF({ ...f, allow: e.target.value })} />
         </Field>
@@ -186,22 +186,22 @@ export function SSOProviders() {
             <div className="hint">{t('在提供方创建应用，回调地址（Redirect URI）填：')}</div>
             <CopyBoxInline text={list.data?.callbackUrl ?? ''} />
             <div className="form-grid">
-              <Field label={t('按钮名称')}><input className="input" value={edit.name ?? ''} onChange={(e) => set('name', e.target.value)} placeholder={t('公司 SSO')} /></Field>
+              <Field label={t('按钮名称')}><GlassFieldInput value={edit.name ?? ''} onChange={(e) => set('name', e.target.value)} placeholder={t('公司 SSO')} /></Field>
               <Field label={t('类型')}>
-                <select className="input" value={edit.kind} onChange={(e) => set('kind', e.target.value)}><option value="oidc">{t('OpenID Connect（自动发现）')}</option><option value="oauth2">{t('OAuth 2.0（手动填写地址）')}</option></select>
+                <GlassSelectField value={edit.kind} onChange={(e) => set('kind', e.target.value)}><option value="oidc">{t('OpenID Connect（自动发现）')}</option><option value="oauth2">{t('OAuth 2.0（手动填写地址）')}</option></GlassSelectField>
               </Field>
               {edit.kind === 'oidc'
-                ? <Field label="Issuer" hint={t('会自动读取 /.well-known/openid-configuration')}><input className="input mono" value={edit.issuer ?? ''} onChange={(e) => set('issuer', e.target.value.trim())} /></Field>
+                ? <Field label="Issuer" hint={t('会自动读取 /.well-known/openid-configuration')}><GlassFieldInput inputClassName="mono" value={edit.issuer ?? ''} onChange={(e) => set('issuer', e.target.value.trim())} /></Field>
                 : <>
-                  <Field label={t('授权地址')}><input className="input mono" value={edit.authUrl ?? ''} onChange={(e) => set('authUrl', e.target.value.trim())} /></Field>
-                  <Field label={t('令牌地址')}><input className="input mono" value={edit.tokenUrl ?? ''} onChange={(e) => set('tokenUrl', e.target.value.trim())} /></Field>
-                  <Field label={t('用户信息地址')}><input className="input mono" value={edit.userInfoUrl ?? ''} onChange={(e) => set('userInfoUrl', e.target.value.trim())} /></Field>
+                  <Field label={t('授权地址')}><GlassFieldInput inputClassName="mono" value={edit.authUrl ?? ''} onChange={(e) => set('authUrl', e.target.value.trim())} /></Field>
+                  <Field label={t('令牌地址')}><GlassFieldInput inputClassName="mono" value={edit.tokenUrl ?? ''} onChange={(e) => set('tokenUrl', e.target.value.trim())} /></Field>
+                  <Field label={t('用户信息地址')}><GlassFieldInput inputClassName="mono" value={edit.userInfoUrl ?? ''} onChange={(e) => set('userInfoUrl', e.target.value.trim())} /></Field>
                 </>}
-              <Field label="Client ID"><input className="input mono" value={edit.clientId ?? ''} onChange={(e) => set('clientId', e.target.value.trim())} /></Field>
-              <Field label="Client Secret" hint={edit.id ? t('留空不修改') : undefined}><input className="input mono" type="password" autoComplete="new-password" value={edit.clientSecret ?? ''} onChange={(e) => set('clientSecret', e.target.value.trim())} /></Field>
-              <Field label="Scope" hint={edit.kind === 'oidc' ? t('默认 openid profile email') : t('按提供方要求填写')}><input className="input mono" value={edit.scopes ?? ''} onChange={(e) => set('scopes', e.target.value)} /></Field>
-              <Field label={t('账号标识字段')} hint={edit.kind === 'oidc' ? t('默认 sub') : t('用户信息里唯一不变的字段，如 id')}><input className="input mono" value={edit.subjectField ?? ''} onChange={(e) => set('subjectField', e.target.value.trim())} /></Field>
-              <Field label={t('显示名字段')} hint={t('如 preferred_username / email / login')}><input className="input mono" value={edit.loginField ?? ''} onChange={(e) => set('loginField', e.target.value.trim())} /></Field>
+              <Field label="Client ID"><GlassFieldInput inputClassName="mono" value={edit.clientId ?? ''} onChange={(e) => set('clientId', e.target.value.trim())} /></Field>
+              <Field label="Client Secret" hint={edit.id ? t('留空不修改') : undefined}><GlassFieldInput inputClassName="mono" type="password" autoComplete="new-password" value={edit.clientSecret ?? ''} onChange={(e) => set('clientSecret', e.target.value.trim())} /></Field>
+              <Field label="Scope" hint={edit.kind === 'oidc' ? t('默认 openid profile email') : t('按提供方要求填写')}><GlassFieldInput inputClassName="mono" value={edit.scopes ?? ''} onChange={(e) => set('scopes', e.target.value)} /></Field>
+              <Field label={t('账号标识字段')} hint={edit.kind === 'oidc' ? t('默认 sub') : t('用户信息里唯一不变的字段，如 id')}><GlassFieldInput inputClassName="mono" value={edit.subjectField ?? ''} onChange={(e) => set('subjectField', e.target.value.trim())} /></Field>
+              <Field label={t('显示名字段')} hint={t('如 preferred_username / email / login')}><GlassFieldInput inputClassName="mono" value={edit.loginField ?? ''} onChange={(e) => set('loginField', e.target.value.trim())} /></Field>
             </div>
             {edit.id && <label className="chk"><input type="checkbox" checked={edit.enabled ?? true} onChange={(e) => set('enabled', e.target.checked)} />{t('在登录页显示')}</label>}
           </div>
@@ -259,16 +259,16 @@ export function APITokens() {
           })}>{t('创建')}</GlassButton>
         </>}>
           <div style={{ display: 'grid', gap: 12 }}>
-            <Field label={t('名称')}><input className="input" value={form.name} maxLength={64} placeholder={t('例如：发卡网对接')} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+            <Field label={t('名称')}><GlassFieldInput value={form.name} maxLength={64} placeholder={t('例如：发卡网对接')} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
             <Field label={t('权限范围')}>
               <div style={{ display: 'grid', gap: 6 }}>
                 {(list.data?.scopes ?? Object.keys(labels)).map((sc) => <label key={sc} className="chk"><input type="checkbox" checked={form.scopes.includes(sc)} onChange={() => toggle(sc)} />{labels[sc] ?? sc} <span className="mono small mute">{sc}</span></label>)}
               </div>
             </Field>
             <Field label={t('有效期')}>
-              <select className="input" value={form.days} onChange={(e) => setForm({ ...form, days: Number(e.target.value) })}>
+              <GlassSelectField value={form.days} onChange={(e) => setForm({ ...form, days: Number(e.target.value) })}>
                 <option value={0}>{t('永久')}</option><option value={30}>{t('30 天')}</option><option value={90}>{t('90 天')}</option><option value={365}>{t('1 年')}</option>
-              </select>
+              </GlassSelectField>
             </Field>
           </div>
         </Modal>

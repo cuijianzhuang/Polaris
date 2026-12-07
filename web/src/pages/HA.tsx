@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput} from '../components/glass'
 import { del, get, post } from '../api'
 import { Copy, CopyBox, Empty, Field, useAction, useConfirm, useLoad } from '../components/ui'
 import { ago, bytes, datetime } from '../format'
@@ -466,9 +466,9 @@ export default function HA() {
           <div className="sub" style={{ margin: 0 }}>{t('用于 DNS 切换与证书签发。')}</div>
           {cfSaved && <div className="note ok-note">{t('已配置')}：{t('Cloudflare Token 已保存，面板不会回显 token 内容。')}</div>}
           <Field label={t('Cloudflare API Token')}>
-            <input className="input mono" type="password" autoComplete="off" value={cfToken}
-              placeholder="Cloudflare API Token"
-              onChange={(e) => { setCfToken(e.target.value); setCfSaved(false) }} />
+            <GlassFieldInput inputClassName="mono" type="password" autoComplete="off" value={cfToken}
+ placeholder="Cloudflare API Token"
+ onChange={(e) => { setCfToken(e.target.value); setCfSaved(false) }} />
           </Field>
           <div className="row">
             <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !cfToken.trim()} onClick={saveCFToken}>{t('保存')}</GlassButton>

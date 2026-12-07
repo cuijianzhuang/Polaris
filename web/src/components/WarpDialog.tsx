@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput} from './glass'
 import { post } from '../api'
 import GeoPicker from './GeoPicker'
 import { Field, Modal, useAction } from './ui'
@@ -40,10 +40,10 @@ export default function WarpDialog({ nodeId, nodeName, taken, onClose, onDone }:
       <div className="hint" style={{ margin: 0 }}>{t('面板向 Cloudflare 注册一个免费 WARP 设备（私钥在面板生成，不会发给 Cloudflare），自动生成 WireGuard 出站。选中的流量会经 WARP 访问，出口变成 Cloudflare 的 IP，可用于解锁 AI、流媒体等对机房 IP 有限制的服务。')}</div>
       <div className="form-grid">
         <Field label={t('出站标签')} htmlFor="warp-tag" hint={taken.includes(tag.trim()) ? t('这个标签已被占用') : undefined}>
-          <input id="warp-tag" className="input mono" value={tag} onChange={(e) => setTag(e.target.value)} />
+          <GlassFieldInput inputClassName="mono" id="warp-tag" value={tag} onChange={(e) => setTag(e.target.value)} />
         </Field>
         <Field label={t('WARP+ 许可证（可选）')} htmlFor="warp-lic" hint={t('留空使用免费 WARP')}>
-          <input id="warp-lic" className="input mono" type="password" autoComplete="off" value={license} onChange={(e) => setLicense(e.target.value)} placeholder="xxxxxxxx-xxxxxxxx-xxxxxxxx" />
+          <GlassFieldInput inputClassName="mono" id="warp-lic" type="password" autoComplete="off" value={license} onChange={(e) => setLicense(e.target.value)} placeholder="xxxxxxxx-xxxxxxxx-xxxxxxxx" />
         </Field>
       </div>
       <Field label={t('哪些流量走 WARP')} hint={t('都不选就只添加出站，之后可在路由规则里自己指定。')}>
@@ -61,7 +61,7 @@ export default function WarpDialog({ nodeId, nodeName, taken, onClose, onDone }:
         </div>
       </Field>
       <Field label={t('额外的域名（可选）')} hint={t('逗号或空格分隔，含子域名，例如 example.com')}>
-        <input className="input mono" value={domains} onChange={(e) => setDomains(e.target.value)} placeholder="ip.sb, example.com" />
+        <GlassFieldInput inputClassName="mono" value={domains} onChange={(e) => setDomains(e.target.value)} placeholder="ip.sb, example.com" />
       </Field>
       {(geosite.length > 0 || suffix.length > 0) && (
         <div className="small sub">{t('将添加规则：{rule} → {tag}', { rule: [...geosite.map((g) => 'geosite:' + g), ...suffix].join(', '), tag: tag.trim() || 'warp' })}</div>

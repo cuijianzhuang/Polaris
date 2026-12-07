@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glass'
 import { del, get, post, put } from '../api'
 import { Drawer, Empty, Field, Switch, fromLines, toLines, useAction, useConfirm, useLoad } from '../components/ui'
 import { ago } from '../format'
@@ -31,8 +31,8 @@ function RuleSetDrawer({ rs, onClose, onSaved }: { rs?: RuleSet; onClose: () => 
       <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !f.tag || (remote && !f.sourceUrl)} onClick={save}>{t('保存')}</GlassButton>
     </>}>
       <div className="form-grid">
-        <Field label={t('标签')} hint={t('路由规则和 DNS 里用它引用，例如 ruleset:ai')}><input className="input mono" value={f.tag} onChange={(e) => set('tag', e.target.value.toLowerCase())} placeholder="ai" /></Field>
-        <Field label={t('名称')}><input className="input" value={f.name} onChange={(e) => set('name', e.target.value)} placeholder={t('AI 服务')} /></Field>
+        <Field label={t('标签')} hint={t('路由规则和 DNS 里用它引用，例如 ruleset:ai')}><GlassFieldInput inputClassName="mono" value={f.tag} onChange={(e) => set('tag', e.target.value.toLowerCase())} placeholder="ai" /></Field>
+        <Field label={t('名称')}><GlassFieldInput value={f.name} onChange={(e) => set('name', e.target.value)} placeholder={t('AI 服务')} /></Field>
       </div>
       <Field label={t('来源')}>
         <div className="seg">
@@ -42,7 +42,7 @@ function RuleSetDrawer({ rs, onClose, onSaved }: { rs?: RuleSet; onClose: () => 
       </Field>
       {remote ? (
         <Field label={t('列表地址')} hint={t('支持纯域名列表、v2fly 格式（full: / domain: / keyword:）、Clash 规则（DOMAIN-SUFFIX,… / IP-CIDR,…）和 Clash 规则集 payload')}>
-          <input className="input mono" value={f.sourceUrl} onChange={(e) => set('sourceUrl', e.target.value)} placeholder="https://example.com/list.txt" />
+          <GlassFieldInput inputClassName="mono" value={f.sourceUrl} onChange={(e) => set('sourceUrl', e.target.value)} placeholder="https://example.com/list.txt" />
         </Field>
       ) : <>
         <Field label={t('域名后缀')} hint={t('每行一个，匹配该域名及其子域名')}><textarea className="input mono" rows={5} value={f.domainSuffix} onChange={(e) => set('domainSuffix', e.target.value)} placeholder={'openai.com\nclaude.ai'} /></Field>
@@ -50,7 +50,7 @@ function RuleSetDrawer({ rs, onClose, onSaved }: { rs?: RuleSet; onClose: () => 
         <Field label={t('关键词')}><textarea className="input mono" rows={2} value={f.domainKeyword} onChange={(e) => set('domainKeyword', e.target.value)} /></Field>
         <Field label={t('IP 段')} hint={t('CIDR 或单个 IP')}><textarea className="input mono" rows={3} value={f.ipCidr} onChange={(e) => set('ipCidr', e.target.value)} placeholder="1.1.1.0/24" /></Field>
       </>}
-      <Field label={t('备注')}><input className="input" value={f.remark} onChange={(e) => set('remark', e.target.value)} /></Field>
+      <Field label={t('备注')}><GlassFieldInput value={f.remark} onChange={(e) => set('remark', e.target.value)} /></Field>
     </Drawer>
   )
 }
@@ -132,12 +132,12 @@ function SpecEditor({ spec, onChange, tags }: { spec: DNSSpec; onChange: (s: DNS
         <div className="dns-row lbl" aria-hidden="true"><span>{t('标签')}</span><span>{t('地址')}</span><span>{t('域名（留空 = 默认）')}</span><span>{t('经由出站')}</span><span /></div>
         {servers.map((s, i) => (
           <div key={i} className="dns-row">
-            <input className="input mono" aria-label={t('标签')} value={s.tag} onChange={(e) => setServer(i, { ...s, tag: e.target.value })} />
-            <input className="input mono" aria-label={t('地址')} value={s.address} onChange={(e) => setServer(i, { ...s, address: e.target.value })} placeholder="https://1.1.1.1/dns-query" />
-            <input className="input mono" aria-label={t('域名')} value={(s.domains ?? []).join(', ')} onChange={(e) => setServer(i, { ...s, domains: fromLines(e.target.value) })} placeholder="geosite:cn, ruleset:ai" />
-            <select className="input" aria-label={t('经由出站')} value={s.detour ?? ''} onChange={(e) => setServer(i, { ...s, detour: e.target.value || undefined })}>
+            <GlassFieldInput inputClassName="mono" aria-label={t('标签')} value={s.tag} onChange={(e) => setServer(i, { ...s, tag: e.target.value })} />
+            <GlassFieldInput inputClassName="mono" aria-label={t('地址')} value={s.address} onChange={(e) => setServer(i, { ...s, address: e.target.value })} placeholder="https://1.1.1.1/dns-query" />
+            <GlassFieldInput inputClassName="mono" aria-label={t('域名')} value={(s.domains ?? []).join(', ')} onChange={(e) => setServer(i, { ...s, domains: fromLines(e.target.value) })} placeholder="geosite:cn, ruleset:ai" />
+            <GlassSelectField aria-label={t('经由出站')} value={s.detour ?? ''} onChange={(e) => setServer(i, { ...s, detour: e.target.value || undefined })}>
               <option value="">{t('直接查询')}</option>{tags.map((tg) => <option key={tg} value={tg}>{tg}</option>)}
-            </select>
+            </GlassSelectField>
             <GlassButton size="sm" aria-label={t('删除 {tag}', { tag: s.tag })} disabled={servers.length < 2} onClick={() => onChange({ ...spec, servers: servers.filter((_, j) => j !== i) })}>{t('删除')}</GlassButton>
           </div>
         ))}
@@ -151,15 +151,15 @@ function SpecEditor({ spec, onChange, tags }: { spec: DNSSpec; onChange: (s: DNS
     </Field>
     <div className="form-grid">
       <Field label={t('解析策略')}>
-        <select className="input" value={spec.strategy ?? ''} onChange={(e) => onChange({ ...spec, strategy: e.target.value || undefined })}>
+        <GlassSelectField value={spec.strategy ?? ''} onChange={(e) => onChange({ ...spec, strategy: e.target.value || undefined })}>
           <option value="">{t('内核默认')}</option><option value="prefer_ipv4">{t('优先 IPv4')}</option><option value="prefer_ipv6">{t('优先 IPv6')}</option>
           <option value="ipv4_only">{t('只用 IPv4')}</option><option value="ipv6_only">{t('只用 IPv6')}</option>
-        </select>
+        </GlassSelectField>
       </Field>
       <Field label={t('路由域名策略')} hint={t('IP 类规则（geoip、IP 段）是否先解析域名再匹配')}>
-        <select className="input" value={spec.domainStrategy ?? ''} onChange={(e) => onChange({ ...spec, domainStrategy: e.target.value || undefined })}>
+        <GlassSelectField value={spec.domainStrategy ?? ''} onChange={(e) => onChange({ ...spec, domainStrategy: e.target.value || undefined })}>
           <option value="">{t('不解析（AsIs，默认）')}</option><option value="IPIfNonMatch">{t('域名规则都不匹配时解析（IPIfNonMatch）')}</option><option value="IPOnDemand">{t('遇到 IP 规则就解析（IPOnDemand）')}</option>
-        </select>
+        </GlassSelectField>
       </Field>
     </div>
     <Field label="Hosts" hint={t('每行：域名 IP [IP…]')}>
@@ -170,9 +170,9 @@ function SpecEditor({ spec, onChange, tags }: { spec: DNSSpec; onChange: (s: DNS
     </Field>
     {spec.fakeip && (
       <div className="form-grid">
-        <Field label={t('IPv4 地址段')}><input className="input mono" value={spec.fakeip.inet4Range ?? ''} placeholder="198.18.0.0/15" onChange={(e) => onChange({ ...spec, fakeip: { ...spec.fakeip, inet4Range: e.target.value || undefined } })} /></Field>
-        <Field label={t('IPv6 地址段')}><input className="input mono" value={spec.fakeip.inet6Range ?? ''} placeholder="fc00::/18" onChange={(e) => onChange({ ...spec, fakeip: { ...spec.fakeip, inet6Range: e.target.value || undefined } })} /></Field>
-        <Field label={t('只对这些域名（留空 = 全部）')} full><input className="input mono" value={(spec.fakeip.domains ?? []).join(', ')} onChange={(e) => onChange({ ...spec, fakeip: { ...spec.fakeip, domains: fromLines(e.target.value) } })} placeholder="geosite:netflix" /></Field>
+        <Field label={t('IPv4 地址段')}><GlassFieldInput inputClassName="mono" value={spec.fakeip.inet4Range ?? ''} placeholder="198.18.0.0/15" onChange={(e) => onChange({ ...spec, fakeip: { ...spec.fakeip, inet4Range: e.target.value || undefined } })} /></Field>
+        <Field label={t('IPv6 地址段')}><GlassFieldInput inputClassName="mono" value={spec.fakeip.inet6Range ?? ''} placeholder="fc00::/18" onChange={(e) => onChange({ ...spec, fakeip: { ...spec.fakeip, inet6Range: e.target.value || undefined } })} /></Field>
+        <Field label={t('只对这些域名（留空 = 全部）')} full><GlassFieldInput inputClassName="mono" value={(spec.fakeip.domains ?? []).join(', ')} onChange={(e) => onChange({ ...spec, fakeip: { ...spec.fakeip, domains: fromLines(e.target.value) } })} placeholder="geosite:netflix" /></Field>
       </div>
     )}
   </>

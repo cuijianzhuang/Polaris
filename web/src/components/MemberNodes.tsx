@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput} from './glass'
 import { del, get, post, put } from '../api'
 import { Drawer, Empty, Field, Modal, Switch, useAction, useConfirm, useLoad } from './ui'
 import InboundFields, { type InboundDraft } from './InboundFields'
@@ -55,21 +55,21 @@ export function MemberNodeForm({ node, onClose, onSaved }: {
       <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={save}>{node ? t('保存') : t('创建并获取安装命令')}</GlassButton>
     </>}>
       <Field label={t('节点名称')} htmlFor="mn-name" hint={t('给你自己的服务器起个名字，仅用于识别')}>
-        <input id="mn-name" className="input" value={f.displayName} maxLength={64} onChange={(e) => set('displayName', e.target.value)} placeholder={t('例如：香港小鸡')} />
+        <GlassFieldInput id="mn-name" value={f.displayName} maxLength={64} onChange={(e) => set('displayName', e.target.value)} placeholder={t('例如：香港小鸡')} />
       </Field>
       <Field label={t('地址')} htmlFor="mn-addr" hint={t('服务器的 IP 或你自己的域名')}>
-        <input id="mn-addr" className="input" value={f.address} onChange={(e) => set('address', e.target.value)} placeholder="203.0.113.10" />
+        <GlassFieldInput id="mn-addr" value={f.address} onChange={(e) => set('address', e.target.value)} placeholder="203.0.113.10" />
       </Field>
       <div className="row" style={{ gap: 12 }}>
         <Field label={t('地区')} htmlFor="mn-region">
-          <input id="mn-region" className="input" value={f.region} onChange={(e) => set('region', e.target.value)} placeholder={t('例如：香港')} />
+          <GlassFieldInput id="mn-region" value={f.region} onChange={(e) => set('region', e.target.value)} placeholder={t('例如：香港')} />
         </Field>
         <Field label={t('旗帜代码')} htmlFor="mn-flag" hint={t('两位国家/地区代码，如 HK、JP、US')}>
-          <input id="mn-flag" className="input" value={f.flag} maxLength={2} onChange={(e) => set('flag', e.target.value)} placeholder="HK" />
+          <GlassFieldInput id="mn-flag" value={f.flag} maxLength={2} onChange={(e) => set('flag', e.target.value)} placeholder="HK" />
         </Field>
       </div>
       <Field label={t('标签')} htmlFor="mn-labels" hint={t('多个标签用逗号或空格分隔')}>
-        <input id="mn-labels" className="input" value={f.labels} onChange={(e) => set('labels', e.target.value)} />
+        <GlassFieldInput id="mn-labels" value={f.labels} onChange={(e) => set('labels', e.target.value)} />
       </Field>
       {!node && <div className="note">{t('创建后会生成一行安装命令，在你的服务器上执行即可接入。节点需经管理员审批后才会下发配置。')}</div>}
     </Modal>
@@ -139,18 +139,18 @@ function MemberInboundDrawer({ node, inbound, onClose, onSaved }: {
     </>}>
       <div className="row" style={{ gap: 12 }}>
         <Field label={t('标签')} htmlFor="mi-tag">
-          <input id="mi-tag" className="input" value={tag} onChange={(e) => setTag(e.target.value)} placeholder="vless-reality" />
+          <GlassFieldInput id="mi-tag" value={tag} onChange={(e) => setTag(e.target.value)} placeholder="vless-reality" />
         </Field>
         <Field label={t('端口')} htmlFor="mi-port">
-          <input id="mi-port" className="input" inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value)} />
+          <GlassFieldInput id="mi-port" inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value)} />
         </Field>
         <Field label={t('监听地址')} htmlFor="mi-listen" hint={t('留空表示监听全部地址')}>
-          <input id="mi-listen" className="input" value={listen} onChange={(e) => setListen(e.target.value)} placeholder="::" />
+          <GlassFieldInput id="mi-listen" value={listen} onChange={(e) => setListen(e.target.value)} placeholder="::" />
         </Field>
       </div>
       <InboundFields draft={draft} onChange={setDraft} caps={coreCaps} allCaps={allCaps} coreChoices={coreChoices} hideSnellOwner />
       <Field label={t('备注')} htmlFor="mi-remark">
-        <input id="mi-remark" className="input" value={remark} onChange={(e) => setRemark(e.target.value)} />
+        <GlassFieldInput id="mi-remark" value={remark} onChange={(e) => setRemark(e.target.value)} />
       </Field>
       <div className="row" style={{ alignItems: 'center', gap: 8 }}>
         <Switch on={enabled} onChange={setEnabled} label={t('启用')} /><span className="small">{t('启用')}</span>

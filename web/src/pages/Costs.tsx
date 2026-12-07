@@ -1,5 +1,5 @@
 import CountryFlag, { FlagText } from '../components/CountryFlag'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glass'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import NetCollectionHealth from '../components/NetCollectionHealth'
@@ -26,7 +26,7 @@ const money = (v: number, cur: string) => `${v.toLocaleString(undefined, { maxim
 const commonCurrencies = ['CNY', 'USD', 'EUR', 'GBP', 'HKD', 'JPY', 'SGD', 'TWD', 'KRW', 'RUB', 'AUD', 'CAD', 'CHF', 'USDT']
 function CurrencySelect({ id, value, currencies, onChange }: {id: string; value: string; currencies: string[]; onChange: (value: string) => void}) {
   const options = [...new Set([...commonCurrencies, ...currencies, value].filter(Boolean))]
-  return <select id={id} className="input mono" value={value} onChange={(e) => onChange(e.target.value)}>{options.map((cur) => <option key={cur} value={cur}>{cur}</option>)}</select>
+  return <GlassSelectField mono id={id} value={value} onChange={(e) => onChange(e.target.value)}>{options.map((cur) => <option key={cur} value={cur}>{cur}</option>)}</GlassSelectField>
 }
 
 function parseRates(text: string, base: string): Record<string, number> {
@@ -59,11 +59,11 @@ function CostDrawer({ it, base, currencies, onClose, onSaved }: { it: CostItem; 
       }, t('已保存'))}>{t('保存')}</GlassButton>
     </>}>
       <div className="form-grid">
-        <Field label={t('服务商')} htmlFor="c-prov"><input id="c-prov" className="input" value={f.provider} onChange={(e) => set('provider', e.target.value)} placeholder={t('Vultr / 搬瓦工 / 阿里云…')} /></Field>
+        <Field label={t('服务商')} htmlFor="c-prov"><GlassFieldInput id="c-prov" value={f.provider} onChange={(e) => set('provider', e.target.value)} placeholder={t('Vultr / 搬瓦工 / 阿里云…')} /></Field>
         <Field label={t('付费周期')} htmlFor="c-cycle">
-          <select id="c-cycle" className="input" value={f.cycle} onChange={(e) => set('cycle', e.target.value)}>{cycles().map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+          <GlassSelectField id="c-cycle" value={f.cycle} onChange={(e) => set('cycle', e.target.value)}>{cycles().map(([k, l]) => <option key={k} value={k}>{l}</option>)}</GlassSelectField>
         </Field>
-        <Field label={t('价格（每周期）')} htmlFor="c-amt"><input id="c-amt" className="input mono" type="number" min="0" step="0.01" value={f.amount} onChange={(e) => set('amount', e.target.value)} /></Field>
+        <Field label={t('价格（每周期）')} htmlFor="c-amt"><GlassFieldInput inputClassName="mono" id="c-amt" type="number" min="0" step="0.01" value={f.amount} onChange={(e) => set('amount', e.target.value)} /></Field>
         <Field label={t('币种')} htmlFor="c-cur">
           <CurrencySelect id="c-cur" value={f.currency} currencies={[...currencies, base]} onChange={(v) => set('currency', v)} />
         </Field>
@@ -72,7 +72,7 @@ function CostDrawer({ it, base, currencies, onClose, onSaved }: { it: CostItem; 
           <label className="row small"><Switch label={t('自动续费')} on={f.autoRenew} onChange={(v) => set('autoRenew', v)} />{f.autoRenew ? t('服务商自动扣费') : t('需要手动续费')}</label>
         </Field>
       </div>
-      <Field label={t('备注')}><input className="input" value={f.note} onChange={(e) => set('note', e.target.value)} placeholder={t('账号、套餐、续费链接…')} /></Field>
+      <Field label={t('备注')}><GlassFieldInput value={f.note} onChange={(e) => set('note', e.target.value)} placeholder={t('账号、套餐、续费链接…')} /></Field>
     </Drawer>
   )
 }
@@ -109,7 +109,7 @@ function SettingsModal({ s, onClose, onSaved }: { s: CostSettings; onClose: () =
     </>}>
       <div className="form-grid">
         <Field label={t('本币')} htmlFor="cs-base" hint={t('切换本币时自动换算已填写汇率；节点原价和币种保持不变')}><CurrencySelect id="cs-base" value={base} currencies={currencyOptions} onChange={changeBase} /></Field>
-        <Field label={t('提前提醒（天）')} htmlFor="cs-days" hint={t('手动续费的服务器到期前提醒；0 = 不提醒')}><input id="cs-days" className="input mono" type="number" min="0" max="90" value={days} onChange={(e) => setDays(Number(e.target.value))} /></Field>
+        <Field label={t('提前提醒（天）')} htmlFor="cs-days" hint={t('手动续费的服务器到期前提醒；0 = 不提醒')}><GlassFieldInput inputClassName="mono" id="cs-days" type="number" min="0" max="90" value={days} onChange={(e) => setDays(Number(e.target.value))} /></Field>
       </div>
       {rateError && <div className="note bad" role="alert">{rateError}</div>}
       <Field label={t('汇率')} htmlFor="cs-rates" hint={t('每行填写币种代码和 1 单位折合的 {base} 金额；仅保存填写的币种', { base })}>

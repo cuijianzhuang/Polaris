@@ -6,7 +6,8 @@
 // stalls. On software renderers the glass never mounts and the classic
 // controls render instead; no WebGL2 at all behaves the same. A stored
 // polaris.glass of "on" / "off" overrides the detection.
-import { type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react'
+import { type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { Icon } from './Icons'
 import { GlassButton as KitButton, type GlassButtonProps } from './liquid-glass/glass-button'
 import { GlassCard as KitCard } from './liquid-glass/glass-card'
 import { GlassInput as KitInput, type GlassInputProps } from './liquid-glass/glass-input'
@@ -121,6 +122,24 @@ export function GlassTabs<T extends string>({
 // component for (toasts, menu panels): the host keeps its own CSS surface
 // colour and the layer adds the glass light over it. Renders nothing when
 // the gate is closed, leaving the classic surface untouched.
+// GlassSelectField: a native <select> in a glass shell. The kit's
+// GlassSelect is a labelled form control with an options-array API; the
+// panel's hundred selects carry JSX options, dynamic maps and native
+// form semantics, so — like GlassSwitch — this wraps the native element
+// in a GlassLayer host instead. The closed control is glass; the open
+// dropdown stays OS-native, as with any native select.
+export function GlassSelectField({ fieldSize = 'md', mono, className, children, ...props }: { fieldSize?: 'sm' | 'md'; mono?: boolean } & SelectHTMLAttributes<HTMLSelectElement>) {
+  if (!glassOK()) return <select className={'input' + (mono ? ' mono' : '') + (className ? ' ' + className : '')} {...props}>{children}</select>
+  const h = fieldSize === 'sm' ? 32 : 40
+  return (
+    <span data-glass-host="" className="gselect relative inline-flex w-full rounded-xl" style={{ height: h, opacity: props.disabled ? 0.55 : 1 }}>
+      <GlassLayer material="tinted" />
+      <select {...props} className={`relative z-10 w-full appearance-none bg-transparent outline-none ${mono ? 'mono' : ''}`} style={{ height: h, padding: '0 30px 0 12px', font: 'inherit', fontSize: 14, color: 'var(--ink)' }}>{children}</select>
+      <span aria-hidden="true" style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: 'var(--mute)', display: 'inline-flex' }}><span style={{ display: 'inline-flex', transform: 'rotate(90deg)' }}><Icon.Chevron /></span></span>
+    </span>
+  )
+}
+
 export function GlassLayerMount({ material = 'tinted', tint, blur, live }: { material?: 'clear' | 'tinted'; tint?: number; blur?: number; live?: boolean }) {
   if (!glassOK()) return null
   return <GlassLayer material={material} tint={tint} blur={blur} live={live} />
@@ -164,10 +183,13 @@ export function GlassSwitch({ on, onChange, label, disabled }: { on: boolean; on
 // GlassFieldInput is the kit text field behind the gate. Panel fields
 // manage their own values, so the kit's clear droplet is off unless the
 // caller asks for it. Without glass it renders the classic .input.
-export function GlassFieldInput(props: GlassInputProps) {
-  const { size = 'md', clearable = false, className = 'w-full', ...rest } = props
+export function GlassFieldInput(props: Omit<GlassInputProps, 'value'> & { value?: string | number }) {
+  const { size = 'md', clearable = false, className = 'w-full gfield', ...rest } = props
+  // The kit types value as string; panel number fields hold numeric state.
+  // A number renders identically on the native input, so coerce here.
+  if (typeof rest.value === 'number') rest.value = String(rest.value)
   if (glassOK()) {
-    return <KitInput size={size} clearable={clearable} className={className} {...rest} />
+    return <KitInput size={size} clearable={clearable} className={className} {...(rest as GlassInputProps)} />
   }
   const { start: _start, end: _end, material: _material, tint: _tint, blur: _blur, optics: _optics, shake: _shake, clearLabel: _clearLabel, inputClassName, ...inputProps } = rest as GlassInputProps & Record<string, unknown>
   return <input className={'input' + (inputClassName ? ' ' + inputClassName : '')} {...(inputProps as InputHTMLAttributes<HTMLInputElement>)} />

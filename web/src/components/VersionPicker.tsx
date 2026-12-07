@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { get } from '../api'
 import { t } from '../i18n'
 import { Field } from './ui'
+import { GlassFieldInput } from './glass'
 
 const vparts = (v: string) => v.replace(/^v/, '').split('.').map((x) => parseInt(x, 10) || 0)
 const atLeast = (a: string, b: string) => {
@@ -29,7 +30,7 @@ export default function VersionPicker({ type, value, onChange, current, installe
   return (
     <>
       <Field label={t('版本')} htmlFor="vp-ver" hint={hint ?? t('从官方 GitHub Release 下载，并校验 SHA256；也可以手动填写')}>
-        <input id="vp-ver" className="input mono" value={value} onChange={(e) => onChange(e.target.value.replace(/^v/, ''))} placeholder={t('选择下方版本或手动填写')} />
+        <GlassFieldInput inputClassName="mono" id="vp-ver" value={value} onChange={(e) => onChange(e.target.value.replace(/^v/, ''))} placeholder={t('选择下方版本或手动填写')} />
       </Field>
       <div className="chips" style={{ marginBottom: 4 }} aria-label={t('可选版本')}>
         {available === null && <span className="sub">{t('正在获取官方版本列表…')}</span>}

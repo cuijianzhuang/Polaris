@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glass'
 import { del, get, post, put } from '../api'
 import { ProTag, useFeature } from '../components/License'
 import { Drawer, Empty, Field, Modal, Switch, useAction, useConfirm, useLoad } from '../components/ui'
@@ -86,18 +86,18 @@ function ActionForm({ panel, canWrite }: { panel: RemotePanel; canWrite: boolean
     <div>
       <div className="form-grid">
         <Field label={t('写操作')} htmlFor="pa-action">
-          <select id="pa-action" className="input" value={action} disabled={!canWrite} onChange={(e) => setAction(e.target.value as ActionKind)}>
+          <GlassSelectField id="pa-action" value={action} disabled={!canWrite} onChange={(e) => setAction(e.target.value as ActionKind)}>
             {actionOptions.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-          </select>
+          </GlassSelectField>
         </Field>
         <Field label={opt.target === 'node' ? t('节点 ID') : t('用户 ID')} htmlFor="pa-target">
-          <input id="pa-target" className="input mono" value={targetId} disabled={!canWrite} onChange={(e) => setTargetId(e.target.value)} placeholder={opt.target === 'node' ? 'n_xxx' : 'u_xxx'} />
+          <GlassFieldInput inputClassName="mono" id="pa-target" value={targetId} disabled={!canWrite} onChange={(e) => setTargetId(e.target.value)} placeholder={opt.target === 'node' ? 'n_xxx' : 'u_xxx'} />
         </Field>
         {action === 'user.renew' && (
-          <Field label={t('天数')} htmlFor="pa-days"><input id="pa-days" className="input mono" type="number" min="1" value={days} disabled={!canWrite} onChange={(e) => setDays(Number(e.target.value) || 0)} /></Field>
+          <Field label={t('天数')} htmlFor="pa-days"><GlassFieldInput inputClassName="mono" id="pa-days" type="number" min="1" value={days} disabled={!canWrite} onChange={(e) => setDays(Number(e.target.value) || 0)} /></Field>
         )}
         {action === 'user.add-traffic' && (
-          <Field label={t('流量（GB）')} htmlFor="pa-gb"><input id="pa-gb" className="input mono" type="number" min="0" step="0.5" value={gb} disabled={!canWrite} onChange={(e) => setGb(Number(e.target.value) || 0)} /></Field>
+          <Field label={t('流量（GB）')} htmlFor="pa-gb"><GlassFieldInput inputClassName="mono" id="pa-gb" type="number" min="0" step="0.5" value={gb} disabled={!canWrite} onChange={(e) => setGb(Number(e.target.value) || 0)} /></Field>
         )}
       </div>
       {action === 'user.renew' && (
@@ -192,10 +192,10 @@ function PanelModal({ p, onClose, onSaved }: { p: RemotePanel | null; onClose: (
       <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !f.name.trim() || !f.baseUrl.trim() || (!editing && !f.token)} onClick={save}>{t('保存')}</GlassButton>
     </>} wide>
       <div className="form-grid">
-        <Field label={t('名称')} htmlFor="pm-name"><input id="pm-name" className="input" value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
-        <Field label={t('面板地址')} htmlFor="pm-url"><input id="pm-url" className="input mono" value={f.baseUrl} onChange={(e) => set('baseUrl', e.target.value)} placeholder="https://panel.example.com:8443" /></Field>
+        <Field label={t('名称')} htmlFor="pm-name"><GlassFieldInput id="pm-name" value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
+        <Field label={t('面板地址')} htmlFor="pm-url"><GlassFieldInput inputClassName="mono" id="pm-url" value={f.baseUrl} onChange={(e) => set('baseUrl', e.target.value)} placeholder="https://panel.example.com:8443" /></Field>
         <Field label={t('令牌')} htmlFor="pm-token" hint={editing ? t('创建时必填，编辑时留空表示不更换') : t('注册后令牌只显示一次，请妥善保存')}>
-          <input id="pm-token" className="input mono" type="password" autoComplete="off" value={f.token} onChange={(e) => set('token', e.target.value)} />
+          <GlassFieldInput inputClassName="mono" id="pm-token" type="password" autoComplete="off" value={f.token} onChange={(e) => set('token', e.target.value)} />
         </Field>
         <Field label={t('作用域')} htmlFor="pm-scopes" hint={t('由成员面板创建令牌时实际授予，这里仅记录用于展示')}>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -213,10 +213,10 @@ function PanelModal({ p, onClose, onSaved }: { p: RemotePanel | null; onClose: (
           </div>
         </Field>
         <Field label={t('证书指纹')} htmlFor="pm-capin" hint={t('可选，SHA-256 指纹；冒号分隔或大写均可')}>
-          <input id="pm-capin" className="input mono" value={f.caPin} onChange={(e) => set('caPin', e.target.value)} placeholder="ab:cd:ef:…" />
+          <GlassFieldInput inputClassName="mono" id="pm-capin" value={f.caPin} onChange={(e) => set('caPin', e.target.value)} placeholder="ab:cd:ef:…" />
         </Field>
         <Field label={t('标签')} htmlFor="pm-labels" hint={t('多个标签用逗号分隔')}>
-          <input id="pm-labels" className="input" value={f.labels} onChange={(e) => set('labels', e.target.value)} />
+          <GlassFieldInput id="pm-labels" value={f.labels} onChange={(e) => set('labels', e.target.value)} />
         </Field>
       </div>
       <Field label={t('证书校验')} hint={f.insecure ? t('已跳过校验：成员证书不会被验证，存在中间人风险') : t('校验证书；自签证书请在上方填写指纹')}>

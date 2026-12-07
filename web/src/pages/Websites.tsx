@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glass'
 import { Link } from 'react-router-dom'
 import { api, del, get, post } from '../api'
 import { useNodes } from '../App'
@@ -84,13 +84,13 @@ export default function Websites() {
     {form && <section className="card" style={{ display: 'grid', gap: 16 }}>
       <div className="row"><h2 style={{ margin: 0 }}>{form.id ? t('编辑网站入口') : t('创建网站入口')}</h2><span className="sp" /><button type="button" className="btn sm" disabled={busy} onClick={close}>{t('关闭编辑')}</button></div>
       <div className="form-grid">
-        <Field label={t('目标节点')} htmlFor="website-node"><select id="website-node" className="input" value={form.nodeId} disabled={busy || !!form.id} onChange={(e) => set({ nodeId: e.target.value })}><option value="">{t('选择节点')}</option>{nodes.filter((n) => !n.revoked).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</select></Field>
-        <Field label={t('网站域名')} htmlFor="website-domain"><input id="website-domain" className="input mono" value={form.domain} disabled={busy} placeholder="site.example.com" onChange={(e) => set({ domain: e.target.value })} /></Field>
-        <Field label={t('入口证书')} htmlFor="website-cert" hint={t('证书须覆盖网站域名；同域名的节点入口使用这张证书。')}><select id="website-cert" className="input" value={form.certificateId} disabled={busy} onChange={(e) => set({ certificateId: e.target.value })}><option value="">{t('选择证书')}</option>{certs.data?.map((c) => <option value={c.id} key={c.id}>{c.domain} · {c.provider}</option>)}</select></Field>
-        <Field label={t('网站根路径')} htmlFor="website-path" hint={t('默认 /；子路径例如 /blog。博客程序需支持所选路径。')}><input id="website-path" className="input mono" value={form.path} disabled={busy} onChange={(e) => set({ path: e.target.value })} /></Field>
+        <Field label={t('目标节点')} htmlFor="website-node"><GlassSelectField id="website-node" value={form.nodeId} disabled={busy || !!form.id} onChange={(e) => set({ nodeId: e.target.value })}><option value="">{t('选择节点')}</option>{nodes.filter((n) => !n.revoked).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</GlassSelectField></Field>
+        <Field label={t('网站域名')} htmlFor="website-domain"><GlassFieldInput inputClassName="mono" id="website-domain" value={form.domain} disabled={busy} placeholder="site.example.com" onChange={(e) => set({ domain: e.target.value })} /></Field>
+        <Field label={t('入口证书')} htmlFor="website-cert" hint={t('证书须覆盖网站域名；同域名的节点入口使用这张证书。')}><GlassSelectField id="website-cert" value={form.certificateId} disabled={busy} onChange={(e) => set({ certificateId: e.target.value })}><option value="">{t('选择证书')}</option>{certs.data?.map((c) => <option value={c.id} key={c.id}>{c.domain} · {c.provider}</option>)}</GlassSelectField></Field>
+        <Field label={t('网站根路径')} htmlFor="website-path" hint={t('默认 /；子路径例如 /blog。博客程序需支持所选路径。')}><GlassFieldInput inputClassName="mono" id="website-path" value={form.path} disabled={busy} onChange={(e) => set({ path: e.target.value })} /></Field>
       </div>
       <div className="toggle"><span>{t('启用网站入口')}</span><Switch label={t('启用网站入口')} on={form.enabled} disabled={busy} onChange={(enabled) => set({ enabled })} /></div>
-      <Field label={t('网站托管方式')} htmlFor="website-mode"><select id="website-mode" className="input" value={form.mode} disabled={busy} onChange={(e) => set({ mode: e.target.value as Site['mode'] })}><option value="static">{t('上传静态网站')}</option><option value="proxy">{t('反代本机博客服务')}</option></select></Field>
+      <Field label={t('网站托管方式')} htmlFor="website-mode"><GlassSelectField id="website-mode" value={form.mode} disabled={busy} onChange={(e) => set({ mode: e.target.value as Site['mode'] })}><option value="static">{t('上传静态网站')}</option><option value="proxy">{t('反代本机博客服务')}</option></GlassSelectField></Field>
       {form.mode === 'static' ? <div className="website-bundle">
         <span className="lbl">{t('静态网站包')}</span>
         <div className={'website-upload' + (dragOver ? ' dragging' : '') + (uploadError ? ' invalid' : '')} aria-busy={uploading}
@@ -113,17 +113,17 @@ export default function Websites() {
         </div>
         {uploadError && <p className="website-upload-error" role="alert">{uploadError}</p>}
         <div className="website-upload-hint"><span>{t('根目录包含 index.html，解压后不超过 8 MiB。')}</span><details className="website-upload-help"><summary>{t('打包要求')}</summary><p>{t('最多 2048 个文件；请打包网站目录内的文件。不支持隐藏文件、符号链接或服务端脚本执行。')}</p></details></div>
-      </div> : <Field label={t('本机博客地址')} htmlFor="website-upstream" hint={t('填写目标节点上的 HTTP 回环地址，例如 http://127.0.0.1:3000。')}><input id="website-upstream" className="input mono" value={form.upstream} disabled={busy} onChange={(e) => set({ upstream: e.target.value })} placeholder="http://127.0.0.1:3000" /></Field>}
+      </div> : <Field label={t('本机博客地址')} htmlFor="website-upstream" hint={t('填写目标节点上的 HTTP 回环地址，例如 http://127.0.0.1:3000。')}><GlassFieldInput inputClassName="mono" id="website-upstream" value={form.upstream} disabled={busy} onChange={(e) => set({ upstream: e.target.value })} placeholder="http://127.0.0.1:3000" /></Field>}
       <h2 style={{ marginBottom: 0 }}>{t('面板与订阅分流')}</h2>
-      <Field label={t('本机面板地址')} htmlFor="website-panel" hint={t('可选。填写目标节点实际能访问的面板 HTTP 回环地址；面板不在此节点时请留空。')}><input id="website-panel" className="input mono" value={form.panelUpstream} disabled={busy} onChange={(e) => set({ panelUpstream: e.target.value, ...(e.target.value ? {} : { adminPath: '', subPath: '', portalPath: '' }) })} placeholder="http://127.0.0.1:8080" /></Field>
+      <Field label={t('本机面板地址')} htmlFor="website-panel" hint={t('可选。填写目标节点实际能访问的面板 HTTP 回环地址；面板不在此节点时请留空。')}><GlassFieldInput inputClassName="mono" id="website-panel" value={form.panelUpstream} disabled={busy} onChange={(e) => set({ panelUpstream: e.target.value, ...(e.target.value ? {} : { adminPath: '', subPath: '', portalPath: '' }) })} placeholder="http://127.0.0.1:8080" /></Field>
       {form.panelUpstream && <div className="form-grid">
-        <Field label={t('后台路径')} htmlFor="website-admin" hint={t('与系统「面板访问」的私密路径一致。根路径后台请先改为私密路径。')}><select id="website-admin" className="input" disabled={busy} value={form.adminPath} onChange={(e) => set({ adminPath: e.target.value })}><option value="">{t('不转发')}</option>{list.data?.adminPath && <option value={list.data.adminPath}>{list.data.adminPath}</option>}</select></Field>
-        <Field label={t('订阅路径')} htmlFor="website-sub"><select id="website-sub" className="input" disabled={busy} value={form.subPath} onChange={(e) => set({ subPath: e.target.value })}><option value="">{t('不转发')}</option><option value="/sub">/sub</option></select></Field>
-        <Field label={t('用户中心路径')} htmlFor="website-portal"><select id="website-portal" className="input" disabled={busy} value={form.portalPath} onChange={(e) => set({ portalPath: e.target.value })}><option value="">{t('不转发')}</option><option value="/u">/u</option></select></Field>
+        <Field label={t('后台路径')} htmlFor="website-admin" hint={t('与系统「面板访问」的私密路径一致。根路径后台请先改为私密路径。')}><GlassSelectField id="website-admin" disabled={busy} value={form.adminPath} onChange={(e) => set({ adminPath: e.target.value })}><option value="">{t('不转发')}</option>{list.data?.adminPath && <option value={list.data.adminPath}>{list.data.adminPath}</option>}</GlassSelectField></Field>
+        <Field label={t('订阅路径')} htmlFor="website-sub"><GlassSelectField id="website-sub" disabled={busy} value={form.subPath} onChange={(e) => set({ subPath: e.target.value })}><option value="">{t('不转发')}</option><option value="/sub">/sub</option></GlassSelectField></Field>
+        <Field label={t('用户中心路径')} htmlFor="website-portal"><GlassSelectField id="website-portal" disabled={busy} value={form.portalPath} onChange={(e) => set({ portalPath: e.target.value })}><option value="">{t('不转发')}</option><option value="/u">/u</option></GlassSelectField></Field>
       </div>}
       <h2 style={{ marginBottom: 0 }}>{t('节点路径')}</h2>
       <p className="sub" style={{ margin: 0 }}>{t('预览会读取该节点同域名、443 的 Caddy 统一回源入站。可调整其路径；保存时同步更新入站及入口，客户端需要更新订阅。')} <Link to="/inbounds">{t('管理入站')}</Link></p>
-      {routes.map((r) => <Field key={r.inboundId} label={r.upstream} htmlFor={`website-route-${r.inboundId}`}><input id={`website-route-${r.inboundId}`} className="input mono" value={form.nodePaths?.[r.inboundId!] ?? r.path} disabled={busy} onChange={(e) => set({ nodePaths: { ...form.nodePaths, [r.inboundId!]: e.target.value } })} /></Field>)}
+      {routes.map((r) => <Field key={r.inboundId} label={r.upstream} htmlFor={`website-route-${r.inboundId}`}><GlassFieldInput inputClassName="mono" id={`website-route-${r.inboundId}`} value={form.nodePaths?.[r.inboundId!] ?? r.path} disabled={busy} onChange={(e) => set({ nodePaths: { ...form.nodePaths, [r.inboundId!]: e.target.value } })} /></Field>)}
       <div className="row"><GlassButton size="md" disabled={busy || !form.nodeId || !form.domain || !form.certificateId} onClick={loadPreview}>{t('检查冲突并预览')}</GlassButton><span className="small mute">{t('修改配置后需重新预览，节点应用时还会校验端口。')}</span></div>
       {preview && <div aria-live="polite" style={{ minWidth: 0 }}>
         {preview.errors.map((e) => <p className="note bad" role="alert" key={e}>{e}</p>)}

@@ -1,5 +1,5 @@
 import CountryFlag, { FlagText } from '../components/CountryFlag'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glass'
 import { SettingsGate, readSettings } from '../components/SettingsLoad'
 import { memo, useCallback, useEffect, useState } from 'react'
 import { del, get, post, put } from '../api'
@@ -138,25 +138,25 @@ function TargetForm({ tg, nodes, onClose, onSaved }: { tg?: Target; nodes: PNode
         onSaved()
       }, t('已保存'))}>{t('保存')}</GlassButton>
     </>}>
-      <Field label={t('目标来源')} htmlFor="pt-source"><select id="pt-source" className="input" value={source} onChange={(e) => {
-        const next = e.target.value as 'catalog' | 'custom'
-        setSource(next)
-        setPreset(probePresets.find((p) => p.addr === f.addr && p.carrier === f.carrier))
-        setTest('')
-      }}><option value="catalog">{t('Zstatic 节点目录')}</option><option value="custom">{t('自定义')}</option></select></Field>
+      <Field label={t('目标来源')} htmlFor="pt-source"><GlassSelectField id="pt-source" value={source} onChange={(e) => {
+ const next = e.target.value as 'catalog' | 'custom'
+ setSource(next)
+ setPreset(probePresets.find((p) => p.addr === f.addr && p.carrier === f.carrier))
+ setTest('')
+ }}><option value="catalog">{t('Zstatic 节点目录')}</option><option value="custom">{t('自定义')}</option></GlassSelectField></Field>
       {source === 'catalog' && <ProbePresetPicker initial={preset} onChange={choose} />}
-      <Field label={t('名称')} htmlFor="pt-name"><input id="pt-name" className="input" value={f.name} onChange={(e) => set('name', e.target.value)} placeholder={t('广东电信')} /></Field>
+      <Field label={t('名称')} htmlFor="pt-name"><GlassFieldInput id="pt-name" value={f.name} onChange={(e) => set('name', e.target.value)} placeholder={t('广东电信')} /></Field>
       {source === 'custom' && <Field label={t('运营商')} hint={t('决定图表里的颜色')}>
         <div className="seg">{carriers.map((c) => <button key={c.v} type="button" className={'opt' + (f.carrier === c.v ? ' on' : '')} aria-pressed={f.carrier === c.v} onClick={() => set('carrier', c.v)}>{c.l}</button>)}</div>
       </Field>}
       <Field label={t('地址')} htmlFor="pt-addr" hint={source === 'catalog' ? t('选择节点后自动填写；需要修改地址时切换到自定义') : t('主机:端口，用 TCP 连接测延迟。省级三网地址格式：省份-ct/cu/cm-v4.ip.zstaticcdn.com:80，如 gd-ct-v4.ip.zstaticcdn.com:80')}>
-        <input id="pt-addr" className="input mono" readOnly={source === 'catalog'} value={source === 'catalog' && !preset ? '' : f.addr} onChange={(e) => { set('addr', e.target.value); setTest('') }} placeholder="gd-ct-v4.ip.zstaticcdn.com:80" />
+        <GlassFieldInput inputClassName="mono" id="pt-addr" readOnly={source === 'catalog'} value={source === 'catalog' && !preset ? '' : f.addr} onChange={(e) => { set('addr', e.target.value); setTest('') }} placeholder="gd-ct-v4.ip.zstaticcdn.com:80" />
       </Field>
-      <Field label={t('排序')} htmlFor="pt-sort"><input id="pt-sort" className="input mono" type="number" value={f.sortOrder} onChange={(e) => set('sortOrder', Number(e.target.value) || 0)} /></Field>
+      <Field label={t('排序')} htmlFor="pt-sort"><GlassFieldInput inputClassName="mono" id="pt-sort" type="number" value={f.sortOrder} onChange={(e) => set('sortOrder', Number(e.target.value) || 0)} /></Field>
       <Field label={t('启用')}><label className="row small"><Switch label={t('启用')} on={f.enabled} onChange={(v) => set('enabled', v)} />{t('参与定时探测')}</label></Field>
       {online.length > 0 && <Field label={t('试测')} hint={test || undefined}>
         <div className="row">
-          <select className="input" value={node} onChange={(e) => setNode(e.target.value)} aria-label={t('节点')}>{online.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</select>
+          <GlassSelectField value={node} onChange={(e) => setNode(e.target.value)} aria-label={t('节点')}>{online.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</GlassSelectField>
           <GlassButton size="sm" disabled={busy || !validAddress} onClick={() => run(async () => {
             const r = await post<{ ok: boolean; ms?: number; error?: string }>('/probe/targets/test', { nodeId: node, addr: f.addr })
             setTest(r.ok ? t('{ms} ms', { ms: r.ms ?? 0 }) : t('失败：{e}', { e: r.error ?? '' }))
@@ -220,7 +220,7 @@ function StatusSettings({ url, onClose, onSaved }: { url: string; onClose: () =>
         {v.status_page === 'true' && <CopyBox text={url} />}
         <Field label={t('仅服务视图')} hint={t('开启后公开页只显示面向客户的服务状态（在线状态与延迟），详细监控视图和其数据接口一并关闭')}><label className="row small"><Switch label={t('仅服务视图')} on={v.status_service_only === 'true'} onChange={(x) => set('status_service_only', String(x))} />{t('开启')}</label></Field>
         <Field label={t('公开三网信息')} hint={t('开启后，公开状态页的服务视图会附带每个节点的三网（电信 / 联通 / 移动）延迟与识别线路；只出聚合数字和标签，不含探针目标地址')}><label className="row small"><Switch label={t('公开三网信息')} on={v.probe_public_carriers === 'true'} onChange={(x) => set('probe_public_carriers', String(x))} />{t('开启')}</label></Field>
-        <Field label={t('页面标题')} htmlFor="st-title"><input id="st-title" className="input" value={v.status_title} onChange={(e) => set('status_title', e.target.value)} placeholder={t('留空则用「站点名称 · 服务器状态」')} /></Field>
+        <Field label={t('页面标题')} htmlFor="st-title"><GlassFieldInput id="st-title" value={v.status_title} onChange={(e) => set('status_title', e.target.value)} placeholder={t('留空则用「站点名称 · 服务器状态」')} /></Field>
         <Field label={t('公告')} htmlFor="st-note"><textarea id="st-note" className="input" rows={3} value={v.status_note} onChange={(e) => set('status_note', e.target.value)} placeholder={t('可选，显示在页面顶部')} /></Field>
         <Field label={t('显示服务器流量')}><label className="row small"><Switch label={t('显示服务器流量')} on={v.status_show_traffic === 'true'} onChange={(x) => set('status_show_traffic', String(x))} />{t('在公开页显示各节点本月流量和额度')}</label></Field>
         <Field label={t('显示价格和到期')}><label className="row small"><Switch label={t('显示价格和到期')} on={v.status_show_cost === 'true'} onChange={(x) => set('status_show_cost', String(x))} />{t('在公开页显示服务器价格和剩余天数（来自节点的成本设置）')}</label></Field>

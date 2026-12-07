@@ -4,7 +4,7 @@ import { t } from '../i18n'
 import { Field, useLoad } from './ui'
 import { useSettingsDraft, useSettingsSave } from './SettingsDrafts'
 import Avatar from './Avatar'
-import { GlassButton } from './glass'
+import {GlassButton, GlassFieldInput} from './glass'
 
 type Profile = { username: string; avatarEmail?: string; avatarURL?: string }
 
@@ -29,7 +29,7 @@ export default function AvatarSettings({ compact = false, onSaved }: { compact?:
     {!compact && <h2>{t('账号头像')}</h2>}
     <div className="avatar-settings-preview"><Avatar src={data.data?.avatarURL} name={data.data?.username || '?'} size={48} /><p className="hint">{t('使用头像邮箱对应的 Gravatar；未设置时显示默认头像。')}</p></div>
     <Field label={t('头像邮箱')} htmlFor="profile-avatar-email" hint={t('此邮箱仅用于头像显示，不作为登录或找回密码的地址。')}>
-      <input id="profile-avatar-email" className="input" type="email" autoComplete="off" maxLength={254} placeholder="name@example.com" value={email} onChange={(event) => setEmail(event.target.value)} disabled={baseline === null || saver.busy} />
+      <GlassFieldInput id="profile-avatar-email" type="email" autoComplete="off" maxLength={254} placeholder="name@example.com" value={email} onChange={(event) => setEmail(event.target.value)} disabled={baseline === null || saver.busy} />
     </Field>
     {data.error && <p className="note bad" role="alert">{data.error}</p>}
     {saver.error && <p className="note bad" role="alert">{saver.error}</p>}

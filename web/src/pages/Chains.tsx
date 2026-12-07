@@ -1,5 +1,5 @@
 import { SettingsGate, readSettings } from '../components/SettingsLoad'
-import { GlassButton } from '../components/glass'
+import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glass'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, API, ApiError, del, get, post, put } from '../api'
@@ -112,7 +112,7 @@ function ChainDrawer({ chain, nodes, inbounds, onClose, onSaved }: { chain?: Cha
         onSaved()
       }, t('已保存并下发'))}>{t('保存')}</GlassButton>
     </>}>
-      <Field label={t('名称')} htmlFor="ch-name"><input id="ch-name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="hk-relay → jp" /></Field>
+      <Field label={t('名称')} htmlFor="ch-name"><GlassFieldInput id="ch-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="hk-relay → jp" /></Field>
       <Field label={t('模式')}>
         <div className="seg">
           <button type="button" className={'opt' + (mode === 'l4' ? ' on' : '')} onClick={() => setMode('l4')}>{t('L4 端口转发')}<small>{t('不解密，REALITY / Hy2 原样透传；在落地统计')}</small></button>
@@ -129,19 +129,19 @@ function ChainDrawer({ chain, nodes, inbounds, onClose, onSaved }: { chain?: Cha
             </div>
             <div className="form-grid">
               <Field label={t('节点')}>
-                <select className="input" value={h.nodeId} onChange={(e) => setHop(i, { nodeId: e.target.value, inboundId: undefined })}>
+                <GlassSelectField value={h.nodeId} onChange={(e) => setHop(i, { nodeId: e.target.value, inboundId: undefined })}>
                   <option value="">{t('选择节点')}</option>
                   {nodes.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
-                </select>
+                </GlassSelectField>
               </Field>
               {mode === 'l4' && !last ? (
-                <Field label={t('转发监听端口')}><input className="input mono" value={h.port ?? ''} onChange={(e) => setHop(i, { port: Number(e.target.value) || undefined })} /></Field>
+                <Field label={t('转发监听端口')}><GlassFieldInput inputClassName="mono" value={h.port ?? ''} onChange={(e) => setHop(i, { port: Number(e.target.value) || undefined })} /></Field>
               ) : (
                 <Field label={last ? t('落地入站') : t('中转入站')}>
-                  <select className="input" value={h.inboundId ?? ''} onChange={(e) => setHop(i, { inboundId: e.target.value })}>
+                  <GlassSelectField value={h.inboundId ?? ''} onChange={(e) => setHop(i, { inboundId: e.target.value })}>
                     <option value="">{t('选择入站')}</option>
                     {nodeIns(h.nodeId).map((ib) => <option key={ib.id} value={ib.id} disabled={!ib.enabled || (!last && !!ib.outboundTag)}>{ib.tag} · {inboundSummary(ib)}{!ib.enabled ? ` · ${t('已停用')}` : !last && ib.outboundTag ? ` · ${t('已绑定出站')}` : ''}</option>)}
-                  </select>
+                  </GlassSelectField>
                 </Field>
               )}
             </div>
@@ -149,7 +149,7 @@ function ChainDrawer({ chain, nodes, inbounds, onClose, onSaved }: { chain?: Cha
         )
       })}
       {hops.length < 4 && <div><GlassButton size="sm" onClick={() => setHops((x) => [...x.slice(0, -1), { nodeId: '', port: 30000 }, x[x.length - 1]])}>{t('+ 增加中转跳（最多 3 跳）')}</GlassButton></div>}
-      <Field label={t('备注')} htmlFor="ch-remark"><input id="ch-remark" className="input" value={remark} onChange={(e) => setRemark(e.target.value)} /></Field>
+      <Field label={t('备注')} htmlFor="ch-remark"><GlassFieldInput id="ch-remark" value={remark} onChange={(e) => setRemark(e.target.value)} /></Field>
       {mode === 'proxy' && <div className="hint">{t('下一跳的协议和传输必须受上游内核支持。sing-box 不支持 XHTTP 出站；保留 AnyTLS 入口时，可选择兼容的 WS / gRPC 落地。')}</div>}
       <div className="note">{mode === 'l4' ? t('保存后自动在落地入站上添加「中转」入口，订阅里生成「[中转名] → [落地名]」节点。') : <>{t('协议中转复用所选入站，并为其创建出站、路由和服务账号，不会新增入站。需要独立入口时，请先克隆入站并授权用户；同一入站只能用于一条协议中转路径。')}<div>{t('入口仅随链路发布；删除链路或撤销入口后，订阅不再展示，也不会自动恢复直连。')}</div></>}</div>
     </Drawer>
@@ -188,40 +188,40 @@ function CDNDrawer({ profile, others = [], onClose, onSaved }: { profile?: CDNPr
       }, t('已保存'))}>{t('保存')}</GlassButton>
     </>}>
       <div className="form-grid">
-        <Field label={t('名称')} htmlFor="cdn-name"><input id="cdn-name" className="input" value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="cf-main" /></Field>
+        <Field label={t('名称')} htmlFor="cdn-name"><GlassFieldInput id="cdn-name" value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="cf-main" /></Field>
         <Field label={t('服务商')}>
-          <select className="input" disabled={f.originMode === 'tunnel'} value={f.provider} onChange={(e) => set('provider', e.target.value)}><option value="cloudflare">Cloudflare</option><option value="other">{t('其他')}</option></select>
+          <GlassSelectField disabled={f.originMode === 'tunnel'} value={f.provider} onChange={(e) => set('provider', e.target.value)}><option value="cloudflare">Cloudflare</option><option value="other">{t('其他')}</option></GlassSelectField>
         </Field>
         <Field label={t('回源方式')} htmlFor="cdn-origin-mode" full>
-          <select id="cdn-origin-mode" className="input" disabled={!!profile?.tunnelManaged} value={f.originMode} onChange={(e) => setF((x) => ({ ...x, originMode: e.target.value as 'direct' | 'tunnel', ...(e.target.value === 'tunnel' ? { provider: 'cloudflare', scheme: 'https', ports: '443', caddyFronting: false } : {}) }))}>
+          <GlassSelectField id="cdn-origin-mode" disabled={!!profile?.tunnelManaged} value={f.originMode} onChange={(e) => setF((x) => ({ ...x, originMode: e.target.value as 'direct' | 'tunnel', ...(e.target.value === 'tunnel' ? { provider: 'cloudflare', scheme: 'https', ports: '443', caddyFronting: false } : {}) }))}>
             <option value="direct">{t('公网回源')}</option><option value="tunnel">Cloudflare Tunnel (Argo)</option>
-          </select>
+          </GlassSelectField>
         </Field>
-        {f.originMode === 'tunnel' && <Field label="Tunnel UUID" htmlFor="cdn-tunnel-id" full hint={t('填写已有命名隧道的 UUID，不是 Token。每个配置档只关联同一台节点；保存后可选择 Agent 托管。')}><input id="cdn-tunnel-id" className="input mono" disabled={!!profile?.tunnelManaged} value={f.tunnelId} onChange={(e) => set('tunnelId', e.target.value)} placeholder="00000000-0000-0000-0000-000000000000" /></Field>}
-        <Field label={t('回源域名')} htmlFor="cdn-origin" full hint={t('使用相同 CDN 协议的节点可共用配置档；HTTP 和 HTTPS 分别建档。共享节点会自动分配回源域名，可在「服务节点」查看。')}><input id="cdn-origin" className="input mono" value={f.originDomain} onChange={(e) => set('originDomain', e.target.value)} placeholder="sub.example.com" /></Field>
+        {f.originMode === 'tunnel' && <Field label="Tunnel UUID" htmlFor="cdn-tunnel-id" full hint={t('填写已有命名隧道的 UUID，不是 Token。每个配置档只关联同一台节点；保存后可选择 Agent 托管。')}><GlassFieldInput inputClassName="mono" id="cdn-tunnel-id" disabled={!!profile?.tunnelManaged} value={f.tunnelId} onChange={(e) => set('tunnelId', e.target.value)} placeholder="00000000-0000-0000-0000-000000000000" /></Field>}
+        <Field label={t('回源域名')} htmlFor="cdn-origin" full hint={t('使用相同 CDN 协议的节点可共用配置档；HTTP 和 HTTPS 分别建档。共享节点会自动分配回源域名，可在「服务节点」查看。')}><GlassFieldInput inputClassName="mono" id="cdn-origin" value={f.originDomain} onChange={(e) => set('originDomain', e.target.value)} placeholder="sub.example.com" /></Field>
         <Field label={t('CDN 协议')} htmlFor="cdn-scheme" full hint={t('选择客户端到 CDN 的 HTTP 或 HTTPS 协议；回源 SSL 模式单独设置。切换协议后重置可用端口，可再调整顺序。')}>
-          <select id="cdn-scheme" className="input" disabled={f.originMode === 'tunnel'} value={f.scheme} onChange={(e) => setF((x) => ({ ...x, scheme: e.target.value as 'http' | 'https', ports: cdnPorts(e.target.value).join(', '), caddyFronting: e.target.value === 'http' ? false : x.caddyFronting }))}>
+          <GlassSelectField id="cdn-scheme" disabled={f.originMode === 'tunnel'} value={f.scheme} onChange={(e) => setF((x) => ({ ...x, scheme: e.target.value as 'http' | 'https', ports: cdnPorts(e.target.value).join(', '), caddyFronting: e.target.value === 'http' ? false : x.caddyFronting }))}>
             <option value="https">{t('HTTPS（TLS）')}</option><option value="http">{t('HTTP（明文）')}</option>
-          </select>
+          </GlassSelectField>
         </Field>
         {f.scheme === 'http' && <div className="note warn" style={{ gridColumn: '1 / -1' }}>{t('HTTP CDN 使用明文连接和 HTTP 回源，Cloudflare 入站应关闭 TLS。若站点开启强制 HTTPS 或重定向规则，HTTP 节点将无法连接。')}</div>}
         {f.originMode !== 'tunnel' && <Field label={t('TLS 模式')} htmlFor="cdn-origin-tls">
-          <select id="cdn-origin-tls" className="input" disabled={f.scheme === 'http'} value={f.tlsMode} onChange={(e) => set('tlsMode', e.target.value)}><option value="full_strict">Full (strict)</option><option value="full">Full</option><option value="flexible">Flexible</option></select>
+          <GlassSelectField id="cdn-origin-tls" disabled={f.scheme === 'http'} value={f.tlsMode} onChange={(e) => set('tlsMode', e.target.value)}><option value="full_strict">Full (strict)</option><option value="full">Full</option><option value="flexible">Flexible</option></GlassSelectField>
         </Field>}
         {f.originMode !== 'tunnel' && f.provider === 'cloudflare' && f.scheme === 'https' && <div className="hint" style={{ gridColumn: '1 / -1' }}>{
           f.tlsMode === 'full_strict' ? t('Full (strict)：Cloudflare 校验节点证书，证书必须包含回源域名（或用「同步 DNS」签发的 Origin 证书），否则报 526。')
             : f.tlsMode === 'full' ? t('Full：Cloudflare 用 HTTPS 回源但不校验证书，节点上任意证书都行，入站必须开 TLS。')
               : t('Flexible 仅在 HTTPS 443 使用 HTTP 80 回源；其他 HTTPS 端口回落到 Full，需要 TLS。')}
           {' '}{t('这里的设置要和 Cloudflare 后台「SSL/TLS」一致：点「同步 DNS」会替你改（对整个域名生效）。')}</div>}
-        <Field label={t('可用端口')} htmlFor="cdn-ports" hint={f.provider === 'cloudflare' ? t('Cloudflare 的 {scheme} 端口：{ports}。第一个为默认连接端口。', { scheme: f.scheme.toUpperCase(), ports: cdnPorts(f.scheme).join('、') }) : undefined}><input id="cdn-ports" className="input mono" disabled={f.originMode === 'tunnel'} value={f.ports} onChange={(e) => set('ports', e.target.value)} /></Field>
+        <Field label={t('可用端口')} htmlFor="cdn-ports" hint={f.provider === 'cloudflare' ? t('Cloudflare 的 {scheme} 端口：{ports}。第一个为默认连接端口。', { scheme: f.scheme.toUpperCase(), ports: cdnPorts(f.scheme).join('、') }) : undefined}><GlassFieldInput inputClassName="mono" id="cdn-ports" disabled={f.originMode === 'tunnel'} value={f.ports} onChange={(e) => set('ports', e.target.value)} /></Field>
         {profile?.tokenSource === 'profile' && <Field label="Cloudflare API Token" full hint={t('这个配置档有单独保存的 Token（旧版本填写），留空保持不变。新配置档统一用「CDN 配置档」页的 CDN Token')}>
-          <input className="input mono" type="password" value={f.apiToken} onChange={(e) => set('apiToken', e.target.value)} autoComplete="off" />
+          <GlassFieldInput inputClassName="mono" type="password" value={f.apiToken} onChange={(e) => set('apiToken', e.target.value)} autoComplete="off" />
         </Field>}
         {sources.length > 0 && <Field label={t('从其他配置档复制优选 IP')} full hint={t('复制所选配置档的优选 IP、固定优选地址（IP / 域名）、来源 URL 和订阅展开设置，保存后生效')}>
-          <select className="input" value="" onChange={(e) => copyFrom(e.target.value)} aria-label={t('从其他配置档复制优选 IP')}>
+          <GlassSelectField value="" onChange={(e) => copyFrom(e.target.value)} aria-label={t('从其他配置档复制优选 IP')}>
             <option value="">{t('选择配置档…')}</option>
             {sources.map((o) => <option key={o.id} value={o.id}>{o.name}（{t('{n} 个 IP', { n: o.preferredIps.length })}{o.ipSourceUrl ? ' · ' + t('有来源 URL') : ''}）</option>)}
-          </select>
+          </GlassSelectField>
         </Field>}
         <section className="cdn-editor-section" aria-label={t('公共优选地址池')}>
           <div className="cdn-editor-heading"><h3>{t('公共优选地址池')}</h3><span className="sub">{t('{fixed} 个固定 · {automatic} 个自动／临时', { fixed: fixedCount, automatic: automaticCount })}</span></div>
@@ -232,7 +232,7 @@ function CDNDrawer({ profile, others = [], onClose, onSaved }: { profile?: CDNPr
             <textarea id="cdn-pinned-hosts" className="input mono" rows={6} value={f.pinnedHosts} onChange={(e) => set('pinnedHosts', e.target.value)} placeholder={'104.16.1.1\n2606:4700::1\nbest.example.com'} />
           </Field>
           <div className="cdn-editor-divider"><h3>{t('自动来源与临时地址')}</h3><p className="hint">{t('来源 URL 和测速点会更新这部分地址。需要保留的地址请移入上方固定列表。')}</p></div>
-          <Field label={t('优选 IP 来源 URL')} htmlFor="cdn-ip-source" hint={t('每 6 小时拉取；每行一个 IP 或域名，支持 ip:port / CSV')}><input id="cdn-ip-source" type="url" className="input mono" value={f.ipSourceUrl} onChange={(e) => set('ipSourceUrl', e.target.value)} placeholder="https://example.com/addresses.txt" /></Field>
+          <Field label={t('优选 IP 来源 URL')} htmlFor="cdn-ip-source" hint={t('每 6 小时拉取；每行一个 IP 或域名，支持 ip:port / CSV')}><GlassFieldInput inputClassName="mono" id="cdn-ip-source" type="url" value={f.ipSourceUrl} onChange={(e) => set('ipSourceUrl', e.target.value)} placeholder="https://example.com/addresses.txt" /></Field>
           <Field label={t('临时优选地址')} htmlFor="cdn-preferred-ips" hint={t('未编辑时，保存配置会保留服务器最新测速结果；手动修改后会替换当前自动列表，之后仍可能被来源刷新或测速上报替换。')}>
             <textarea id="cdn-preferred-ips" className="input mono" rows={5} value={f.preferredIps} onChange={(e) => { setAutomaticEdited(true); set('preferredIps', e.target.value) }} />
           </Field>
@@ -241,17 +241,17 @@ function CDNDrawer({ profile, others = [], onClose, onSaved }: { profile?: CDNPr
             setAutomaticEdited(true)
           }}>{t('全部转为固定地址')}</GlassButton></div>
           <div className="form-grid">
-            <Field label={t('订阅取前 N 个')} htmlFor="cdn-top-n" hint={t('只限制自动地址，0 为全部；固定地址不占名额。')}><input id="cdn-top-n" type="number" min={0} step={1} className="input mono" value={f.ipTopN} onChange={(e) => set('ipTopN', e.target.value)} /></Field>
-            <Field label={t('测速点多久没上报就告警（小时）')} htmlFor="cdn-stale-hours" hint={t('只在有测速点上报过时生效；过期后遵循地址策略')}><input id="cdn-stale-hours" type="number" min={0} max={720} step={1} className="input mono" value={f.staleHours} onChange={(e) => set('staleHours', e.target.value)} /></Field>
+            <Field label={t('订阅取前 N 个')} htmlFor="cdn-top-n" hint={t('只限制自动地址，0 为全部；固定地址不占名额。')}><GlassFieldInput inputClassName="mono" id="cdn-top-n" type="number" min={0} step={1} value={f.ipTopN} onChange={(e) => set('ipTopN', e.target.value)} /></Field>
+            <Field label={t('测速点多久没上报就告警（小时）')} htmlFor="cdn-stale-hours" hint={t('只在有测速点上报过时生效；过期后遵循地址策略')}><GlassFieldInput inputClassName="mono" id="cdn-stale-hours" type="number" min={0} max={720} step={1} value={f.staleHours} onChange={(e) => set('staleHours', e.target.value)} /></Field>
           </div>
           <p className="hint">{t('公共池订阅顺序：通过筛选的前 N 个自动地址，再追加全部固定地址；禁用或检测失败的地址会过滤。入口已指定连接地址时，继续使用入口设置。')}</p>
         </section>
       </div>
       <div className="toggle"><span>{t('节点检测：每 30 分钟由在线节点连接各优选 IP，所有节点都连不上的不放进订阅')}</span><Switch label={t('节点检测')} on={f.nodeCheck} onChange={(v) => set('nodeCheck', v)} /></div>
       <Field label={t('优选地址分配')} hint={t('用户个人列表优先；共享结果按所选方式匹配。地区无结果时先回退同运营商，最后使用合并列表。')}>
-        <select className="input" aria-label={t('优选地址分配')} value={f.regionSplit ? 'region' : f.carrierSplit ? 'carrier' : 'merged'} onChange={(e) => setF((x) => ({ ...x, regionSplit: e.target.value === 'region', carrierSplit: e.target.value !== 'merged' }))}>
+        <GlassSelectField aria-label={t('优选地址分配')} value={f.regionSplit ? 'region' : f.carrierSplit ? 'carrier' : 'merged'} onChange={(e) => setF((x) => ({ ...x, regionSplit: e.target.value === 'region', carrierSplit: e.target.value !== 'merged' }))}>
           <option value="merged">{t('合并列表')}</option><option value="carrier">{t('按运营商')}</option><option value="region">{t('按省份／地区＋运营商')}</option>
-        </select>
+        </GlassSelectField>
       </Field>
       {f.originMode === 'tunnel' && <p className="note small">{t('当前支持 WS、HTTPS 443 和同机回源。入站需监听 127.0.0.1 并关闭 TLS；优选 IP 仍可使用。隧道隐藏回源入口，不改变出口 IP，也不能保证域名或连接不被阻断。')}</p>}
       <div className="toggle"><span>{f.originMode === 'tunnel' ? t('自动同步隧道 DNS：把入口域名指向 Tunnel，不写入 VPS IP，不修改域名 SSL 模式。') : t('自动同步 DNS 记录（开启代理）：需要 API Token；新加 CDN 入口时和每 6 小时把记录指向节点 IP，不改 SSL 模式和证书')}</span><Switch label="DNS" on={f.autoDns} onChange={(v) => set('autoDns', v)} /></div>
@@ -433,22 +433,22 @@ function OutboundDrawer({ node, outbound, inbounds, outbounds, onClose, onSaved 
       }, t('已保存并下发'))}>{t('保存')}</GlassButton>
     </>}>
       <div className="form-grid">
-        <Field label={t('标签')}><input className="input mono" value={f.tag} onChange={(e) => set('tag', e.target.value)} placeholder="warp" /></Field>
+        <Field label={t('标签')}><GlassFieldInput inputClassName="mono" value={f.tag} onChange={(e) => set('tag', e.target.value)} placeholder="warp" /></Field>
         <Field label={t('类型')}>
-          <select className="input" value={f.type} onChange={(e) => set('type', e.target.value)}>
+          <GlassSelectField value={f.type} onChange={(e) => set('type', e.target.value)}>
             <option value="socks">{t('SOCKS5（住宅代理等）')}</option><option value="http">HTTP</option><option value="wireguard">WireGuard（WARP）</option>
             <option value="shadowsocks">Shadowsocks</option><option value="vless">VLESS</option><option value="vmess">VMess</option><option value="trojan">Trojan</option>
             <option value="hysteria2">{t('Hysteria2（仅 sing-box）')}</option><option value="node_ref">{t('面板内另一节点')}</option><option value="source_ref">{t('外部订阅节点')}</option>
             <option value="balancer">{t('负载均衡组')}</option><option value="urltest">{t('自动选择组（延迟最低）')}</option><option value="selector">{t('手动选择组')}</option><option value="direct">{t('直连')}</option>
-          </select>
+          </GlassSelectField>
         </Field>
       </div>
-      {f.type === 'source_ref' ? <Field label={t('来源节点')} hint={t('凭据跟随来源刷新，不复制到出站；已移除或停用时阻断连接。')}><select className="input" value={f.sourceNodeId} onChange={(e) => set('sourceNodeId', e.target.value)}><option value="">{t('选择来源节点')}</option>{(sourceNodes.data ?? []).filter((n) => (n.available && n.supported) || n.id === f.sourceNodeId).map((n) => <option key={n.id} value={n.id}>{n.source} · {n.name} · {n.protocol}{!n.available ? ' · ' + t('不可用') : ''}</option>)}</select>{sourceNodes.error && <div className="hint">{sourceNodes.error}</div>}</Field> : f.type === 'node_ref' ? (
+      {f.type === 'source_ref' ? <Field label={t('来源节点')} hint={t('凭据跟随来源刷新，不复制到出站；已移除或停用时阻断连接。')}><GlassSelectField value={f.sourceNodeId} onChange={(e) => set('sourceNodeId', e.target.value)}><option value="">{t('选择来源节点')}</option>{(sourceNodes.data ?? []).filter((n) => (n.available && n.supported) || n.id === f.sourceNodeId).map((n) => <option key={n.id} value={n.id}>{n.source} · {n.name} · {n.protocol}{!n.available ? ' · ' + t('不可用') : ''}</option>)}</GlassSelectField>{sourceNodes.error && <div className="hint">{sourceNodes.error}</div>}</Field> : f.type === 'node_ref' ? (
         <Field label={t('目标入站')} hint={t('地址与服务账号由主控自动填写')}>
-          <select className="input" value={f.nodeRefInboundId} onChange={(e) => set('nodeRefInboundId', e.target.value)}>
+          <GlassSelectField value={f.nodeRefInboundId} onChange={(e) => set('nodeRefInboundId', e.target.value)}>
             <option value="">{t('选择其他节点的入站')}</option>
             {remote.map((i) => <option key={i.id} value={i.id}>{i.nodeName} · {i.tag} · {inboundSummary(i)}</option>)}
-          </select>
+          </GlassSelectField>
         </Field>
       ) : f.type === 'urltest' || f.type === 'selector' || f.type === 'balancer' ? (<>
         <Field label={t('成员出站')} hint={t('点击选择，按选择顺序排列（故障转移按此顺序）；健康检查失败的成员自动移出、恢复后加回')}>
@@ -475,11 +475,11 @@ function OutboundDrawer({ node, outbound, inbounds, outbounds, onClose, onSaved 
         )}
         {f.type !== 'selector' && (
           <div className="form-grid">
-            <Field label={t('探测地址')} hint={t('默认 gstatic generate_204')}><input className="input mono" value={f.testUrl} onChange={(e) => set('testUrl', e.target.value)} placeholder="https://www.gstatic.com/generate_204" /></Field>
-            <Field label={t('探测间隔')}><input className="input mono" value={f.interval} onChange={(e) => set('interval', e.target.value)} placeholder="1m" /></Field>
-            <Field label={t('容差（ms）')} hint={t('延迟差小于此值不切换')}><input className="input mono" value={f.tolerance} onChange={(e) => set('tolerance', e.target.value)} placeholder="50" /></Field>
+            <Field label={t('探测地址')} hint={t('默认 gstatic generate_204')}><GlassFieldInput inputClassName="mono" value={f.testUrl} onChange={(e) => set('testUrl', e.target.value)} placeholder="https://www.gstatic.com/generate_204" /></Field>
+            <Field label={t('探测间隔')}><GlassFieldInput inputClassName="mono" value={f.interval} onChange={(e) => set('interval', e.target.value)} placeholder="1m" /></Field>
+            <Field label={t('容差（ms）')} hint={t('延迟差小于此值不切换')}><GlassFieldInput inputClassName="mono" value={f.tolerance} onChange={(e) => set('tolerance', e.target.value)} placeholder="50" /></Field>
             <Field label={t('兜底出站 / 均衡组')} hint={t('主组全部不可用时切换备用组；恢复后新连接回到主组。支持多级回退，禁止成环。')}>
-              <select className="input" aria-label={t('兜底出站 / 均衡组')} value={f.fallback} onChange={(e) => set('fallback', e.target.value)}>
+              <GlassSelectField aria-label={t('兜底出站 / 均衡组')} value={f.fallback} onChange={(e) => set('fallback', e.target.value)}>
                 <option value="">{t('无')}</option><option value="direct" disabled={hasSingbox}>direct</option><option value="block" disabled={hasSingbox || hasMihomo}>block</option>
                 <optgroup label={t('备用均衡组')}>
                   {fallbackChoices.filter((o) => ['balancer', 'urltest', 'selector'].includes(o.type)).map((o) => <option key={o.id} value={o.tag} disabled={hasSingbox}>{o.tag}</option>)}
@@ -488,7 +488,7 @@ function OutboundDrawer({ node, outbound, inbounds, outbounds, onClose, onSaved 
                   {fallbackChoices.filter((o) => !['balancer', 'urltest', 'selector'].includes(o.type)).map((o) => <option key={o.id} value={o.tag} disabled={hasSingbox}>{o.tag}</option>)}
                 </optgroup>
                 {f.fallback && !RESERVED.includes(f.fallback) && !fallbackChoices.some((o) => o.tag === f.fallback) && <option value={f.fallback} disabled>{f.fallback} · {t('不可用，请重新选择')}</option>}
-              </select>
+              </GlassSelectField>
               {f.fallback && <div className="hint mono">{t('回退路径：{path}', { path: fallbackPath(f.tag, f.fallback, outbounds) })}</div>}
               {hasSingbox && <div className="hint">{t('sing-box 暂不支持组间兜底；请清除兜底或使用 Xray / mihomo。')}</div>}
               {hasMihomo && <div className="hint">{t('mihomo 支持备用组或出站，不支持 block 兜底。')}</div>}
@@ -497,29 +497,29 @@ function OutboundDrawer({ node, outbound, inbounds, outbounds, onClose, onSaved 
         )}
       </>) : f.type !== 'direct' && (
         <div className="form-grid">
-          <Field label={t('服务器')}><input className="input mono" value={f.server} onChange={(e) => set('server', e.target.value)} /></Field>
-          <Field label={t('端口')}><input className="input mono" value={f.port} onChange={(e) => set('port', e.target.value)} /></Field>
-          {(f.type === 'socks' || f.type === 'http') && <Field label={t('用户名')}><input className="input mono" value={f.username} onChange={(e) => set('username', e.target.value)} /></Field>}
-          {['socks', 'http', 'shadowsocks', 'trojan', 'hysteria2'].includes(f.type) && <Field label={t('密码')}><input className="input mono" value={f.password} onChange={(e) => set('password', e.target.value)} /></Field>}
-          {f.type === 'shadowsocks' && <Field label={t('加密方式')}><input className="input mono" value={f.method} onChange={(e) => set('method', e.target.value)} /></Field>}
-          {(f.type === 'vless' || f.type === 'vmess') && <Field label="UUID" full><input className="input mono" value={f.uuid} onChange={(e) => set('uuid', e.target.value)} /></Field>}
-          {['vless', 'vmess', 'trojan', 'hysteria2'].includes(f.type) && <Field label="SNI"><input className="input mono" value={f.sni} onChange={(e) => set('sni', e.target.value)} /></Field>}
+          <Field label={t('服务器')}><GlassFieldInput inputClassName="mono" value={f.server} onChange={(e) => set('server', e.target.value)} /></Field>
+          <Field label={t('端口')}><GlassFieldInput inputClassName="mono" value={f.port} onChange={(e) => set('port', e.target.value)} /></Field>
+          {(f.type === 'socks' || f.type === 'http') && <Field label={t('用户名')}><GlassFieldInput inputClassName="mono" value={f.username} onChange={(e) => set('username', e.target.value)} /></Field>}
+          {['socks', 'http', 'shadowsocks', 'trojan', 'hysteria2'].includes(f.type) && <Field label={t('密码')}><GlassFieldInput inputClassName="mono" value={f.password} onChange={(e) => set('password', e.target.value)} /></Field>}
+          {f.type === 'shadowsocks' && <Field label={t('加密方式')}><GlassFieldInput inputClassName="mono" value={f.method} onChange={(e) => set('method', e.target.value)} /></Field>}
+          {(f.type === 'vless' || f.type === 'vmess') && <Field label="UUID" full><GlassFieldInput inputClassName="mono" value={f.uuid} onChange={(e) => set('uuid', e.target.value)} /></Field>}
+          {['vless', 'vmess', 'trojan', 'hysteria2'].includes(f.type) && <Field label="SNI"><GlassFieldInput inputClassName="mono" value={f.sni} onChange={(e) => set('sni', e.target.value)} /></Field>}
           {(f.type === 'vless' || f.type === 'vmess') && <label className="chk"><input type="checkbox" checked={f.tls} onChange={(e) => set('tls', e.target.checked)} />TLS</label>}
           {f.type === 'wireguard' && <>
-            <Field label={t('私钥')} full><input className="input mono" value={f.privateKey} onChange={(e) => set('privateKey', e.target.value)} /></Field>
-            <Field label={t('对端公钥')} full><input className="input mono" value={f.peerPublicKey} onChange={(e) => set('peerPublicKey', e.target.value)} /></Field>
-            <Field label={t('本地地址')}><input className="input mono" value={f.localAddress} onChange={(e) => set('localAddress', e.target.value)} placeholder="172.16.0.2/32" /></Field>
-            <Field label="Reserved"><input className="input mono" value={f.reserved} onChange={(e) => set('reserved', e.target.value)} placeholder="0,0,0" /></Field>
+            <Field label={t('私钥')} full><GlassFieldInput inputClassName="mono" value={f.privateKey} onChange={(e) => set('privateKey', e.target.value)} /></Field>
+            <Field label={t('对端公钥')} full><GlassFieldInput inputClassName="mono" value={f.peerPublicKey} onChange={(e) => set('peerPublicKey', e.target.value)} /></Field>
+            <Field label={t('本地地址')}><GlassFieldInput inputClassName="mono" value={f.localAddress} onChange={(e) => set('localAddress', e.target.value)} placeholder="172.16.0.2/32" /></Field>
+            <Field label="Reserved"><GlassFieldInput inputClassName="mono" value={f.reserved} onChange={(e) => set('reserved', e.target.value)} placeholder="0,0,0" /></Field>
           </>}
         </div>
       )}
       <Field label={t('下一跳（detour）')} hint={t('经由另一个出站发出，串起来就是出口链；保存时检查成环与跳数')}>
-        <select className="input" value={f.detour} onChange={(e) => set('detour', e.target.value)}>
+        <GlassSelectField value={f.detour} onChange={(e) => set('detour', e.target.value)}>
           <option value="">{t('无（直接发出）')}</option>
           {outbounds.filter((o) => o.tag !== f.tag).map((o) => <option key={o.id} value={o.tag}>{o.tag}</option>)}
-        </select>
+        </GlassSelectField>
       </Field>
-      <Field label={t('备注')}><input className="input" value={f.remark} onChange={(e) => set('remark', e.target.value)} /></Field>
+      <Field label={t('备注')}><GlassFieldInput value={f.remark} onChange={(e) => set('remark', e.target.value)} /></Field>
     </Drawer>
   )
 }
@@ -629,31 +629,31 @@ function Routing({ nodes }: { nodes: Node[] }) {
         </div>
         {draft && (
           <div className="form-grid rule-draft">
-            <Field label={t('优先级')}><input className="input mono" value={draft.priority} onChange={(e) => setDraft({ ...draft, priority: Number(e.target.value) })} /></Field>
+            <Field label={t('优先级')}><GlassFieldInput inputClassName="mono" value={draft.priority} onChange={(e) => setDraft({ ...draft, priority: Number(e.target.value) })} /></Field>
             <Field label={t('条件')}>
-              <select className="input" value={draft.key} onChange={(e) => setDraft({ ...draft, key: e.target.value as keyof RouteMatch, value: '' })}>
+              <GlassSelectField value={draft.key} onChange={(e) => setDraft({ ...draft, key: e.target.value as keyof RouteMatch, value: '' })}>
                 {matchKeys.map((m) => <option key={m.k} value={m.k}>{m.label}</option>)}<option value="network">network</option><option value="users">{t('（默认规则）')}</option>
-              </select>
+              </GlassSelectField>
             </Field>
             <Field label={t('值（逗号分隔）')}>
               {draft.key === 'userGroups' ? (
-                <select className="input" value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })}>
+                <GlassSelectField value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })}>
                   <option value="">{t('选择分组')}</option>{(groups.data ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-                </select>
+                </GlassSelectField>
               ) : draft.key === 'ruleSets' ? (
-                <select className="input" value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })}>
+                <GlassSelectField value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })}>
                   <option value="">{ruleSets.data?.length ? t('选择规则集') : t('先在「规则集」页新建')}</option>{(ruleSets.data ?? []).map((r) => <option key={r.id} value={r.tag}>{r.tag}{r.name ? ` · ${r.name}` : ''}（{r.count}）</option>)}
-                </select>
+                </GlassSelectField>
               ) : draft.key === 'geosite' || draft.key === 'geoip' ? (
                 <div className="joined">
                   <input className="input mono" value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} placeholder={draft.key === 'geosite' ? 'netflix, openai' : 'cn, private'} />
                   <GlassButton size="md" onClick={() => setGeoPick(draft.key as 'geosite' | 'geoip')}>{t('浏览')}</GlassButton>
                 </div>
-              ) : <input className="input mono" disabled={draft.key === 'users'} value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} />}
+              ) : <GlassFieldInput inputClassName="mono" disabled={draft.key === 'users'} value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} />}
               {geoPick && <GeoPicker kind={geoPick} value={fromLines(draft.value)} onChange={(v) => setDraft({ ...draft, value: v.join(', ') })} onClose={() => setGeoPick(null)} />}
             </Field>
             <Field label={t('出口')}>
-              <select className="input" value={draft.outboundTag} onChange={(e) => setDraft({ ...draft, outboundTag: e.target.value })}>{tags.map((t) => <option key={t}>{t}</option>)}</select>
+              <GlassSelectField value={draft.outboundTag} onChange={(e) => setDraft({ ...draft, outboundTag: e.target.value })}>{tags.map((t) => <option key={t}>{t}</option>)}</GlassSelectField>
             </Field>
             <div className="row">
               <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => {
@@ -685,10 +685,10 @@ function Routing({ nodes }: { nodes: Node[] }) {
               </div>
             </Field>
             <Field label={t('出口')} hint={p?.outbound ? t('默认 {tag}，可覆盖', { tag: p.outbound }) : t('该预设需要指定出口，例如解锁流媒体的落地或负载均衡组')}>
-              <select className="input" value={preset.outbound} onChange={(e) => setPreset({ ...preset, outbound: e.target.value })}>
+              <GlassSelectField value={preset.outbound} onChange={(e) => setPreset({ ...preset, outbound: e.target.value })}>
                 <option value="">{p?.outbound ? t('默认（{tag}）', { tag: p.outbound }) : t('选择出口')}</option>
                 {tags.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
+              </GlassSelectField>
             </Field>
             <Field label={t('应用到')} hint={t('选择「全局」则写入全局规则')}>
               <div className="row">
@@ -889,7 +889,7 @@ function CFTokenCard({ onSaved }: { onSaved: () => void }) {
       </div>
       {editing && (
         <div style={{ marginTop: 12 }}>
-          <input className="input mono" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder={t('粘贴 Cloudflare API Token')} aria-label="Cloudflare API Token" />
+          <GlassFieldInput inputClassName="mono" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder={t('粘贴 Cloudflare API Token')} aria-label="Cloudflare API Token" />
           <div className="sub small" style={{ marginTop: 6 }}>{t('权限：Zone.Zone 读取、Zone.DNS 编辑、Zone.Zone Settings 编辑、Zone.SSL and Certificates 编辑。用于同步 DNS 记录、设置 SSL 模式、签发 Origin 证书')}</div>
           <div className="row" style={{ marginTop: 10, gap: 8 }}>
             <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !token.trim()} onClick={save}>{t('保存')}</GlassButton>
@@ -937,10 +937,10 @@ function ShodanCard({ onSaved }: { onSaved: () => void }) {
       {open && (
         <div className="form-grid" style={{ marginTop: 12 }}>
           <Field label={t('Shodan 查询条件')} full hint={t('默认：{q}。官方 Cloudflare IP 会自动排除', { q: d.defaultQuery })}>
-            <input className="input mono" value={f?.query ?? d.query} onChange={(e) => setF({ query: e.target.value, pages: f?.pages ?? d.pages })} />
+            <GlassFieldInput inputClassName="mono" value={f?.query ?? d.query} onChange={(e) => setF({ query: e.target.value, pages: f?.pages ?? d.pages })} />
           </Field>
           <Field label={t('每次搜索页数')} hint={t('每页 100 个结果、消耗 1 个查询额度')}>
-            <select className="input" value={f?.pages ?? d.pages} onChange={(e) => setF({ query: f?.query ?? d.query, pages: Number(e.target.value) })}>{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select>
+            <GlassSelectField value={f?.pages ?? d.pages} onChange={(e) => setF({ query: f?.query ?? d.query, pages: Number(e.target.value) })}>{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</GlassSelectField>
           </Field>
           <div className="row" style={{ gap: 8, alignItems: 'flex-end' }}>
             <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !d.keySet} onClick={() => save(true)}>{t('保存并搜索')}</GlassButton>
