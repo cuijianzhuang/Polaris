@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { GlassButton } from '../components/glass'
 import { Link, useSearchParams } from 'react-router-dom'
 import { get, post, put } from '../api'
 import { useNodes } from '../App'
@@ -137,7 +138,7 @@ export default function Users() {
         <div><h1>{t('用户')}</h1><div className="sub">{t('一个用户跨所有内核、所有协议通用 · 可整台绑定节点、按分组或单独授权入站')}</div></div>
         <div className="row">
           <RefreshPicker ms={refreshMs} onChange={setRefreshMs} onNow={list.reload} />
-          <button className="btn" type="button" onClick={() => setModal('groups')}>{t('分组')}</button>
+          <GlassButton size="md" onClick={() => setModal('groups')}>{t('分组')}</GlassButton>
           <details className="menu">
             <summary className="btn">{t('更多')}</summary>
             <div className="menu-list" onClick={(e) => { (e.currentTarget.parentElement as HTMLDetailsElement).open = false }}>
@@ -154,7 +155,7 @@ export default function Users() {
               }}>{t('重置全部用户流量')}</button>
             </div>
           </details>
-          <button className="btn pri" type="button" onClick={() => setDrawer('new')}>+ {t('新建用户')}</button>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setDrawer('new')}>+ {t('新建用户')}</GlassButton>
         </div>
       </div>
       {list.error && <div className="note bad" role="alert">{list.error}<button className="btn sm" type="button" onClick={list.reload}>{t('重试')}</button></div>}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { GlassButton } from '../components/glass'
 import { useParams } from 'react-router-dom'
 import { get } from '../api'
 import { errMsg } from '../format'
@@ -23,7 +24,7 @@ export default function PluginPage() {
       <div className="top">
         <div><h1>{target?.title ?? t('插件页面')}</h1><div className="sub">{plugin?.name ?? id}</div></div>
         <div className="row" style={{ gap: 8 }}>
-          <button className="btn" type="button" onClick={() => setN((x) => x + 1)}>{t('刷新')}</button>
+          <GlassButton size="md" onClick={() => setN((x) => x + 1)}>{t('刷新')}</GlassButton>
           {target && <a className="btn" href={target.url} target="_blank" rel="noreferrer">{t('在新窗口打开')}</a>}
         </div>
       </div>

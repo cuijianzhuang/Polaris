@@ -1,4 +1,5 @@
 import SnellSetup from '../components/SnellSetup'
+import { GlassButton } from '../components/glass'
 import { AIInbound } from '../components/AIAssistant'
 import OutboundIPField from '../components/OutboundIPField'
 import RelayManager, { RelayAccessFields } from '../components/RelayManager'
@@ -793,8 +794,8 @@ export default function Inbounds() {
               <button type="button" onClick={() => resetTraffic()}>{t('清零全部入站流量')}</button>
             </div>
           </details>
-          <button className="btn" type="button" disabled={!nodes.length} onClick={() => setSnellSetup(true)}>{t('Snell 入站')}</button>
-          <button className="btn pri" type="button" disabled={!nodes.length} onClick={() => {setSnellNode(undefined);setDrawer('new')}}>{t('+ 新建入站')}</button>
+          <GlassButton size="md" disabled={!nodes.length} onClick={() => setSnellSetup(true)}>{t('Snell 入站')}</GlassButton>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={!nodes.length} onClick={() => {setSnellNode(undefined);setDrawer('new')}}>{t('+ 新建入站')}</GlassButton>
         </div>
       </div>
       <div className="row list-toolbar" role="group" aria-label={t('筛选')}>

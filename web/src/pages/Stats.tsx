@@ -1,4 +1,5 @@
 import { SettingsGate, useSettingsForm } from '../components/SettingsLoad'
+import { GlassButton } from '../components/glass'
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { download, get, put } from '../api'
@@ -149,7 +150,7 @@ export default function Stats() {
     <>
       <div className="top">
         <div><h1>{t('统计')}</h1><div className="sub">{t('任意时间段的流量趋势、节点占比与排行；在图上拖选可放大到那几天，点排行可按用户 / 节点筛选；按天的数据长期保留')}</div></div>
-        <button className="btn" type="button" disabled={busy} onClick={() => run(() => download(`/stats/export?from=${d?.from ?? from}&to=${d?.to ?? to}${filterQ}`, `traffic-${d?.from ?? from}_${d?.to ?? to}.csv`))}>{t('导出 CSV')}</button>
+        <GlassButton size="md" disabled={busy} onClick={() => run(() => download(`/stats/export?from=${d?.from ?? from}&to=${d?.to ?? to}${filterQ}`, `traffic-${d?.from ?? from}_${d?.to ?? to}.csv`))}>{t('导出 CSV')}</GlassButton>
       </div>
       <section className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
         <span className="seg-mini" style={{ flexWrap: 'wrap' }}>

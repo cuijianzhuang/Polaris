@@ -1,4 +1,5 @@
 import { SettingsGate, readSettings } from '../components/SettingsLoad'
+import { GlassButton } from '../components/glass'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, API, ApiError, del, get, post, put } from '../api'
@@ -746,8 +747,8 @@ export default function Chains() {
       <div className="top">
         <div><h1>{t('链路与 CDN')}</h1><div className="sub">{t('入口 → 落地 → 出口；L4 发布中转入口，协议中转使用所选入站的协议和用户授权')}</div></div>
         <div className="row">
-          {tab === 'cdn' && <button className="btn pri" type="button" onClick={() => setCdnDrawer('new')}>{t('+ CDN 配置档')}</button>}
-          {tab === 'chains' && <button className="btn pri" type="button" disabled={nodes.length < 2} title={nodes.length < 2 ? t('至少需要两个节点') : undefined} onClick={() => setChainDrawer('new')}>{t('+ 新建链路')}</button>}
+          {tab === 'cdn' && <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setCdnDrawer('new')}>{t('+ CDN 配置档')}</GlassButton>}
+          {tab === 'chains' && <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={nodes.length < 2} title={nodes.length < 2 ? t('至少需要两个节点') : undefined} onClick={() => setChainDrawer('new')}>{t('+ 新建链路')}</GlassButton>}
         </div>
       </div>
       <div className="tabs" role="tablist" aria-label={t('视图')}>

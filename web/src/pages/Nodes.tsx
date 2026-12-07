@@ -1,4 +1,5 @@
 import TrafficMeterHealth from '../components/TrafficMeterHealth'
+import { GlassButton } from '../components/glass'
 import CountryFlag, { FlagText } from '../components/CountryFlag'
 import NodeNetworkTools from '../components/NodeNetworkTools'
 import { useEffect, useMemo, useState } from 'react'
@@ -529,16 +530,16 @@ export default function Nodes() {
       <div className="top">
         <div><h1>{scoped ? t('我的节点') : t('节点与内核')}</h1><div className="sub">{member ? t('管理你自己的服务器：添加节点、查看状态、管理入站') : scoped ? t('仅显示分配给你的节点，可查看状态、强制同步、回滚与重启内核') : t('集中查看节点状态、资源和配置下发进度')}</div></div>
         {member && <div className="row">
-          <button className="btn pri" type="button" onClick={() => setMemberForm('new')}>+ {t('添加节点')}</button>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setMemberForm('new')}>+ {t('添加节点')}</GlassButton>
         </div>}
         {!scoped && <div className="row">
           {outdatedNodes.length > 0 && (
-            <button className="btn" type="button" disabled={busy} onClick={() => setUpgradeAll(true)}>
+            <GlassButton size="md" disabled={busy} onClick={() => setUpgradeAll(true)}>
               <span className="badge-dot" />{t('升级全部 Agent（{n}）', { n: outdatedNodes.length })}
-            </button>
+            </GlassButton>
           )}
-          {nodes.some((n) => n.cores.length > 0) && <button className="btn" type="button" onClick={() => setBatchCore(true)}>{t('批量升级内核')}</button>}
-          <button className="btn pri" type="button" onClick={() => setEditing('new')}>+ {t('添加节点')}</button>
+          {nodes.some((n) => n.cores.length > 0) && <GlassButton size="md" onClick={() => setBatchCore(true)}>{t('批量升级内核')}</GlassButton>}
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setEditing('new')}>+ {t('添加节点')}</GlassButton>
         </div>}
       </div>
       {!scoped && <RolloutPanel nodes={nodes} refresh={rolloutTick} />}

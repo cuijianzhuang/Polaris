@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { GlassButton } from '../components/glass'
 import { del, get, post, put } from '../api'
 import { ProTag, useFeature } from '../components/License'
 import { Drawer, Empty, Field, Modal, Switch, useAction, useConfirm, useLoad } from '../components/ui'
@@ -246,8 +247,8 @@ export default function Panels() {
       <div className="top">
         <div><h1>{t('多机')}<ProTag on={canWrite} /></h1><div className="sub">{t('在一个控制台里查看和操作多个独立的面板实例')}</div></div>
         <div className="row">
-          <button className="btn" type="button" onClick={reload} disabled={data.loading}>{t('刷新')}</button>
-          <button className="btn pri" type="button" onClick={() => setModal('new')}>{t('注册面板')}</button>
+          <GlassButton size="md" onClick={reload} disabled={data.loading}>{t('刷新')}</GlassButton>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setModal('new')}>{t('注册面板')}</GlassButton>
         </div>
       </div>
       {data.error && <div className="note bad" role="alert">{t('多机加载失败，请重试')} <button className="link" type="button" disabled={data.loading} onClick={reload}>{t('重试')}</button></div>}

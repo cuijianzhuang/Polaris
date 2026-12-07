@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { GlassButton } from '../components/glass'
 import { del, get, post } from '../api'
 import { Copy, CopyBox, Empty, Field, useAction, useConfirm, useLoad } from '../components/ui'
 import { ago, bytes, datetime } from '../format'
@@ -267,7 +268,7 @@ export default function HA() {
       <div className="top">
         <div><h1>{t('高可用')}</h1><div className="sub">{t('同一面板集群的主备实例、复制状态与故障切换向导')}</div></div>
         <div className="row">
-          <button className="btn" type="button" onClick={reload} disabled={status.loading || peers.loading}>{t('刷新')}</button>
+          <GlassButton size="md" onClick={reload} disabled={status.loading || peers.loading}>{t('刷新')}</GlassButton>
         </div>
       </div>
       {status.error && <div className="note bad" role="alert">{t('高可用状态加载失败，请重试')} <button className="link" type="button" disabled={status.loading} onClick={() => status.reload()}>{t('重试')}</button></div>}
