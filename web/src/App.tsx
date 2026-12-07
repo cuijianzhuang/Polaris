@@ -390,11 +390,11 @@ function Layout({ user, avatarURL, onLogout, children }: { user: string; avatarU
       </header>
       <div className={'side-mask' + (menu ? ' on' : '')} onClick={() => setMenu(false)} aria-hidden="true" />
       <nav id="console-sidebar" {...glassHostProps()} className={'side' + (menu ? ' open' : '')} aria-label={t('主导航')}>
-        {/* The glass layer comes off while the mobile drawer is open: the
-            drawer rides a transform over the scrim, and the engine's
-            backdrop snapshot mis-registers transformed hosts. On desktop
-            the sidebar is in flow and keeps its glass. */}
-        {!menu && <GlassLayerMount />}
+        {/* No glass layer on the sidebar itself. It is a full-height column of solid --side,
+            so it has no backdrop of its own to bend: the kit read the colour past it (the
+            body's white), repainted the column as a gradient of that, and came out 22 levels
+            darker at the top than the --side the design specifies. Its controls (buttons,
+            fields, the switcher) are still glass and read fine on the flat fill. */}
         <div className="brand"><Icon.Brand size={30} /><span className="brand-name">{title}</span><button type="button" className="side-close" aria-label={t('关闭菜单')} onClick={() => setMenu(false)}><Icon.Close /></button></div>
         <div className="side-menu">
           {scoped ? (
