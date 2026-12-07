@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { get } from '../api'
 import { useNodes } from '../App'
 import { RefreshPicker, useLoad, usePoll, useRefresh, useWidth } from '../components/ui'
+import { GlassButton, GlassTabs } from '../components/glass'
 import TagTraffic from '../components/TagTraffic'
 import { Icon } from '../components/Icons'
 import { bps, bytes, coreLabel, coreShort, coreTagClass, nodeStatus, ago } from '../format'
@@ -210,8 +211,8 @@ export default function Dashboard() {
         <div><h1>{t('仪表盘')}</h1><div className="sub">{t('查看节点、流量与运维状态')}</div></div>
         <div className="row">
           <RefreshPicker ms={refreshMs} onChange={setRefreshMs} onNow={reloadAll} />
-          <button className="btn" type="button" onClick={() => nav('/nodes?new=1')}>{t('添加节点')}</button>
-          <button className="btn pri" type="button" onClick={() => nav('/users?new=1')}>{t('新建用户')}</button>
+          <GlassButton size="md" onClick={() => nav('/nodes?new=1')}>{t('添加节点')}</GlassButton>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => nav('/users?new=1')}>{t('新建用户')}</GlassButton>
         </div>
       </div>
       <section className="grid dashboard-metrics" aria-label={t('概览')}>
@@ -229,7 +230,7 @@ export default function Dashboard() {
             <span>{t('流量趋势')}</span>
             <span className="row" style={{ gap: 12 }}>
               <span className="sub legend" style={{ margin: 0 }}><i style={{ background: 'var(--pri)' }} />{t('下行')}<i className="dash" style={{ borderColor: 'var(--chart-up, var(--warn))' }} />{t('上行')}</span>
-              <span className="seg-mini">{[7, 30].map((d) => <button key={d} type="button" className={days === d ? 'on' : ''} onClick={() => setDays(d)}>{t('{n} 天', { n: d })}</button>)}</span>
+              <GlassTabs size="sm" aria-label={t('趋势天数')} options={[7, 30].map((d) => ({ value: String(d), label: t('{n} 天', { n: d }) }))} value={String(days)} onValueChange={(v) => setDays(Number(v))} />
             </span>
           </div>
           {data && <Trend data={data.trend} />}

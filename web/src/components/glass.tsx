@@ -88,14 +88,26 @@ export function GlassTabs<T extends string>({
   if (glassOK()) {
     return <KitTabs options={options} value={value} onValueChange={onValueChange} size={size} aria-label={ariaLabel ?? ''} />
   }
+  if (size === 'lg') {
+    return (
+      <div className="seg" role="tablist" aria-label={ariaLabel}>
+        {options.map((o) => (
+          <button key={o.value} type="button" role="tab" aria-selected={o.value === value} className={'opt' + (o.value === value ? ' on' : '')} onClick={() => onValueChange(o.value)}>
+            {o.icon}
+            {o.label}
+          </button>
+        ))}
+      </div>
+    )
+  }
   return (
-    <div className="seg" role="tablist" aria-label={ariaLabel}>
+    <span className="seg-mini" role="tablist" aria-label={ariaLabel}>
       {options.map((o) => (
-        <button key={o.value} type="button" role="tab" aria-selected={o.value === value} className={'opt' + (o.value === value ? ' on' : '')} onClick={() => onValueChange(o.value)}>
+        <button key={o.value} type="button" role="tab" aria-selected={o.value === value} className={o.value === value ? 'on' : ''} onClick={() => onValueChange(o.value)}>
           {o.icon}
           {o.label}
         </button>
       ))}
-    </div>
+    </span>
   )
 }

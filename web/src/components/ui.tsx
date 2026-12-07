@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from 'react-dom'
 import QRCode from 'qrcode'
 import { Icon } from './Icons'
+import { GlassButton } from './glass'
 import { errMsg } from '../format'
 import { ApiError } from '../api'
 import { t } from '../i18n'
@@ -230,7 +231,7 @@ export function useRefresh(def: number, key = REFRESH_KEY): [number, (ms: number
 export function RefreshPicker({ ms, onChange, onNow }: { ms: number; onChange: (ms: number) => void; onNow: () => void }) {
   return (
     <span className="row refresh-picker">
-      <button className="btn sm" type="button" onClick={onNow} title={t('立即刷新')} aria-label={t('立即刷新')}><Icon.Refresh /></button>
+      <GlassButton size="md" className="w-10 !px-0" onClick={onNow} title={t('立即刷新')} aria-label={t('立即刷新')} icon={<Icon.Refresh />} iconPosition="start" />
       <select className="input" value={ms} onChange={(e) => onChange(Number(e.target.value))} aria-label={t('自动刷新频率')}>
         {refreshChoices.map((v) => <option key={v} value={v}>{v ? t('每 {n} 秒刷新', { n: v / 1000 }) : t('不自动刷新')}</option>)}
       </select>
