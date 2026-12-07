@@ -79,7 +79,7 @@ export default function Users() {
   const sortBy = (k: string) => setSort((s) => (s.k === k ? { k, desc: !s.desc } : { k, desc: k !== 'username' }))
   const th = (k: string, label: string) => (
     <th className="sortable" aria-sort={sort.k === k ? (sort.desc ? 'descending' : 'ascending') : 'none'} onClick={() => sortBy(k)}>
-      {label}<span className="sort-ind">{sort.k === k ? (sort.desc ? '↓' : '↑') : '↕'}</span>
+      {label}<span className="sort-ind">{sort.k === k ? (sort.desc ? <Icon.ArrowDown /> : <Icon.ArrowUp />) : <Icon.Sort />}</span>
     </th>
   )
   const confirm = useConfirm()

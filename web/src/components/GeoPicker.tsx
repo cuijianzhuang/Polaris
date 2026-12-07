@@ -3,6 +3,7 @@ import { GlassButton } from './glass'
 import { get } from '../api'
 import { Modal, useLoad } from './ui'
 import { t } from '../i18n'
+import { Icon } from './Icons'
 
 // GeoPicker browses the built-in geosite / geoip categories (v2fly names,
 // valid for Xray and sing-box) and returns the chosen ones.
@@ -58,7 +59,7 @@ export default function GeoPicker({ kind, value, onChange, onClose }: {
       )}
       {sel.length > 0 && (
         <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-          {sel.map((n) => <button key={n} type="button" className="chip on" onClick={() => toggle(n)} title={t('点击移除')}>{n} ×</button>)}
+          {sel.map((n) => <button key={n} type="button" className="chip on" onClick={() => toggle(n)} title={t('点击移除')}>{n} <Icon.Close size={12} /></button>)}
         </div>
       )}
       {lookupQ && (
