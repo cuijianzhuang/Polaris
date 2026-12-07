@@ -385,7 +385,10 @@ body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:n
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .card, dialog { background:color-mix(in srgb, var(--card) 66%, transparent); backdrop-filter:blur(20px) saturate(1.55); -webkit-backdrop-filter:blur(20px) saturate(1.55); border-color:color-mix(in srgb, #fff 38%, var(--line)); box-shadow:inset 0 1px 0 color-mix(in srgb, #fff 32%, transparent), 0 12px 34px color-mix(in srgb, var(--ink) 7%, transparent); }
   .p-sidebar { background:color-mix(in srgb, var(--card) 72%, transparent); backdrop-filter:blur(22px) saturate(1.55); -webkit-backdrop-filter:blur(22px) saturate(1.55); }
-  .p-header { background:color-mix(in srgb, var(--card) 68%, transparent); backdrop-filter:blur(18px) saturate(1.5); -webkit-backdrop-filter:blur(18px) saturate(1.5); }
+  /* backdrop-filter turns the header into a stacking context, which traps
+     the avatar menu panel (z-index 70) inside it — main content would
+     paint over the panel. Lift the whole header above main instead. */
+  .p-header { position:relative; z-index:50; background:color-mix(in srgb, var(--card) 68%, transparent); backdrop-filter:blur(18px) saturate(1.5); -webkit-backdrop-filter:blur(18px) saturate(1.5); }
   .p-bottom { background:color-mix(in srgb, var(--card) 72%, transparent); backdrop-filter:blur(20px) saturate(1.55); -webkit-backdrop-filter:blur(20px) saturate(1.55); }
   .btn:not(.pri) { background:color-mix(in srgb, var(--card) 62%, transparent); backdrop-filter:blur(14px) saturate(1.5); -webkit-backdrop-filter:blur(14px) saturate(1.5); box-shadow:inset 0 1px 0 color-mix(in srgb, #fff 30%, transparent); }
   .p-input { background:color-mix(in srgb, var(--card) 58%, transparent); backdrop-filter:blur(12px) saturate(1.4); -webkit-backdrop-filter:blur(12px) saturate(1.4); }
