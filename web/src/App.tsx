@@ -3,7 +3,7 @@ import { Component, Suspense, createContext, lazy, useCallback, useContext, useE
 import { createBrowserRouter, RouterProvider, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { BASE, get, getToken, onInflight, post, setToken, setUnauthorizedHandler, takeOAuthResult, wsURL } from './api'
 import { Icon } from './components/Icons'
-import { GlassButton } from './components/glass'
+import { GlassButton, GlassLayerMount, glassHostProps } from './components/glass'
 import CommandPalette, { type PaletteItem } from './components/CommandPalette'
 import { recordRates } from './components/NodeCard'
 import { receivedNetHealth } from './netHealth'
@@ -389,7 +389,12 @@ function Layout({ user, avatarURL, onLogout, children }: { user: string; avatarU
         <ThemeToggle themesOK={themesOK} />
       </header>
       <div className={'side-mask' + (menu ? ' on' : '')} onClick={() => setMenu(false)} aria-hidden="true" />
-      <nav id="console-sidebar" className={'side' + (menu ? ' open' : '')} aria-label={t('主导航')}>
+      <nav id="console-sidebar" {...glassHostProps()} className={'side' + (menu ? ' open' : '')} aria-label={t('主导航')}>
+        {/* The glass layer comes off while the mobile drawer is open: the
+            drawer rides a transform over the scrim, and the engine's
+            backdrop snapshot mis-registers transformed hosts. On desktop
+            the sidebar is in flow and keeps its glass. */}
+        {!menu && <GlassLayerMount />}
         <div className="brand"><Icon.Brand size={30} /><span className="brand-name">{title}</span><button type="button" className="side-close" aria-label={t('关闭菜单')} onClick={() => setMenu(false)}><Icon.Close /></button></div>
         <div className="side-menu">
           {scoped ? (
@@ -424,7 +429,8 @@ function Layout({ user, avatarURL, onLogout, children }: { user: string; avatarU
         <div className="page-content" key={loc.pathname}><LoadFailures /><PageBoundary>{children}</PageBoundary></div>
       </main>
       <CommandPalette open={palette} onClose={() => setPalette(false)} pages={pages} nodes={nodes} searchUsers={!scoped} />
-      {!scoped && <nav className="mtabs" aria-label={t('快捷导航')}>
+      {!scoped && <nav {...glassHostProps()} className="mtabs" aria-label={t('快捷导航')}>
+        <GlassLayerMount />
         {tabs.map((tb) => <NavLink key={tb.to} to={tb.to} end={tb.end} className="mtab">{tb.icon}<span>{tb.label}</span></NavLink>)}
         <button type="button" className={'mtab' + (!inTabs || menu ? ' active' : '')} onClick={() => setMenu(true)}><Icon.More /><span>{t('更多')}</span></button>
       </nav>}
