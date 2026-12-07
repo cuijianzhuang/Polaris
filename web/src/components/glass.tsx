@@ -121,9 +121,9 @@ export function GlassTabs<T extends string>({
 // component for (toasts, menu panels): the host keeps its own CSS surface
 // colour and the layer adds the glass light over it. Renders nothing when
 // the gate is closed, leaving the classic surface untouched.
-export function GlassLayerMount({ material = 'tinted', tint, blur }: { material?: 'clear' | 'tinted'; tint?: number; blur?: number }) {
+export function GlassLayerMount({ material = 'tinted', tint, blur, live }: { material?: 'clear' | 'tinted'; tint?: number; blur?: number; live?: boolean }) {
   if (!glassOK()) return null
-  return <GlassLayer material={material} tint={tint} blur={blur} />
+  return <GlassLayer material={material} tint={tint} blur={blur} live={live} />
 }
 
 export function glassHostProps(): Record<string, string> {

@@ -6,6 +6,7 @@ import { Icon } from './Icons'
 import Avatar from './Avatar'
 import AvatarSettings from './AvatarSettings'
 import { Modal } from './ui'
+import { GlassLayerMount, glassHostProps } from './glass'
 
 // Render the disclosure outside the sidebar: its scroll container and mobile
 // transform must not clip account actions on narrow or short screens.
@@ -71,7 +72,8 @@ export default function SidebarAccount({ name, role, avatarURL, folded, security
       </button>
       <button className="side-quick-logout" type="button" title={t('退出登录')} aria-label={t('退出登录')} disabled={busy} onClick={signOut}><Icon.Logout /></button>
     </div>
-    {open && createPortal(<div ref={list} id="side-account-panel" className="menu-list side-account-panel" aria-label={t('账号操作')}>
+    {open && createPortal(<div ref={list} {...glassHostProps()} id="side-account-panel" className="menu-list side-account-panel" aria-label={t('账号操作')}>
+      <GlassLayerMount />
       <div className="side-account-heading"><b title={name}>{name}</b><small>{role}</small></div>
       <button className="side-account-action" type="button" onClick={() => { setOpen(false); setAvatarOpen(true) }}><Icon.Users /><span>{t('账号头像')}</span></button>
       {securityURL && <Link className="side-account-action" to={securityURL} onClick={() => setOpen(false)}><Icon.Lock /><span>{t('账号安全')}</span><Icon.Chevron /></Link>}

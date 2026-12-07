@@ -2,6 +2,7 @@ import { get } from '../api'
 import { useLoad } from './ui'
 import { Icon } from './Icons'
 import { t } from '../i18n'
+import { GlassLayerMount, glassHostProps } from './glass'
 
 // PanelSwitcher is the "which panel am I on" control in the workspace bar.
 //
@@ -50,7 +51,8 @@ export default function PanelSwitcher({ inSidebar }: { inSidebar?: boolean }) {
           <span className="side-switcher-label">{t('切换面板')}</span>
           <span className="workspace-switch-count">{panels.length}</span>
         </summary>
-        <div className="menu-list side-switcher-list" role="group" aria-label={t('切换面板')}>
+        <div {...glassHostProps()} className="menu-list side-switcher-list" role="group" aria-label={t('切换面板')}>
+          <GlassLayerMount />
           {panels.map((p) => (
             <a key={p.id} className="panel-switch-item" href={p.baseUrl} target="_blank" rel="noreferrer"
               title={t('切换到 {name}（在新标签页打开，需要单独登录）', { name: p.name })}>
@@ -71,7 +73,8 @@ export default function PanelSwitcher({ inSidebar }: { inSidebar?: boolean }) {
         <span className="workspace-switch-label">{t('切换面板')}</span>
         <span className="workspace-switch-count">{panels.length}</span>
       </summary>
-      <div className="menu-list" role="group" aria-label={t('切换面板')}>
+      <div {...glassHostProps()} className="menu-list" role="group" aria-label={t('切换面板')}>
+        <GlassLayerMount />
         {panels.map((p) => (
           <a key={p.id} className="panel-switch-item" href={p.baseUrl} target="_blank" rel="noreferrer"
             title={t('切换到 {name}（在新标签页打开，需要单独登录）', { name: p.name })}>

@@ -27,3 +27,18 @@
 [data-glass-host] textarea {
   border: 0;
 }
+
+/* Hosts that are static in the panel's own CSS (cards) need a positioning
+   context for the glass canvas. Scoped to cards so fixed/absolute hosts
+   (mtabs, drawers, menus) keep their own positioning. */
+[data-glass-host]:is(.card, .kpi) {
+  position: relative;
+}
+
+/* The glass canvas paints at z-index -1 inside its host; the host needs
+   its own stacking context or the canvas sinks behind ancestor
+   backgrounds. Kit components arrange this themselves; the panel's own
+   surface hosts get it here. */
+[data-glass-host]:is(.card, .kpi, .menu-list, .toast, .drawer, .modal, .side, .mtabs) {
+  isolation: isolate;
+}
