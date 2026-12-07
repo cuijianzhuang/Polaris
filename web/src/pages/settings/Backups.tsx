@@ -1,4 +1,5 @@
 import { SettingsGate, readSettings } from '../../components/SettingsLoad'
+import { GlassButton } from '../../components/glass'
 import { SettingsSaveBar, useSettingsDraft, useSettingsSave } from '../../components/SettingsDrafts'
 import { ProTag, useFeature } from '../../components/License'
 import { useEffect, useRef, useState } from 'react'
@@ -125,7 +126,7 @@ export function Backups() {
       </div>
       <div className="hint">{t('备份口令就是 Gist 备份的唯一钥匙：口令丢失，Gist 上的备份全部无法恢复，请离线另存一份。轮换口令后旧修订仍能被旧口令解开，届时需要在 GitHub 上删除整个 Gist 重新开始。原档超过 50 MB 时 Gist 推送会失败，请改用 S3 / WebDAV。')}</div>
       <div className="row">
-        <button className="btn sm" type="button" disabled={busy} onClick={testGist}>{t('测试连接')}</button>
+        <GlassButton size="sm" disabled={busy} onClick={testGist}>{t('测试连接')}</GlassButton>
         {d?.gistId && <a className="btn sm" href={`https://gist.github.com/${d.gistId}`} target="_blank" rel="noreferrer">{t('打开 Gist')}</a>}
       </div>
     </div>
@@ -141,7 +142,7 @@ export function Backups() {
         <Field label="Secret Access Key" hint={isSet('backup_s3_secret_key') ? t('已保存（留空不修改）') : undefined}><input className="input mono" type="password" autoComplete="off" value={sec.backup_s3_secret_key ?? ''} onChange={(e) => setSec({ ...sec, backup_s3_secret_key: e.target.value })} /></Field>
       </div>
       <div className="toggle"><span>{t('路径风格地址（端点/存储桶/文件，MinIO 等需要；关闭则用「存储桶.端点」）')}</span><Switch label={t('路径风格地址')} on={f.backup_s3_path_style !== 'false'} onChange={(v) => set('backup_s3_path_style', String(v))} /></div>
-      <div className="row"><button className="btn sm" type="button" disabled={busy} onClick={testS3}>{t('测试连接')}</button></div>
+      <div className="row"><GlassButton size="sm" disabled={busy} onClick={testS3}>{t('测试连接')}</GlassButton></div>
     </div>
   )
   if (!s.data || s.error || !baseline) return <SettingsGate state={s} ready={!!baseline} />
@@ -195,13 +196,13 @@ export function Backups() {
       </details>
       <SettingsSaveBar loading={s.loading} dirty={dirty} busy={saver.busy} error={saver.error || s.error} disabled={s.loading || !s.data} onSave={save} label={t('保存设置')} />
       <div className="row">
-        <button className="btn" type="button" disabled={busy} onClick={() => run(async () => { await post('/backup'); info.reload() }, t('已创建备份'))}>{t('立即备份')}</button>
-        <button className="btn" type="button" disabled={busy} onClick={() => run(async () => {
+        <GlassButton size="md" disabled={busy} onClick={() => run(async () => { await post('/backup'); info.reload() }, t('已创建备份'))}>{t('立即备份')}</GlassButton>
+        <GlassButton size="md" disabled={busy} onClick={() => run(async () => {
           const r = await post<{ push?: Record<string, string> }>('/backup?push=1'); info.reload()
           const bad = Object.entries(r.push ?? {}).filter(([, v]) => v !== 'ok')
           if (bad.length) toast(bad.map(([k, v]) => `${targetLabel[k] ?? k}：${v}`).join('；'), true)
           else toast(Object.keys(r.push ?? {}).length ? t('已备份并推送到 {targets}', { targets: Object.keys(r.push ?? {}).map((k) => targetLabel[k] ?? k).join(t('、')) }) : t('已备份（没有配置推送位置）'))
-        })}>{t('立即备份并推送')}</button>
+        })}>{t('立即备份并推送')}</GlassButton>
         <label className="btn" style={{ cursor: 'pointer' }}>
           {t('上传备份并恢复')}
           <input type="file" accept=".gz,.enc,.db" style={{ display: 'none' }} onChange={(e) => {
@@ -235,7 +236,7 @@ export function Backups() {
       <section className="card" aria-label={t('恢复演练记录')}>
         <h3>{t('恢复演练记录')}</h3>
         <p className="hint">{t('在临时数据库验证恢复、密钥迁移和重新打开，完成后清理。不会覆盖当前数据或连接节点；线上登录、付款、通知与授权联网检查需要另外验收。')}</p>
-        {drills.error && <div className="alert err" role="alert">{String(drills.error)} <button className="btn sm" type="button" onClick={drills.reload}>{t('重试')}</button></div>}
+        {drills.error && <div className="alert err" role="alert">{String(drills.error)} <GlassButton size="sm" onClick={drills.reload}>{t('重试')}</GlassButton></div>}
         {!drills.loading && !drills.error && !drills.data?.length && <div className="hint">{t('暂无演练记录，可在备份文件旁点击恢复演练')}</div>}
         {(drills.data ?? []).map((r) => <details key={r.id} style={{ padding: '10px 0', borderBottom: '1px solid var(--border)' }}>
           <summary><span className={'tag ' + (r.status === 'passed' ? 'ok' : 'bad')}>{r.status === 'passed' ? t('检查通过') : t('失败')}</span> {datetime(r.startedAt)} · {(r.durationMs / 1000).toFixed(1)} s</summary>
@@ -245,7 +246,7 @@ export function Backups() {
           <ul>{r.checks.map((c) => <li key={c.name}>{drillCheckNames()[c.name] || c.name} · {c.state === 'passed' ? t('通过') : c.state === 'skipped' ? t('未验证') : t('失败')}{c.detail && <div className="hint">{c.detail}</div>}</li>)}</ul>
         </details>)}
       </section>
-      {drillAsk && <Modal title={t('输入备份口令')} onClose={() => { if (!busy) { setDrillAsk(null); setDrillPass('') } }} footer={<button className="btn pri" type="submit" form="drill-pass" disabled={busy || !drillPass}>{t('恢复演练')}</button>}>
+      {drillAsk && <Modal title={t('输入备份口令')} onClose={() => { if (!busy) { setDrillAsk(null); setDrillPass('') } }} footer={<GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" form="drill-pass" disabled={busy || !drillPass}>{t('恢复演练')}</GlassButton>}>
         <form id="drill-pass" onSubmit={(e) => { e.preventDefault(); if (!busy) drill(drillAsk, drillPass) }}>
           <p className="hint">{t('仅在隔离数据库中检查备份，当前数据不受影响。')}</p>
           <input className="input" type="password" autoFocus aria-label={t('备份口令')} value={drillPass} onChange={(e) => setDrillPass(e.target.value)} disabled={busy} />
@@ -253,8 +254,8 @@ export function Backups() {
       </Modal>}
       {ask && (
         <Modal title={t('输入备份口令')} onClose={() => setAsk(null)} footer={<>
-          <button className="btn" type="button" onClick={() => setAsk(null)}>{t('取消')}</button>
-          <button className="btn pri" type="submit" form="bk-pass" disabled={!pass || busy}>{t('恢复')}</button>
+          <GlassButton size="md" onClick={() => setAsk(null)}>{t('取消')}</GlassButton>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" form="bk-pass" disabled={!pass || busy}>{t('恢复')}</GlassButton>
         </>}>
           <form id="bk-pass" style={{ display: 'grid', gap: 10 }} onSubmit={(e) => { e.preventDefault(); const go = ask.go; run(async () => { try { await go(pass); setAsk(null); afterRestore() } catch (err) { if (err instanceof ApiError && err.data?.needPassphrase) throw err; setAsk(null); throw err } }, t('备份校验通过，面板正在重启…')) }}>
             <div className="sub" style={{ margin: 0 }}>{t('「{label}」是加密备份，请输入创建它时的备份口令。', { label: ask.label })}</div>

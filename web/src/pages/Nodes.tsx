@@ -70,8 +70,8 @@ export function BatchCoreUpgrade({ nodes, latest, onClose, onDone }: { nodes: No
   }
   return (
     <Modal title={t('批量升级内核')} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || !version || !ids.length} onClick={() => run(async () => {
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !version || !ids.length} onClick={() => run(async () => {
         if (staged.staged) {
           await startRollout({ kind: 'core', coreType: type, version, nodeIds: ids }, staged)
           onDone()
@@ -81,7 +81,7 @@ export function BatchCoreUpgrade({ nodes, latest, onClose, onDone }: { nodes: No
         const bad = r.results.filter((x) => !x.ok)
         if (bad.length) throw new Error(bad.map((x) => `${nodes.find((n) => n.id === x.nodeId)?.name}${t('：')}${x.error}`).join(t('；')))
         onDone()
-      }, staged.staged ? t('已开始小批升级，进度见页面顶部') : t('已下发：{n} 个节点切换到 v{v}', { n: ids.length, v: version }))}>{t('升级 {n} 个节点', { n: ids.length })}</button>
+      }, staged.staged ? t('已开始小批升级，进度见页面顶部') : t('已下发：{n} 个节点切换到 v{v}', { n: ids.length, v: version }))}>{t('升级 {n} 个节点', { n: ids.length })}</GlassButton>
     </>}>
       <div className="sub" style={{ margin: 0 }}>{t('旧版本保留在节点上；新版本启动失败时 Agent 会自动回退，之后也可一键回退。')}</div>
       <Field label={t('内核')}>
@@ -114,8 +114,8 @@ function UpgradeAgentsModal({ count, version, onClose, onDone }: { count: number
   const { busy, run } = useAction()
   return (
     <Modal title={t('升级全部 Agent')} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy} onClick={() => run(async () => {
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => run(async () => {
         if (staged.staged) {
           await startRollout({ kind: 'agent' }, staged)
         } else {
@@ -124,7 +124,7 @@ function UpgradeAgentsModal({ count, version, onClose, onDone }: { count: number
           await post('/nodes/upgrade-agents')
         }
         onDone()
-      }, staged.staged ? t('已开始小批升级，进度见页面顶部') : t('已开始升级全部 Agent，进度见页面顶部'))}>{t('升级 {n} 个节点', { n: count })}</button>
+      }, staged.staged ? t('已开始小批升级，进度见页面顶部') : t('已开始升级全部 Agent，进度见页面顶部'))}>{t('升级 {n} 个节点', { n: count })}</GlassButton>
     </>}>
       <div className="sub" style={{ margin: 0 }}>{t('把 {n} 个节点的 Agent 升级到 v{v}。每个节点的内核会重启，连接会中断几秒。', { n: count, v: version })}</div>
       <StagedFields value={staged} onChange={setStaged} />
@@ -194,8 +194,8 @@ function PickUsers({ exclude, onClose, onPick }: { exclude: string[]; onClose: (
   const shown = (users.data?.items ?? []).filter((u) => !exclude.includes(u.id) && u.username.toLowerCase().includes(q.toLowerCase()))
   return (
     <Modal title={t('绑定用户到此节点')} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={!ids.length} onClick={() => onPick(ids)}>{t('绑定')} {ids.length || ''}</button>
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={!ids.length} onClick={() => onPick(ids)}>{t('绑定')} {ids.length || ''}</GlassButton>
     </>}>
       <div className="sub" style={{ margin: 0 }}>{t('整台绑定：用户可使用本节点的全部入站，以后新增的入站也自动生效。')}</div>
       <input className="input" placeholder={t('搜索用户名')} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
@@ -311,8 +311,8 @@ function NodeForm({ node, onClose, onSaved }: { node?: Node; onClose: () => void
   }, node ? t('已保存') : t('节点已创建'))
   return (
     <Drawer title={node ? t('编辑节点') : t('添加节点')} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || !(isUserNode ? f.displayName.trim() : f.name)} onClick={save}>{node ? t('保存') : t('创建并生成安装命令')}</button>
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !(isUserNode ? f.displayName.trim() : f.name)} onClick={save}>{node ? t('保存') : t('创建并生成安装命令')}</GlassButton>
     </>}>
       <div className="form-grid">
         <Field label={t('名称')} htmlFor="n-name"><input id="n-name" className="input" value={isUserNode ? f.displayName : f.name} onChange={(e) => set(isUserNode ? 'displayName' : 'name', e.target.value)} placeholder="tokyo-1" /></Field>
@@ -398,11 +398,11 @@ export function CoreForm({ node, core, onClose, onSaved }: { node: Node; core?: 
   const { busy, run } = useAction()
   return (
     <Modal title={core ? t('切换 {core} 版本', { core: coreLabel[core.type] }) : t('安装内核')} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || !version} onClick={() => run(async () => {
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !version} onClick={() => run(async () => {
         await post(`/nodes/${node.id}/cores`, { type, version, isDefault })
         onSaved()
-      }, t('已下发，下载和安装进度会显示在节点状态里'))}>{t('确定')}</button>
+      }, t('已下发，下载和安装进度会显示在节点状态里'))}>{t('确定')}</GlassButton>
     </>}>
       {!core && (
         <Field label={t('内核')}>
@@ -729,7 +729,7 @@ export default function Nodes() {
       {upgradeAll && <UpgradeAgentsModal count={outdatedNodes.length} version={vnorm(panelVer)} onClose={() => setUpgradeAll(false)} onDone={() => { setUpgradeAll(false); setRolloutTick((x) => x + 1); refresh() }} />}
       {install && <InstallModal install={install} node={nodes.find((n) => n.id === install.nodeId)} onClose={() => setInstall(null)} />}
       {preview && (
-        <Modal title={preview.title} onClose={() => setPreview(null)} wide footer={<button className="btn" type="button" onClick={() => { copyText(preview.text).then(() => toast(t('已复制')), () => toast(t('复制失败，请手动选择'), true)) }}>{t('复制')}</button>}>
+        <Modal title={preview.title} onClose={() => setPreview(null)} wide footer={<GlassButton size="md" onClick={() => { copyText(preview.text).then(() => toast(t('已复制')), () => toast(t('复制失败，请手动选择'), true)) }}>{t('复制')}</GlassButton>}>
           <div className="code">{preview.text}</div>
         </Modal>
       )}

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { GlassButton } from './glass'
 import { del, get, post, put } from '../api'
 import { Drawer, Empty, Field, Modal, Switch, useAction, useConfirm, useLoad } from './ui'
 import InboundFields, { type InboundDraft } from './InboundFields'
@@ -50,8 +51,8 @@ export function MemberNodeForm({ node, onClose, onSaved }: {
   })
   return (
     <Modal title={node ? t('编辑节点') : t('添加节点')} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy} onClick={save}>{node ? t('保存') : t('创建并获取安装命令')}</button>
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={save}>{node ? t('保存') : t('创建并获取安装命令')}</GlassButton>
     </>}>
       <Field label={t('节点名称')} htmlFor="mn-name" hint={t('给你自己的服务器起个名字，仅用于识别')}>
         <input id="mn-name" className="input" value={f.displayName} maxLength={64} onChange={(e) => set('displayName', e.target.value)} placeholder={t('例如：香港小鸡')} />
@@ -133,8 +134,8 @@ function MemberInboundDrawer({ node, inbound, onClose, onSaved }: {
   })
   return (
     <Drawer title={inbound ? t('编辑入站 · {tag}', { tag: inbound.tag }) : t('添加入站')} onClose={onClose} wide footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || !tag.trim()} onClick={save}>{t('保存并下发')}</button>
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !tag.trim()} onClick={save}>{t('保存并下发')}</GlassButton>
     </>}>
       <div className="row" style={{ gap: 12 }}>
         <Field label={t('标签')} htmlFor="mi-tag">

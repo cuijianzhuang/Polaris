@@ -1,5 +1,6 @@
 // User management tools modelled on 3x-ui: bulk create, bulk adjust,
 // import / export and manual traffic correction.
+import { GlassButton } from './glass'
 import { useState } from 'react'
 import { ProTag, useFeature } from './License'
 import { post, put } from '../api'
@@ -22,8 +23,8 @@ export function BulkCreateModal({ groups, onClose, onDone }: { groups: Group[]; 
   const sample = f.method === 'random' ? `${f.prefix}k3x9qa${f.postfix}` : count ? `${f.prefix}${pad(start, w)}${f.postfix} … ${f.prefix}${pad(start + count - 1, w)}${f.postfix}` : '—'
   return (
     <Modal title={t('批量创建用户')} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || !count} onClick={() => run(async () => {
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !count} onClick={() => run(async () => {
         const days = Number(f.days) || 0
         const exp = new Date(); exp.setDate(exp.getDate() + days)
         const r = await post<{ affected: number; skipped?: string[] }>('/users/bulk', {
@@ -35,7 +36,7 @@ export function BulkCreateModal({ groups, onClose, onDone }: { groups: Group[]; 
         })
         if (r.skipped?.length) alert(t('已创建 {n} 个；以下用户名已存在，已跳过：', { n: r.affected }) + `\n${r.skipped.slice(0, 50).join(t('、'))}${r.skipped.length > 50 ? ' …' : ''}`)
         onDone()
-      }, t('已创建'))}>{t('创建 {count} 个', { count })}</button>
+      }, t('已创建'))}>{t('创建 {count} 个', { count })}</GlassButton>
     </>}>
       <Field label={t('命名方式')}>
         <div className="seg">
@@ -82,8 +83,8 @@ export function AdjustModal({ ids, onClose, onDone }: { ids: string[]; onClose: 
   const { busy, run } = useAction()
   return (
     <Modal title={t('调整 {n} 个用户', { n: ids.length })} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy} onClick={() => run(async () => {
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => run(async () => {
         const days = Number(f.days) || 0, add = Math.round((Number(f.addGB) || 0) * GB)
         if (days || add) await post('/users/bulk', { action: 'extend', ids, days, addBytes: add })
         if (f.setLimit || f.setIP || f.setDev || f.setSpeed) {
@@ -94,7 +95,7 @@ export function AdjustModal({ ids, onClose, onDone }: { ids: string[]; onClose: 
           })
         }
         onDone()
-      }, t('已调整'))}>{t('应用')}</button>
+      }, t('已调整'))}>{t('应用')}</GlassButton>
     </>}>
       <div className="form-grid">
         <Field label={t('延长天数')} hint={t('从当前到期日（已过期则从今天）起算；永不到期的不变；负数为缩短')}><input className="input mono" value={f.days} onChange={(e) => set('days', e.target.value)} /></Field>
@@ -143,13 +144,13 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
   try { n = text.trim() ? parse().length : 0 } catch { n = -1 }
   return (
     <Modal wide title={t('导入用户')} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || n <= 0} onClick={() => run(async () => {
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || n <= 0} onClick={() => run(async () => {
         setErr('')
         const r = await post<{ created: number; skipped?: string[] }>('/users/import', { users: parse() })
         if (r.skipped?.length) alert(t('已导入 {n} 个；以下用户名已存在或为空，已跳过：', { n: r.created }) + `\n${r.skipped.slice(0, 50).join(t('、'))}`)
         onDone()
-      }, t('导入完成'))}>{n > 0 ? t('导入 {n} 个', { n }) : t('导入')}</button>
+      }, t('导入完成'))}>{n > 0 ? t('导入 {n} 个', { n }) : t('导入')}</GlassButton>
     </>}>
       <div className="hint">{t('粘贴或选择 JSON：本面板「导出」的文件，或 3x-ui 的客户端列表 / 入站 JSON（自动读取 settings.clients，字段 email、id、totalGB、expiryTime、limitIp、enable、tgId、subId、comment）。已存在的用户名会跳过；UUID、密码和订阅 token 会保留，客户端无需重新导入。')}</div>
       <input type="file" accept="application/json,.json" onChange={async (e) => { const fl = e.target.files?.[0]; if (fl) setText(await fl.text()) }} />

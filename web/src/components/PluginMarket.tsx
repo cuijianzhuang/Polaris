@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { GlassButton } from './glass'
 import { useSearchParams } from 'react-router-dom'
 import { get, put } from '../api'
 import { ago } from '../format'
@@ -112,8 +113,8 @@ function DeployModal({ p, onClose, onInstall }: { p: Entry; onClose: () => void;
   const copy = async (s: string) => { await copyText(s); toast(t('已复制')) }
   return (
     <Modal title={t('部署 {name}', { name: p.name })} wide onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('关闭')}</button>
-      <button className="btn pri" type="button" disabled={p.installed || !p.compatible} onClick={onInstall}>{p.type === 'tool' ? t('去创建令牌') : t('已部署，去安装')}</button>
+      <GlassButton size="md" onClick={onClose}>{t('关闭')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={p.installed || !p.compatible} onClick={onInstall}>{p.type === 'tool' ? t('去创建令牌') : t('已部署，去安装')}</GlassButton>
     </>}>
       <div style={{ display: 'grid', gap: 12 }}>
         <div className="note small">{t('这些命令来自插件目录，运行前请先看一遍源码和命令内容。<…> 是需要你替换的部分。')}</div>
@@ -138,9 +139,9 @@ function SourceModal({ r, onClose, onSaved }: { r: Registry; onClose: () => void
   const { busy, run } = useAction()
   return (
     <Modal title={t('插件目录地址')} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      {r.custom && <button className="btn" type="button" disabled={busy} onClick={() => run(async () => { await put('/plugin-registry', { url: '' }); onSaved() }, t('已恢复默认目录'))}>{t('恢复默认')}</button>}
-      <button className="btn pri" type="button" disabled={busy || !url.trim()} onClick={() => run(async () => { await put('/plugin-registry', { url: url.trim() }); onSaved() }, t('已保存'))}>{t('保存')}</button>
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      {r.custom && <GlassButton size="md" disabled={busy} onClick={() => run(async () => { await put('/plugin-registry', { url: '' }); onSaved() }, t('已恢复默认目录'))}>{t('恢复默认')}</GlassButton>}
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !url.trim()} onClick={() => run(async () => { await put('/plugin-registry', { url: url.trim() }); onSaved() }, t('已保存'))}>{t('保存')}</GlassButton>
     </>}>
       <Field label={t('目录地址')} hint={t('https:// 开头的 JSON 文件，格式与官方目录相同。留空使用默认目录：{url}', { url: r.defaultUrl })}>
         <input className="input mono" value={url} placeholder={r.defaultUrl} onChange={(e) => setUrl(e.target.value)} />

@@ -104,13 +104,13 @@ function ChainDrawer({ chain, nodes, inbounds, onClose, onSaved }: { chain?: Cha
   const nodeIns = (id: string) => inbounds.filter((i) => i.nodeId === id)
   return (
     <Drawer title={chain ? t('编辑链路') : t('新建链路')} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || !name} onClick={() => run(async () => {
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !name} onClick={() => run(async () => {
         const body = { name, mode, remark, hops: hops.map((h, i) => ({ nodeId: h.nodeId, inboundId: i === hops.length - 1 || mode === 'proxy' ? h.inboundId : undefined, port: mode === 'l4' && i < hops.length - 1 ? Number(h.port) : undefined })) }
         if (chain) await put('/chains/' + chain.id, body)
         else await post('/chains', body)
         onSaved()
-      }, t('已保存并下发'))}>{t('保存')}</button>
+      }, t('已保存并下发'))}>{t('保存')}</GlassButton>
     </>}>
       <Field label={t('名称')} htmlFor="ch-name"><input id="ch-name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="hk-relay → jp" /></Field>
       <Field label={t('模式')}>
@@ -179,13 +179,13 @@ function CDNDrawer({ profile, others = [], onClose, onSaved }: { profile?: CDNPr
   }
   return (
     <Drawer title={profile ? t('CDN 配置档 · {name}', { name: profile.name }) : t('新建 CDN 配置档')} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || !f.name || !f.originDomain} onClick={() => run(async () => {
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !f.name || !f.originDomain} onClick={() => run(async () => {
         const body = { ...f, ports: f.ports.split(/[,\s]+/).map(Number).filter(Boolean), preferredIps: !profile || automaticEdited ? fromLines(f.preferredIps) : undefined, pinnedHosts: fromLines(f.pinnedHosts), ipTopN: Number(f.ipTopN) || 0, staleHours: Number(f.staleHours) || 0 }
         if (profile) await put('/cdn-profiles/' + profile.id, body)
         else await post('/cdn-profiles', body)
         onSaved()
-      }, t('已保存'))}>{t('保存')}</button>
+      }, t('已保存'))}>{t('保存')}</GlassButton>
     </>}>
       <div className="form-grid">
         <Field label={t('名称')} htmlFor="cdn-name"><input id="cdn-name" className="input" value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="cf-main" /></Field>
@@ -264,11 +264,11 @@ function CDNHostsEditor({ p, onClose, onSaved }: { p: CDNProfile; onClose: () =>
   const [hosts, setHosts] = useState(toLines(p.pinnedHosts))
   const { busy, run } = useAction()
   return <Modal title={t('维护固定优选地址')} onClose={onClose} footer={<>
-    <button className="btn" type="button" disabled={busy} onClick={onClose}>{t('取消')}</button>
-    <button className="btn pri" type="button" disabled={busy} onClick={() => run(async () => {
+    <GlassButton size="md" disabled={busy} onClick={onClose}>{t('取消')}</GlassButton>
+    <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => run(async () => {
       await put(`/cdn-profiles/${p.id}/pinned-hosts`, { pinnedHosts: fromLines(hosts) })
       onSaved()
-    }, t('已保存'))}>{t('保存')}</button>
+    }, t('已保存'))}>{t('保存')}</GlassButton>
   </>}>
     <Field label={t('固定优选地址（IP / 域名）')} htmlFor="cdn-maintained-hosts" hint={t('一行一个公网 IP 或完整域名，不带协议、端口或路径。自动刷新会保留；启用订阅展开后，追加到前 N 个自动地址之后，不占用 N 的名额。')}>
       <textarea id="cdn-maintained-hosts" className="input mono" rows={6} value={hosts} onChange={(e) => setHosts(e.target.value)} placeholder={'104.16.1.1\n2606:4700::1\nbest.example.com'} />
@@ -424,13 +424,13 @@ function OutboundDrawer({ node, outbound, inbounds, outbounds, onClose, onSaved 
 
   return (
     <Drawer title={outbound ? t('编辑出站 · {tag}', { tag: outbound.tag }) : t('新建出站')} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || !f.tag || fallbackUnsupported} onClick={() => run(async () => {
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !f.tag || fallbackUnsupported} onClick={() => run(async () => {
         const body = { tag: f.tag, type: f.type, sourceNodeId: f.type === 'source_ref' ? f.sourceNodeId : '', nodeRefInboundId: f.type === 'node_ref' ? f.nodeRefInboundId : '', detour: f.detour, remark: f.remark, settings: f.type === 'node_ref' || f.type === 'source_ref' ? undefined : settings() }
         if (outbound) await put(`/nodes/${node.id}/outbounds/${outbound.id}`, body)
         else await post(`/nodes/${node.id}/outbounds`, body)
         onSaved()
-      }, t('已保存并下发'))}>{t('保存')}</button>
+      }, t('已保存并下发'))}>{t('保存')}</GlassButton>
     </>}>
       <div className="form-grid">
         <Field label={t('标签')}><input className="input mono" value={f.tag} onChange={(e) => set('tag', e.target.value)} placeholder="warp" /></Field>
@@ -672,10 +672,10 @@ function Routing({ nodes }: { nodes: Node[] }) {
         const p = presets.data?.find((x) => x.key === preset.key)
         return (
           <Modal title={t('应用规则预设')} onClose={() => setPreset(null)} footer={<>
-            <button className="btn" type="button" onClick={() => setPreset(null)}>{t('取消')}</button>
-            <button className="btn pri" type="button" disabled={busy || !p || (!p.outbound && !preset.outbound) || !preset.nodeIds.length} onClick={() => run(async () => {
+            <GlassButton size="md" onClick={() => setPreset(null)}>{t('取消')}</GlassButton>
+            <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !p || (!p.outbound && !preset.outbound) || !preset.nodeIds.length} onClick={() => run(async () => {
               await post('/routing/presets/apply', preset); setPreset(null); rules.reload()
-            }, t('规则已追加并下发'))}>{t('应用')}</button>
+            }, t('规则已追加并下发'))}>{t('应用')}</GlassButton>
           </>}>
             <Field label={t('预设')}>
               <div className="seg">

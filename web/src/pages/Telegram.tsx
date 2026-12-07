@@ -123,10 +123,10 @@ export default function Telegram() {
 
       {bind && !code && (
         <Modal title={t('绑定 Telegram 管理员')} onClose={() => setBind(null)} footer={<>
-          <button className="btn" type="button" onClick={() => setBind(null)}>{t('取消')}</button>
-          <button className="btn pri" type="button" disabled={busy || (bind.role === 'operator' && !bind.nodeIds.length)} onClick={() => run(async () => {
+          <GlassButton size="md" onClick={() => setBind(null)}>{t('取消')}</GlassButton>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || (bind.role === 'operator' && !bind.nodeIds.length)} onClick={() => run(async () => {
             setCode(await post('/telegram/bind-code', bind))
-          })}>{t('生成绑定码')}</button>
+          })}>{t('生成绑定码')}</GlassButton>
         </>}>
           <RoleFields v={bind} onChange={setBind} nodes={nodes} />
         </Modal>
@@ -140,10 +140,10 @@ export default function Telegram() {
       )}
       {edit && (
         <Modal title={t('编辑管理员 · {name}', { name: edit.name || edit.chatId })} onClose={() => setEdit(null)} footer={<>
-          <button className="btn" type="button" onClick={() => setEdit(null)}>{t('取消')}</button>
-          <button className="btn pri" type="button" disabled={busy} onClick={() => run(async () => {
+          <GlassButton size="md" onClick={() => setEdit(null)}>{t('取消')}</GlassButton>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => run(async () => {
             await put('/telegram/admins/' + edit.id, { name: edit.name, role: edit.role, nodeIds: edit.nodeIds ?? [] }); setEdit(null); admins.reload()
-          }, t('已保存'))}>{t('保存')}</button>
+          }, t('已保存'))}>{t('保存')}</GlassButton>
         </>}>
           <RoleFields v={{ role: edit.role, name: edit.name, nodeIds: edit.nodeIds ?? [] }} onChange={(v) => setEdit({ ...edit, ...v })} nodes={nodes} />
         </Modal>

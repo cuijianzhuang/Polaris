@@ -1,5 +1,6 @@
 // Inbound tools modelled on 3x-ui: clone (to other nodes), import.
 import { useState } from 'react'
+import { GlassButton } from './glass'
 import { post } from '../api'
 import type { Inbound, Node } from '../types'
 import { Field, Modal, useAction } from './ui'
@@ -11,12 +12,12 @@ export function CloneModal({ inbound, nodes, onClose, onDone }: { inbound: Inbou
   const [res, setRes] = useState<{ node: string; tag?: string; port?: number; error?: string }[] | null>(null)
   const { busy, run } = useAction()
   return (
-    <Modal title={t('复制入站 · {tag}', { tag: inbound.tag })} onClose={onClose} footer={res ? <button className="btn pri" type="button" onClick={onDone}>{t('完成')}</button> : <>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || !ids.length} onClick={() => run(async () => {
+    <Modal title={t('复制入站 · {tag}', { tag: inbound.tag })} onClose={onClose} footer={res ? <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={onDone}>{t('完成')}</GlassButton> : <>
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !ids.length} onClick={() => run(async () => {
         const r = await post<{ results: { node: string; tag?: string; port?: number; error?: string }[] }>(`/inbounds/${inbound.id}/clone`, { nodeIds: ids, port: Number(port) || 0 })
         setRes(r.results)
-      })}>{t('复制到 {n} 个节点', { n: ids.length })}</button>
+      })}>{t('复制到 {n} 个节点', { n: ids.length })}</GlassButton>
     </>}>
       {!res ? <>
         <div className="hint">{t('复制全部设置、密钥和分组授权；同一节点上的副本会使用新标签（-copy）和下一个空闲端口。')}</div>
@@ -55,9 +56,9 @@ export function ImportInboundModal({ nodes, onClose, onDone }: { nodes: Node[]; 
   let bad = false
   try { if (text.trim()) { const v = JSON.parse(text); items = Array.isArray(v) ? v : [v] } } catch { bad = true }
   return (
-    <Modal wide title={t('导入入站')} onClose={onClose} footer={res ? <button className="btn pri" type="button" onClick={onDone}>{t('完成')}</button> : <>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || !items.length || !node} onClick={() => run(async () => {
+    <Modal wide title={t('导入入站')} onClose={onClose} footer={res ? <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={onDone}>{t('完成')}</GlassButton> : <>
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !items.length || !node} onClick={() => run(async () => {
         const out: string[] = []
         for (const it of items) {
           try {
@@ -66,7 +67,7 @@ export function ImportInboundModal({ nodes, onClose, onDone }: { nodes: Node[]; 
           } catch (e) { out.push(`✗ ${it.tag}：${e instanceof Error ? e.message : e}`) }
         }
         setRes(out)
-      })}>{t('导入 {n} 个', { n: items.length || '' })}</button>
+      })}>{t('导入 {n} 个', { n: items.length || '' })}</GlassButton>
     </>}>
       {!res ? <>
         <div className="hint">{t('粘贴或选择本面板「导出」的入站 JSON（可以是一个或一组）。密钥会保留，原有客户端配置继续可用；标签或端口冲突时导入失败。')}</div>

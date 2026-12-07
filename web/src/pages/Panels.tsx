@@ -117,9 +117,9 @@ function PanelDrawer({ p, canWrite, onClose, onReload }: { p: RemotePanel; canWr
   const meta = healthMeta[p.health]
   return (
     <Drawer title={p.name} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
       <a className="btn" href={p.baseUrl} target="_blank" rel="noreferrer">{t('打开面板')}</a>
-      <button className="btn pri" type="button" disabled={busy} onClick={() => run(async () => { await post(`/panels/${p.id}/probe`); onReload() }, t('探测成功'))}>{t('探测')}</button>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => run(async () => { await post(`/panels/${p.id}/probe`); onReload() }, t('探测成功'))}>{t('探测')}</GlassButton>
     </>} wide>
       <dl className="kv">
         <dt>{t('健康')}</dt><dd><span className={'tag ' + meta.cls}>{meta.label}</span>{!p.enabled && <span className="tag" style={{ marginLeft: 6 }}>{t('已停用')}</span>}</dd>
@@ -188,8 +188,8 @@ function PanelModal({ p, onClose, onSaved }: { p: RemotePanel | null; onClose: (
   }, editing ? t('已保存') : t('已注册'))
   return (
     <Modal title={editing ? t('编辑面板') : t('注册面板')} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || !f.name.trim() || !f.baseUrl.trim() || (!editing && !f.token)} onClick={save}>{t('保存')}</button>
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !f.name.trim() || !f.baseUrl.trim() || (!editing && !f.token)} onClick={save}>{t('保存')}</GlassButton>
     </>} wide>
       <div className="form-grid">
         <Field label={t('名称')} htmlFor="pm-name"><input id="pm-name" className="input" value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>

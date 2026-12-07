@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { GlassButton } from './glass'
 import { post } from '../api'
 import GeoPicker from './GeoPicker'
 import { Field, Modal, useAction } from './ui'
@@ -33,8 +34,8 @@ export default function WarpDialog({ nodeId, nodeName, taken, onClose, onDone }:
   }, geosite.length || suffix.length ? t('WARP 出站和分流规则已添加') : t('WARP 出站已添加'))
   return (
     <Modal title={t('添加 WARP 出站 · {name}', { name: nodeName })} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || !tag.trim() || taken.includes(tag.trim())} onClick={submit}>{busy ? t('注册中…') : t('注册并添加')}</button>
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !tag.trim() || taken.includes(tag.trim())} onClick={submit}>{busy ? t('注册中…') : t('注册并添加')}</GlassButton>
     </>}>
       <div className="hint" style={{ margin: 0 }}>{t('面板向 Cloudflare 注册一个免费 WARP 设备（私钥在面板生成，不会发给 Cloudflare），自动生成 WireGuard 出站。选中的流量会经 WARP 访问，出口变成 Cloudflare 的 IP，可用于解锁 AI、流媒体等对机房 IP 有限制的服务。')}</div>
       <div className="form-grid">

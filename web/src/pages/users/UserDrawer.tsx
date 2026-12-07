@@ -1,4 +1,5 @@
 import { ProTag, useFeature } from '../../components/License'
+import { GlassButton } from '../../components/glass'
 import { useState } from 'react'
 import TrafficChart from '../../components/TrafficChart'
 import UserTrafficSources from '../../components/UserTrafficSources'
@@ -213,8 +214,8 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
   return (
     <Drawer title={user ? t('编辑用户 · {name}', { name: user.username }) : t('新建用户')} onClose={onClose} footer={<>
       {user && <button className="btn danger" type="button" style={{ marginRight: 'auto' }} onClick={() => onDelete(user)}>{t('删除')}</button>}
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || !f.username} onClick={save}>{t('保存')}</button>
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !f.username} onClick={save}>{t('保存')}</GlassButton>
     </>}>
       <Section step={1} title={t('基本信息')} summary={[f.username || t('未命名'), f.status === 'disabled' ? t('已禁用') : t('启用'), f.remark].filter(Boolean).join(' · ')}>
         <div className="form-grid">

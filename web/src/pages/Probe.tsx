@@ -1,4 +1,5 @@
 import CountryFlag, { FlagText } from '../components/CountryFlag'
+import { GlassButton } from '../components/glass'
 import { SettingsGate, readSettings } from '../components/SettingsLoad'
 import { memo, useCallback, useEffect, useState } from 'react'
 import { del, get, post, put } from '../api'
@@ -131,11 +132,11 @@ function TargetForm({ tg, nodes, onClose, onSaved }: { tg?: Target; nodes: PNode
   const validAddress = !!f.addr && (source === 'custom' || !!preset)
   return (
     <Modal title={tg ? t('编辑探测目标') : t('添加探测目标')} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || !f.name || !validAddress} onClick={() => run(async () => {
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !f.name || !validAddress} onClick={() => run(async () => {
         if (tg) await put(`/probe/targets/${tg.id}`, f); else await post('/probe/targets', f)
         onSaved()
-      }, t('已保存'))}>{t('保存')}</button>
+      }, t('已保存'))}>{t('保存')}</GlassButton>
     </>}>
       <Field label={t('目标来源')} htmlFor="pt-source"><select id="pt-source" className="input" value={source} onChange={(e) => {
         const next = e.target.value as 'catalog' | 'custom'
@@ -174,8 +175,8 @@ function Targets({ nodes, onClose, onChanged }: { nodes: PNode[]; onClose: () =>
   const done = () => { list.reload(); onChanged() }
   return (
     <Modal title={t('探测目标')} onClose={onClose} wide footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('关闭')}</button>
-      <button className="btn pri" type="button" onClick={() => setEdit(null)}>+ {t('添加目标')}</button>
+      <GlassButton size="md" onClick={onClose}>{t('关闭')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setEdit(null)}>+ {t('添加目标')}</GlassButton>
     </>}>
       <div className="sub" style={{ margin: 0 }}>{t('每个在线节点每 10 秒对每个启用的目标做一次 TCP 连接，记录耗时和是否失败；按 5 分钟汇总，保留 7 天。')}</div>
       {(list.data ?? []).length === 0 ? <Empty>{list.loading ? t('加载中…') : t('还没有探测目标')}</Empty> : (
@@ -208,8 +209,8 @@ function StatusSettings({ url, onClose, onSaved }: { url: string; onClose: () =>
   const { busy, run } = useAction()
   return (
     <Modal title={t('探针设置')} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy || s.loading || !!s.error || !v} onClick={() => run(async () => { await put('/settings', v); onSaved() }, t('已保存'))}>{t('保存')}</button>
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || s.loading || !!s.error || !v} onClick={() => run(async () => { await put('/settings', v); onSaved() }, t('已保存'))}>{t('保存')}</GlassButton>
     </>}>
       {!v || s.error ? <SettingsGate state={s} /> : <fieldset className="settings-fields" disabled={busy || s.loading}>
         <Field label={t('延迟探测')}><label className="row small"><Switch label={t('延迟探测')} on={v.probe_enabled === 'true'} onChange={(x) => set('probe_enabled', String(x))} />{t('每 10 秒从各节点测一次延迟')}</label></Field>

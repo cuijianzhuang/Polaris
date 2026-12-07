@@ -49,8 +49,8 @@ function Thread({ id, onClose, onChanged, staff }: { id: string; onClose: () => 
   }, close ? t('已回复并关闭') : t('已回复'))
   return (
     <Modal title={tk ? `#${tk.no} ${tk.subject}` : '…'} onClose={onClose} footer={<>
-      {tk && tk.status !== 'closed' && <button className="btn" type="button" disabled={busy} onClick={() => run(async () => { await post(`/tickets/${id}/close`); d.reload(); onChanged() }, t('已关闭'))}>{t('关闭工单')}</button>}
-      {tk && tk.status === 'closed' && <button className="btn" type="button" disabled={busy} onClick={() => run(async () => { await post(`/tickets/${id}/reopen`); d.reload(); onChanged() }, t('已重新打开'))}>{t('重新打开')}</button>}
+      {tk && tk.status !== 'closed' && <GlassButton size="md" disabled={busy} onClick={() => run(async () => { await post(`/tickets/${id}/close`); d.reload(); onChanged() }, t('已关闭'))}>{t('关闭工单')}</GlassButton>}
+      {tk && tk.status === 'closed' && <GlassButton size="md" disabled={busy} onClick={() => run(async () => { await post(`/tickets/${id}/reopen`); d.reload(); onChanged() }, t('已重新打开'))}>{t('重新打开')}</GlassButton>}
       {!staff && <button className="btn danger" type="button" disabled={busy} onClick={async () => { if (await confirm(t('删除这个工单和全部消息？'), { danger: true, ok: t('删除') })) run(async () => { await del('/tickets/' + id); onChanged(); onClose() }, t('已删除')) }}>{t('删除')}</button>}
     </>}>
       {tk && <div className="sub" style={{ margin: '0 0 10px' }}>{tk.username} · <span className={'st ' + statusLabel[tk.status]?.[1]}>{statusLabel[tk.status]?.[0]}</span> · {datetime(tk.createdAt)}</div>}

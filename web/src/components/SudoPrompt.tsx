@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { GlassButton } from './glass'
 import { get, post, setSudoHandler } from '../api'
 import { Modal } from './ui'
 import { t } from '../i18n'
@@ -43,8 +44,8 @@ export default function SudoPrompt() {
   return (
     <Modal title={t('确认是你本人')} onClose={() => finish(false)}
       footer={<>
-        <button className="btn" type="button" onClick={() => finish(false)}>{t('取消')}</button>
-        <button className="btn pri" type="submit" form="sudo-form" disabled={busy || !value}>{busy ? t('验证中…') : t('确认')}</button>
+        <GlassButton size="md" onClick={() => finish(false)}>{t('取消')}</GlassButton>
+        <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" form="sudo-form" disabled={busy || !value}>{busy ? t('验证中…') : t('确认')}</GlassButton>
       </>}>
       <form id="sudo-form" style={{ display: 'grid', gap: 10 }} onSubmit={(e) => { e.preventDefault(); if (value) submit() }}>
         <div className="sub" style={{ margin: 0 }}>{totp ? t('这是敏感操作，请输入二次验证码（或一个恢复码）。') : t('这是敏感操作，请输入登录密码。')}{t('验证后 10 分钟内不再询问。')}</div>

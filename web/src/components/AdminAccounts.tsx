@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { GlassButton } from './glass'
 import { del, get, post, put } from '../api'
 import { Field, Modal, useAction, useConfirm, useLoad } from './ui'
 import { t } from '../i18n'
@@ -34,7 +35,7 @@ export default function AdminAccounts() {
         {a.id !== me.data?.id && <><button className="btn sm" type="button" disabled={busy} onClick={() => { setPassword(''); setReset(a) }}>{t('重置密码')}</button><button className="btn sm danger" type="button" disabled={busy} onClick={async () => { if (await confirm(t('删除后台账号 {name}？其所有登录将失效。', { name: a.username }), { danger: true })) run(async () => { await del('/admins/' + a.id); list.reload() }) }}>{t('删除')}</button></>}
       </div></td></tr>)}
     </tbody></table></div>
-    {form && <Modal title={form.id ? t('修改权限') : t('添加后台账号')} onClose={() => { if (!busy) setForm(null) }} footer={<button className="btn pri" type="submit" form="admin-access" disabled={busy || (nodeRole && !form.nodeIds.length)}>{t('保存')}</button>}>
+    {form && <Modal title={form.id ? t('修改权限') : t('添加后台账号')} onClose={() => { if (!busy) setForm(null) }} footer={<GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" form="admin-access" disabled={busy || (nodeRole && !form.nodeIds.length)}>{t('保存')}</GlassButton>}>
       <form id="admin-access" style={{ display: 'grid', gap: 12 }} onSubmit={(e) => { e.preventDefault(); if (busy) return; run(async () => {
         if (form.id) await put(`/admins/${form.id}/access`, { role: form.role, nodeIds: form.nodeIds })
         else await post('/admins', form)
@@ -50,7 +51,7 @@ export default function AdminAccounts() {
         </Field>}
       </form>
     </Modal>}
-    {reset && <Modal title={t('重置密码')} onClose={() => { if (!busy) { setReset(null); setPassword('') } }} footer={<button className="btn pri" type="submit" form="staff-reset" disabled={busy}>{t('确认')}</button>}>
+    {reset && <Modal title={t('重置密码')} onClose={() => { if (!busy) { setReset(null); setPassword('') } }} footer={<GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" form="staff-reset" disabled={busy}>{t('确认')}</GlassButton>}>
       <form id="staff-reset" onSubmit={(e) => { e.preventDefault(); if (!busy) run(async () => { await post(`/admins/${reset.id}/password`, { password }); setReset(null); setPassword('') }) }}><Field label={t('初始密码（至少 12 字节）')}><input className="input" type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={password} onChange={(e) => setPassword(e.target.value)} /></Field></form>
     </Modal>}
   </section>

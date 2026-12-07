@@ -271,8 +271,8 @@ function BulkModal({ kind, ids, onClose, onDone }: { kind: 'port' | 'speed'; ids
   const failed = res?.filter((r) => r.error) ?? []
   return (
     <Modal title={kind === 'port' ? t('修改端口（{n} 个入站）', { n: ids.length }) : t('设置限速（{n} 个入站）', { n: ids.length })} onClose={onClose} footer={res
-      ? <button className="btn pri" type="button" onClick={onClose}>{t('完成')}</button>
-      : <><button className="btn" type="button" onClick={onClose}>{t('取消')}</button><button className="btn pri" type="button" disabled={busy} onClick={go}>{t('应用并下发')}</button></>}>
+      ? <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={onClose}>{t('完成')}</GlassButton>
+      : <><GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={go}>{t('应用并下发')}</GlassButton></>}>
       {res ? (
         <div style={{ display: 'grid', gap: 6 }}>
           <div className={'note' + (failed.length ? ' warn' : '')}>{t('{n} 个已修改', { n: res.length - failed.length })}{failed.length ? t('，{n} 个未改（见下）', { n: failed.length }) : ''}{t('；节点会自动重新下发，防火墙端口随之更新。')}</div>
@@ -453,19 +453,19 @@ function InboundDrawer({ nodes, editing, snellNode, onClose, onSaved, onDelete }
   return (
     <Drawer title={editing ? t('编辑入站 · {tag}', { tag: editing.tag }) : t('新建入站')} onClose={onClose} footer={<>
       {editing && <button className="btn danger" type="button" style={{ marginRight: 'auto' }} onClick={() => onDelete(editing)}>{t('删除')}</button>}
-      {editing && <button className="btn" type="button" disabled={busy} title={t('从面板连接这个入站（TCP，TLS / REALITY 再握手）')} onClick={() => run(async () => {
+      {editing && <GlassButton size="md" disabled={busy} title={t('从面板连接这个入站（TCP，TLS / REALITY 再握手）')} onClick={() => run(async () => {
         const h = await post<InboundHealth>(`/inbounds/${editing.id}/probe`)
         if (h.error && h.ok) toast(h.error)
         else if (h.ok) toast(t('可以连接，延迟 {ms} ms', { ms: h.latencyMs }))
         else toast(t('无法连接：{err}', { err: h.error }), true)
-      })}>{t('探测')}</button>}
-      <button className="btn" type="button" disabled={busy} onClick={() => run(async () => {
+      })}>{t('探测')}</GlassButton>}
+      <GlassButton size="md" disabled={busy} onClick={() => run(async () => {
         const r = await post<{ config: string }>('/inbounds/preview' + (editing ? '?id=' + editing.id : ''), body())
         setPreview(r.config)
-      })}>{t('预览内核配置')}</button>
+      })}>{t('预览内核配置')}</GlassButton>
       {endpointPending && <span className="hint" role="status">{t('请先添加入口，或取消本次添加，再保存入站。')}</span>}
       {relayPolicyDirty && <span className="hint" role="status">{t('请先应用访问策略，或恢复策略修改，再保存入站配置。')}</span>}
-      <button className="btn pri" type="button" disabled={busy || endpointPending || relayPolicyDirty || !tag || !nodeId || (draft.protocol.type === 'snell' && draft.protocol.snellAuth === 'psk' && !draft.protocol.snellUserId)} onClick={save}>{t('保存并下发')}</button>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || endpointPending || relayPolicyDirty || !tag || !nodeId || (draft.protocol.type === 'snell' && draft.protocol.snellAuth === 'psk' && !draft.protocol.snellUserId)} onClick={save}>{t('保存并下发')}</GlassButton>
     </>}>
       <AIInbound nodeId={nodeId} inboundId={editing?.id} draft={{ core: draft.core, protocol: draft.protocol.type, transport: draft.transport.type, security: draft.security.type, port: Number(port), tag, serverName: draft.security.serverName || draft.security.realityServerNames?.[0] || draft.security.realityDest?.replace(/:\d+$/, '') }} onApply={(plan) => {
         setDraft({ core: plan.core, protocol: { type: plan.protocol }, transport: { type: plan.transport }, security: plan.security === 'reality' ? { type: 'reality', realityDest: plan.serverName + ':443', realityServerNames: [plan.serverName || ''] } : { type: plan.security, serverName: plan.serverName, certificateId: plan.certificateId }, sniffing: { enabled: true } })
@@ -605,7 +605,7 @@ function MuxGroupModal({ nodes, inbounds, editing, presetNode, onClose, onDone }
   }, editing ? t('复用组已保存，正在下发') : t('复用组已创建'))
   return (
     <Modal title={editing ? t('编辑复用组 · {name}', { name: editing.name }) : t('新建 SNI 复用组')} onClose={onClose} footer={<>
-      <button className="btn pri" type="button" disabled={busy || !name.trim() || !nodeId} onClick={save}>{t('保存并下发')}</button>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !name.trim() || !nodeId} onClick={save}>{t('保存并下发')}</GlassButton>
     </>}>
       <div className="form-grid">
         <Field label={t('节点')} htmlFor="mx-node">

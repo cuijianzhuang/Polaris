@@ -1,6 +1,7 @@
 // Newer Xray inbound options: VLESS Encryption, Vision testseed, REALITY
 // limits / ML-DSA-65 signatures, and the REALITY target scanner.
 import { useEffect, useState } from 'react'
+import { GlassButton } from './glass'
 import { Link } from 'react-router-dom'
 import { get, post, put } from '../api'
 import type { CapSet, LimitFallback, ProtocolSpec, RealityScanResult, SecuritySpec, SniffSpec } from '../types'
@@ -159,10 +160,10 @@ export function RealityScanner({ nodeId, initial, onPick, onClose }: {
   const okCount = (res?.results ?? []).filter((r) => r.ok).length
   return (
     <Modal xwide title={t('REALITY 目标扫描器')} onClose={onClose} footer={<>
-      <button className="btn" type="button" disabled={busy} onClick={editCandidates}>{t('编辑默认候选')}</button>
-      <button className="btn" type="button" style={{ marginRight: 'auto' }} disabled={busy} onClick={() => (shodan ? setShodan(null) : openShodan())}>{t('从 Shodan 发现')}</button>
-      <button className="btn" type="button" disabled={busy} onClick={() => scan()}>{busy ? t('扫描中…') : t('重新扫描')}</button>
-      <button className="btn pri" type="button" onClick={onClose}>{t('关闭')}</button>
+      <GlassButton size="md" disabled={busy} onClick={editCandidates}>{t('编辑默认候选')}</GlassButton>
+      <GlassButton size="md" style={{ marginRight: 'auto' }} disabled={busy} onClick={() => (shodan ? setShodan(null) : openShodan())}>{t('从 Shodan 发现')}</GlassButton>
+      <GlassButton size="md" disabled={busy} onClick={() => scan()}>{busy ? t('扫描中…') : t('重新扫描')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={onClose}>{t('关闭')}</GlassButton>
     </>}>
       <div className="hint" style={{ marginBottom: 8 }}>{t('验证域名，或扫描 IP / CIDR 范围（每段最多 256 个地址），从证书中发现新的 REALITY 目标；可用逗号或空格分隔多个。留空则探测默认候选。节点在线时由节点发起，延迟以节点为准。')}</div>
       <div className="joined">

@@ -256,6 +256,11 @@ textarea.input { padding: 10px 12px; min-height: 120px; font-family: var(--mono)
 .drawer > *, .modal > * { flex-shrink: 0; min-width: 0; }
 :is(.drawer, .modal) > .dhead { position: sticky; top: calc(-1 * var(--dialog-top)); z-index: 2; background: var(--card); margin: calc(-1 * var(--dialog-top)) calc(-1 * var(--dialog-x)) 0; padding: var(--dialog-top) var(--dialog-x) 14px; border-bottom: 1px solid var(--line); }
 .dhead h2 { min-width: 0; overflow-wrap: anywhere; }
+/* The dialog close is a glass button; on phones it still needs a full
+   44px touch target (the live dialog checks measure it). */
+@media (max-width: 760px) {
+  .dhead .dclose { width: 44px; height: 44px; }
+}
 .dhead .icon-btn { flex: none; }
 :is(.drawer, .modal) > .dfoot { position: sticky; bottom: calc(-1 * var(--dialog-bottom)); z-index: 2; background: var(--card); margin-left: calc(-1 * var(--dialog-x)); margin-right: calc(-1 * var(--dialog-x)); margin-bottom: calc(-1 * var(--dialog-bottom)); padding: 14px var(--dialog-x) var(--dialog-bottom); border-top: 1px solid var(--line); }
 .dfoot { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: auto; padding-top: 8px; }

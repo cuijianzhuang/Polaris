@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { GlassButton } from './glass'
 import { del, get, post, put } from '../api'
 import { datetime } from '../format'
 import { t } from '../i18n'
@@ -85,7 +86,7 @@ export default function ViewGroups({ meta }: { meta?: { regions: { Code: string;
     {delError && <div className="note warn">{delError}</div>}
     {list.data?.length === 0 && <Empty>{t('暂无视图组')}</Empty>}
     {(list.data ?? []).map((g) => <section className="card ops-stack" key={g.id}><div className="row"><h2>{g.icon ? g.icon + ' ' : ''}{g.name}</h2><span className="tag">v{g.revision}</span>{g.pinned && <span className="tag">{t('置顶')}</span>}{!g.enabled && <span className="tag">{t('已停用')}</span>}<span className="small mute">{datetime(g.updatedAt)}</span></div>{g.remark && <div className="small mute">{g.remark}</div>}<div className="row"><button className="btn sm" onClick={() => edit(g)}>{t('编辑')}</button><button className="btn sm danger" disabled={busy} onClick={() => remove(g)}>{t('删除')}</button></div></section>)}
-    {editing && <Drawer wide title={editing === 'new' ? t('新建视图组') : t('编辑视图组')} onClose={() => setEditing(undefined)} footer={<><button className="btn" disabled={busy} onClick={() => setEditing(undefined)}>{t('取消')}</button><button className="btn pri" disabled={busy || !draft.name.trim()} onClick={save}>{t('保存')}</button></>}>
+    {editing && <Drawer wide title={editing === 'new' ? t('新建视图组') : t('编辑视图组')} onClose={() => setEditing(undefined)} footer={<><GlassButton size="md" disabled={busy} onClick={() => setEditing(undefined)}>{t('取消')}</GlassButton><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !draft.name.trim()} onClick={save}>{t('保存')}</GlassButton></>}>
       <div className="ops-stack">
         <div className="form-grid">
           <Field label={t('名称')}><input className="input" aria-label={t('视图组名称')} value={draft.name} onChange={(e) => change({ name: e.target.value })} /></Field>

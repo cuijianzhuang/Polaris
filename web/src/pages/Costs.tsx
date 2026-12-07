@@ -53,10 +53,10 @@ function CostDrawer({ it, base, currencies, onClose, onSaved }: { it: CostItem; 
   const set = (k: keyof typeof f, v: unknown) => setF({ ...f, [k]: v })
   return (
     <Drawer title={t('服务器成本 · {name}', { name: it.name })} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy} onClick={() => run(async () => {
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => run(async () => {
         await put(`/nodes/${it.nodeId}/cost`, { ...f, amount: Number(f.amount) || 0, expectedRevision: it.revision ?? 0 }); onSaved()
-      }, t('已保存'))}>{t('保存')}</button>
+      }, t('已保存'))}>{t('保存')}</GlassButton>
     </>}>
       <div className="form-grid">
         <Field label={t('服务商')} htmlFor="c-prov"><input id="c-prov" className="input" value={f.provider} onChange={(e) => set('provider', e.target.value)} placeholder={t('Vultr / 搬瓦工 / 阿里云…')} /></Field>
@@ -101,11 +101,11 @@ function SettingsModal({ s, onClose, onSaved }: { s: CostSettings; onClose: () =
   }
   return (
     <Modal title={t('汇率与提醒')} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" disabled={busy} onClick={() => run(async () => {
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => run(async () => {
         const parsed = parseRates(rates, base)
         await put('/costs/settings', { base, rates: parsed, remindDays: Number(days) }); onSaved()
-      }, t('已保存'))}>{t('保存')}</button>
+      }, t('已保存'))}>{t('保存')}</GlassButton>
     </>}>
       <div className="form-grid">
         <Field label={t('本币')} htmlFor="cs-base" hint={t('切换本币时自动换算已填写汇率；节点原价和币种保持不变')}><CurrencySelect id="cs-base" value={base} currencies={currencyOptions} onChange={changeBase} /></Field>

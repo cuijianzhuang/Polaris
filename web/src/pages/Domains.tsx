@@ -190,10 +190,10 @@ export default function Domains() {
 
       {pf && (
         <Modal title={pf.id ? t('编辑 DNS 服务商') : t('添加 DNS 服务商')} onClose={() => setPf(null)} footer={<>
-          <button className="btn" type="button" onClick={() => setPf(null)}>{t('取消')}</button>
-          <button className="btn pri" type="button" disabled={busy || !pf.name} onClick={() => run(async () => {
+          <GlassButton size="md" onClick={() => setPf(null)}>{t('取消')}</GlassButton>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !pf.name} onClick={() => run(async () => {
             await (pf.id ? put('/dns-providers/' + pf.id, pf) : post('/dns-providers', pf)); setPf(null); provs.reload()
-          }, t('已保存'))}>{t('保存')}</button>
+          }, t('已保存'))}>{t('保存')}</GlassButton>
         </>}>
           <Field label={t('名称')}><input className="input" value={pf.name} onChange={(e) => setPf({ ...pf, name: e.target.value })} placeholder="cf-main" /></Field>
           <Field label={t('类型')}>
@@ -222,8 +222,8 @@ export default function Domains() {
 
       {bf && (
         <Modal title={bf.id ? t('编辑域名绑定') : t('域名绑定节点 IP')} onClose={() => setBf(null)} footer={<>
-          <button className="btn" type="button" onClick={() => setBf(null)}>{t('取消')}</button>
-          <button className="btn pri" type="button" disabled={busy || !bf.domain || !bf.nodeId || !bf.providerId} onClick={() => saveBinding(bf)}>{busy ? t('写入中…') : t('保存并同步')}</button>
+          <GlassButton size="md" onClick={() => setBf(null)}>{t('取消')}</GlassButton>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !bf.domain || !bf.nodeId || !bf.providerId} onClick={() => saveBinding(bf)}>{busy ? t('写入中…') : t('保存并同步')}</GlassButton>
         </>}>
           <Field label={t('域名')}><input className="input mono" value={bf.domain} onChange={(e) => setBf({ ...bf, domain: e.target.value })} placeholder="jp1.example.com" /></Field>
           <div className="form-grid">

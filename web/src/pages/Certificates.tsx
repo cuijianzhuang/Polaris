@@ -61,8 +61,8 @@ export default function Certificates() {
       </div>
       {form && (
         <Modal title={t('添加证书')} onClose={() => setForm(null)} footer={<>
-          <button className="btn" type="button" onClick={() => setForm(null)}>{t('取消')}</button>
-          <button className="btn pri" type="button" disabled={busy || !form.domain} onClick={() => run(async () => { await post('/certificates', form); setForm(null); list.reload() }, t('证书已添加'))}>{busy && form.provider === 'acme' ? t('签发中…') : t('确定')}</button>
+          <GlassButton size="md" onClick={() => setForm(null)}>{t('取消')}</GlassButton>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !form.domain} onClick={() => run(async () => { await post('/certificates', form); setForm(null); list.reload() }, t('证书已添加'))}>{busy && form.provider === 'acme' ? t('签发中…') : t('确定')}</GlassButton>
         </>}>
           <Field label={t('来源')}>
             <div className="seg c3">

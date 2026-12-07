@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { GlassButton } from './glass'
 import { put } from '../api'
 import { datetime } from '../format'
 import { t } from '../i18n'
@@ -21,8 +22,8 @@ export default function CDNCheckSchedule({ profileId, schedule, onClose, onSaved
   const { busy, run } = useAction()
   const choices = [...new Set([0, 5, 15, 30, 60, 360, 1440, interval])].sort((a, b) => a - b)
   return <Modal title={t('CDN 地址定时检测')} onClose={onClose} footer={<>
-    <button className="btn" type="button" disabled={busy} onClick={onClose}>{t('取消')}</button>
-    <button className="btn pri" type="button" disabled={busy} onClick={() => run(async () => { await put(`/cdn-profiles/${profileId}/check-schedule`, { intervalMinutes: interval }); onSaved() }, t('定时检测设置已保存'))}>{t('保存')}</button>
+    <GlassButton size="md" disabled={busy} onClick={onClose}>{t('取消')}</GlassButton>
+    <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => run(async () => { await put(`/cdn-profiles/${profileId}/check-schedule`, { intervalMinutes: interval }); onSaved() }, t('定时检测设置已保存'))}>{t('保存')}</GlassButton>
   </>}>
     <Field label={t('自动检测周期')}><select className="input" aria-label={t('自动检测周期')} value={interval} onChange={(e) => setInterval(Number(e.target.value))}>{choices.map((n) => <option key={n} value={n}>{n ? t('每 {n} 分钟', { n }) : t('关闭')}</option>)}</select></Field>
     <p className="hint">{t('覆盖当前配置档所有已启用的关联入口，按实际协议、端口、SNI、Host 和路径分别检测；跳过手动禁用地址。')}</p>

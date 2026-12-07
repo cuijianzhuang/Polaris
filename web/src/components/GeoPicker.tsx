@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { GlassButton } from './glass'
 import { get } from '../api'
 import { Modal, useLoad } from './ui'
 import { t } from '../i18n'
@@ -37,8 +38,8 @@ export default function GeoPicker({ kind, value, onChange, onClose }: {
   return (
     <Modal wide title={kind === 'geosite' ? t('浏览 geosite 分类') : t('浏览 geoip 分类')} onClose={onClose} footer={<>
       <span className="small sub" style={{ marginRight: 'auto' }}>{t('已选 {n} 个', { n: sel.length })}</span>
-      <button className="btn" type="button" onClick={onClose}>{t('取消')}</button>
-      <button className="btn pri" type="button" onClick={() => { onChange(sel); onClose() }}>{t('使用')}</button>
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => { onChange(sel); onClose() }}>{t('使用')}</GlassButton>
     </>}>
       <div className="hint" style={{ marginBottom: 8 }}>
         {kind === 'geosite'

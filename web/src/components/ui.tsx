@@ -322,7 +322,7 @@ export function Drawer({ title, onClose, children, footer, wide }: { title: Reac
   return (
     <div className={'overlay' + (closing ? ' closing' : '')} onMouseDown={(e) => { if (e.target === e.currentTarget) void dismiss() }}>
       <aside className={'drawer' + (wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} onInput={markEdited} onChange={markEdited}>
-        <div className="dhead"><h2>{title}</h2><button className="icon-btn" type="button" aria-label={t('关闭')} onClick={() => { void dismiss() }}><Icon.Close /></button></div>
+        <div className="dhead"><h2>{title}</h2><GlassButton size="sm" className="dclose w-8 !px-0" aria-label={t('关闭')} onClick={() => { void dismiss() }} icon={<Icon.Close />} iconPosition="start" /></div>
         {children}
         {footer && <div className="dfoot">{footer}</div>}
       </aside>
@@ -353,7 +353,7 @@ export function Modal({ title, onClose, children, footer, wide, xwide, dismissDi
   return createPortal(
     <div className={'overlay center' + (closing ? ' closing' : '')} onMouseDown={(e) => { if (e.target === e.currentTarget) dismiss() }}>
       <div ref={ref} tabIndex={focusTrap ? -1 : undefined} onKeyDown={trap} className={'modal' + (xwide ? ' xwide' : wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}>
-        <div className="dhead"><h2>{title}</h2><button className="icon-btn" type="button" aria-label={t('关闭')} disabled={dismissDisabled} onClick={dismiss}><Icon.Close /></button></div>
+        <div className="dhead"><h2>{title}</h2><GlassButton size="sm" className="dclose w-8 !px-0" aria-label={t('关闭')} disabled={dismissDisabled} onClick={dismiss} icon={<Icon.Close />} iconPosition="start" /></div>
         {children}
         {footer && <div className="dfoot">{footer}</div>}
       </div>
@@ -375,8 +375,10 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       {children}
       {state && (
         <Modal title={t('确认操作')} onClose={() => close(false)} footer={<>
-          <button className="btn" type="button" onClick={() => close(false)}>{t('取消')}</button>
-          <button className={'btn ' + (state.danger ? 'danger solid' : 'pri')} type="button" onClick={() => close(true)}>{state.ok ?? t('确定')}</button>
+          <GlassButton size="md" onClick={() => close(false)}>{t('取消')}</GlassButton>
+          {state.danger
+            ? <button className="btn danger solid" type="button" onClick={() => close(true)}>{state.ok ?? t('确定')}</button>
+            : <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => close(true)}>{state.ok ?? t('确定')}</GlassButton>}
         </>}>
           <div style={{ whiteSpace: 'pre-wrap' }}>{state.msg}</div>
         </Modal>

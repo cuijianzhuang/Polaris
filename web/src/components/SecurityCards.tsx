@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { GlassButton } from './glass'
 import { SettingsSaveBar, useSettingsDraft, useSettingsSave } from './SettingsDrafts'
 import { del, get, post, put } from '../api'
 import { ago } from '../format'
@@ -16,9 +17,9 @@ export function RecoveryCodesModal({ codes, onClose }: { codes: string[]; onClos
   }
   return (
     <Modal title={t('保存恢复码')} onClose={onClose} footer={<>
-      <button className="btn" type="button" onClick={() => copyText(text)}>{t('复制')}</button>
-      <button className="btn" type="button" onClick={save}>{t('下载')}</button>
-      <button className="btn pri" type="button" onClick={onClose}>{t('我已保存')}</button>
+      <GlassButton size="md" onClick={() => copyText(text)}>{t('复制')}</GlassButton>
+      <GlassButton size="md" onClick={save}>{t('下载')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={onClose}>{t('我已保存')}</GlassButton>
     </>}>
       <div className="sub" style={{ margin: 0 }}>{t('手机丢失或验证器被删除时，可以用恢复码代替验证码登录。每个只能用一次，')}<b>{t('只显示这一次')}</b>{t('，请保存在密码管理器或离线处。')}</div>
       <div className="mono" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, marginTop: 12, fontSize: 15 }}>
@@ -177,8 +178,8 @@ export function SSOProviders() {
       })}
       {edit && (
         <Modal title={edit.id ? t('编辑 {name}', { name: edit.name }) : t('添加登录方式')} wide onClose={() => setEdit(null)} footer={<>
-          <button className="btn" type="button" onClick={() => setEdit(null)}>{t('取消')}</button>
-          <button className="btn pri" type="button" disabled={busy || !edit.name || !edit.clientId} onClick={save}>{t('保存')}</button>
+          <GlassButton size="md" onClick={() => setEdit(null)}>{t('取消')}</GlassButton>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !edit.name || !edit.clientId} onClick={save}>{t('保存')}</GlassButton>
         </>}>
           <div style={{ display: 'grid', gap: 12 }}>
             {!edit.id && <div className="chips">{ssoPresets.map((pr) => <button key={pr.label} type="button" className="chip sm" onClick={() => setEdit({ ...pr.f })}>{pr.label}</button>)}</div>}
@@ -251,11 +252,11 @@ export function APITokens() {
       ))}
       {form && (
         <Modal title={t('新建 API 令牌')} onClose={() => setForm(null)} footer={<>
-          <button className="btn" type="button" onClick={() => setForm(null)}>{t('取消')}</button>
-          <button className="btn pri" type="button" disabled={busy || !form.name.trim()} onClick={() => run(async () => {
+          <GlassButton size="md" onClick={() => setForm(null)}>{t('取消')}</GlassButton>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !form.name.trim()} onClick={() => run(async () => {
             const r = await post<{ secret: string }>('/tokens', { ...form, name: form.name.trim() })
             setForm(null); setSecret(r.secret); list.reload()
-          })}>{t('创建')}</button>
+          })}>{t('创建')}</GlassButton>
         </>}>
           <div style={{ display: 'grid', gap: 12 }}>
             <Field label={t('名称')}><input className="input" value={form.name} maxLength={64} placeholder={t('例如：发卡网对接')} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
@@ -273,7 +274,7 @@ export function APITokens() {
         </Modal>
       )}
       {secret && (
-        <Modal title={t('令牌已创建')} onClose={() => setSecret('')} footer={<button className="btn pri" type="button" onClick={() => setSecret('')}>{t('我已保存')}</button>}>
+        <Modal title={t('令牌已创建')} onClose={() => setSecret('')} footer={<GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setSecret('')}>{t('我已保存')}</GlassButton>}>
           <div className="sub" style={{ margin: '0 0 10px' }}>{t('令牌')}<b>{t('只显示这一次')}</b>{t('，请立即复制保存。丢失后只能吊销重建。')}</div>
           <CopyBoxInline text={secret} />
         </Modal>
