@@ -421,7 +421,6 @@ function Layout({ user, avatarURL, onLogout, children }: { user: string; avatarU
             {currentSection && currentSection.label !== currentPage?.label && <><span className="workspace-section">{currentSection.label}</span><span aria-hidden="true">/</span></>}
             <b aria-current="page">{currentPage?.label ?? title}</b>
           </nav>
-          <PanelSwitcher />
           <GlassButton size="md" className="workspace-search !justify-start" aria-label={t('搜索')} onClick={() => setPalette(true)} icon={<Icon.Search />} iconPosition="start"><span>{scoped ? t('搜索页面、节点…') : t('搜索页面、节点、用户…')}</span><kbd>{isMac ? '⌘' : 'Ctrl'} K</kbd></GlassButton>
         </header>
         <div className="page-content" key={loc.pathname}><LoadFailures /><PageBoundary>{children}</PageBoundary></div>
