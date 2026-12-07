@@ -17,7 +17,12 @@ for (const engine of engines) {
   for (const width of [390, 1440]) {
    for (const lang of ['zh', 'en']) {
     const context = await browser.newContext({ viewport: { width, height: 1100 } })
-    await context.addInitScript(({ token, lang }) => { localStorage.setItem('polaris.token', token); localStorage.setItem('polaris.lang', lang); localStorage.setItem('polaris.refresh', '0') }, { token: process.env.POLARIS_WEBSITES_TEST_TOKEN, lang })
+    // polaris.glass=off: headless WebKit's WebGL is software-emulated but
+    // reports "Apple GPU", so the glass gate stays open and the engine's
+    // per-mutation page snapshots race layout assertions (the long-upload
+    // name overflow check). Functional scenarios run on the classic UI,
+    // same as the AI live test.
+    await context.addInitScript(({ token, lang }) => { localStorage.setItem('polaris.token', token); localStorage.setItem('polaris.lang', lang); localStorage.setItem('polaris.refresh', '0'); localStorage.setItem('polaris.glass', 'off') }, { token: process.env.POLARIS_WEBSITES_TEST_TOKEN, lang })
     const previous = await context.request.get(base + '/api/v1/websites', { headers: auth }).then(r => r.json())
     for (const view of previous.sites) assert.equal((await context.request.delete(base + '/api/v1/websites/' + view.site.id, { headers: auth })).status(), 204)
     const page = await context.newPage(), errors = []
