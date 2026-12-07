@@ -296,6 +296,7 @@ const m: Record<string, string> = {
   '本月 {v}': 'This month {v}',
   '峰值 {node}': 'Peak {node}',
   '流量趋势': 'Traffic trend',
+  '趋势天数': 'Trend range in days',
   '今日用户排行': 'Today\'s top users',
   '全部用户': 'All users',
   '节点状态': 'Node status',
