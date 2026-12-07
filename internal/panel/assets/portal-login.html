@@ -19,6 +19,17 @@ body{font-family:var(--ui-font)}.card{border-radius:var(--ui-radius-card)}button
 header select{margin-left:auto;min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;padding:6px 8px;cursor:pointer}
 body{background:radial-gradient(ellipse at 12% 0%,color-mix(in srgb,var(--pri) 8%,transparent),transparent 42%),var(--bg)}header{height:68px;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}.brand{font-size:19px;letter-spacing:-.02em}.card{border-color:color-mix(in srgb,var(--line) 88%,transparent);box-shadow:0 20px 60px color-mix(in srgb,var(--ink) 8%,transparent)}h1{font-size:clamp(23px,5vw,27px)}.intro{line-height:1.75}.tabs{padding:5px}.tabs a{min-height:42px}.tabs a[aria-current=page]{box-shadow:0 2px 8px color-mix(in srgb,var(--ink) 8%,transparent)}input{transition:border-color .16s ease,box-shadow .16s ease}input:focus{border-color:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 13%,transparent)}.btn{transition:transform .16s ease,filter .16s ease}.btn:not(:disabled):hover{filter:brightness(1.04);transform:translateY(-1px)}
 @media(max-width:480px){header{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}main{width:100%;margin:22px auto;padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px));padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}.card{padding:23px 18px}.mail{gap:16px}.code-row button{min-width:104px}}
+
+/* Liquid glass (CSS), matching the portal shell: translucent card and
+   fields over the page gradient, solid fallback without backdrop-filter. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .card{background:color-mix(in srgb,var(--card) 66%,transparent);backdrop-filter:blur(20px) saturate(1.55);-webkit-backdrop-filter:blur(20px) saturate(1.55);border-color:color-mix(in srgb,#fff 38%,var(--line));box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 32%,transparent),0 20px 60px color-mix(in srgb,var(--ink) 8%,transparent)}
+  input{background:color-mix(in srgb,var(--card) 58%,transparent);backdrop-filter:blur(12px) saturate(1.4);-webkit-backdrop-filter:blur(12px) saturate(1.4)}
+  .code-row{background:color-mix(in srgb,var(--card) 58%,transparent);backdrop-filter:blur(12px) saturate(1.4);-webkit-backdrop-filter:blur(12px) saturate(1.4)}
+  .code-row input{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .tabs{background:color-mix(in srgb,var(--card) 45%,transparent);backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5)}
+  .btn.alt{background:color-mix(in srgb,var(--card) 62%,transparent);backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5)}
+}
 </style></head><body>
 <header><a class="brand" href="/u"><img src="/favicon.ico" alt=""><span>{{.Title}}</span></a><label class="sr-only" for="p-language">{{t .Lang "language"}}</label><select id="p-language" aria-label="{{t .Lang "language"}}"><option value="zh-CN"{{if eq .Lang "zh-CN"}} selected{{end}}>中文</option><option value="en"{{if eq .Lang "en"}} selected{{end}}>English</option></select></header>
 <main><section class="card" aria-label="用户登录与注册">
