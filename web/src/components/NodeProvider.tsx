@@ -30,14 +30,14 @@ export default function NodeProvider({ nodeId, onSynced }: { nodeId: string; onS
       <div className="ctitle">
         <span>{t('服务商 API')} <span className="sub" style={{ margin: 0, fontWeight: 400 }}>{t('搬瓦工（KiwiVM）')}</span></span>
         <div className="row">
-          {p && <button className="btn sm" type="button" disabled={busy} onClick={() => run(async () => {
+          {p && <GlassButton size="sm" disabled={busy} onClick={() => run(async () => {
             await post(`/nodes/${nodeId}/provider/refresh`); r.reload(); onSynced?.()
-          }, t('已刷新'))}>{t('刷新')}</button>}
-          <button className="btn sm" type="button" onClick={() => setEditing(true)}>{p ? t('设置') : t('接入')}</button>
-          {p && <button className="btn sm danger" type="button" onClick={async () => {
+          }, t('已刷新'))}>{t('刷新')}</GlassButton>}
+          <GlassButton size="sm" onClick={() => setEditing(true)}>{p ? t('设置') : t('接入')}</GlassButton>
+          {p && <GlassButton size="sm" danger onClick={async () => {
             if (await confirm(t('移除此节点的服务商 API 设置？节点已有的流量额度和重置日保持不变。'), { danger: true, ok: t('移除') }))
               run(async () => { await del(`/nodes/${nodeId}/provider`); r.reload() }, t('已移除'))
-          }}>{t('移除')}</button>}
+          }}>{t('移除')}</GlassButton>}
         </div>
       </div>
       {!p ? (

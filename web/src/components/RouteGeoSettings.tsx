@@ -7,6 +7,7 @@ import { geoLocationText, geoStateText, type GeoLocation } from '../geoip'
 import { t } from '../i18n'
 import RepositoryDatabaseInstall from './RepositoryDatabaseInstall'
 import { Field, Switch, useAction, useLoad } from './ui'
+import { GlassButton } from './glass'
 
 type GeoInfo = { policy: { enabled: boolean; sha256: string; revision: number }; databaseState: string; database?: { databaseType: string; buildEpoch: number; ipVersion: number }; effectiveEnabled: boolean }
 type GeoLookup = { databaseSHA256: string; match: GeoLocation }
@@ -26,7 +27,7 @@ export default function RouteGeoSettings() {
   const match = !info.loading && !info.error && lookup?.databaseSHA256 === d?.policy.sha256 ? lookup?.match : undefined
   return <div className="asn-settings ops-stack" aria-busy={busy || info.loading}>
     <section className="card ops-stack">
-      <div className="ctitle"><h2>{t('回程地理归属')}</h2><div className="row"><Link className="btn sm" to="/nodes?network=route">{t('查看回程检测')}</Link><button className="btn sm" disabled={busy || info.loading} onClick={info.reload}>{t('刷新')}</button></div></div>
+      <div className="ctitle"><h2>{t('回程地理归属')}</h2><div className="row"><Link className="btn sm" to="/nodes?network=route">{t('查看回程检测')}</Link><GlassButton size="sm" disabled={busy || info.loading} onClick={info.reload}>{t('刷新')}</GlassButton></div></div>
       <p className="hint asn-description">{t('为新的回程记录标注国家、省份和城市，独立于 ASN 注释开关。')}</p>
       {info.error && <div className="note warn" role="alert">{info.error}</div>}
       {info.loading && !d && <div className="hint" role="status">{t('正在读取数据库状态…')}</div>}
@@ -49,14 +50,14 @@ export default function RouteGeoSettings() {
       <Field htmlFor="geo-database-file" label={t('上传城市数据库')} hint={t('城市库限 128 MiB；压缩文件限 64 MiB，解压后仍不能超过 128 MiB。')}><input id="geo-database-file" key={fileVersion} className="input asn-file" type="file" accept=".mmdb,.gz" disabled={locked} onChange={(e) => setFile(e.target.files?.[0])} /></Field>
       {file && <div className="asn-selected"><span className="ops-break">{file.name} · {bytes(file.size)}</span><button className="link" type="button" disabled={busy} onClick={() => { setFile(undefined); setFileVersion((v) => v + 1) }}>{t('移除')}</button></div>}
       {fileError && <div className="note warn" role="alert">{fileError}</div>}
-      <button className="btn pri" disabled={locked || !file || !!fileError} onClick={() => run(async () => { if (!file || !d || fileError) return; try { await api('PUT', `/tools/route-geo/database?expectedRevision=${d.policy.revision}`, file); setFile(undefined); setFileVersion((v) => v + 1); setLookup(undefined) } finally { info.reload() } }, t('城市数据库已上传'))}>{busy ? t('正在处理…') : t('上传城市库')}</button>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={locked || !file || !!fileError} onClick={() => run(async () => { if (!file || !d || fileError) return; try { await api('PUT', `/tools/route-geo/database?expectedRevision=${d.policy.revision}`, file); setFile(undefined); setFileVersion((v) => v + 1); setLookup(undefined) } finally { info.reload() } }, t('城市数据库已上传'))}>{busy ? t('正在处理…') : t('上传城市库')}</GlassButton>
       <div className="hint">{t('首次上传后需手动开启注释；替换数据库保留原开关状态。')}</div>
       <details className="asn-details"><summary>{t('多实例部署与备份说明')}</summary><p className="hint">{t('数据库文件仅安装在当前实例。多实例须分别安装同一文件；配置备份不包含 MMDB，迁移或恢复后需重新上传。')}</p></details>
     </section>
     <section className="card ops-stack">
       <div className="ctitle"><h2>{t('验证地理归属')}</h2></div><div className="hint">{t('使用当前实例数据库进行本地查询，无需开启注释，不会修改设置或检测历史。')}</div>
       <form className="asn-lookup-form" onSubmit={(e) => { e.preventDefault(); setLookup(undefined); run(async () => setLookup(await post<GeoLookup>('/tools/route-geo/lookup', { ip: ip.trim() }))) }}>
-        <Field htmlFor="geo-lookup-ip" label={t('IPv4 / IPv6 地址')}><input id="geo-lookup-ip" className="input mono" maxLength={64} value={ip} placeholder="8.8.8.8 / 2001:4860:4860::8888" autoCapitalize="none" autoComplete="off" spellCheck={false} disabled={locked || !ready} onChange={(e) => { setIP(e.target.value); setLookup(undefined) }} /></Field><button className="btn" disabled={locked || !ready || !ip.trim()} type="submit">{t('查询地理归属')}</button>
+        <Field htmlFor="geo-lookup-ip" label={t('IPv4 / IPv6 地址')}><input id="geo-lookup-ip" className="input mono" maxLength={64} value={ip} placeholder="8.8.8.8 / 2001:4860:4860::8888" autoCapitalize="none" autoComplete="off" spellCheck={false} disabled={locked || !ready} onChange={(e) => { setIP(e.target.value); setLookup(undefined) }} /></Field><GlassButton size="md" disabled={locked || !ready || !ip.trim()} type="submit">{t('查询地理归属')}</GlassButton>
       </form>
       {!ready && <div className="hint">{t('安装有效数据库后即可查询。')}</div>}
       {match && <div className="asn-lookup-result" role="status"><div className="mono ops-break">{match.ip}</div><strong>{match.state === 'matched' ? geoLocationText(match) : geoStateText(match.state)}</strong>{match.network && <div className="hint mono ops-break">{match.network}</div>}</div>}

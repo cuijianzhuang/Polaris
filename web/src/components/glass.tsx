@@ -6,9 +6,11 @@
 // stalls. On software renderers the glass never mounts and the classic
 // controls render instead; no WebGL2 at all behaves the same. A stored
 // polaris.glass of "on" / "off" overrides the detection.
-import { type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
+import { type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react'
 import { GlassButton as KitButton, type GlassButtonProps } from './liquid-glass/glass-button'
 import { GlassCard as KitCard } from './liquid-glass/glass-card'
+import { GlassInput as KitInput, type GlassInputProps } from './liquid-glass/glass-input'
+import { GlassLayer } from './liquid-glass/glass-layer'
 import { GlassTabs as KitTabs, type GlassTabOption } from './liquid-glass/glass-tabs'
 
 let cached: boolean | null = null
@@ -38,21 +40,23 @@ type GlassButtonOwnProps = {
   icon?: ReactNode
   iconPosition?: 'start' | 'end'
   tint?: number
+  danger?: boolean
   className?: string
   style?: CSSProperties
   children?: ReactNode
 }
 
 export function GlassButton(props: GlassButtonOwnProps & ButtonHTMLAttributes<HTMLButtonElement>) {
-  const { size = 'md', material = 'clear', icon, iconPosition = 'end', tint, className = '', style, children, type = 'button', ...rest } = props
+  const { size = 'md', material = 'clear', icon, iconPosition = 'end', tint, danger, className = '', style, children, type = 'button', ...rest } = props
   if (glassOK()) {
+    const st = danger ? (material === 'tinted' ? { background: 'var(--bad)', color: '#fff', ...style } : { color: 'var(--bad)', ...style }) : style
     return (
-      <KitButton size={size} material={material} icon={icon} iconPosition={iconPosition} tint={tint} className={className} style={style} type={type} {...(rest as GlassButtonProps)}>
+      <KitButton size={size} material={material} icon={icon} iconPosition={iconPosition} tint={tint} className={className} style={st} type={type} {...(rest as GlassButtonProps)}>
         {children}
       </KitButton>
     )
   }
-  const cls = `btn${material === 'tinted' ? ' pri' : ''}${size === 'sm' ? ' sm' : ''} ${className}`
+  const cls = `btn${danger ? ' danger' + (material === 'tinted' ? ' solid' : '') : material === 'tinted' ? ' pri' : ''}${size === 'sm' ? ' sm' : ''} ${className}`
   const st = size === 'lg' ? { minHeight: 46, ...style } : style
   return (
     <button type={type} className={cls} style={st} {...rest}>
@@ -110,4 +114,61 @@ export function GlassTabs<T extends string>({
       ))}
     </span>
   )
+}
+
+// GlassLayerMount renders the kit's glass layer inside a host the caller
+// marks with glassHostProps (data-glass-host). For surfaces the kit has no
+// component for (toasts, menu panels): the host keeps its own CSS surface
+// colour and the layer adds the glass light over it. Renders nothing when
+// the gate is closed, leaving the classic surface untouched.
+export function GlassLayerMount({ material = 'tinted', tint, blur }: { material?: 'clear' | 'tinted'; tint?: number; blur?: number }) {
+  if (!glassOK()) return null
+  return <GlassLayer material={material} tint={tint} blur={blur} />
+}
+
+export function glassHostProps(): Record<string, string> {
+  return glassOK() ? { 'data-glass-host': '' } : {}
+}
+
+// GlassSwitch keeps the panel switch contract (40×22, role=switch, aria
+// label, on = --pri) and puts the glass on the track itself: the tinted
+// layer paints the track's own colour, the classic white knob rides on
+// top. The kit's Switch cannot be used: it forces a visible label (or
+// drops the accessible name), which the panel's Field layout forbids.
+export function GlassSwitch({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+  if (!glassOK()) {
+    return <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} className={'switch' + (on ? ' on' : '')} onClick={() => onChange(!on)} />
+  }
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!on)}
+      data-glass-host=""
+      className="relative h-[22px] w-10 flex-none cursor-pointer rounded-full border-none p-0 transition-[background-color] duration-200 disabled:cursor-not-allowed disabled:opacity-45"
+      style={{ background: on ? 'var(--pri)' : 'var(--input-strong)' }}
+    >
+      <GlassLayer material="tinted" />
+      <span
+        aria-hidden="true"
+        className="absolute top-[3px] h-4 w-4 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,.2)] transition-all duration-200"
+        style={{ left: on ? 21 : 3 }}
+      />
+    </button>
+  )
+}
+
+// GlassFieldInput is the kit text field behind the gate. Panel fields
+// manage their own values, so the kit's clear droplet is off unless the
+// caller asks for it. Without glass it renders the classic .input.
+export function GlassFieldInput(props: GlassInputProps) {
+  const { size = 'md', clearable = false, className = 'w-full', ...rest } = props
+  if (glassOK()) {
+    return <KitInput size={size} clearable={clearable} className={className} {...rest} />
+  }
+  const { start: _start, end: _end, material: _material, tint: _tint, blur: _blur, optics: _optics, shake: _shake, clearLabel: _clearLabel, inputClassName, ...inputProps } = rest as GlassInputProps & Record<string, unknown>
+  return <input className={'input' + (inputClassName ? ' ' + inputClassName : '')} {...(inputProps as InputHTMLAttributes<HTMLInputElement>)} />
 }

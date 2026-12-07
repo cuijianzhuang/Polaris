@@ -64,7 +64,7 @@ export function RuleSets() {
     <section className="card flush">
       <div className="row" style={{ padding: '12px 16px 4px', justifyContent: 'space-between' }}>
         <div><h2>{t('规则集')}</h2><div className="sub" style={{ margin: 0 }}>{t('在面板统一维护的域名 / IP 列表。路由规则的「规则集」条件和 DNS 分流（ruleset:标签）都可以引用，修改后自动下发到所有节点。')}</div></div>
-        <button className="btn pri" type="button" onClick={() => setDrawer('new')}>{t('+ 规则集')}</button>
+        <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setDrawer('new')}>{t('+ 规则集')}</GlassButton>
       </div>
       {list.data?.length === 0 ? <Empty>{t('还没有规则集')}</Empty> : (
         <div className="scroll">
@@ -138,11 +138,11 @@ function SpecEditor({ spec, onChange, tags }: { spec: DNSSpec; onChange: (s: DNS
             <select className="input" aria-label={t('经由出站')} value={s.detour ?? ''} onChange={(e) => setServer(i, { ...s, detour: e.target.value || undefined })}>
               <option value="">{t('直接查询')}</option>{tags.map((tg) => <option key={tg} value={tg}>{tg}</option>)}
             </select>
-            <button className="btn sm" type="button" aria-label={t('删除 {tag}', { tag: s.tag })} disabled={servers.length < 2} onClick={() => onChange({ ...spec, servers: servers.filter((_, j) => j !== i) })}>{t('删除')}</button>
+            <GlassButton size="sm" aria-label={t('删除 {tag}', { tag: s.tag })} disabled={servers.length < 2} onClick={() => onChange({ ...spec, servers: servers.filter((_, j) => j !== i) })}>{t('删除')}</GlassButton>
           </div>
         ))}
         <div className="row">
-          <button className="btn sm" type="button" onClick={() => onChange({ ...spec, servers: [...servers, { tag: `dns${servers.length + 1}`, address: '' }] })}>{t('+ 服务器')}</button>
+          <GlassButton size="sm" onClick={() => onChange({ ...spec, servers: [...servers, { tag: `dns${servers.length + 1}`, address: '' }] })}>{t('+ 服务器')}</GlassButton>
           {serverPresets.map((p) => (
             <button key={p.label} className="chip" type="button" disabled={servers.some((s) => s.tag === p.s.tag)} onClick={() => onChange({ ...spec, servers: [...servers, p.s] })}>{p.label}</button>
           ))}
@@ -230,7 +230,7 @@ export function DNSSettings({ nodes }: { nodes: Node[] }) {
       </div>
       {editing && <div style={{ marginTop: 16 }}><SpecEditor key={`${scope}-${ver}`} spec={spec} onChange={setSpec} tags={tags} /></div>}
       <div className="row" style={{ marginTop: 16, justifyContent: 'flex-end' }}>
-        <button className="btn pri" type="button" disabled={busy || !cfg.data} onClick={save}>{t('保存并下发')}</button>
+        <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !cfg.data} onClick={save}>{t('保存并下发')}</GlassButton>
       </div>
     </section>
   )

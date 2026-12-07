@@ -158,7 +158,7 @@ export default function Users() {
           <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setDrawer('new')}>+ {t('新建用户')}</GlassButton>
         </div>
       </div>
-      {list.error && <div className="note bad" role="alert">{list.error}<button className="btn sm" type="button" onClick={list.reload}>{t('重试')}</button></div>}
+      {list.error && <div className="note bad" role="alert">{list.error}<GlassButton size="sm" onClick={list.reload}>{t('重试')}</GlassButton></div>}
       <div className="row list-toolbar">
         <label htmlFor="q" className="sr">{t('搜索用户')}</label>
         <input className="input search" id="q" placeholder={t('搜索用户名 / UUID / 备注')} value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 'auto' }} />
@@ -175,15 +175,15 @@ export default function Users() {
         {checked.length > 0 && (
           <>
             <span className="small mute">{t('已选 {n}', { n: checked.length })}</span>
-            <button className="btn sm" type="button" disabled={busy} onClick={() => bulk('enable')}>{t('启用')}</button>
-            <button className="btn sm" type="button" disabled={busy} onClick={() => bulk('disable')}>{t('禁用')}</button>
-            <button className="btn sm" type="button" disabled={busy} onClick={() => bulk('reset-traffic')}>{t('重置流量')}</button>
-            <button className="btn sm" type="button" disabled={busy} onClick={() => setModal('plan')}>{t('开通套餐')}</button>
-            <button className="btn sm" type="button" disabled={busy} onClick={() => setModal('adjust')}>{t('调整到期 / 流量 / 限制')}</button>
-            <button className="btn sm" type="button" disabled={busy} onClick={() => run(async () => downloadJSON('polaris-users.json', await get('/users/export?ids=' + checked.join(','))), t('已导出'))}>{t('导出')}</button>
-            <button className="btn sm" type="button" disabled={busy} onClick={() => setBind('attach')}>{t('绑定节点')}</button>
-            <button className="btn sm" type="button" disabled={busy} onClick={() => setBind('detach')}>{t('解绑节点')}</button>
-            <button className="btn sm danger" type="button" disabled={busy} onClick={() => removeUsers(items.filter((u) => checked.includes(u.id)))}>{t('删除')}</button>
+            <GlassButton size="sm" disabled={busy} onClick={() => bulk('enable')}>{t('启用')}</GlassButton>
+            <GlassButton size="sm" disabled={busy} onClick={() => bulk('disable')}>{t('禁用')}</GlassButton>
+            <GlassButton size="sm" disabled={busy} onClick={() => bulk('reset-traffic')}>{t('重置流量')}</GlassButton>
+            <GlassButton size="sm" disabled={busy} onClick={() => setModal('plan')}>{t('开通套餐')}</GlassButton>
+            <GlassButton size="sm" disabled={busy} onClick={() => setModal('adjust')}>{t('调整到期 / 流量 / 限制')}</GlassButton>
+            <GlassButton size="sm" disabled={busy} onClick={() => run(async () => downloadJSON('polaris-users.json', await get('/users/export?ids=' + checked.join(','))), t('已导出'))}>{t('导出')}</GlassButton>
+            <GlassButton size="sm" disabled={busy} onClick={() => setBind('attach')}>{t('绑定节点')}</GlassButton>
+            <GlassButton size="sm" disabled={busy} onClick={() => setBind('detach')}>{t('解绑节点')}</GlassButton>
+            <GlassButton size="sm" danger disabled={busy} onClick={() => removeUsers(items.filter((u) => checked.includes(u.id)))}>{t('删除')}</GlassButton>
           </>
         )}
       </div>
@@ -222,7 +222,7 @@ export default function Users() {
                     <td data-label={t('最近在线')} className="small"><UserActivity user={u} /></td>
                     <td data-label={t('在线 IP')} className="mono" onClick={(e) => e.stopPropagation()}><UserIPCount user={u} onClick={() => setOnlineUser(u)} /></td>
                     <td className="rt-actions" onClick={(e) => e.stopPropagation()}>
-                      {u.status === 'limited' ? <button className="btn sm" type="button" onClick={() => run(async () => { await post(`/users/${u.id}/reset-traffic`); list.reload() }, t('流量已重置'))}>{t('重置流量')}</button>
+                      {u.status === 'limited' ? <GlassButton size="sm" onClick={() => run(async () => { await post(`/users/${u.id}/reset-traffic`); list.reload() }, t('流量已重置'))}>{t('重置流量')}</GlassButton>
                         : <>
                           <button className="icon-btn" type="button" aria-label={t('复制订阅链接')} onClick={() => copySub(u)}><Icon.Copy /></button>
                           <button className="icon-btn" type="button" aria-label={t('显示二维码')} onClick={() => setQr(u)}><Icon.QR /></button>
@@ -239,8 +239,8 @@ export default function Users() {
       {total > PAGE && (
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <span className="small mute">{t('第 {from}–{to} 个，共 {total} 个', { from: page * PAGE + 1, to: Math.min(total, (page + 1) * PAGE), total })}</span>
-          <button className="btn sm" type="button" disabled={page === 0} onClick={() => setPage(page - 1)}>{t('上一页')}</button>
-          <button className="btn sm" type="button" disabled={(page + 1) * PAGE >= total} onClick={() => setPage(page + 1)}>{t('下一页')}</button>
+          <GlassButton size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>{t('上一页')}</GlassButton>
+          <GlassButton size="sm" disabled={(page + 1) * PAGE >= total} onClick={() => setPage(page + 1)}>{t('下一页')}</GlassButton>
         </div>
       )}
       {sel && (
@@ -251,12 +251,12 @@ export default function Users() {
             <div className="sub">{t('按客户端自动输出：通用链接 · Clash/mihomo · sing-box · Surge；浏览器打开显示订阅信息页')}</div>
           </div>
           <div className="row">
-            <button className="btn" type="button" onClick={async () => {
+            <GlassButton size="md" onClick={async () => {
               if (!(await confirm(t('重置后旧订阅链接和已导入的节点立即失效（同时更换 UUID / 密码），用户需要重新导入订阅。确定重置？'), { danger: true, ok: t('重置') }))) return
               run(async () => { await post(`/users/${sel.id}/reset-token`); list.reload() }, t('已重置：旧链接和旧节点立即失效'))
-            }}>{t('重置 token')}</button>
-            <button className="btn" type="button" onClick={() => setQr(sel)}>{t('二维码')}</button>
-            <button className="btn" type="button" onClick={() => copySub(sel)}>{t('复制')}</button>
+            }}>{t('重置 token')}</GlassButton>
+            <GlassButton size="md" onClick={() => setQr(sel)}>{t('二维码')}</GlassButton>
+            <GlassButton size="md" onClick={() => copySub(sel)}>{t('复制')}</GlassButton>
           </div>
         </div>
       )}

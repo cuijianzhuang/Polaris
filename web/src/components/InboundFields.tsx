@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { RealityAdvanced, RealityScanner, SniffExtras, TestSeed, VlessEncryption, hasFeature } from './XrayExtras'
 import { t } from '../i18n'
 import SnellOwner from './SnellOwner'
+import { GlassButton } from './glass'
 
 export interface InboundDraft {
   core: CoreType
@@ -236,7 +237,7 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
           <Field label={t('REALITY 目标站点')} htmlFor="f-dest" hint={t('私钥 / 公钥 / shortId 自动生成，私钥加密存储。目标需支持 TLS 1.3 + h2，最好支持 X25519MLKEM768')}>
             <div className="row" style={{ flexWrap: 'nowrap' }}>
               <input id="f-dest" className="input mono" style={{ flex: 1 }} value={s.realityDest ?? ''} onChange={(e) => setDest(e.target.value)} placeholder="www.wikipedia.org:443" />
-              <button className="btn" type="button" onClick={() => setScanning(true)}>{t('扫描')}</button>
+              <GlassButton size="md" onClick={() => setScanning(true)}>{t('扫描')}</GlassButton>
             </div>
           </Field>
           {scanning && <RealityScanner nodeId={nodeId} onClose={() => setScanning(false)}
@@ -246,8 +247,8 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
           </Field>
           {snMismatch && (
             <div className="note warn">{t('SNI 与目标站点 {host} 不一致：客户端用 {sni} 握手时，目标站点会拒绝或返回别的证书，节点将连不上。', { host: destHost, sni: first })}
-              <button className="btn sm" type="button" style={{ marginLeft: 8 }} onClick={() => setS({ realityServerNames: [destHost] })}>{t('改为 {host}', { host: destHost })}</button>
-              <button className="btn sm" type="button" style={{ marginLeft: 6 }} onClick={() => setScanning(true)}>{t('扫描证书域名')}</button>
+              <GlassButton size="sm" style={{ marginLeft: 8 }} onClick={() => setS({ realityServerNames: [destHost] })}>{t('改为 {host}', { host: destHost })}</GlassButton>
+              <GlassButton size="sm" style={{ marginLeft: 6 }} onClick={() => setScanning(true)}>{t('扫描证书域名')}</GlassButton>
             </div>
           )}
           {s.realityPublicKey && <div className="hint mono">{t('公钥：{key} · shortId：{ids}', { key: s.realityPublicKey, ids: (s.realityShortIds ?? []).join(', ') })}</div>}

@@ -106,8 +106,8 @@ function Orders() {
         </div>
         <span className="spacer" />
         {checked.length > 0
-          ? <><span className="small mute">{t('已选 {n}', { n: checked.length })}</span><button className="btn sm danger" type="button" disabled={busy} onClick={() => removeOrders(checked)}>{t('删除所选')}</button></>
-          : <button className="btn sm" type="button" disabled={busy} onClick={clean} title={t('删除已过期、已取消且过期超过 24 小时的订单')}>{t('清理无效订单')}</button>}
+          ? <><span className="small mute">{t('已选 {n}', { n: checked.length })}</span><GlassButton size="sm" danger disabled={busy} onClick={() => removeOrders(checked)}>{t('删除所选')}</GlassButton></>
+          : <GlassButton size="sm" disabled={busy} onClick={clean} title={t('删除已过期、已取消且过期超过 24 小时的订单')}>{t('清理无效订单')}</GlassButton>}
       </div>
       <div className="card flush scroll">
         {d && items.length === 0 ? <Empty>{t('没有订单')}</Empty> : (
@@ -126,7 +126,7 @@ function Orders() {
                   <td data-label={t('付款')} className="small">{methodLabel[o.method] ?? o.method}{o.method === 'usdt' && <div className="mute">{usdtNets.find((n) => n.id === (o.chain || 'tron'))?.short}</div>}</td>
                   <td data-label={t('金额')} className="mono">{money(o)}{o.couponCode && <span className="tag" style={{ marginLeft: 6 }} title={o.couponCode}>{t('券')}</span>}</td>
                   <td data-label={t('状态')}><span className={'st ' + (statusLabel[o.status]?.[1] ?? '')}>{statusLabel[o.status]?.[0] ?? o.status}</span></td>
-                  <td className="rt-actions"><button className="btn sm" type="button" onClick={(e) => { e.stopPropagation(); setOpen(o) }}>{t('详情')}</button></td>
+                  <td className="rt-actions"><GlassButton size="sm" onClick={(e) => { e.stopPropagation(); setOpen(o) }}>{t('详情')}</GlassButton></td>
                 </tr>
               ))}
             </tbody>
@@ -135,7 +135,7 @@ function Orders() {
       </div>
       {d && <div className="row" style={{ justifyContent: 'center' }}>
         <span className="small mute">{t('共 {n} 笔，显示 {m} 笔', { n: d.total, m: items.length })}</span>
-        {items.length < d.total && <button className="btn sm" type="button" disabled={list.loading} onClick={() => setLimit((n) => Math.min(n + 200, 500))}>{items.length >= 500 ? t('请用搜索或筛选缩小范围') : t('加载更多')}</button>}
+        {items.length < d.total && <GlassButton size="sm" disabled={list.loading} onClick={() => setLimit((n) => Math.min(n + 200, 500))}>{items.length >= 500 ? t('请用搜索或筛选缩小范围') : t('加载更多')}</GlassButton>}
       </div>}
       {open && (
         <Modal title={t('订单 {id}', { id: open.id })} onClose={() => setOpen(null)} footer={<>
@@ -152,13 +152,13 @@ function Orders() {
             }}>{t('取消订单')}</GlassButton>
           )}
           {open.status === 'paid' && open.method === 'stars' && (
-            <button className="btn danger" type="button" disabled={busy} onClick={async () => {
+            <GlassButton size="md" danger disabled={busy} onClick={async () => {
               if (await confirm(t('把 {amount} ⭐ 退还给买家？套餐不会自动收回，如需收回请到用户页调整。', { amount: open.amount }), { danger: true, ok: t('退款') }))
                 run(async () => { await post(`/orders/${open.id}/refund`); setOpen(null); list.reload() }, t('退款申请已提交'))
-            }}>{t('退款')}</button>
+            }}>{t('退款')}</GlassButton>
           )}
           {open.status === 'failed' && d?.paymentRecovery?.[open.id]?.status === 'review' && <GlassButton size="md" disabled={busy} onClick={() => run(async () => { await post(`/orders/${open.id}/retry`); setOpen(null); list.reload() }, t('已提交处理'))}>{t('重试交付')}</GlassButton>}
-          {open.deletable && <button className="btn danger" type="button" disabled={busy} onClick={() => removeOrders([open.id])}>{t('删除记录')}</button>}
+          {open.deletable && <GlassButton size="md" danger disabled={busy} onClick={() => removeOrders([open.id])}>{t('删除记录')}</GlassButton>}
           <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setOpen(null)}>{t('关闭')}</GlassButton>
         </>}>
           <dl className="kv" style={{ marginTop: 0 }}>
@@ -219,7 +219,7 @@ function Codes() {
   return (
     <>
       <div className="row">
-        <button className="btn pri" type="button" onClick={() => setGen({ kind: 'plan', planId: plans.data?.[0]?.id ?? '', packId: packs.data?.items?.[0]?.id ?? '', count: '10', batch: '', expireDays: '' })}>{t('+ 生成兑换码')}</button>
+        <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setGen({ kind: 'plan', planId: plans.data?.[0]?.id ?? '', packId: packs.data?.items?.[0]?.id ?? '', count: '10', batch: '', expireDays: '' })}>{t('+ 生成兑换码')}</GlassButton>
         <input className="input search" style={{ width: 'auto' }} placeholder={t('搜索兑换码')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('搜索兑换码')} />
         <select className="input" style={{ width: 'auto', minHeight: 34 }} value={batch} onChange={(e) => setBatch(e.target.value)} aria-label={t('批次')}>
           <option value="">{t('全部批次')}</option>
@@ -232,20 +232,20 @@ function Codes() {
         <span className="spacer" />
         {checked.length > 0 ? <>
           <span className="small mute">{t('已选 {n}', { n: checked.length })}</span>
-          <button className="btn sm" type="button" onClick={() => run(async () => { await copyText(sel.map((c) => c.code).join('\n')) }, t('已复制'))}>{t('复制')}</button>
-          <button className="btn sm" type="button" onClick={() => exportCodes(sel)}>{t('导出')}</button>
-          <button className="btn sm danger" type="button" disabled={busy} onClick={() => remove(checked)}>{t('删除')}</button>
+          <GlassButton size="sm" onClick={() => run(async () => { await copyText(sel.map((c) => c.code).join('\n')) }, t('已复制'))}>{t('复制')}</GlassButton>
+          <GlassButton size="sm" onClick={() => exportCodes(sel)}>{t('导出')}</GlassButton>
+          <GlassButton size="sm" danger disabled={busy} onClick={() => remove(checked)}>{t('删除')}</GlassButton>
         </> : <>
-          {usable.length > 0 && <button className="btn sm" type="button" onClick={() => exportCodes(usable)} title={t('导出当前列表中可用的兑换码（TXT，每行一个）')}>{t('导出可用码')}</button>}
-          {used === 'yes' && (counts?.used ?? 0) > 0 && <button className="btn sm danger" type="button" disabled={busy} onClick={async () => {
+          {usable.length > 0 && <GlassButton size="sm" onClick={() => exportCodes(usable)} title={t('导出当前列表中可用的兑换码（TXT，每行一个）')}>{t('导出可用码')}</GlassButton>}
+          {used === 'yes' && (counts?.used ?? 0) > 0 && <GlassButton size="sm" danger disabled={busy} onClick={async () => {
             if (await confirm(t('删除{scope}所有已使用的兑换码记录？订单和已开通的套餐不受影响。', { scope: batch ? t('批次 {batch} 中', { batch }) : '' }), { danger: true })) run(async () => { await del('/redeem-codes?state=used&batch=' + encodeURIComponent(batch)); list.reload() }, t('已清理'))
-          }}>{t('清理已使用')}</button>}
-          {used === 'expired' && (counts?.expired ?? 0) > 0 && <button className="btn sm danger" type="button" disabled={busy} onClick={async () => {
+          }}>{t('清理已使用')}</GlassButton>}
+          {used === 'expired' && (counts?.expired ?? 0) > 0 && <GlassButton size="sm" danger disabled={busy} onClick={async () => {
             if (await confirm(t('删除{scope}所有已过期未使用的兑换码？', { scope: batch ? t('批次 {batch} 中', { batch }) : '' }), { danger: true })) run(async () => { await del('/redeem-codes?state=expired&batch=' + encodeURIComponent(batch)); list.reload() }, t('已清理'))
-          }}>{t('清理已过期')}</button>}
-          {batch && used !== 'yes' && used !== 'expired' && <button className="btn sm danger" type="button" disabled={busy} onClick={async () => {
+          }}>{t('清理已过期')}</GlassButton>}
+          {batch && used !== 'yes' && used !== 'expired' && <GlassButton size="sm" danger disabled={busy} onClick={async () => {
             if (await confirm(t('删除批次 {batch} 中所有未使用的兑换码？', { batch }), { danger: true })) run(async () => { await del('/redeem-codes?batch=' + encodeURIComponent(batch)); setBatch(''); list.reload() }, t('已删除'))
-          }}>{t('删除本批未使用的码')}</button>}
+          }}>{t('删除本批未使用的码')}</GlassButton>}
         </>}
       </div>
       <div className="card flush scroll">
@@ -342,7 +342,7 @@ function Packs() {
   return (
     <>
       <div className="row">
-        <button className="btn pri" type="button" disabled={!ok} onClick={() => setEdit({ name: '', gb: '50', planIds: [], sale: true, priceStars: '', priceCny: '', priceUsdt: '', sort: list.data?.items?.length ?? 0 })}>{t('+ 新建流量包')}</button>
+        <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={!ok} onClick={() => setEdit({ name: '', gb: '50', planIds: [], sale: true, priceStars: '', priceCny: '', priceUsdt: '', sort: list.data?.items?.length ?? 0 })}>{t('+ 新建流量包')}</GlassButton>
         <ProTag on={ok} />
         <span className="sub" style={{ margin: 0 }}>{t('用户流量不够时在机器人里加购，不改变套餐和到期时间；只在当前流量周期内有效，流量重置或开始新周期时失效。')}</span>
       </div>
@@ -497,12 +497,12 @@ function PaySettings({ status, onSaved }: { status?: ShopStatus; onSaved: () => 
         <div className="toggle"><span>{t('启用兑换码兑换')}</span><Switch label={t('启用兑换码兑换')} on={sw('shop_code_enabled')} onChange={(v) => set('shop_code_enabled', String(v))} /></div>
         <div className="sub">{t('关闭后隐藏机器人和网页的兑换入口，未使用的兑换码保留，重新开启后可继续兑换。')}</div>
       </section>
-      <div><button className="btn pri" type="button" disabled={busy} onClick={() => run(async () => {
+      <div><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => run(async () => {
         await put('/settings', { ...f, ...secrets })
         setSecrets({ shop_epay_key: '', shop_usdt_apikey: '' })
         settings.reload()
         onSaved()
-      }, t('已保存'))}>{t('保存')}</button></div>
+      }, t('已保存'))}>{t('保存')}</GlassButton></div>
     </div></fieldset></SettingsGate>
   )
 }
@@ -566,7 +566,7 @@ function Coupons() {
   return (
     <>
       <div className="row">
-        <button className="btn pri" type="button" onClick={() => setF(blank)}>{t('+ 新建优惠券')}</button>
+        <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setF(blank)}>{t('+ 新建优惠券')}</GlassButton>
         <span className="small mute">{t('用户在网页商店输入优惠码，或在机器人里发送 /coupon 优惠码，下单时按优惠价付款。')}</span>
       </div>
       <div className="card flush scroll">
@@ -585,9 +585,9 @@ function Coupons() {
                   <td data-label={t('有效期')} className="small">{c.startsAt ? datetime(c.startsAt) : t('立即')} → {c.expiresAt ? datetime(c.expiresAt) : t('长期')}</td>
                   <td data-label={t('状态')}><span className={'st ' + cls}>{label}</span></td>
                   <td className="rt-actions"><div className="row" style={{ justifyContent: 'flex-end', gap: 6 }}>
-                    <button className="btn sm" type="button" onClick={() => run(async () => { setUses({ code: c.code, ...(await get<{ orders: Order[]; usernames: Record<string, string> }>(`/coupons/${encodeURIComponent(c.code)}/uses`)) }) })}>{t('使用记录')}</button>
-                    <button className="btn sm" type="button" onClick={() => edit(c)}>{t('编辑')}</button>
-                    <button className="btn sm danger" type="button" onClick={async () => { if (await confirm(t('删除优惠券 {code}？已用它下的订单不受影响。', { code: c.code }), { danger: true, ok: t('删除') })) run(async () => { await del('/coupons/' + encodeURIComponent(c.code)); list.reload() }, t('已删除')) }}>{t('删除')}</button>
+                    <GlassButton size="sm" onClick={() => run(async () => { setUses({ code: c.code, ...(await get<{ orders: Order[]; usernames: Record<string, string> }>(`/coupons/${encodeURIComponent(c.code)}/uses`)) }) })}>{t('使用记录')}</GlassButton>
+                    <GlassButton size="sm" onClick={() => edit(c)}>{t('编辑')}</GlassButton>
+                    <GlassButton size="sm" danger onClick={async () => { if (await confirm(t('删除优惠券 {code}？已用它下的订单不受影响。', { code: c.code }), { danger: true, ok: t('删除') })) run(async () => { await del('/coupons/' + encodeURIComponent(c.code)); list.reload() }, t('已删除')) }}>{t('删除')}</GlassButton>
                   </div></td>
                 </tr>
               )

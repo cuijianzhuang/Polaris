@@ -6,6 +6,7 @@ import { Field, Modal, useAction, useConfirm, useLoad } from '../../components/u
 import { coreShort } from '../../format'
 import type { Group, Inbound } from '../../types'
 import { t } from '../../i18n'
+import { GlassButton } from '../../components/glass'
 
 export function GroupsModal({ onClose, onChanged }: { onClose: () => void; onChanged: () => void }) {
   const speedOK = useFeature('speed_limit')
@@ -45,7 +46,7 @@ export function GroupsModal({ onClose, onChanged }: { onClose: () => void; onCha
               </tbody>
             </table>
           </div>
-          <div><button className="btn pri" type="button" onClick={() => setEdit({ name: '', inboundIds: [], nodeIds: [], level: 0, speedUpMbps: 0, speedDownMbps: 0 })}>{t('+ 新建分组')}</button></div>
+          <div><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setEdit({ name: '', inboundIds: [], nodeIds: [], level: 0, speedUpMbps: 0, speedDownMbps: 0 })}>{t('+ 新建分组')}</GlassButton></div>
         </>
       ) : (
         <>
@@ -89,14 +90,14 @@ export function GroupsModal({ onClose, onChanged }: { onClose: () => void; onCha
             </div>
           </Field>
           <div className="dfoot">
-            <button className="btn" type="button" onClick={() => setEdit(null)}>{t('返回')}</button>
-            <button className="btn pri" type="button" disabled={busy || !edit.name} onClick={() => run(async () => {
+            <GlassButton size="md" onClick={() => setEdit(null)}>{t('返回')}</GlassButton>
+            <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !edit.name} onClick={() => run(async () => {
               if (edit.id) await put('/groups/' + edit.id, edit)
               else await post('/groups', edit)
               setEdit(null)
               groups.reload()
               onChanged()
-            }, t('已保存'))}>{t('保存')}</button>
+            }, t('已保存'))}>{t('保存')}</GlassButton>
           </div>
         </>
       )}

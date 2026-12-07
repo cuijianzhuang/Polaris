@@ -165,7 +165,7 @@ export function Backups() {
         <Field label={t('备份口令')} hint={isSet('backup_passphrase') ? t('已设置：备份已加密（留空不修改）') : t('设置后备份用口令加密（scrypt + AES-GCM）并附带密钥，可恢复到任何服务器；口令丢失无法找回')}>
           <div style={{ display: 'grid', gap: 6 }}>
             <input className="input mono" type="password" autoComplete="new-password" value={sec.backup_passphrase ?? ''} placeholder={isSet('backup_passphrase') ? '••••••••' : t('不加密')} onChange={(e) => setSec({ ...sec, backup_passphrase: e.target.value })} />
-            {isSet('backup_passphrase') && !sec.backup_passphrase && <div><button className="btn sm danger" type="button" onClick={clearPassphrase}>{t('清除口令')}</button></div>}
+            {isSet('backup_passphrase') && !sec.backup_passphrase && <div><GlassButton size="sm" danger onClick={clearPassphrase}>{t('清除口令')}</GlassButton></div>}
           </div>
         </Field>
       </div>
@@ -221,10 +221,10 @@ export function Backups() {
                 <td data-label={t('大小')} className="mono">{bytes(b.size)}</td>
                 <td data-label={t('时间')}>{datetime(b.created)}</td>
                 <td className="rt-actions"><div className="row" style={{ justifyContent: 'flex-end', gap: 6 }}>
-                  <button className="btn sm" type="button" onClick={() => run(() => download('/backup/files/' + b.name, b.name))}>{t('下载')}</button>
-                  <button className="btn sm" type="button" disabled={busy} onClick={() => drill(b.name)}>{t('恢复演练')}</button>
-                  <button className="btn sm" type="button" disabled={busy} onClick={() => restore(b.name, (p) => post(`/backup/files/${b.name}/restore`, p ? { passphrase: p } : {}))}>{t('恢复')}</button>
-                  <button className="btn sm danger" type="button" onClick={async () => { if (await confirm(t('删除备份 {name}？', { name: b.name }), { danger: true })) run(async () => { await del('/backup/files/' + b.name); info.reload() }) }}>{t('删除')}</button>
+                  <GlassButton size="sm" onClick={() => run(() => download('/backup/files/' + b.name, b.name))}>{t('下载')}</GlassButton>
+                  <GlassButton size="sm" disabled={busy} onClick={() => drill(b.name)}>{t('恢复演练')}</GlassButton>
+                  <GlassButton size="sm" disabled={busy} onClick={() => restore(b.name, (p) => post(`/backup/files/${b.name}/restore`, p ? { passphrase: p } : {}))}>{t('恢复')}</GlassButton>
+                  <GlassButton size="sm" danger onClick={async () => { if (await confirm(t('删除备份 {name}？', { name: b.name }), { danger: true })) run(async () => { await del('/backup/files/' + b.name); info.reload() }) }}>{t('删除')}</GlassButton>
                 </div></td>
               </tr>
             ))}</tbody>

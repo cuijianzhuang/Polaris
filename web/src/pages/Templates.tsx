@@ -89,13 +89,13 @@ function TemplateEditor({ tpl, groups, onClose, onSaved }: { tpl?: InboundTempla
       {it && (
         <>
           <div className="row">
-            <button className="btn sm" disabled={items.length >= 100} onClick={() => {
+            <GlassButton size="sm" disabled={items.length >= 100} onClick={() => {
               const copy = structuredClone(it), key = itemKey()
               copy.key = key; copy.name = `${itemName(it).slice(0, 50)} ${t('副本')}`; copy.tagPattern = `${it.tagPattern}-${key.slice(0, 4)}`
               setItems((old) => [...old.slice(0, idx+1), copy, ...old.slice(idx+1)]); setIdx(idx+1)
-            }}>{t('复制此入站')}</button>
-            <button className="btn sm" disabled={idx === 0} onClick={() => { const next = [...items]; [next[idx-1], next[idx]] = [next[idx], next[idx-1]]; setItems(next); setIdx(idx-1) }}>{t('上移')}</button>
-            <button className="btn sm" disabled={idx === items.length-1} onClick={() => { const next = [...items]; [next[idx+1], next[idx]] = [next[idx], next[idx+1]]; setItems(next); setIdx(idx+1) }}>{t('下移')}</button>
+            }}>{t('复制此入站')}</GlassButton>
+            <GlassButton size="sm" disabled={idx === 0} onClick={() => { const next = [...items]; [next[idx-1], next[idx]] = [next[idx], next[idx-1]]; setItems(next); setIdx(idx-1) }}>{t('上移')}</GlassButton>
+            <GlassButton size="sm" disabled={idx === items.length-1} onClick={() => { const next = [...items]; [next[idx+1], next[idx]] = [next[idx], next[idx+1]]; setItems(next); setIdx(idx+1) }}>{t('下移')}</GlassButton>
           </div>
           <Field label={t('入站名称（可选）')} htmlFor="template-item-name"><input id="template-item-name" className="input" maxLength={64} value={it.name ?? ''} placeholder={itemTag(it)} onChange={(e) => setIt({ name: e.target.value })} /></Field>
           <OutboundIPField value={it.outboundIPStrategy} onChange={(outboundIPStrategy) => setIt({ outboundIPStrategy })} />
@@ -138,7 +138,7 @@ function TemplateEditor({ tpl, groups, onClose, onSaved }: { tpl?: InboundTempla
               </div>
             </Field>
           </div>
-          {items.length > 1 && <div><button className="btn sm danger" type="button" onClick={() => { setItems((x) => x.filter((_, i) => i !== idx)); setIdx(0) }}>{t('移除此入站')}</button></div>}
+          {items.length > 1 && <div><GlassButton size="sm" danger onClick={() => { setItems((x) => x.filter((_, i) => i !== idx)); setIdx(0) }}>{t('移除此入站')}</GlassButton></div>}
           <div className="note">{t('随机值与密钥（REALITY 密钥对、SS 2022 PSK、WS 路径 {rand.path}）按节点逐个生成，不会多节点共用。')}</div>
         </>
       )}
@@ -292,24 +292,24 @@ export default function Templates() {
                 <div className="sub">{(tp.builtin ? tr(tp.description) : tp.description) || '—'} · {t('已生成 {inbounds} 个入站（{nodes} 个节点）', { inbounds: tp.inbounds, nodes: tp.nodes })}</div>
                 <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 6 }}>{groupItems(tp.items).map(({ it, n }) => <span key={it.key} className={coreTagClass(it.core === 'auto' ? (it.transport.type === 'xhttp' ? 'xray' : ['hysteria2', 'tuic', 'anytls'].includes(it.protocol.type) ? 'singbox' : 'xray') : it.core)}>{itemName(it)}{it.protocol.visionUDP443 && ' · UDP 443'}{n > 1 && <b style={{ marginLeft: 4 }}>×{n}</b>}</span>)}</div>
                 <div className="row" style={{ marginTop: 12 }} onClick={(e) => e.stopPropagation()}>
-                  <button className="btn sm" type="button" onClick={() => setEditor(tp)}>{tp.builtin ? t('另存为自定义') : t('编辑')}</button>
-                  {!tp.builtin && <button className="btn sm" type="button" onClick={() => setEditor({ ...tp, builtin: true })}>{t('复制模板')}</button>}
-                  <button className="btn sm" type="button" onClick={() => setHistory(tp)}>{t('应用记录')}</button>
+                  <GlassButton size="sm" onClick={() => setEditor(tp)}>{tp.builtin ? t('另存为自定义') : t('编辑')}</GlassButton>
+                  {!tp.builtin && <GlassButton size="sm" onClick={() => setEditor({ ...tp, builtin: true })}>{t('复制模板')}</GlassButton>}
+                  <GlassButton size="sm" onClick={() => setHistory(tp)}>{t('应用记录')}</GlassButton>
                   {tp.inbounds > 0 && <>
-                    <button className="btn sm" type="button" onClick={() => setSync(tp)}>{t('同步')}</button>
-                    <button className="btn sm" type="button" onClick={async () => { if (await confirm(t('停用「{name}」生成的全部 {n} 个入站？', { name: tp.name, n: tp.inbounds }))) run(async () => { await post(`/templates/${tp.id}/bulk`, { action: 'disable' }); tpls.reload() }, t('已停用')) }}>{t('批量停用')}</button>
-                    <button className="btn sm" type="button" onClick={() => run(async () => { await post(`/templates/${tp.id}/bulk`, { action: 'enable' }); tpls.reload() }, t('已启用'))}>{t('批量启用')}</button>
-                    <button className="btn sm danger" type="button" onClick={async () => { if (await confirm(t('删除「{name}」生成的全部 {n} 个入站？', { name: tp.name, n: tp.inbounds }), { danger: true })) run(async () => { await post(`/templates/${tp.id}/bulk`, { action: 'delete' }); tpls.reload() }, t('已删除')) }}>{t('批量删除')}</button>
+                    <GlassButton size="sm" onClick={() => setSync(tp)}>{t('同步')}</GlassButton>
+                    <GlassButton size="sm" onClick={async () => { if (await confirm(t('停用「{name}」生成的全部 {n} 个入站？', { name: tp.name, n: tp.inbounds }))) run(async () => { await post(`/templates/${tp.id}/bulk`, { action: 'disable' }); tpls.reload() }, t('已停用')) }}>{t('批量停用')}</GlassButton>
+                    <GlassButton size="sm" onClick={() => run(async () => { await post(`/templates/${tp.id}/bulk`, { action: 'enable' }); tpls.reload() }, t('已启用'))}>{t('批量启用')}</GlassButton>
+                    <GlassButton size="sm" danger onClick={async () => { if (await confirm(t('删除「{name}」生成的全部 {n} 个入站？', { name: tp.name, n: tp.inbounds }), { danger: true })) run(async () => { await post(`/templates/${tp.id}/bulk`, { action: 'delete' }); tpls.reload() }, t('已删除')) }}>{t('批量删除')}</GlassButton>
                   </>}
-                  {!tp.builtin && <button className="btn sm danger" type="button" onClick={async () => { if (await confirm(t('删除模板「{name}」？已生成的入站会保留。', { name: tp.name }), { danger: true })) run(async () => { await del('/templates/' + tp.id); tpls.reload() }) }}>{t('删除模板')}</button>}
+                  {!tp.builtin && <GlassButton size="sm" danger onClick={async () => { if (await confirm(t('删除模板「{name}」？已生成的入站会保留。', { name: tp.name }), { danger: true })) run(async () => { await del('/templates/' + tp.id); tpls.reload() }) }}>{t('删除模板')}</GlassButton>}
                 </div>
               </article>
             ))}
           </div>
           <div className="row">
-            <button className="btn" type="button" onClick={() => setEditor('new')}>{t('+ 新建模板')}</button>
+            <GlassButton size="md" onClick={() => setEditor('new')}>{t('+ 新建模板')}</GlassButton>
             <span className="spacer" />
-            <button className="btn pri" type="button" disabled={!tplId} onClick={() => setStep(2)}>{t('下一步：选节点')}</button>
+            <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={!tplId} onClick={() => setStep(2)}>{t('下一步：选节点')}</GlassButton>
           </div>
         </>
       )}
@@ -321,8 +321,8 @@ export default function Templates() {
             {labels.map((l) => <button key={l} type="button" className={'chip' + (label === l ? ' on' : '')} onClick={() => { setLabel(l); setNodeIds(nodes.filter((n) => n.labels?.includes(l)).map((n) => n.id)) }}>{l}</button>)}
             {labels.length === 0 && <span className="hint">{t('节点还没有标签')}</span>}
             <span className="spacer" />
-            <button className="btn sm" type="button" onClick={() => setNodeIds(nodes.map((n) => n.id))}>{t('全选')}</button>
-            <button className="btn sm" type="button" onClick={() => setNodeIds([])}>{t('清空')}</button>
+            <GlassButton size="sm" onClick={() => setNodeIds(nodes.map((n) => n.id))}>{t('全选')}</GlassButton>
+            <GlassButton size="sm" onClick={() => setNodeIds([])}>{t('清空')}</GlassButton>
           </div>
           <div className="card flush scroll">
             <table>
@@ -349,15 +349,15 @@ export default function Templates() {
                 return <div className="form-grid" key={item.key}>
                   <Field label={t('目标 · {name}', { name: itemTag(item) })}><input className="input mono" value={value?.dest ?? ''} placeholder={item.security.realityDest} onChange={(e) => change({ dest: e.target.value })} /></Field>
                   <Field label="SNI"><input className="input mono" value={value?.serverNames.join(', ') ?? ''} placeholder={item.security.realityServerNames?.join(', ')} onChange={(e) => change({ serverNames: e.target.value.split(/[,，\s]+/).filter(Boolean) })} /></Field>
-                  {value && <button className="btn sm" onClick={() => setRealityOverrides((old) => { const entries = { ...old[n.id] }; delete entries[item.key]; return { ...old, [n.id]: entries } })}>{t('恢复模板目标')}</button>}
+                  {value && <GlassButton size="sm" onClick={() => setRealityOverrides((old) => { const entries = { ...old[n.id] }; delete entries[item.key]; return { ...old, [n.id]: entries } })}>{t('恢复模板目标')}</GlassButton>}
                 </div>
               })}
             </div>)}
           </details>}
           <div className="row">
-            <button className="btn" type="button" onClick={() => setStep(1)}>{t('上一步')}</button>
+            <GlassButton size="md" onClick={() => setStep(1)}>{t('上一步')}</GlassButton>
             <span className="spacer" />
-            <button className="btn pri" type="button" disabled={!nodeIds.length || busy} onClick={doPreview}>{t('预览 {n} 个节点', { n: nodeIds.length })}</button>
+            <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={!nodeIds.length || busy} onClick={doPreview}>{t('预览 {n} 个节点', { n: nodeIds.length })}</GlassButton>
           </div>
         </>
       )}
@@ -391,7 +391,7 @@ export default function Templates() {
                     </select>
                   </Field>
                 )}
-                <button className="btn sm" type="button" style={{ alignSelf: 'flex-start', marginTop: 6 }} disabled={busy} onClick={doPreview}>{t('按选项重新预览')}</button>
+                <GlassButton size="sm" style={{ alignSelf: 'flex-start', marginTop: 6 }} disabled={busy} onClick={doPreview}>{t('按选项重新预览')}</GlassButton>
               </div>
             </section>
           </aside>
@@ -413,12 +413,12 @@ export default function Templates() {
                 <tbody>
                   {plan.plans.map((p) => (
                     <PlanRows key={p.nodeId} p={p} check={plan.checks?.[p.nodeId]} actions={!plan.state && hasReality(p) ? <>
-                      <button className="btn sm" disabled={busy || dirty || expired} onClick={() => run(async () => {
+                      <GlassButton size="sm" disabled={busy || dirty || expired} onClick={() => run(async () => {
                         const id = plan.planId
                         const check = await post<TemplateRealityCheck>(`/templates/${tplId}/runs/${id}/reality-check`, { nodeId: p.nodeId })
                         setPlan((old) => old?.planId === id ? { ...old, checks: { ...old.checks, [p.nodeId]: check } } : old)
-                      })}>{t('从此节点检测目标')}</button>
-                      <button className="btn sm" disabled={busy} onClick={() => { setNodeIds((ids) => ids.filter((id) => id !== p.nodeId)); setStep(2) }}>{t('跳过此节点')}</button>
+                      })}>{t('从此节点检测目标')}</GlassButton>
+                      <GlassButton size="sm" disabled={busy} onClick={() => { setNodeIds((ids) => ids.filter((id) => id !== p.nodeId)); setStep(2) }}>{t('跳过此节点')}</GlassButton>
                     </> : undefined} />
                   ))}
                 </tbody>
@@ -427,14 +427,14 @@ export default function Templates() {
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <div style={{ fontSize: 13 }}>{plan.state ? t('应用进度每 4 秒刷新') : t('确认后执行本次预览计划，单个节点失败不影响其他节点。')}</div>
               <div className="row">
-                <button className="btn" type="button" onClick={() => setStep(2)}>{t('上一步')}</button>
-                {plan.state ? <button className="btn" type="button" disabled={busy || !plan.plans.some((p) => p.applyStatus === 'error')} onClick={() => run(async () => {
+                <GlassButton size="md" onClick={() => setStep(2)}>{t('上一步')}</GlassButton>
+                {plan.state ? <GlassButton size="md" disabled={busy || !plan.plans.some((p) => p.applyStatus === 'error')} onClick={() => run(async () => {
                   setPlan(await post<TemplatePlan>(`/templates/${tplId}/runs/${plan.planId}/retry`))
-                }, t('已重试失败节点'))}>{t('只重试失败节点')}</button> : <button className="btn pri" type="button" disabled={busy || dirty || expired || !plan.summary.create || (opt.verifyReality && !checksPassed)} onClick={() => run(async () => {
+                }, t('已重试失败节点'))}>{t('只重试失败节点')}</GlassButton> : <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || dirty || expired || !plan.summary.create || (opt.verifyReality && !checksPassed)} onClick={() => run(async () => {
                   const r = await post<TemplatePlan>(`/templates/${tplId}/apply`, { ...body(), planId: plan.planId })
                   setPlan(r)
                   tpls.reload()
-                }, t('生成计划已执行，请查看节点应用状态'))}>{t('生成并下发')}</button>}
+                }, t('生成计划已执行，请查看节点应用状态'))}>{t('生成并下发')}</GlassButton>}
               </div>
             </div>
           </div>

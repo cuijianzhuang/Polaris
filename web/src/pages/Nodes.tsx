@@ -148,7 +148,7 @@ function NodeUsers({ node }: { node: Node }) {
     <div className="card flush" style={{ gridColumn: '1 / -1' }}>
       <div className="ctitle" style={{ padding: '12px 16px 4px' }}>
         <span>{t('用户')} <span className="sub" style={{ margin: 0, fontWeight: 400 }}>{t('{n} 个有权使用 · {online} 个在线', { n: rows.length, online })}</span></span>
-        <button className="btn sm" type="button" onClick={() => setPicking(true)}>+ {t('绑定用户')}</button>
+        <GlassButton size="sm" onClick={() => setPicking(true)}>+ {t('绑定用户')}</GlassButton>
       </div>
       {rows.length === 0 ? <Empty>{list.loading ? t('加载中…') : t('还没有用户能使用此节点。可在这里绑定用户，或在用户 / 分组中授权。')}</Empty> : (
         <div className="scroll">
@@ -339,7 +339,7 @@ function NodeForm({ node, onClose, onSaved }: { node?: Node; onClose: () => void
         {node && <Field label={t('本周期已用（GB）')} htmlFor="n-netused" hint={t('面板统计：↓ {rx} · ↑ {tx}。面板从节点接入后才开始统计，可改成服务商后台显示的数值来校准', { rx: bytes(node.netRx), tx: bytes(node.netTx) })}>
           <div className="row" style={{ flexWrap: 'nowrap' }}>
             <input id="n-netused" className="input mono" type="number" min="0" step="0.01" value={f.netUsedGb} onChange={(e) => set('netUsedGb', e.target.value)} />
-            <button className="btn sm" type="button" disabled={busy} onClick={() => run(async () => { await post(`/nodes/${node.id}/net-reset`); set('netUsedGb', 0) }, t('已清零本周期流量'))}>{t('清零')}</button>
+            <GlassButton size="sm" disabled={busy} onClick={() => run(async () => { await post(`/nodes/${node.id}/net-reset`); set('netUsedGb', 0) }, t('已清零本周期流量'))}>{t('清零')}</GlassButton>
           </div>
         </Field>}
         <Field label={t('节点等级')} htmlFor="n-level" hint={t('等级不低于它的用户分组可用此节点；0 = 不分级，只按分组 / 用户的单独授权')}><input id="n-level" className="input mono" type="number" min={0} max={99} value={f.level} onChange={(e) => set('level', e.target.value)} /></Field>
@@ -552,7 +552,7 @@ export default function Nodes() {
           {sel && (
             <>
               <section className="card">
-                <div className="node-detail-heading"><h2 id="node-detail-title" tabIndex={-1}><CountryFlag code={sel.flag} /> <FlagText>{nodeDisplayName(sel)}</FlagText></h2><span className="small mute">{t('当前节点')}</span>{sel.ownerId && <span className="small mute">{t('归属')} {sel.ownerName || sel.ownerId}</span>}<NodeReviewBadge n={sel} />{!browserOpen && <button className="btn sm" type="button" onClick={() => {
+                <div className="node-detail-heading"><h2 id="node-detail-title" tabIndex={-1}><CountryFlag code={sel.flag} /> <FlagText>{nodeDisplayName(sel)}</FlagText></h2><span className="small mute">{t('当前节点')}</span>{sel.ownerId && <span className="small mute">{t('归属')} {sel.ownerName || sel.ownerId}</span>}<NodeReviewBadge n={sel} />{!browserOpen && <GlassButton size="sm" onClick={() => {
                   setBrowserOpen(true)
                   requestAnimationFrame(() => {
                     document.getElementById('node-browser')?.scrollIntoView({ block: 'start' })
@@ -562,7 +562,7 @@ export default function Nodes() {
                     const target = search?.getClientRects().length ? search : selected ?? first
                     target?.focus({ preventScroll: true })
                   })
-                }}>{t('切换节点')}</button>}</div>
+                }}>{t('切换节点')}</GlassButton>}</div>
                 <div className="sync">
                   <div><span className="sub" style={{ margin: 0 }}>Agent</span><div className="mono">{sel.agentVersion ? 'v' + vnorm(sel.agentVersion) : t('未接入')}
                     {outdated(sel) && <span className="small" style={{ color: 'var(--warn)', marginLeft: 6 }}>→ v{vnorm(panelVer)}</span>}</div></div>
@@ -581,23 +581,23 @@ export default function Nodes() {
                   <div><span className="sub" style={{ margin: 0 }}>{t('系统')}</span><div className="mono">{sel.connected ? t('CPU {cpu}% · 内存 {mem}% · 运行 {up}', { cpu: sel.system.cpu, mem: sel.system.mem, up: uptime(sel.system.uptime) }) : '—'}</div></div>
                   <div className="row" style={{ marginLeft: 'auto' }}>
                     {!scoped && outdated(sel) && (
-                      <button className="btn sm pri" type="button" disabled={busy || upgrading[sel.id]} onClick={() => upgradeOne(sel)}>
+                      <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || upgrading[sel.id]} onClick={() => upgradeOne(sel)}>
                         {upgrading[sel.id] ? <><span className="spinner" />{t('升级中…')}</> : t('升级 Agent')}
-                      </button>
+                      </GlassButton>
                     )}
-                    <button className="btn sm" type="button" disabled={busy || !!sel.progress?.active} title={sel.progress?.active ? t('节点正在处理上一项操作，请等它完成') : undefined}
-                      onClick={() => run(() => post(`/nodes/${sel.id}/sync`), t('已下发，节点正在应用'))}>{t('强制同步')}</button>
-                    <button className="btn sm" type="button" disabled={busy} onClick={async () => {
+                    <GlassButton size="sm" disabled={busy || !!sel.progress?.active} title={sel.progress?.active ? t('节点正在处理上一项操作，请等它完成') : undefined}
+                      onClick={() => run(() => post(`/nodes/${sel.id}/sync`), t('已下发，节点正在应用'))}>{t('强制同步')}</GlassButton>
+                    <GlassButton size="sm" disabled={busy} onClick={async () => {
                       if (await confirm(t('回滚到上一个成功应用的配置版本？'))) run(() => post(`/nodes/${sel.id}/rollback`, {}), t('已回滚'))
-                    }}>{t('回滚到上一版')}</button>
-                    {!scoped && <button className="btn sm danger" type="button" disabled={busy || !sel.connected} title={!sel.connected ? t('节点离线，无法重启') : undefined} onClick={() => rebootHost(sel)}>{t('重启服务器')}</button>}
-                    {member && <button className="btn sm" type="button" onClick={() => setMemberForm(sel)}>{t('编辑')}</button>}
-                    {member && <button className="btn sm" type="button" disabled={busy} onClick={() => memberInstall(sel)}>{t('安装命令')}</button>}
-                    {member && <button className="btn sm danger" type="button" disabled={busy} onClick={() => memberDelete(sel)}>{t('删除节点')}</button>}
-                    {!scoped && sel.ownerId && sel.reviewState === 'pending' && <><button className="btn sm pri" type="button" disabled={busy} onClick={() => review(sel, 'approve')}>{t('批准')}</button><button className="btn sm danger" type="button" disabled={busy} onClick={() => review(sel, 'reject')}>{t('拒绝')}</button></>}
-                    {!scoped && sel.ownerId && sel.reviewState === 'approved' && <button className="btn sm" type="button" disabled={busy} onClick={() => review(sel, 'suspend')}>{t('停用')}</button>}
-                    {!scoped && <button className="btn sm" type="button" onClick={() => showInstall(sel)}>{t('安装命令')}</button>}
-                    {!scoped && <button className="btn sm" type="button" onClick={() => setEditing(sel)}>{t('编辑')}</button>}
+                    }}>{t('回滚到上一版')}</GlassButton>
+                    {!scoped && <GlassButton size="sm" danger disabled={busy || !sel.connected} title={!sel.connected ? t('节点离线，无法重启') : undefined} onClick={() => rebootHost(sel)}>{t('重启服务器')}</GlassButton>}
+                    {member && <GlassButton size="sm" onClick={() => setMemberForm(sel)}>{t('编辑')}</GlassButton>}
+                    {member && <GlassButton size="sm" disabled={busy} onClick={() => memberInstall(sel)}>{t('安装命令')}</GlassButton>}
+                    {member && <GlassButton size="sm" danger disabled={busy} onClick={() => memberDelete(sel)}>{t('删除节点')}</GlassButton>}
+                    {!scoped && sel.ownerId && sel.reviewState === 'pending' && <><GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => review(sel, 'approve')}>{t('批准')}</GlassButton><GlassButton size="sm" danger disabled={busy} onClick={() => review(sel, 'reject')}>{t('拒绝')}</GlassButton></>}
+                    {!scoped && sel.ownerId && sel.reviewState === 'approved' && <GlassButton size="sm" disabled={busy} onClick={() => review(sel, 'suspend')}>{t('停用')}</GlassButton>}
+                    {!scoped && <GlassButton size="sm" onClick={() => showInstall(sel)}>{t('安装命令')}</GlassButton>}
+                    {!scoped && <GlassButton size="sm" onClick={() => setEditing(sel)}>{t('编辑')}</GlassButton>}
                   </div>
                 </div>
                 {(sel.progress || (sel.connected && sel.appliedRev < sel.desiredRev && sel.status !== 'error')) && <div style={{ marginTop: 12 }}><NodeActivity n={sel} /></div>}
@@ -643,36 +643,36 @@ export default function Nodes() {
                         return (
                           <div className="core-ver">
                             {canUp && <span className="small">{t('新版本')} <b className="mono">v{lv}</b></span>}
-                            {canUp && <button className="btn sm pri" type="button" disabled={busy || !!sel.progress?.active} onClick={async () => {
+                            {canUp && <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !!sel.progress?.active} onClick={async () => {
                               if (await confirm(t('把 {node} 的 {core} 从 v{from} 升级到 v{to}？', { node: sel.name, core: coreLabel[c.type], from: c.version, to: lv }) + '\n' + t('新版本启动失败会自动回退；升级期间该内核的连接会中断几秒。')))
                                 run(async () => { await post(`/nodes/${sel.id}/cores`, { type: c.type, version: lv, isDefault: c.isDefault }); refresh() }, t('已下发升级，进度见上方节点状态'))
-                            }}>{t('升级')}</button>}
-                            {canBack && <button className="btn sm" type="button" disabled={busy || !!sel.progress?.active} onClick={async () => {
+                            }}>{t('升级')}</GlassButton>}
+                            {canBack && <GlassButton size="sm" disabled={busy || !!sel.progress?.active} onClick={async () => {
                               if (await confirm(t('把 {core} 回退到 v{v}？（旧版本已在节点上，秒级切换）', { core: coreLabel[c.type], v: c.prevVersion })))
                                 run(async () => { await post(`/cores/${c.id}/rollback`); refresh() }, t('已回退到 v{v}', { v: c.prevVersion }))
-                            }}>{t('回退到 v{v}', { v: c.prevVersion })}</button>}
+                            }}>{t('回退到 v{v}', { v: c.prevVersion })}</GlassButton>}
                           </div>
                         )
                       })()}
                       <div className="row">
-                        <button className="btn sm" type="button" disabled={!sel.connected} onClick={() => run(() => post(`/cores/${c.id}/restart`), t('已重启'))}>{t('重启')}</button>
-                        {!scoped && <button className="btn sm" type="button" onClick={() => run(async () => {
+                        <GlassButton size="sm" disabled={!sel.connected} onClick={() => run(() => post(`/cores/${c.id}/restart`), t('已重启'))}>{t('重启')}</GlassButton>
+                        {!scoped && <GlassButton size="sm" onClick={() => run(async () => {
                           const r = await get<{ config: string }>(`/nodes/${sel.id}/render?core=${c.type}`)
                           setPreview({ title: t('{core} 原生配置', { core: coreLabel[c.type] }), text: r.config })
-                        })}>{t('查看原生配置')}</button>}
-                        <button className="btn sm" type="button" disabled={!sel.connected} onClick={() => run(async () => {
+                        })}>{t('查看原生配置')}</GlassButton>}
+                        <GlassButton size="sm" disabled={!sel.connected} onClick={() => run(async () => {
                           const r = await get<{ logs: string; error: string }>(`/cores/${c.id}/logs?lines=300`)
                           setPreview({ title: t('{core} 日志', { core: coreLabel[c.type] }), text: r.logs || r.error || t('（暂无日志）') })
-                        })}>{t('日志')}</button>
+                        })}>{t('日志')}</GlassButton>
                         {!scoped && c.type === 'xray' && (
-                          <button className="btn sm" type="button" disabled={!sel.connected} title={t('立即下载设置中配置的 .dat 文件并重载 Xray')} onClick={() => run(async () => {
+                          <GlassButton size="sm" disabled={!sel.connected} title={t('立即下载设置中配置的 .dat 文件并重载 Xray')} onClick={() => run(async () => {
                             const r = await post<{ output: string }>(`/nodes/${sel.id}/geodata-update`, {})
                             setPreview({ title: t('更新 Geo 文件'), text: r.output || t('完成') })
-                          })}>{t('更新 Geo 文件')}</button>
+                          })}>{t('更新 Geo 文件')}</GlassButton>
                         )}
-                        {!scoped && <button className="btn sm danger" type="button" onClick={async () => {
+                        {!scoped && <GlassButton size="sm" danger onClick={async () => {
                           if (await confirm(t('卸载 {core}？仍承载入站时会被拒绝。', { core: coreLabel[c.type] }), { danger: true })) run(async () => { await del('/cores/' + c.id); refresh() }, t('已卸载'))
-                        }}>{t('卸载')}</button>}
+                        }}>{t('卸载')}</GlassButton>}
                       </div>
                     </article>
                   )
@@ -680,7 +680,7 @@ export default function Nodes() {
                 {!scoped && <article className="core add">
                   <div className="cname" style={{ fontSize: 15 }}>{t('安装更多内核')}</div>
                   <div className="sub" style={{ margin: 0 }}>{t('sing-box · Hysteria2 官方服务端 · mihomo · Caddy 回源 · realm 转发')}</div>
-                  <button className="btn sm" type="button" style={{ marginTop: 8 }} onClick={() => setCoreForm({})}>{t('选择内核与版本')}</button>
+                  <GlassButton size="sm" style={{ marginTop: 8 }} onClick={() => setCoreForm({})}>{t('选择内核与版本')}</GlassButton>
                 </article>}
                 {!scoped && <NodeUsers node={sel} />}
                 <div className="card flush" style={{ gridColumn: '1 / -1' }}>
@@ -709,14 +709,14 @@ export default function Nodes() {
                 </div>
               </div>
               {!scoped && <div className="row">
-                <button className="btn sm danger" type="button" onClick={async () => {
+                <GlassButton size="sm" danger onClick={async () => {
                   if (await confirm(t('吊销 {node} 的客户端证书？Agent 将无法再连接，需重新安装。', { node: sel.name }), { danger: true, ok: t('吊销') }))
                     run(() => post(`/nodes/${sel.id}/revoke`), t('已吊销'))
-                }}>{t('吊销证书')}</button>
-                <button className="btn sm danger" type="button" onClick={async () => {
+                }}>{t('吊销证书')}</GlassButton>
+                <GlassButton size="sm" danger onClick={async () => {
                   if (await confirm(t('删除节点 {node} 及其所有入站？此操作不可恢复。', { node: sel.name }), { danger: true, ok: t('删除') }))
                     run(async () => { await del('/nodes/' + sel.id); setSelId(null); const next = new URLSearchParams(params); next.delete('id'); setParams(next, { replace: true }); setBrowserOpen(true); refresh() }, t('已删除'))
-                }}>{t('删除节点')}</button>
+                }}>{t('删除节点')}</GlassButton>
               </div>}
             </>
           )}

@@ -51,8 +51,8 @@ export default function PluginMarket() {
       <div className="ctitle">
         <span>{t('插件市场')} {r && <span className="tag" style={{ marginLeft: 6 }}>{r.plugins.length}</span>}</span>
         <span className="row" style={{ gap: 6 }}>
-          <button className="btn sm" type="button" disabled={reg.loading} onClick={() => setRefresh((n) => n + 1)}>{t('刷新')}</button>
-          <button className="btn sm" type="button" onClick={() => setSource(true)}>{t('目录地址')}</button>
+          <GlassButton size="sm" disabled={reg.loading} onClick={() => setRefresh((n) => n + 1)}>{t('刷新')}</GlassButton>
+          <GlassButton size="sm" onClick={() => setSource(true)}>{t('目录地址')}</GlassButton>
         </span>
       </div>
       <div className="sub" style={{ margin: 0 }}>
@@ -91,11 +91,11 @@ export default function PluginMarket() {
             <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 'auto' }}>
               <a className="btn sm" href={p.repo} target="_blank" rel="noreferrer">{t('源码')}</a>
               {p.homepage && <a className="btn sm" href={p.homepage} target="_blank" rel="noreferrer">{t('主页')}</a>}
-              {p.deploy && <button className="btn sm" type="button" onClick={() => setDeploy(p)}>{t('部署')}</button>}
+              {p.deploy && <GlassButton size="sm" onClick={() => setDeploy(p)}>{t('部署')}</GlassButton>}
               <span className="spacer" />
               {p.type === 'tool'
-                ? <button className="btn sm pri" type="button" onClick={() => setParams({ tab: 'tokens' }, { replace: true })}>{t('创建令牌')}</button>
-                : <button className="btn sm pri" type="button" disabled={p.installed || !p.compatible} onClick={() => install(p)}>{t('安装')}</button>}
+                ? <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setParams({ tab: 'tokens' }, { replace: true })}>{t('创建令牌')}</GlassButton>
+                : <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={p.installed || !p.compatible} onClick={() => install(p)}>{t('安装')}</GlassButton>}
             </div>
           </div>
         ))}
@@ -120,10 +120,10 @@ function DeployModal({ p, onClose, onInstall }: { p: Entry; onClose: () => void;
         <div className="note small">{t('这些命令来自插件目录，运行前请先看一遍源码和命令内容。<…> 是需要你替换的部分。')}</div>
         {d.command && <Field label={t('部署命令')}>
           <pre className="mono small" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', margin: 0, padding: 10, background: 'var(--soft)', borderRadius: 8 }}>{d.command}</pre>
-          <div><button className="btn sm" type="button" onClick={() => copy(d.command!)}>{t('复制命令')}</button></div>
+          <div><GlassButton size="sm" onClick={() => copy(d.command!)}>{t('复制命令')}</GlassButton></div>
         </Field>}
         {d.docker && <Field label={t('Docker 镜像')}>
-          <div className="row" style={{ gap: 6 }}><code className="mono small" style={{ overflowWrap: 'anywhere' }}>{d.docker}</code><button className="btn sm" type="button" onClick={() => copy(d.docker!)}>{t('复制')}</button></div>
+          <div className="row" style={{ gap: 6 }}><code className="mono small" style={{ overflowWrap: 'anywhere' }}>{d.docker}</code><GlassButton size="sm" onClick={() => copy(d.docker!)}>{t('复制')}</GlassButton></div>
         </Field>}
         {p.type === 'plugin'
           ? <div className="hint">{d.port ? t('默认监听 {port} 端口。和面板在同一台服务器上时，安装地址填 http://127.0.0.1:{port}；在其他服务器上请填它的公网地址。', { port: d.port }) : t('运行后，在「安装」里填入插件服务的网址。')}</div>

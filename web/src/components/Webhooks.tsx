@@ -36,7 +36,7 @@ export default function Webhooks() {
   const toggle = (ev: string) => setForm((f) => f && ({ ...f, events: f.events.includes(ev) ? f.events.filter((x) => x !== ev) : [...f.events, ev] }))
   return (
     <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div className="ctitle"><span>Webhook</span><button className="btn sm" type="button" onClick={() => setForm({ name: '', url: '', format: 'json', events: [], enabled: true })}>{t('+ 添加 Webhook')}</button></div>
+      <div className="ctitle"><span>Webhook</span><GlassButton size="sm" onClick={() => setForm({ name: '', url: '', format: 'json', events: [], enabled: true })}>{t('+ 添加 Webhook')}</GlassButton></div>
       <div className="sub" style={{ margin: 0 }}>{t('把用户、节点和系统事件推送到外部：插件和自建服务用 JSON（带 HMAC 签名），也可以直接接 Discord、Slack、企业微信、钉钉、飞书机器人。发送失败会自动重试（1 分钟、5 分钟、30 分钟、2 小时、12 小时）。')}</div>
       {hooks.length === 0 && <div className="hint">{t('还没有 Webhook。')}</div>}
       {hooks.map((h) => (
@@ -50,14 +50,14 @@ export default function Webhooks() {
             <div className="hint">{h.events.length ? h.events.join(', ') : t('全部事件')}</div>
           </div>
           <div className="row" style={{ gap: 6 }}>
-            <button className="btn sm" type="button" disabled={busy} onClick={() => run(async () => {
+            <GlassButton size="sm" disabled={busy} onClick={() => run(async () => {
               const d = await post<Delivery>(`/webhooks/${h.id}/test`)
               list.reload()
               if (d.status !== 'success') throw new Error(t('发送失败：{err}', { err: d.lastError || d.lastCode }))
-            }, t('测试消息已送达'))}>{t('测试')}</button>
-            <button className="btn sm" type="button" onClick={() => setLogs(h)}>{t('记录')}</button>
-            <button className="btn sm" type="button" onClick={() => setForm({ id: h.id, name: h.name, url: h.url, format: h.format, events: h.events, enabled: h.enabled })}>{t('编辑')}</button>
-            <button className="btn sm danger" type="button" onClick={async () => { if (await confirm(t('删除 Webhook {name}？', { name: h.name }), { danger: true })) run(async () => { await del('/webhooks/' + h.id); list.reload() }) }}>{t('删除')}</button>
+            }, t('测试消息已送达'))}>{t('测试')}</GlassButton>
+            <GlassButton size="sm" onClick={() => setLogs(h)}>{t('记录')}</GlassButton>
+            <GlassButton size="sm" onClick={() => setForm({ id: h.id, name: h.name, url: h.url, format: h.format, events: h.events, enabled: h.enabled })}>{t('编辑')}</GlassButton>
+            <GlassButton size="sm" danger onClick={async () => { if (await confirm(t('删除 Webhook {name}？', { name: h.name }), { danger: true })) run(async () => { await del('/webhooks/' + h.id); list.reload() }) }}>{t('删除')}</GlassButton>
           </div>
         </div>
       ))}
@@ -103,7 +103,7 @@ export default function Webhooks() {
       {secret && (
         <Modal title={t('签名密钥')} onClose={() => setSecret('')} footer={<GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setSecret('')}>{t('我已保存')}</GlassButton>}>
           <div className="sub" style={{ margin: '0 0 10px' }}>{t('用它校验请求头 X-Polaris-Signature。密钥')}<b>{t('只显示这一次')}</b>{t('，丢失后可在编辑时重新生成。')}</div>
-          <div className="row" style={{ flexWrap: 'nowrap' }}><code style={{ flex: 1, wordBreak: 'break-all' }}>{secret}</code><button className="btn sm" type="button" onClick={() => copyText(secret)}>{t('复制')}</button></div>
+          <div className="row" style={{ flexWrap: 'nowrap' }}><code style={{ flex: 1, wordBreak: 'break-all' }}>{secret}</code><GlassButton size="sm" onClick={() => copyText(secret)}>{t('复制')}</GlassButton></div>
         </Modal>
       )}
       {logs && <DeliveryLog hook={logs} onClose={() => { setLogs(null); list.reload() }} />}
@@ -127,8 +127,8 @@ function DeliveryLog({ hook, onClose }: { hook: Hook; onClose: () => void }) {
               <span className="mono small">{d.type}</span>
               <span className="small mute">{datetime(d.createdAt)} · {t('第 {n} 次', { n: d.attempts })}{d.lastCode ? ' · HTTP ' + d.lastCode : ''}</span>
               <span className="spacer" />
-              <button className="btn sm link" type="button" onClick={() => setOpen(open === d.id ? '' : d.id)}>{open === d.id ? t('收起') : t('内容')}</button>
-              {d.status !== 'success' && <button className="btn sm" type="button" disabled={busy} onClick={() => run(async () => { await post(`/webhook-deliveries/${d.id}/retry`); ds.reload() }, t('已重新发送'))}>{t('重发')}</button>}
+              <GlassButton size="sm" className="link" onClick={() => setOpen(open === d.id ? '' : d.id)}>{open === d.id ? t('收起') : t('内容')}</GlassButton>
+              {d.status !== 'success' && <GlassButton size="sm" disabled={busy} onClick={() => run(async () => { await post(`/webhook-deliveries/${d.id}/retry`); ds.reload() }, t('已重新发送'))}>{t('重发')}</GlassButton>}
             </div>
             {d.lastError && <div className="hint" style={{ color: 'var(--bad)', wordBreak: 'break-all' }}>{d.lastError}</div>}
             {open === d.id && <pre className="mono small" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all', margin: '6px 0 0', maxHeight: 240, overflow: 'auto' }}>{(() => { try { return JSON.stringify(JSON.parse(d.payload), null, 2) } catch { return d.payload } })()}</pre>}

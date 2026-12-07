@@ -6,6 +6,7 @@ import { bytes, datetime } from '../format'
 import { t } from '../i18n'
 import RepositoryDatabaseInstall from './RepositoryDatabaseInstall'
 import { Field, Switch, useAction, useLoad } from './ui'
+import { GlassButton } from './glass'
 
 type ASNInfo = {
   policy: { enabled: boolean; sha256: string; revision: number }
@@ -49,7 +50,7 @@ export function RouteASNSettings() {
 
   return <div className="asn-settings ops-stack" aria-busy={busy || info.loading}>
     <section className="card ops-stack">
-      <div className="ctitle"><h2>{t('回程 ASN 归属')}</h2><div className="row"><Link className="btn sm" to="/nodes?network=route">{t('查看回程检测')}</Link><button className="btn sm" disabled={busy || info.loading} onClick={info.reload}>{t('刷新')}</button></div></div>
+      <div className="ctitle"><h2>{t('回程 ASN 归属')}</h2><div className="row"><Link className="btn sm" to="/nodes?network=route">{t('查看回程检测')}</Link><GlassButton size="sm" disabled={busy || info.loading} onClick={info.reload}>{t('刷新')}</GlassButton></div></div>
       <p className="hint asn-description">{t('为回程检测的每跳 IP 标注 ASN 编号和所属组织，便于识别网络归属。')}</p>
       <div className="hint">{t('显示位置：节点 → 回程与定时检测 → 回程历史详情 → ASN 列。')}</div>
       {info.error && <div className="note warn" role="alert">{info.error}</div>}
@@ -86,7 +87,7 @@ export function RouteASNSettings() {
       </Field>
       {file && <div className="asn-selected"><span className="ops-break">{file.name} · {bytes(file.size)}</span><button type="button" className="link" disabled={busy} onClick={() => { setFile(undefined); setFileVersion((v) => v + 1) }}>{t('移除')}</button></div>}
       {fileError && <div className="note warn" role="alert">{fileError}</div>}
-      <button className="btn pri" disabled={locked || !file || !!fileError} onClick={upload}>{busy ? t('正在处理…') : t('上传数据库')}</button>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={locked || !file || !!fileError} onClick={upload}>{busy ? t('正在处理…') : t('上传数据库')}</GlassButton>
       <div className="hint">{t('首次上传后需手动开启注释；替换数据库保留原开关状态。')}</div>
       <details className="asn-details"><summary>{t('多实例部署与备份说明')}</summary><p className="hint">{t('数据库文件仅安装在当前实例。多实例须分别安装同一文件；配置备份不包含 MMDB，迁移或恢复后需重新上传。')}</p></details>
     </section>
@@ -96,7 +97,7 @@ export function RouteASNSettings() {
       <div className="hint">{t('使用当前实例数据库进行本地查询，无需开启注释，不会修改设置或检测历史。')}</div>
       <form className="asn-lookup-form" onSubmit={(e) => { e.preventDefault(); setLookup(undefined); run(async () => setLookup(await post<Lookup>('/tools/route-asn/lookup', { ip: ip.trim() }))) }}>
         <Field htmlFor="asn-lookup-ip" label={t('IPv4 / IPv6 地址')}><input id="asn-lookup-ip" className="input mono" value={ip} maxLength={64} placeholder="1.1.1.1 / 2606:4700:4700::1111" autoCapitalize="none" autoComplete="off" spellCheck={false} disabled={locked || !ready} onChange={(e) => { setIP(e.target.value); setLookup(undefined) }} /></Field>
-        <button className="btn" type="submit" disabled={locked || !ready || !ip.trim()}>{t('查询归属')}</button>
+        <GlassButton size="md" type="submit" disabled={locked || !ready || !ip.trim()}>{t('查询归属')}</GlassButton>
       </form>
       {!ready && <div className="hint">{t('安装有效数据库后即可查询。')}</div>}
       {match && <div className="asn-lookup-result" role="status">

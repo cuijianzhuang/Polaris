@@ -5,6 +5,7 @@ import { get, post } from '../api'
 import { bytes, ago } from '../format'
 import { useAction, useConfirm, useLoad, usePoll } from './ui'
 import { t } from '../i18n'
+import { GlassButton } from './glass'
 
 export interface TagTrafficRow { nodeId: string; nodeName: string; kind: 'inbound' | 'outbound'; tag: string; up: number; down: number; updatedAt: string }
 
@@ -30,7 +31,7 @@ export default function TagTraffic() {
             <button type="button" className={'opt' + (kind === 'inbound' ? ' on' : '')} onClick={() => setKind('inbound')}>{t('按入站')}</button>
             <button type="button" className={'opt' + (kind === 'outbound' ? ' on' : '')} onClick={() => setKind('outbound')}>{t('按出站')}</button>
           </div>
-          <button className="btn sm" type="button" disabled={busy || rows.length === 0} onClick={() => reset()}>{t('全部重置')}</button>
+          <GlassButton size="sm" disabled={busy || rows.length === 0} onClick={() => reset()}>{t('全部重置')}</GlassButton>
         </div>
       </div>
       <div className="scroll" style={{ marginTop: 8 }}>
@@ -46,7 +47,7 @@ export default function TagTraffic() {
                   <td className="mono small">{bytes(r.down)}</td>
                   <td className="mono small">{bytes(r.up + r.down)}</td>
                   <td className="small">{ago(r.updatedAt)}</td>
-                  <td><button className="btn sm" type="button" disabled={busy} onClick={() => reset(r)}>{t('重置')}</button></td>
+                  <td><GlassButton size="sm" disabled={busy} onClick={() => reset(r)}>{t('重置')}</GlassButton></td>
                 </tr>
               ))}
             </tbody>

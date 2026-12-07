@@ -24,7 +24,7 @@ function RefRow({ value, groups, onChange, onRemove, move, first, last }: { valu
       <option value={0}>{t('跟随最新版本')}</option>
       {(versions.data?.versions ?? []).map((v) => <option key={v.revision} value={v.revision}>{t('固定版本')} v{v.revision}</option>)}
       {value.revision > 0 && !versions.data?.versions.some((v) => v.revision === value.revision) && <option value={value.revision}>{t('固定版本')} v{value.revision}</option>}
-    </select><button className="btn sm" disabled={first} aria-label={t('上移')} onClick={() => move(-1)}>↑</button><button className="btn sm" disabled={last} aria-label={t('下移')} onClick={() => move(1)}>↓</button><button className="btn sm" onClick={onRemove}>{t('移除引用')}</button></div>
+    </select><GlassButton size="sm" disabled={first} aria-label={t('上移')} onClick={() => move(-1)}>↑</GlassButton><GlassButton size="sm" disabled={last} aria-label={t('下移')} onClick={() => move(1)}>↓</GlassButton><GlassButton size="sm" onClick={onRemove}>{t('移除引用')}</GlassButton></div>
     <ErrorNote error={versions.error} />
   </div>
 }
@@ -35,7 +35,7 @@ export function ProcessingGroupPicker({ value, onChange }: { value: SubProcessin
   return <Field label={t('可复用处理组')} hint={t('执行顺序：全局规则 → 按顺序引用的处理组 → 本订阅步骤。处理组不增加节点来源或用户权限。')}>
     <div className="ops-stack"><ErrorNote error={list.error} />
       {value.map((ref, i) => <RefRow key={i} value={ref} groups={(list.data ?? []).filter((g) => g.id === ref.groupId || !value.some((x) => x.groupId === g.id))} onChange={(v) => onChange(value.map((x, j) => i === j ? v : x))} onRemove={() => onChange(value.filter((_, j) => i !== j))} first={i === 0} last={i === value.length - 1} move={(d) => { const next = [...value]; [next[i], next[i + d]] = [next[i + d], next[i]]; onChange(next) }} />)}
-      <button className="btn sm" disabled={!available.length || value.length >= 20} onClick={() => onChange([...value, { groupId: available[0].id, revision: 0 }])}>{t('添加处理组引用')}</button>
+      <GlassButton size="sm" disabled={!available.length || value.length >= 20} onClick={() => onChange([...value, { groupId: available[0].id, revision: 0 }])}>{t('添加处理组引用')}</GlassButton>
     </div>
   </Field>
 }
@@ -44,7 +44,7 @@ function GroupHistory({ group, onClose, onRestore }: { group: SubProcessingGroup
   const list = useLoad((signal) => get<{ versions: Version[] }>(`/sub-processing-groups/${group.id}/versions`, signal), [group.id])
   const [detail, setDetail] = useState<Version>()
   const { busy, run } = useAction()
-  return <Modal title={t('处理组版本历史')} onClose={onClose} wide><div className="ops-stack"><ErrorNote error={list.error} /><div className="hint">{t('版本不可修改；恢复会以旧规则创建新版本，固定引用仍保留原版本。')}</div>{list.data?.versions.map((v) => <div className="row" key={v.revision}><b>v{v.revision}</b><span>{datetime(v.createdAt)}</span><button className="link" disabled={busy} onClick={() => run(async () => setDetail(await get<Version>(`/sub-processing-groups/${group.id}/versions/${v.revision}`)))}>{t('查看规则')}</button></div>)}{detail && <><pre className="code ops-raw">{JSON.stringify(detail.operators, null, 2)}</pre><button className="btn" onClick={() => onRestore(detail.operators ?? [])}>{t('以此版本编辑')}</button></>}</div></Modal>
+  return <Modal title={t('处理组版本历史')} onClose={onClose} wide><div className="ops-stack"><ErrorNote error={list.error} /><div className="hint">{t('版本不可修改；恢复会以旧规则创建新版本，固定引用仍保留原版本。')}</div>{list.data?.versions.map((v) => <div className="row" key={v.revision}><b>v{v.revision}</b><span>{datetime(v.createdAt)}</span><button className="link" disabled={busy} onClick={() => run(async () => setDetail(await get<Version>(`/sub-processing-groups/${group.id}/versions/${v.revision}`)))}>{t('查看规则')}</button></div>)}{detail && <><pre className="code ops-raw">{JSON.stringify(detail.operators, null, 2)}</pre><GlassButton size="md" onClick={() => onRestore(detail.operators ?? [])}>{t('以此版本编辑')}</GlassButton></>}</div></Modal>
 }
 
 export default function ProcessingGroups({ meta }: { meta?: { regions: { Code: string; Name: string }[] } }) {
@@ -66,10 +66,10 @@ export default function ProcessingGroups({ meta }: { meta?: { regions: { Code: s
     setEditing(undefined); list.reload()
   }, removing ? t('已删除') : t('已保存'))
   return <div className="ops-stack">
-    <div className="row"><div className="hint" style={{ flex: 1 }}>{t('将共同的过滤、重命名、排序和去重步骤保存一次，供多个订阅按顺序引用。')}</div><button className="btn pri" disabled={!ok} onClick={() => edit('new')}>+ {t('新建处理组')}</button><button className="btn" onClick={list.reload}>{t('刷新')}</button></div>
+    <div className="row"><div className="hint" style={{ flex: 1 }}>{t('将共同的过滤、重命名、排序和去重步骤保存一次，供多个订阅按顺序引用。')}</div><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={!ok} onClick={() => edit('new')}>+ {t('新建处理组')}</GlassButton><GlassButton size="md" onClick={list.reload}>{t('刷新')}</GlassButton></div>
     <ErrorNote error={list.error} />
     {list.data?.length === 0 && <Empty>{t('暂无处理组')}</Empty>}
-    {(list.data ?? []).map((g) => <section className="card ops-stack" key={g.id}><div className="row"><h2>{g.name}</h2><span className="tag">v{g.revision}</span><span className="small mute">{t('{n} 步', { n: g.operators?.length ?? 0 })}</span></div>{g.remark && <div className="small mute">{g.remark}</div>}<div className="row"><button className="btn sm" disabled={!ok} onClick={() => edit(g)}>{t('编辑与影响预览')}</button><button className="btn sm" onClick={() => setHistory(g)}>{t('版本历史')}</button><button className="btn sm danger" disabled={!ok} onClick={() => edit(g, true)}>{t('删除')}</button></div></section>)}
+    {(list.data ?? []).map((g) => <section className="card ops-stack" key={g.id}><div className="row"><h2>{g.name}</h2><span className="tag">v{g.revision}</span><span className="small mute">{t('{n} 步', { n: g.operators?.length ?? 0 })}</span></div>{g.remark && <div className="small mute">{g.remark}</div>}<div className="row"><GlassButton size="sm" disabled={!ok} onClick={() => edit(g)}>{t('编辑与影响预览')}</GlassButton><GlassButton size="sm" onClick={() => setHistory(g)}>{t('版本历史')}</GlassButton><GlassButton size="sm" danger disabled={!ok} onClick={() => edit(g, true)}>{t('删除')}</GlassButton></div></section>)}
     {editing && <Drawer wide title={removing ? t('删除处理组') : editing === 'new' ? t('新建处理组') : t('编辑处理组')} onClose={() => setEditing(undefined)} footer={<><GlassButton size="md" disabled={busy} onClick={() => setEditing(undefined)}>{t('取消')}</GlassButton>{editing !== 'new' && <GlassButton size="md" disabled={busy || !draft.name.trim()} onClick={preview}>{t('预览影响范围')}</GlassButton>}<button className={'btn ' + (removing ? 'danger' : 'pri')} disabled={busy || !ok || !draft.name.trim() || (editing !== 'new' && !impact) || (removing && !!impact?.references.length)} onClick={save}>{removing ? t('确认删除') : t('保存')}</button></>}>
       <div className="ops-stack"><Field label={t('名称')}><input className="input" aria-label={t('处理组名称')} disabled={removing} value={draft.name} onChange={(e) => change({ name: e.target.value })} /></Field><Field label={t('备注')}><input className="input" aria-label={t('处理组备注')} disabled={removing} value={draft.remark} onChange={(e) => change({ remark: e.target.value })} /></Field>
       {!removing && <OperatorChain ops={draft.operators} onChange={(operators) => change({ operators })} meta={meta} maxSteps={64} />}

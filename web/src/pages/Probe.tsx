@@ -157,10 +157,10 @@ function TargetForm({ tg, nodes, onClose, onSaved }: { tg?: Target; nodes: PNode
       {online.length > 0 && <Field label={t('试测')} hint={test || undefined}>
         <div className="row">
           <select className="input" value={node} onChange={(e) => setNode(e.target.value)} aria-label={t('节点')}>{online.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</select>
-          <button className="btn sm" type="button" disabled={busy || !validAddress} onClick={() => run(async () => {
+          <GlassButton size="sm" disabled={busy || !validAddress} onClick={() => run(async () => {
             const r = await post<{ ok: boolean; ms?: number; error?: string }>('/probe/targets/test', { nodeId: node, addr: f.addr })
             setTest(r.ok ? t('{ms} ms', { ms: r.ms ?? 0 }) : t('失败：{e}', { e: r.error ?? '' }))
-          })}>{t('从该节点测一次')}</button>
+          })}>{t('从该节点测一次')}</GlassButton>
         </div>
       </Field>}
     </Modal>
@@ -188,10 +188,10 @@ function Targets({ nodes, onClose, onChanged }: { nodes: PNode[]; onClose: () =>
               <td className="mono small">{tg.addr}</td>
               <td>{tg.enabled ? <span className="st ok">{t('启用')}</span> : <span className="st off">{t('停用')}</span>}</td>
               <td className="row" style={{ justifyContent: 'flex-end' }}>
-                <button className="btn sm" type="button" onClick={() => setEdit(tg)}>{t('编辑')}</button>
-                <button className="btn sm danger" type="button" onClick={async () => {
+                <GlassButton size="sm" onClick={() => setEdit(tg)}>{t('编辑')}</GlassButton>
+                <GlassButton size="sm" danger onClick={async () => {
                   if (await confirm(t('删除探测目标 {name}？它的历史数据也会删除。', { name: tg.name }), { danger: true })) run(async () => { await del(`/probe/targets/${tg.id}`); done() }, t('已删除'))
-                }}>{t('删除')}</button>
+                }}>{t('删除')}</GlassButton>
               </td>
             </tr>))}</tbody>
         </table></div>
@@ -251,7 +251,7 @@ export default function Probe() {
   const clear = () => { setQ(''); setRegion(''); setState('all') }
   const statuses: [ProbeFilter, string][] = [['all', t('全部')], ['online', t('在线')], ['offline', t('离线')], ['attention', t('需关注')]]
   return <div className="pv pv-monitor">
-    <div className="pv-dashboard-head"><div><h1>{t('服务器探针')}</h1><div className="pv-subtitle"><span>{t('资源状态与网络质量')}</span>{d && <span className={'pv-live' + (data.error ? ' stale' : '')}><i />{t('更新于 {time}', { time: new Date(d.at).toLocaleTimeString() })}</span>}</div></div><div className="pv-head-actions"><RefreshPicker ms={refresh} onChange={setRefresh} onNow={data.reload} /><button className="btn" onClick={() => setTargets(true)}>{t('探测目标')}</button><button className="btn" onClick={() => setSettings(true)}>{t('设置')}{d?.statusPage ? ' · ' + t('已公开') : ''}</button></div></div>
+    <div className="pv-dashboard-head"><div><h1>{t('服务器探针')}</h1><div className="pv-subtitle"><span>{t('资源状态与网络质量')}</span>{d && <span className={'pv-live' + (data.error ? ' stale' : '')}><i />{t('更新于 {time}', { time: new Date(d.at).toLocaleTimeString() })}</span>}</div></div><div className="pv-head-actions"><RefreshPicker ms={refresh} onChange={setRefresh} onNow={data.reload} /><GlassButton size="md" onClick={() => setTargets(true)}>{t('探测目标')}</GlassButton><GlassButton size="md" onClick={() => setSettings(true)}>{t('设置')}{d?.statusPage ? ' · ' + t('已公开') : ''}</GlassButton></div></div>
     {data.error && <div className="note warn" role="alert">{t('更新失败，已保留上次数据。')} {data.error} <button className="link" onClick={data.reload}>{t('重试')}</button></div>}
     {d && !d.probeEnabled && <div className="note warn">{t('延迟探测已关闭')}</div>}
     {!d ? <div className="pv-loading" role="status">{data.error ? t('暂无可显示的数据') : t('正在读取节点状态…')}</div> : <>
@@ -260,7 +260,7 @@ export default function Probe() {
         <div className="pv-toolbar-top"><input className="pv-search" type="search" placeholder={t('搜索名称、地区或系统')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('搜索节点')} /><div className="pv-toolbar-controls"><select value={sort} onChange={(e) => setSort(e.target.value as ProbeSort)} aria-label={t('节点排序')}><option value="default">{t('默认排序')}</option><option value="name">{t('按名称')}</option><option value="cpu">{t('CPU 从高到低')}</option><option value="network">{t('网速从高到低')}</option><option value="latency">{t('延迟从低到高')}</option><option value="expiry">{t('到期时间从近到远')}</option></select><div className="pv-seg" aria-label={t('展示方式')}>{([['card', t('条形')], ['ring', t('环形')], ['table', t('表格')]] as [ProbeView, string][]).map(([v, label]) => <button key={v} className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{label}</button>)}</div></div></div>
         <div className="pv-toolbar-bottom"><div className="pv-chips"><button className={'pv-chip' + (!region ? ' on' : '')} aria-pressed={!region} onClick={() => setRegion('')}>{t('全部地区')} {d.nodes.length}</button>{regions.map(([f, count]) => <button key={f} className={'pv-chip' + (region === f ? ' on' : '')} aria-pressed={region === f} onClick={() => setRegion(region === f ? '' : f)}><CountryFlag code={f} /> {f} <small>{count}</small></button>)}</div><div className="pv-seg" aria-label={t('节点状态筛选')}>{statuses.map(([v, label]) => <button key={v} className={state === v ? 'on' : ''} aria-pressed={state === v} onClick={() => setState(v)}>{label}</button>)}</div><span className="pv-count">{t('显示 {n} / {all} 个节点', { n: nodes.length, all: d.nodes.length })}</span></div>
       </div>
-      {!nodes.length ? <div className="pv-empty">{d.nodes.length ? t('没有符合筛选的节点') : t('还没有节点')}<div><button className="btn sm" onClick={clear}>{t('清除筛选')}</button></div></div> : view === 'table' ? <ProbeTable nodes={nodes} targets={d.targets} onOpen={setOpen} now={now} showTraffic={d.showTraffic !== false} /> : <div className="pv-grid">{nodes.map((n) => <NodeProbeCard key={n.id} n={n} targets={d.targets} onOpen={openNode} view={view} now={now} showTraffic={d.showTraffic !== false} />)}</div>}
+      {!nodes.length ? <div className="pv-empty">{d.nodes.length ? t('没有符合筛选的节点') : t('还没有节点')}<div><GlassButton size="sm" onClick={clear}>{t('清除筛选')}</GlassButton></div></div> : view === 'table' ? <ProbeTable nodes={nodes} targets={d.targets} onOpen={setOpen} now={now} showTraffic={d.showTraffic !== false} /> : <div className="pv-grid">{nodes.map((n) => <NodeProbeCard key={n.id} n={n} targets={d.targets} onOpen={openNode} view={view} now={now} showTraffic={d.showTraffic !== false} />)}</div>}
       <div className="pv-footnote">{t('延迟为节点到目标的 TCP 连接耗时；小图展示近 2 小时，每格 5 分钟。灰格表示无样本。')}</div>
     </>}
     {sel && <NodeDrawer n={sel} now={now} onClose={() => setOpen(null)} onChanged={data.reload} />}

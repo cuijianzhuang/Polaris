@@ -208,9 +208,9 @@ export default function Settings() {
             <div className="row">
               <span className="small">{t('当前账号已绑定')} <b>@{me.data.githubLogin}</b>{t('，可在登录页用 GitHub 登录')}{me.data.totpEnabled ? t('（仍需二次验证码）') : ''}</span>
               <span className="spacer" />
-              <button className="btn sm danger" type="button" disabled={busy} onClick={async () => {
+              <GlassButton size="sm" danger disabled={busy} onClick={async () => {
                 if (await confirm(t('解除 GitHub 绑定？之后只能用密码登录。'))) run(async () => { await post('/auth/github/unbind'); me.reload() }, t('已解除绑定'))
-              }}>{t('解除绑定')}</button>
+              }}>{t('解除绑定')}</GlassButton>
             </div>
           ) : gh.data?.enabled ? (
             <div className="row">
@@ -236,7 +236,7 @@ export default function Settings() {
           {me.data?.totpEnabled && !totp && (
             <div className="row" style={{ marginTop: 4 }}>
               <input className="input mono" style={{ width: 140 }} placeholder={t('验证码')} autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} />
-              <button className="btn danger" type="button" disabled={busy || code.length < 6} onClick={() => run(async () => { await post('/auth/totp/enable', { code, enable: false }); setCode(''); me.reload() }, t('已关闭'))}>{t('关闭二次验证')}</button>
+              <GlassButton size="md" danger disabled={busy || code.length < 6} onClick={() => run(async () => { await post('/auth/totp/enable', { code, enable: false }); setCode(''); me.reload() }, t('已关闭'))}>{t('关闭二次验证')}</GlassButton>
             </div>
           )}
         </section>

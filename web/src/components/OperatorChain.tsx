@@ -1,6 +1,7 @@
 import type { Operator } from '../types'
 import { t } from '../i18n'
 import { Field, Switch } from './ui'
+import { GlassButton } from './glass'
 const protos = ['vless', 'vmess', 'trojan', 'shadowsocks', 'hysteria2', 'tuic', 'anytls', 'snell', 'socks', 'http', 'wireguard']
 const opLabel: Record<Operator['type'], string> = { filter: t('过滤'), rename: t('重命名'), sort: t('排序'), dedup: t('去重') }
 
@@ -21,9 +22,9 @@ export default function OperatorChain({ ops, onChange, meta, maxSteps }: { ops: 
             <b>{opLabel[o.type]}</b>
             <span className="spacer" />
             <Switch label={t('启用')} on={!o.disabled} onChange={(v) => set(i, { ...o, disabled: !v })} />
-            <button className="btn sm" type="button" aria-label={t('上移')} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
-            <button className="btn sm" type="button" aria-label={t('下移')} disabled={i === ops.length - 1} onClick={() => move(i, 1)}>↓</button>
-            <button className="btn sm danger" type="button" onClick={() => onChange(ops.filter((_, j) => j !== i))}>{t('删除')}</button>
+            <GlassButton size="sm" aria-label={t('上移')} disabled={i === 0} onClick={() => move(i, -1)}>↑</GlassButton>
+            <GlassButton size="sm" aria-label={t('下移')} disabled={i === ops.length - 1} onClick={() => move(i, 1)}>↓</GlassButton>
+            <GlassButton size="sm" danger onClick={() => onChange(ops.filter((_, j) => j !== i))}>{t('删除')}</GlassButton>
           </div>
           {o.type === 'filter' && <>
             <label className="chk"><input type="checkbox" checked={!!o.dropInfo} onChange={(e) => set(i, { ...o, dropInfo: e.target.checked })} />{t('去掉「剩余流量 / 到期时间 / 官网」等信息节点')}</label>

@@ -10,3 +10,20 @@
    preference: bind Tailwind's dark: variant (used across the glass kit)
    to it so glass follows the panel theme. */
 @custom-variant dark (&:where([data-mode="dark"], [data-mode="dark"] *));
+
+/* The panel's global :focus-visible outline (styles.css) is unlayered and
+   beats the kit's layered outline-none, drawing a rectangle inside glass
+   fields. Glass controls draw their own focus state; keep the outline off
+   for fields inside a glass host. */
+[data-glass-host] input:focus-visible,
+[data-glass-host] textarea:focus-visible {
+  outline: none;
+}
+
+/* Without Tailwind preflight (the panel's globals live in styles.css),
+   the browser's own field border survives inside kit inputs. The glass
+   host draws the only border a glass field should have. */
+[data-glass-host] input,
+[data-glass-host] textarea {
+  border: 0;
+}

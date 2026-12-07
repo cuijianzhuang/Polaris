@@ -5,6 +5,7 @@ import { Empty, Switch, useAction, useLoad } from '../components/ui'
 import { datetime } from '../format'
 import type { AuditLog } from '../types'
 import { t } from '../i18n'
+import { GlassButton } from '../components/glass'
 
 const prefixes = [
   { k: '', label: t('全部') }, { k: 'node', label: t('节点') }, { k: 'inbound', label: t('入站') }, { k: 'user', label: t('用户') },
@@ -72,8 +73,8 @@ export default function Audit() {
       {total > 100 && (
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <span className="small mute">{t('共 {total} 条 · 第 {page} / {pages} 页', { total, page: page + 1, pages: Math.ceil(total / 100) })}</span>
-          <button className="btn sm" type="button" disabled={page === 0} onClick={() => setPage(page - 1)}>{t('上一页')}</button>
-          <button className="btn sm" type="button" disabled={(page + 1) * 100 >= total} onClick={() => setPage(page + 1)}>{t('下一页')}</button>
+          <GlassButton size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>{t('上一页')}</GlassButton>
+          <GlassButton size="sm" disabled={(page + 1) * 100 >= total} onClick={() => setPage(page + 1)}>{t('下一页')}</GlassButton>
         </div>
       )}
     </>

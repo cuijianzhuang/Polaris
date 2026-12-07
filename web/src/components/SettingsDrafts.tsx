@@ -67,7 +67,7 @@ export function SettingsDraftProvider({ children }: { children: ReactNode }) {
     {children}
     {open && <Modal focusTrap instantClose dismissDisabled={saving} title={t('有尚未保存的更改')} onClose={() => finish(false)} footer={<>
       <GlassButton size="md" disabled={saving} onClick={() => finish(false)} data-initial-focus>{t('继续编辑')}</GlassButton>
-      <button className="btn danger" type="button" disabled={saving || busy} onClick={() => finish(true)}>{t('放弃修改')}</button>
+      <GlassButton size="md" danger disabled={saving || busy} onClick={() => finish(true)}>{t('放弃修改')}</GlassButton>
       <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={saving || !canSave} onClick={saveAndLeave}>{saving ? t('保存中…') : t('保存后离开')}</GlassButton>
     </>}>
       <p>{active.map((d) => d.label).join(t('、'))}</p>
@@ -107,7 +107,7 @@ export function SettingsSaveBar({ dirty, busy, loading = false, error, disabled,
   dirty: boolean; busy: boolean; loading?: boolean; error?: string; disabled?: boolean; onSave: () => unknown; label?: string
 }) {
   return <div className="settings-savebar" aria-busy={busy || loading}>
-    <div className="row"><button className="btn pri" type="button" disabled={busy || loading || disabled || !dirty} onClick={onSave}>{busy ? t('保存中…') : label}</button>
+    <div className="row"><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || loading || disabled || !dirty} onClick={onSave}>{busy ? t('保存中…') : label}</GlassButton>
       <span className="hint" role="status">{busy ? t('保存中…') : loading ? t('加载中…') : error ? t('保存失败，输入已保留') : dirty ? t('有尚未保存的更改') : t('设置已保存')}</span></div>
     {error && <div className="note bad" role="alert">{error}</div>}
   </div>

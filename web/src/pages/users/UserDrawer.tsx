@@ -97,7 +97,7 @@ export function SubCheck({ userId }: { userId: string }) {
     <section className="field">
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <span className="lbl">{t('订阅诊断')}</span>
-        <button className="btn sm" type="button" disabled={busy} onClick={check}>{res ? t('重新检查') : t('检查订阅')}</button>
+        <GlassButton size="sm" disabled={busy} onClick={check}>{res ? t('重新检查') : t('检查订阅')}</GlassButton>
       </div>
       {res && (
         <div className="subcheck">
@@ -213,7 +213,7 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
   }
   return (
     <Drawer title={user ? t('编辑用户 · {name}', { name: user.username }) : t('新建用户')} onClose={onClose} footer={<>
-      {user && <button className="btn danger" type="button" style={{ marginRight: 'auto' }} onClick={() => onDelete(user)}>{t('删除')}</button>}
+      {user && <GlassButton size="md" danger style={{ marginRight: 'auto' }} onClick={() => onDelete(user)}>{t('删除')}</GlassButton>}
       <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
       <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !f.username} onClick={save}>{t('保存')}</GlassButton>
     </>}>
@@ -239,7 +239,7 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
               </select>
             </Field>
           </div>
-          {user && <button className="btn sm" type="button" onClick={() => setPlanModal(true)}>{t('开通 / 续费套餐…')}</button>}
+          {user && <GlassButton size="sm" onClick={() => setPlanModal(true)}>{t('开通 / 续费套餐…')}</GlassButton>}
           {planModal && user && <UserPlanModal ids={[user.id]} current={user.planId} onClose={() => setPlanModal(false)} onDone={() => { setPlanModal(false); onSaved() }} />}
         </Section>
       )}
@@ -312,9 +312,9 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
               {' · '}<FwdRuleCount userId={user.id} />
             </span>
             {fwdPlanManaged && !fwdConvert && (
-              <button className="btn sm" type="button" onClick={async () => {
+              <GlassButton size="sm" onClick={async () => {
                 if (await confirm(t('转为直授后，这份中转额度与套餐脱钩、按下方的填值执行；之后套餐续费或重新开通会整组覆盖它，并留下审计记录。'), { ok: t('转为直授') })) setFwdConvert(true)
-              }}>{t('转为直授')}</button>
+              }}>{t('转为直授')}</GlassButton>
             )}
             {fwdConvert && <span className="tag info-tag">{t('已转为直授，保存后生效')}</span>}
           </div>
@@ -414,7 +414,7 @@ export function UserLinks({ userId }: { userId: string }) {
           <div key={l.uri} className="row" style={{ flexWrap: 'nowrap' }}>
             <span className="small" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={l.name}>{l.name}</span>
             <Copy text={l.uri} />
-            <button className="btn sm" type="button" onClick={() => setQr(qr === l.uri ? null : l.uri)}>{t('二维码')}</button>
+            <GlassButton size="sm" onClick={() => setQr(qr === l.uri ? null : l.uri)}>{t('二维码')}</GlassButton>
           </div>
         ))}
         {qr && <div style={{ justifySelf: 'center' }}><QR text={qr} size={200} /></div>}
@@ -455,9 +455,9 @@ export function NodeQuotas({ userId }: { userId: string }) {
                 {!q.extra && !q.limit && t('未设置')}
               </div>
             </div>
-            {q.limit > 0 && q.used > 0 && <button className="btn sm" type="button" disabled={busy} onClick={() => run(async () => { await put(`/users/${userId}/node-quotas/${q.nodeId}`, { resetUsed: true }); data.reload() }, t('已清零'))}>{t('清零本期')}</button>}
-            <button className="btn sm" type="button" onClick={() => setF({ nodeId: q.nodeId, add: '', limit: q.limit ? String(+(q.limit / GB).toFixed(2)) : '' })}>{t('编辑')}</button>
-            <button className="btn sm danger" type="button" disabled={busy} onClick={() => run(async () => { await del(`/users/${userId}/node-quotas/${q.nodeId}`); data.reload() }, t('已移除'))}>{t('移除')}</button>
+            {q.limit > 0 && q.used > 0 && <GlassButton size="sm" disabled={busy} onClick={() => run(async () => { await put(`/users/${userId}/node-quotas/${q.nodeId}`, { resetUsed: true }); data.reload() }, t('已清零'))}>{t('清零本期')}</GlassButton>}
+            <GlassButton size="sm" onClick={() => setF({ nodeId: q.nodeId, add: '', limit: q.limit ? String(+(q.limit / GB).toFixed(2)) : '' })}>{t('编辑')}</GlassButton>
+            <GlassButton size="sm" danger disabled={busy} onClick={() => run(async () => { await del(`/users/${userId}/node-quotas/${q.nodeId}`); data.reload() }, t('已移除'))}>{t('移除')}</GlassButton>
           </div>
         ))}
         <div className="form-grid">
@@ -470,7 +470,7 @@ export function NodeQuotas({ userId }: { userId: string }) {
           <Field label={t('增加流量包（GB）')}><input className="input mono" inputMode="decimal" placeholder={t('不增加')} value={f.add} onChange={(e) => setF({ ...f, add: e.target.value.replace(/[^0-9.]/g, '') })} /></Field>
           <Field label={t('节点上限（GB / 周期）')}><input className="input mono" inputMode="decimal" placeholder={t('不变；0 为不限')} value={f.limit} onChange={(e) => setF({ ...f, limit: e.target.value.replace(/[^0-9.]/g, '') })} /></Field>
         </div>
-        <div><button className="btn sm primary" type="button" disabled={busy || !f.nodeId || (!f.add && f.limit === '')} onClick={save}>{t('保存')}</button></div>
+        <div><GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !f.nodeId || (!f.add && f.limit === '')} onClick={save}>{t('保存')}</GlassButton></div>
       </div>
     </details>
   )
@@ -494,10 +494,10 @@ export function Devices({ userId, limit }: { userId: string; limit: number }) {
               <div className="small">{[d.model, d.os].filter(Boolean).join(' · ') || d.userAgent || t('未知设备')}</div>
               <div className="hint mono">{d.hwid.slice(0, 16)}… · {d.ip} · {ago(d.lastSeen)}</div>
             </div>
-            <button className="btn sm danger" type="button" onClick={() => run(async () => { await del(`/users/${userId}/devices/${d.id}`); data.reload() }, t('已移除'))}>{t('移除')}</button>
+            <GlassButton size="sm" danger onClick={() => run(async () => { await del(`/users/${userId}/devices/${d.id}`); data.reload() }, t('已移除'))}>{t('移除')}</GlassButton>
           </div>
         ))}
-        {ds.length > 1 && <div><button className="btn sm" type="button" onClick={async () => { if (await confirm(t('清空这个用户的全部 {n} 台设备？客户端下次更新订阅时会重新登记。', { n: ds.length }), { danger: true, ok: t('清空全部设备') })) run(async () => { await del(`/users/${userId}/devices/all`); data.reload() }, t('已清空')) }}>{t('清空全部设备')}</button></div>}
+        {ds.length > 1 && <div><GlassButton size="sm" onClick={async () => { if (await confirm(t('清空这个用户的全部 {n} 台设备？客户端下次更新订阅时会重新登记。', { n: ds.length }), { danger: true, ok: t('清空全部设备') })) run(async () => { await del(`/users/${userId}/devices/all`); data.reload() }, t('已清空')) }}>{t('清空全部设备')}</GlassButton></div>}
       </div>
     </details>
   )

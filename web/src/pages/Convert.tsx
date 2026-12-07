@@ -57,7 +57,7 @@ function Sources({ list }: { list: ReturnType<typeof useLoad<SubSource[]>> }) {
   return (
     <>
       <div className="row"><span className="spacer" />
-        <button className="btn pri" type="button" onClick={() => setForm({ name: '', kind: 'url', url: '', content: '', userAgent: '', group: '', enabled: true, refreshMin: 360, remark: '' })}>+ {t('订阅源')}</button>
+        <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setForm({ name: '', kind: 'url', url: '', content: '', userAgent: '', group: '', enabled: true, refreshMin: 360, remark: '' })}>+ {t('订阅源')}</GlassButton>
       </div>
       <ErrorNote error={list.error} />
       <div className="card flush scroll">
@@ -179,7 +179,7 @@ function Profiles({ meta, sources }: { meta?: Meta; sources: SubSource[] }) {
   return (
     <>
       <div className="row"><span className="spacer" />
-        <button className="btn pri" type="button" onClick={() => setForm(emptyProfile())}>+ {t('订阅组')}</button>
+        <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setForm(emptyProfile())}>+ {t('订阅组')}</GlassButton>
       </div>
       <ErrorNote error={list.error} />
       <div className="card flush scroll">
@@ -344,10 +344,10 @@ function SchemePicker({ value, onChange, presets, inherit }: { value: string; on
       {preset && <div className="hint">{preset.desc}</div>}
       {value && value !== 'none' && (
         <div className="row" style={{ alignItems: 'flex-start' }}>
-          <button className="btn" type="button" disabled={busy} onClick={async () => {
+          <GlassButton size="md" disabled={busy} onClick={async () => {
             setBusy(true); setErr('')
             try { setCheck(await get('/sub-scheme-check?id=' + encodeURIComponent(value))) } catch (e: any) { setErr(e?.message ?? String(e)) } finally { setBusy(false) }
-          }}>{t('检查方案')}</button>
+          }}>{t('检查方案')}</GlassButton>
           {check && <div className="small" style={{ flex: 1 }}>{t('{groups} 个策略组 · {rules} 条规则（{remote} 个远程规则集）', { groups: check.groups.length, rules: check.rules, remote: check.remote })}
             <div className="mute" style={{ marginTop: 4 }}>{check.groups.join('　')}</div></div>}
           {err && <div className="small" style={{ color: 'var(--bad)', flex: 1 }}>{err}</div>}
@@ -361,7 +361,7 @@ function ShareModal({ p, formats, onClose, onReset }: { p: SubProfile; formats: 
   const [fmt, setFmt] = useState('')
   const url = fmt ? `${p.url}${p.url.includes('?') ? '&' : '?'}format=${fmt}` : p.url
   return (
-    <Modal title={t('订阅链接 · {name}', { name: p.name })} onClose={onClose} footer={<button className="btn danger" type="button" onClick={onReset}>{t('重置链接')}</button>}>
+    <Modal title={t('订阅链接 · {name}', { name: p.name })} onClose={onClose} footer={<GlassButton size="md" danger onClick={onReset}>{t('重置链接')}</GlassButton>}>
       <Field label={t('格式')} hint={t('留空时按客户端 UA 自动识别')}>
         <div className="row">
           <button type="button" className={'chip' + (fmt === '' ? ' on' : '')} onClick={() => setFmt('')}>{t('自动')}</button>
@@ -408,14 +408,14 @@ function ConvertSettings({ meta }: { meta?: Meta }) {
         <div className="toggle"><span>{t('强制开启 UDP 转发')}</span><Switch label={t('强制 UDP')} on={f.sub_force_udp === 'true'} onChange={(v) => set('sub_force_udp', String(v))} /></div>
         <h2 style={{ marginTop: 8 }}>{t('安全')}</h2>
         <div className="toggle"><span>{t('允许订阅源与远程规则集使用内网 / 回环地址（默认拒绝，防 SSRF）')}</span><Switch label={t('内网')} on={f.allow_private_sources === 'true'} onChange={(v) => set('allow_private_sources', String(v))} /></div>
-        <div><button className="btn pri" type="button" disabled={busy} onClick={save}>{t('保存')}</button></div>
+        <div><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={save}>{t('保存')}</GlassButton></div>
       </section>
       <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <h2>{t('全局处理规则')}</h2>
         <div className="sub" style={{ margin: 0 }}>{t('订阅组勾选「先应用全局处理规则」时执行；也可作用于普通用户订阅。')}</div>
         <div className="toggle"><span>{t('普通用户订阅也应用这些规则')}</span><Switch label={t('用户订阅')} on={f.sub_apply_ops_users === 'true'} onChange={(v) => set('sub_apply_ops_users', String(v))} /></div>
         <OpChain ops={ops} onChange={setOps} meta={meta} />
-        <div><button className="btn pri" type="button" disabled={busy} onClick={save}>{t('保存')}</button></div>
+        <div><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={save}>{t('保存')}</GlassButton></div>
       </section>
     </div></fieldset></SettingsGate>
   )

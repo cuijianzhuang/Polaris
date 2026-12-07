@@ -67,10 +67,10 @@ export default function SubTemplates() {
     <div className="top"><div><h1>{t('订阅设置')}</h1><div className="sub">{t('按客户端 UA 或 ?format= 输出：通用链接 · Clash · sing-box · Surge · Loon · Quantumult X；每种格式可维护多套规则模板，订阅组可分别选用')}</div></div></div>
     <SubSettings />
     <NodeNameTemplate />
-    {list.error && <div className="note bad" role="alert">{list.error}<button className="btn sm" type="button" onClick={list.reload}>{t('重试')}</button></div>}
+    {list.error && <div className="note bad" role="alert">{list.error}<GlassButton size="sm" onClick={list.reload}>{t('重试')}</GlassButton></div>}
     <div className="tabs" role="tablist">{fmts.map((format) => <button key={format} type="button" role="tab" aria-selected={format === fmt} className={'tab' + (format === fmt ? ' on' : '')} disabled={busy} onClick={() => void select(format)}>{formats[format].label}</button>)}</div>
     <div className="row">{ofFmt.map((row) => <button key={row.id} type="button" className={'chip' + (row.id === cur?.id ? ' on' : '')} disabled={busy} onClick={() => void select(fmt, row.id)}>{tr(row.name)}{row.isDefault && row.name !== defaultName ? ' · ' + t('默认') : ''}</button>)}
-      <button className="btn sm" type="button" disabled={!cur || busy} onClick={async () => { if (cur && await leave()) setCreate({ name: '', copy: true, source: snapshot(cur) }) }}>+ {t('新模板')}</button>
+      <GlassButton size="sm" disabled={!cur || busy} onClick={async () => { if (cur && await leave()) setCreate({ name: '', copy: true, source: snapshot(cur) }) }}>+ {t('新模板')}</GlassButton>
     </div>
     {cur && <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div className="hint">{formats[cur.format]?.hint} · {t('Go text/template 语法')} · {t('最后修改 {time}', { time: datetime(cur.updatedAt) })}</div>
@@ -81,19 +81,19 @@ export default function SubTemplates() {
       }} aria-label={t('模板内容')} />
       <SettingsSaveBar dirty={dirty} busy={saver.busy} error={saver.error || actions.error} disabled={actions.busy} onSave={save} />
       <div className="row">
-        <button className="btn" type="button" disabled={busy} onClick={async () => {
+        <GlassButton size="md" disabled={busy} onClick={async () => {
           if (dirty && !await confirm(t('重新加载会丢弃本模板尚未保存的内容，是否继续？'))) return
           const next = { ...savedRef.current }; delete next[cur.id]; savedRef.current = next; setSaved(next); setDraft(null); saver.clearError(); actions.clearError(); list.reload()
-        }}>{t('重新加载服务器内容')}</button>
-        {!cur.isDefault && <button className="btn" type="button" disabled={busy} onClick={() => void mutate({ isDefault: true }, t('已设为默认'))}>{t('设为默认')}</button>}
-        <button className="btn" type="button" disabled={busy} onClick={async () => { if (await leave()) { const source = snapshot(cur); setRename({ name: source.name, source }) } }}>{t('重命名')}</button>
-        <button className="btn" type="button" disabled={busy} onClick={async () => { if (await confirm(t('恢复为内置默认内容？'))) await mutate({ reset: true }, t('已恢复默认')) }}>{t('恢复内置内容')}</button>
+        }}>{t('重新加载服务器内容')}</GlassButton>
+        {!cur.isDefault && <GlassButton size="md" disabled={busy} onClick={() => void mutate({ isDefault: true }, t('已设为默认'))}>{t('设为默认')}</GlassButton>}
+        <GlassButton size="md" disabled={busy} onClick={async () => { if (await leave()) { const source = snapshot(cur); setRename({ name: source.name, source }) } }}>{t('重命名')}</GlassButton>
+        <GlassButton size="md" disabled={busy} onClick={async () => { if (await confirm(t('恢复为内置默认内容？'))) await mutate({ reset: true }, t('已恢复默认')) }}>{t('恢复内置内容')}</GlassButton>
         <span className="spacer" />
-        {!cur.isDefault && <button className="btn danger" type="button" disabled={busy} onClick={async () => {
+        {!cur.isDefault && <GlassButton size="md" danger disabled={busy} onClick={async () => {
           if (!await leave() || !await confirm(t('删除模板「{name}」？使用它的订阅组会回落到默认模板。', { name: cur.name }), { danger: true })) return
           const source = snapshot(cur)
           await actions.run(async () => { await del('/sub-templates/' + source.id, { revision: source.revision }); const next = { ...savedRef.current }; delete next[source.id]; savedRef.current = next; setSaved(next); setSel(''); setDraft(null); list.reload() })
-        }}>{t('删除')}</button>}
+        }}>{t('删除')}</GlassButton>}
       </div>
     </section>}
     {create && <Modal title={t('新建 {format} 模板', { format: formats[fmt]?.label })} dismissDisabled={actions.busy} onClose={() => setCreate(null)} footer={<>
@@ -124,7 +124,7 @@ function NodeNameTemplate() {
   useSettingsDraft({ label: t('节点名称模板'), dirty, busy: saver.busy, save, discard: () => setDraft(null) })
   return <section className="card"><h2>{t('节点名称模板')}</h2>
     <Field label={t('模板')} hint={t('变量：{flag} 旗帜 · {region} 地区 · {node} 节点名 · {protocol} 协议 · {tag} 入站标签 · {kind} 入口类型 · {rate} 流量倍率')}><input className="input mono" value={value} disabled={!settings.data || !!settings.error} onChange={(event) => { const next = event.target.value; setDraft((current) => ({ value: next, base: current?.base ?? initial })) }} /></Field>
-    {settings.error && <p className="note bad" role="alert">{settings.error}<button className="btn sm" onClick={settings.reload}>{t('重试')}</button></p>}
+    {settings.error && <p className="note bad" role="alert">{settings.error}<GlassButton size="sm" onClick={settings.reload}>{t('重试')}</GlassButton></p>}
     <SettingsSaveBar dirty={dirty} busy={saver.busy} loading={!settings.data && settings.loading} error={saver.error} onSave={save} />
   </section>
 }
@@ -212,12 +212,12 @@ function SubSettings() {
       )}
       {saver.error && <div className="note bad" role="alert">{saver.error}</div>}
       <div className="row">
-        <button className="btn pri" type="button" disabled={busy || saver.busy || !dirty} onClick={save}>{saver.busy ? t('保存中…') : t('保存')}</button>
-        <button className="btn" type="button" disabled={busy || !f.sub_announce?.trim()} onClick={async () => {
+        <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || saver.busy || !dirty} onClick={save}>{saver.busy ? t('保存中…') : t('保存')}</GlassButton>
+        <GlassButton size="md" disabled={busy || !f.sub_announce?.trim()} onClick={async () => {
           if (await confirm(t('把当前公告通过 Telegram 推送给所有已绑定的用户？'))) run(async () => {
             const r = await post<{ queued: number }>('/telegram/broadcast', { text: f.sub_announce }); return r
           }, t('已开始推送'))
-        }}>{t('推送公告到 Telegram')}</button>
+        }}>{t('推送公告到 Telegram')}</GlassButton>
       </div>
       </fieldset>
     </section></SettingsGate>

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { put } from '../api'
 import { t } from '../i18n'
 import { Field, Switch, useAction, useLoad } from './ui'
+import { GlassButton } from './glass'
 
 interface Asset { url: string; file: string }
 
@@ -52,14 +53,14 @@ export default function GeodataCard() {
           <div key={i} className="row geodata-row" style={{ flexWrap: 'nowrap' }}>
             <input className="input mono" style={{ flex: 3, minWidth: 0 }} value={a.url} placeholder="https://example.com/geosite_custom.dat" onChange={(e) => setA(i, 'url', e.target.value)} aria-label={t('下载地址')} />
             <input className="input mono" style={{ flex: 1, minWidth: 0 }} value={a.file} placeholder={t('文件名')} onChange={(e) => setA(i, 'file', e.target.value)} aria-label={t('文件名')} />
-            <button className="btn sm danger" type="button" aria-label={t('删除')} onClick={() => setAssets((xs) => xs.filter((_, j) => j !== i))}>{t('删除')}</button>
+            <GlassButton size="sm" danger aria-label={t('删除')} onClick={() => setAssets((xs) => xs.filter((_, j) => j !== i))}>{t('删除')}</GlassButton>
           </div>
         ))}
       </div>
       <div className="row">
-        <button className="btn" type="button" onClick={() => setAssets((xs) => [...xs, { url: '', file: '' }])}>{t('添加文件')}</button>
-        <button className="btn" type="button" onClick={() => setAssets(STANDARD_GEO)}>{t('使用标准来源')}</button>
-        <button className="btn pri" type="button" disabled={busy} onClick={save}>{t('保存')}</button>
+        <GlassButton size="md" onClick={() => setAssets((xs) => [...xs, { url: '', file: '' }])}>{t('添加文件')}</GlassButton>
+        <GlassButton size="md" onClick={() => setAssets(STANDARD_GEO)}>{t('使用标准来源')}</GlassButton>
+        <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={save}>{t('保存')}</GlassButton>
       </div>
     </section></fieldset>
   )

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { t } from '../i18n'
 import { Field } from './ui'
+import { GlassButton } from './glass'
 
 export default function RepositoryDatabaseInstall({ kind, disabled, busy, onFetch }: { kind: 'asn' | 'geo'; disabled: boolean; busy: boolean; onFetch: (source: string) => void }) {
   const [source, setSource] = useState(kind === 'asn' ? 'loyalsoldier' : 'wp-statistics')
@@ -11,7 +12,7 @@ export default function RepositoryDatabaseInstall({ kind, disabled, busy, onFetc
         <option value="free-geoip">lwpk110 / free-geoip-databases · GitHub Releases</option>
       </select>
     </Field>
-    <button className="btn pri" type="button" disabled={disabled} onClick={() => onFetch(source)}>{busy ? t('正在处理…') : t('从仓库获取并安装')}</button>
+    <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={disabled} onClick={() => onFetch(source)}>{busy ? t('正在处理…') : t('从仓库获取并安装')}</GlassButton>
     <div className="hint">{t('自动选择对应 ASN 或 City 文件，校验通过后替换；下载失败或配置冲突会保留原数据库。')}</div>
   </div>
 }

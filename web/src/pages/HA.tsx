@@ -289,7 +289,7 @@ export default function HA() {
             </dl>
             {st.shared && selfMember && !selfMember.leader && (
               <div className="row" style={{ marginTop: 14, alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                <button className="btn" type="button" disabled={busy || syncRunning} onClick={takeLeader}>{t('接管 Leader')}</button>
+                <GlassButton size="md" disabled={busy || syncRunning} onClick={takeLeader}>{t('接管 Leader')}</GlassButton>
                 {syncRunning
                   ? <span className="mute">{t('同步升级进行中，结束后才能接管 Leader。')}</span>
                   : takeoverSent
@@ -339,7 +339,7 @@ export default function HA() {
               </div>
             )}
             <div className="row" style={{ alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <button className="btn pri" type="button" disabled={busy || !canSync} onClick={startSyncUpdate}>{t('同步升级')}</button>
+              <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !canSync} onClick={startSyncUpdate}>{t('同步升级')}</GlassButton>
               {syncRunning
                 ? <span className="mute">{t('进行中，本页每 15 秒自动刷新进度。')}</span>
                 : upd && !canSync && <span className="mute">{t('已是最新版本，无需升级。')}</span>}
@@ -405,10 +405,10 @@ export default function HA() {
                   <span className={'tag ' + (st.syncWaiting ? 'ok' : st.syncNames ? 'warn' : '')}>
                     {st.syncWaiting ? t('同步复制已生效') : st.syncNames ? t('已设置但未生效') : t('异步复制')}
                   </span>
-                  <button className="btn" type="button" disabled={syncBusy || st.syncWaiting || peerList.length === 0}
-                    onClick={() => toggleSync(true)}>{t('开启同步复制')}</button>
-                  <button className="btn" type="button" disabled={syncBusy || !st.syncNames}
-                    onClick={() => toggleSync(false)}>{t('恢复异步')}</button>
+                  <GlassButton size="md" disabled={syncBusy || st.syncWaiting || peerList.length === 0}
+                    onClick={() => toggleSync(true)}>{t('开启同步复制')}</GlassButton>
+                  <GlassButton size="md" disabled={syncBusy || !st.syncNames}
+                    onClick={() => toggleSync(false)}>{t('恢复异步')}</GlassButton>
                   <span className="mute">
                     {st.syncNames
                       ? t('当前：{n}', { n: st.syncNames })
@@ -452,11 +452,11 @@ export default function HA() {
             <>
               <CopyBox text={issued.command} />
               <div className="note warn">{t('加入命令只显示一次，有效期 {n} 分钟；生成新 token 会作废旧 token。', { n: Math.max(1, Math.round(issued.expiresIn / 60)) })}</div>
-              <div className="row"><button className="btn" type="button" onClick={() => setIssued(null)}>{t('隐藏')}</button></div>
+              <div className="row"><GlassButton size="md" onClick={() => setIssued(null)}>{t('隐藏')}</GlassButton></div>
             </>
           ) : (
             <div className="row">
-              <button className="btn pri" type="button" disabled={busy} onClick={issueToken}>{t('生成加入命令')}</button>
+              <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={issueToken}>{t('生成加入命令')}</GlassButton>
             </div>
           )}
           <div className="small mute">{t('敏感操作，首次执行时会要求二次验证。')}</div>
@@ -471,7 +471,7 @@ export default function HA() {
               onChange={(e) => { setCfToken(e.target.value); setCfSaved(false) }} />
           </Field>
           <div className="row">
-            <button className="btn pri" type="button" disabled={busy || !cfToken.trim()} onClick={saveCFToken}>{t('保存')}</button>
+            <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !cfToken.trim()} onClick={saveCFToken}>{t('保存')}</GlassButton>
           </div>
           <div className="small mute">{t('保存后无法查看，只能重新保存覆盖。敏感操作，首次执行时会要求二次验证。')}</div>
         </section>
@@ -483,7 +483,7 @@ export default function HA() {
             : <div className="note warn">{t('异步复制：故障瞬间可能丢几秒写入。')}</div>}
           {role === 'primary' && <div className="note">{t('当前是主节点：向导在备节点上使用才有意义。')}</div>}
           <div className="row">
-            <button className="btn pri" type="button" disabled={busy} onClick={runCheck}>{check ? t('重新检查') : t('开始检查')}</button>
+            <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={runCheck}>{check ? t('重新检查') : t('开始检查')}</GlassButton>
           </div>
           {check && (
             <>

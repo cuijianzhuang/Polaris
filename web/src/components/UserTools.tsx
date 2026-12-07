@@ -168,17 +168,17 @@ export function TrafficEdit({ user, onSaved }: { user: User; onSaved: () => void
   const [up, setUp] = useState(String(+(user.usedUp / GB).toFixed(3)))
   const [down, setDown] = useState(String(+(user.usedDown / GB).toFixed(3)))
   const { busy, run } = useAction()
-  if (!open) return <button className="btn sm" type="button" onClick={() => setOpen(true)}>{t('修正已用流量')}</button>
+  if (!open) return <GlassButton size="sm" onClick={() => setOpen(true)}>{t('修正已用流量')}</GlassButton>
   return (
     <div className="row" style={{ gap: 6 }}>
       <span className="small">↑</span><input className="input mono" style={{ width: 100 }} value={up} onChange={(e) => setUp(e.target.value)} aria-label={t('上行 GB')} />
       <span className="small">↓</span><input className="input mono" style={{ width: 100 }} value={down} onChange={(e) => setDown(e.target.value)} aria-label={t('下行 GB')} />
       <span className="small mute">{t('GB · 当前 {v}', { v: bytes(user.usedUp + user.usedDown) })}</span>
-      <button className="btn sm pri" type="button" disabled={busy} onClick={() => run(async () => {
+      <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => run(async () => {
         await put(`/users/${user.id}/traffic`, { usedUp: Math.round((Number(up) || 0) * GB), usedDown: Math.round((Number(down) || 0) * GB) })
         setOpen(false); onSaved()
-      }, t('已修正'))}>{t('保存')}</button>
-      <button className="btn sm" type="button" onClick={() => setOpen(false)}>{t('取消')}</button>
+      }, t('已修正'))}>{t('保存')}</GlassButton>
+      <GlassButton size="sm" onClick={() => setOpen(false)}>{t('取消')}</GlassButton>
     </div>
   )
 }

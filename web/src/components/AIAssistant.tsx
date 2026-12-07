@@ -6,6 +6,7 @@ import { Field, useLoad } from './ui'
 import type { CoreType, Protocol, Security, Transport } from '../types'
 import { t, tr } from '../i18n'
 import { datetime } from '../format'
+import { GlassButton } from './glass'
 
 export type AIPlan = { core: CoreType; protocol: Protocol; transport: Transport; security: Security; port: number; serverName?: string; tag?: string; certificateId?: string }
 type Mode = 'diagnose' | 'review' | 'summary' | 'ticket' | 'draft'
@@ -37,12 +38,12 @@ export function AIComposer({ mode, nodeId, inboundId, ticketId, draft, onDraft, 
     <p className="hint">{t('结合项目知识库和当前服务状态生成建议；请勿粘贴密码、订阅链接或付款凭据。')}</p>
     <Field label={t('问题或需求')} htmlFor={`ai-prompt-${mode}`}><textarea id={`ai-prompt-${mode}`} className="input" rows={3} maxLength={1800} value={prompt} disabled={busy} onChange={(e) => setPrompt(e.target.value)} placeholder={mode === 'draft' ? t('例如：为当前节点创建支持 REALITY 的 VLESS 入站，避开已占用端口') : mode === 'summary' ? t('例如：汇总当前异常和近期工单，按影响范围给出处理顺序') : t('描述现象、错误提示或希望检查的内容')} /></Field>
     {mode === 'diagnose' && <Field label={t('客户端日志（可选）')}><textarea className="input mono" rows={4} maxLength={3000} value={logs} disabled={busy} onChange={(e) => setLogs(e.target.value)} /></Field>}
-    <div className="row"><button className="btn pri" type="button" disabled={busy || !prompt.trim() || (['draft', 'review', 'diagnose'].includes(mode) && !nodeId)} onClick={ask}>{busy ? t('正在分析…') : mode === 'draft' ? t('生成入站草稿') : t('开始分析')}</button>{busy && <button className="btn" type="button" onClick={() => controller.current?.abort()}>{t('停止')}</button>}</div>
+    <div className="row"><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !prompt.trim() || (['draft', 'review', 'diagnose'].includes(mode) && !nodeId)} onClick={ask}>{busy ? t('正在分析…') : mode === 'draft' ? t('生成入站草稿') : t('开始分析')}</GlassButton>{busy && <GlassButton size="md" onClick={() => controller.current?.abort()}>{t('停止')}</GlassButton>}</div>
     {error && <div className="note bad" role="alert">{error}</div>}
     {answer && <section className="ai-answer" aria-live="polite">
       <div className="ai-text">{answer.text}</div>
-      {answer.draft && <><dl className="kv"><dt>{t('内核')}</dt><dd>{answer.draft.core}</dd><dt>{t('协议')}</dt><dd>{answer.draft.protocol} · {answer.draft.transport} · {answer.draft.security}</dd><dt>{t('端口')}</dt><dd>{answer.draft.port}</dd></dl>{onDraft && <button className="btn pri" type="button" onClick={() => onDraft(answer.draft!)}>{t('应用到入站表单')}</button>}</>}
-      {onReply && <button className="btn" type="button" onClick={() => onReply(answer.text)}>{t('填入回复草稿')}</button>}
+      {answer.draft && <><dl className="kv"><dt>{t('内核')}</dt><dd>{answer.draft.core}</dd><dt>{t('协议')}</dt><dd>{answer.draft.protocol} · {answer.draft.transport} · {answer.draft.security}</dd><dt>{t('端口')}</dt><dd>{answer.draft.port}</dd></dl>{onDraft && <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => onDraft(answer.draft!)}>{t('应用到入站表单')}</GlassButton>}</>}
+      {onReply && <GlassButton size="md" onClick={() => onReply(answer.text)}>{t('填入回复草稿')}</GlassButton>}
       {!!answer.facts.length && <details><summary>{t('状态依据')}</summary><ul>{answer.facts.map((fact, i) => <li key={i}>{fact}</li>)}</ul><small>{datetime(answer.checkedAt)}</small></details>}
       {!!answer.sources.length && <details><summary>{t('知识库来源')}</summary>{answer.sources.map((source) => <article key={source.id}><b>[{source.id}] {source.title}</b><p className="hint">{source.document}</p><p className="ai-text">{source.excerpt}</p></article>)}</details>}
     </section>}

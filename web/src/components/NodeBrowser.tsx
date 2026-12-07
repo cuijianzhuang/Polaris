@@ -6,6 +6,7 @@ import type { Node, NodeTraffic } from '../types'
 import NodeCard, { NetUsage, nodeDisplayName, NodeReviewBadge } from './NodeCard'
 import { Icon } from './Icons'
 import { Empty } from './ui'
+import { GlassButton } from './glass'
 
 const VIEW_KEY = 'polaris.nodes.view'
 type View = 'cards' | 'list'
@@ -80,7 +81,7 @@ export default function NodeBrowser({ nodes, selected, traffic, open, onOpen, on
           <div className="seg-mini node-view" role="group" aria-label={t('节点展示方式')}><button type="button" className={view === 'cards' ? 'on' : ''} aria-pressed={view === 'cards'} onClick={() => chooseView('cards')}>{t('卡片')}</button><button type="button" className={view === 'list' ? 'on' : ''} aria-pressed={view === 'list'} onClick={() => chooseView('list')}>{t('列表')}</button></div>
           <button className={'btn sm' + (active ? ' filter-active' : '')} type="button" aria-expanded={filtersOpen} aria-controls="node-filter-controls" onClick={() => setFiltersOpen(!filtersOpen)}>{t('筛选')}{active && <span className="chip-n">{activeCount}</span>}</button>
         </>}
-        {(nodes.length > 6 || !open) && <button className="btn sm" type="button" aria-expanded={open} aria-controls="node-browser-content" onClick={() => onOpen(!open)}>{open ? t('收起节点列表') : t('切换节点')}</button>}
+        {(nodes.length > 6 || !open) && <GlassButton size="sm" aria-expanded={open} aria-controls="node-browser-content" onClick={() => onOpen(!open)}>{open ? t('收起节点列表') : t('切换节点')}</GlassButton>}
       </div>
     </div>
     <div id="node-browser-content" hidden={!open}>
@@ -101,7 +102,7 @@ export default function NodeBrowser({ nodes, selected, traffic, open, onOpen, on
         </select>
       </div>
       {(active || nodes.length > size) && <div className="node-browser-meta"><span role="status">{t('显示 {from}–{to} / {total} 个节点', { from: filtered.length ? (current - 1) * size + 1 : 0, to: Math.min(current * size, filtered.length), total: filtered.length })}</span>{active && <button className="link" type="button" onClick={clear}>{t('清除筛选')}</button>}{!selectedVisible && <span>{t('当前节点不在筛选结果中')}</span>}</div>}
-      {filtered.length === 0 ? <div className="card"><Empty>{t('没有匹配的节点')}<button className="btn sm" type="button" onClick={clear}>{t('清除筛选')}</button></Empty></div> : view === 'cards' ? <div className="nodes" role="group" aria-label={t('选择节点')}>
+      {filtered.length === 0 ? <div className="card"><Empty>{t('没有匹配的节点')}<GlassButton size="sm" onClick={clear}>{t('清除筛选')}</GlassButton></Empty></div> : view === 'cards' ? <div className="nodes" role="group" aria-label={t('选择节点')}>
         {shown.map((n) => <NodeCard key={n.id} n={n} on={selected?.id === n.id} onClick={() => onSelect(n)} traffic={traffic?.[n.id]} badge={badge(n)} />)}
       </div> : <div className="card flush node-list"><div className="scroll">
         <table className="rtable" aria-label={t('节点列表')}>
@@ -120,8 +121,8 @@ export default function NodeBrowser({ nodes, selected, traffic, open, onOpen, on
               <td data-label={t('服务器流量')}>{n.netLimit || netUsed(n) ? <NetUsage n={n} /> : <span className="mute">—</span>}</td>
               <td data-label={t('内核')}><div className="node-list-cores" title={n.cores.map((c) => coreLabel[c.type]).join(' · ')}>{n.cores.slice(0, 3).map((c) => <span key={c.id} className={coreTagClass(c.type)}>{coreShort[c.type]}</span>)}{n.cores.length > 3 && <span className="tag">+{n.cores.length - 3}</span>}{n.cores.length === 0 && <span className="mute">—</span>}</div></td>
               {onReview && <td data-label={t('操作')}><div className="row" style={{ flexWrap: 'nowrap' }}>
-                {n.ownerId && n.reviewState === 'pending' && <><button className="btn sm pri" type="button" onClick={() => onReview(n, 'approve')}>{t('批准')}</button><button className="btn sm danger" type="button" onClick={() => onReview(n, 'reject')}>{t('拒绝')}</button></>}
-                {n.ownerId && n.reviewState === 'approved' && <button className="btn sm" type="button" onClick={() => onReview(n, 'suspend')}>{t('停用')}</button>}
+                {n.ownerId && n.reviewState === 'pending' && <><GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => onReview(n, 'approve')}>{t('批准')}</GlassButton><GlassButton size="sm" danger onClick={() => onReview(n, 'reject')}>{t('拒绝')}</GlassButton></>}
+                {n.ownerId && n.reviewState === 'approved' && <GlassButton size="sm" onClick={() => onReview(n, 'suspend')}>{t('停用')}</GlassButton>}
               </div></td>}
             </tr>
           })}</tbody>
@@ -130,7 +131,7 @@ export default function NodeBrowser({ nodes, selected, traffic, open, onOpen, on
       {(nodes.length > 12 || size !== 12) && <nav className="node-pagination" aria-label={t('节点分页')}>
         <label>{t('每页节点数')}<select className="input" value={size} onChange={(e) => setSize(Number(e.target.value))}>{[12, 24, 48].map((n) => <option key={n}>{n}</option>)}</select></label>
         <span className="mute">{t('第 {page} / {pages} 页', { page: current, pages })}</span>
-        <button className="btn sm" type="button" disabled={current === 1} onClick={() => setPage(current - 1)}>{t('上一页')}</button><button className="btn sm" type="button" disabled={current >= pages} onClick={() => setPage(current + 1)}>{t('下一页')}</button>
+        <GlassButton size="sm" disabled={current === 1} onClick={() => setPage(current - 1)}>{t('上一页')}</GlassButton><GlassButton size="sm" disabled={current >= pages} onClick={() => setPage(current + 1)}>{t('下一页')}</GlassButton>
       </nav>}
     </div>
   </section>

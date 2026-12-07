@@ -21,6 +21,6 @@ export default function SnellSetup({ nodes, initialNode, onClose, onCreate }: { 
       <ul>{(ready.data?.reasons ?? []).map((reason) => <li key={reason}>{reason}</li>)}</ul>
       <div className="hint">{t('能力尚未就绪时不会创建无法使用的入站；升级后可重新检查。')}</div>
     </>}
-    <div className="row"><Link className="btn" to={'/cores?node=' + encodeURIComponent(nodeId)}>{t('内核管理')}</Link><Link className="btn" to="/nodes">{t('节点管理')}</Link><button className="btn" disabled={ready.loading} onClick={ready.reload}>{t('重新检查')}</button></div>
+    <div className="row"><Link className="btn" to={'/cores?node=' + encodeURIComponent(nodeId)}>{t('内核管理')}</Link><Link className="btn" to="/nodes">{t('节点管理')}</Link><GlassButton size="md" disabled={ready.loading} onClick={ready.reload}>{t('重新检查')}</GlassButton></div>
   </Modal>
 }
