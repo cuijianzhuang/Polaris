@@ -1,11 +1,13 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 
 // The panel serves the build under a configurable admin path and injects
 // window.__POLARIS_BASE__, so assets use relative URLs.
 export default defineConfig({
   base: './',
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
+  resolve: { alias: { '@': new URL('./src', import.meta.url).pathname } },
   build: {
     outDir: 'dist',
     // Batch1's npm prebuild already clears dist/* (rm -rf dist/* keeps

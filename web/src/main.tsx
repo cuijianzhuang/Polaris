@@ -6,6 +6,7 @@ import '@fontsource/ibm-plex-mono/500.css'
 import '../../internal/uitheme/assets/tokens.css'
 import './styles.css'
 import './console.css'
+import './glass.css'
 import { loadLang } from './i18n'
 import { registerServiceWorker } from './pwa'
 

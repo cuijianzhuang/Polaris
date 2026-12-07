@@ -1,0 +1,7 @@
+/* Liquid Glass kit support: Tailwind v4 theme + utilities ONLY.
+   Preflight is deliberately not imported — the panel's own styles.css /
+   console.css own the global reset, and the design tokens stay in
+   internal/uitheme. Utilities are generated for the classes the glass
+   components (and future glass call sites) actually use. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
