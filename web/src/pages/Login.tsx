@@ -3,8 +3,21 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, LOGIN_INFO, get, post, setToken, takeOAuthResult } from '../api'
 import { Icon } from '../components/Icons'
 import LangToggle from '../components/LangToggle'
+import { GlassButton, GlassCard, GlassTabs } from '../components/glass'
 import { t } from '../i18n'
 import { useBrand } from '../brand'
+
+// The decorative field behind the glass card: real DOM (the glass
+// engine's backdrop painter ignores pseudo-elements and CSS filters),
+// soft radial colour the card rim can bend. Colours ride the theme
+// tokens, so every accent gets its own weather.
+export function LoginBg() {
+  return (
+    <div className="login-bg" aria-hidden="true">
+      <i className="b1" /><i className="b2" /><i className="b3" /><i className="dots" />
+    </div>
+  )
+}
 
 // One card, one entry point — the shape of a mature sign-in page. The
 // visitor is never asked "admin or registered user?": third-party
@@ -224,7 +237,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
     : step === 'reset' ? submitReset
     : submitPassword
 
-  if (accountRecovery) return <div className="login"><form className="card" onSubmit={async(e)=>{
+  if (accountRecovery) return <div className="login"><LoginBg /><GlassCard className="login-mini-card p-8"><form className="login-form" onSubmit={async(e)=>{
     e.preventDefault();setBusy(true);setErr('')
     try {await post('/auth/account-recovery',{username,code:accountCode,password:newPassword});setRecovered(true);setAccountCode('');setPassword('');setNewPassword('');setNewPasswordAgain('');setAccountRecovery(false)} catch(e){setErr(e instanceof Error?e.message:String(e))} finally {setBusy(false)}
   }}>
@@ -236,9 +249,9 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
     <label className="lbl" htmlFor="recover-password-again">{t('确认新密码')}</label><input id="recover-password-again" className="input" type="password" value={newPasswordAgain} onChange={(e)=>setNewPasswordAgain(e.target.value)} autoComplete="new-password" minLength={8} required />
     {newPasswordAgain && newPasswordAgain!==newPassword && <div className="hint">{t('两次输入的新密码不一致')}</div>}
     {err&&<div className="note bad">{err}</div>}
-    <button className="btn pri" disabled={busy || newPassword.length<8 || newPassword!==newPasswordAgain || !username || !accountCode} type="submit">{t('重置并撤销旧登录凭据')}</button>
-    <button className="btn" disabled={busy} type="button" onClick={()=>{setAccountRecovery(false);setErr('');setAccountCode('');setNewPassword('');setNewPasswordAgain('')}}>{t('返回登录')}</button>
-  </form></div>
+    <GlassButton material="tinted" size="lg" className="w-full" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || newPassword.length<8 || newPassword!==newPasswordAgain || !username || !accountCode} type="submit">{t('重置并撤销旧登录凭据')}</GlassButton>
+    <GlassButton size="lg" className="w-full" disabled={busy} type="button" onClick={()=>{setAccountRecovery(false);setErr('');setAccountCode('');setNewPassword('');setNewPasswordAgain('')}}>{t('返回登录')}</GlassButton>
+  </form></GlassCard></div>
 
   if (tg) {
     return <TelegramWait req={tg} onDone={(user, error) => { setTg(null); if (user) onLogin(user); else if (error) setErr(error) }} />
@@ -247,7 +260,9 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
   if (ticket) {
     return (
       <div className="login">
-        <form className="card" onSubmit={submitTicket}>
+        <LoginBg />
+        <GlassCard className="login-mini-card p-8">
+        <form className="login-form" onSubmit={submitTicket}>
           <div className="row" style={{ gap: 12, fontWeight: 600, fontSize: 20 }}><Icon.Brand size={40} />{brand.title}</div>
           <div className="note">{t('已通过 GitHub 验证，请输入二次验证码完成登录。')}</div>
           <div className="field">
@@ -256,8 +271,9 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
             <button className="link small" type="button" style={{ justifySelf: 'start', marginTop: 4 }} onClick={() => { setRecovery(!recovery); setTotp('') }}>{recovery ? t('使用验证器的 6 位验证码') : t('验证器不在身边？使用恢复码')}</button>
           </div>
           {err && <div className="note bad">{err}</div>}
-          <button className="btn pri" type="submit" disabled={busy || totp.length < 6}>{busy ? t('登录中…') : t('登录')}</button>
+          <GlassButton material="tinted" size="lg" className="w-full" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" disabled={busy || totp.length < 6}>{busy ? t('登录中…') : t('登录')}</GlassButton>
         </form>
+        </GlassCard>
       </div>
     )
   }
@@ -273,7 +289,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
       <label className="lbl" htmlFor={id}>{t('邮箱验证码')}</label>
       <div className="row">
         <input className="input mono" id={id} inputMode="numeric" autoCapitalize="none" autoComplete="one-time-code" placeholder={t('6 位数字')} value={mailCode} onChange={(e) => setMailCode(e.target.value)} required />
-        <button className="btn" type="button" disabled={busy || cooldown > 0 || !email} onClick={send}>{cooldown > 0 ? t('{n} 秒后重发', { n: cooldown }) : t('发送验证码')}</button>
+        <GlassButton size="lg" type="button" disabled={busy || cooldown > 0 || !email} onClick={send}>{cooldown > 0 ? t('{n} 秒后重发', { n: cooldown }) : t('发送验证码')}</GlassButton>
       </div>
     </div>
   )
@@ -298,17 +314,16 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
         <div className="login-visual-foot"><Icon.Lock /><span>{t('为日常运维打造的统一控制台')}</span></div>
       </aside>
       <section className="login-stage" aria-label={t('登录')}>
-        <form className="card login-card" onSubmit={onSubmit}>
+        <LoginBg />
+        <GlassCard className="login-card p-[clamp(24px,3.2vw,38px)]">
+        <form className="login-form" onSubmit={onSubmit}>
  {recovered && <div className="note">{t('账号已恢复，请用新密码登录，并重新设置通行密钥和二次验证。')}</div>}
           <div className="row login-card-brand"><LangToggle /></div>
           {view === 'register' ? (
             <>
               <div className="login-form-copy"><h2>{t('创建账号')}</h2><p>{t('注册用户只能管理自己的节点。')}</p></div>
               {mailRegister && pwRegister && (
-                <div className="seg" role="tablist" aria-label={t('注册方式')}>
-                  <button type="button" className={'opt' + (regMode === 'mail' ? ' on' : '')} aria-pressed={regMode === 'mail'} onClick={() => { setRegMode('mail'); setErr('') }}>{t('邮箱验证码')}</button>
-                  <button type="button" className={'opt' + (regMode === 'pw' ? ' on' : '')} aria-pressed={regMode === 'pw'} onClick={() => { setRegMode('pw'); setErr('') }}>{t('账号密码')}</button>
-                </div>
+                <GlassTabs aria-label={t('注册方式')} size="lg" options={[{ value: 'mail', label: t('邮箱验证码') }, { value: 'pw', label: t('账号密码') }]} value={regMode} onValueChange={(v) => { setRegMode(v); setErr('') }} />
               )}
               {regMode === 'mail' ? (
                 <>
@@ -337,7 +352,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
                 </>
               )}
               {err && <div className="note bad">{err}</div>}
-              <button className="btn pri" type="submit" disabled={busy}>{busy ? t('登录中…') : t('注册并登录')}</button>
+              <GlassButton material="tinted" size="lg" className="w-full" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" disabled={busy}>{busy ? t('登录中…') : t('注册并登录')}</GlassButton>
               <div className="hint login-alt">{t('已有账号？')} <button className="link small" type="button" onClick={goLogin}>{t('去登录')}</button></div>
             </>
           ) : (
@@ -345,11 +360,11 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
               <div className="login-form-copy"><h2>{t('欢迎回来')}</h2><p>{t('登录以继续管理节点。')}</p></div>
               {step === 'account' && (
                 <>
-                  {anyGithub && <button className="btn github" type="button" disabled={busy} onClick={githubAnyLogin}><Icon.GitHub />{t('使用 GitHub 登录')}</button>}
-                  {sso.map((p) => <button key={p.id} className="btn" type="button" disabled={busy} onClick={() => ssoAnyLogin(p.id)}><Icon.Lock />{t('使用 {name} 登录', { name: p.name })}</button>)}
-                  {anyPasskey && passkeysSupported() && <button className="btn" type="button" disabled={busy} onClick={passkeyAnyLogin}><Icon.Lock />{t('使用通行密钥登录')}</button>}
+                  {anyGithub && <GlassButton size="lg" className="w-full" type="button" disabled={busy} onClick={githubAnyLogin} icon={<Icon.GitHub />} iconPosition="start">{t('使用 GitHub 登录')}</GlassButton>}
+                  {sso.map((p) => <GlassButton key={p.id} size="lg" className="w-full" type="button" disabled={busy} onClick={() => ssoAnyLogin(p.id)} icon={<Icon.Lock />} iconPosition="start">{t('使用 {name} 登录', { name: p.name })}</GlassButton>)}
+                  {anyPasskey && passkeysSupported() && <GlassButton size="lg" className="w-full" type="button" disabled={busy} onClick={passkeyAnyLogin} icon={<Icon.Lock />} iconPosition="start">{t('使用通行密钥登录')}</GlassButton>}
                   {passkey && <button className="link small" type="button" disabled={busy} onClick={() => { setAccountRecovery(true); setErr('') }}>{t('无法使用通行密钥？恢复账号')}</button>}
-                  {telegram && <button className="btn telegram" type="button" disabled={busy} onClick={telegramLogin}><Icon.Telegram />{t('使用 Telegram 登录')}</button>}
+                  {telegram && <GlassButton size="lg" className="w-full" type="button" disabled={busy} onClick={telegramLogin} icon={<Icon.Telegram />} iconPosition="start">{t('使用 Telegram 登录')}</GlassButton>}
                   {anyThirdParty && <div className="or"><span>{t('或')}</span></div>}
                   <div className="field">
                     <label className="lbl" htmlFor="acct">{t('账号')}</label>
@@ -407,13 +422,14 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
                 </>
               )}
               {err && <div className="note bad">{err}</div>}
-              <button className="btn pri" type="submit" disabled={busy || (step === 'account' && !account)}>{busy ? t('登录中…') : step === 'account' ? t('下一步') : step === 'reset' ? t('重置密码') : t('登录')}</button>
+              <GlassButton material="tinted" size="lg" className="w-full" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" disabled={busy || (step === 'account' && !account)}>{busy ? t('登录中…') : step === 'account' ? t('下一步') : step === 'reset' ? t('重置密码') : t('登录')}</GlassButton>
               {step === 'account' && anyRegister && (
                 <div className="hint login-alt">{t('没有账号？')} <button className="link small" type="button" onClick={goRegister}>{t('立即注册')}</button></div>
               )}
             </>
           )}
         </form>
+        </GlassCard>
       </section>
     </div>
   )
@@ -451,7 +467,8 @@ function TelegramWait({ req, onDone }: { req: TGRequest; onDone: (user?: string,
   }, [req])
   return (
     <div className="login">
-      <div className="card tgwait">
+      <LoginBg />
+      <GlassCard className="login-mini-card tgwait p-8">
         <div className="row" style={{ gap: 12, fontWeight: 600, fontSize: 20 }}><Icon.Brand size={40} />{brand.title}</div>
         <div className="tgwait-head"><span className="tgwait-icon"><Icon.Telegram /></span>{t('使用 Telegram 登录')}</div>
         <div className="tgwait-code mono" aria-label={t('验证数字')}>{req.code}</div>
@@ -462,10 +479,10 @@ function TelegramWait({ req, onDone }: { req: TGRequest; onDone: (user?: string,
         <a className="btn telegram" href={req.url} target="_blank" rel="noopener noreferrer"><Icon.Telegram />{t('打开 Telegram')}</a>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <span className="sub" style={{ margin: 0 }}><span className="spin" />{t('等待确认')} · {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
-          <button className="btn sm" type="button" onClick={() => done.current()}>{t('返回')}</button>
+          <GlassButton size="sm" type="button" onClick={() => done.current()}>{t('返回')}</GlassButton>
         </div>
         <div className="note">{t('仅已绑定的 Telegram 管理员可用；节点管理员登录后只能看到分配给自己的节点。')}</div>
-      </div>
+      </GlassCard>
     </div>
   )
 }

@@ -3,6 +3,7 @@ import { Component, Suspense, createContext, lazy, useCallback, useContext, useE
 import { createBrowserRouter, RouterProvider, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { BASE, get, getToken, onInflight, post, setToken, setUnauthorizedHandler, takeOAuthResult, wsURL } from './api'
 import { Icon } from './components/Icons'
+import { GlassButton } from './components/glass'
 import CommandPalette, { type PaletteItem } from './components/CommandPalette'
 import { recordRates } from './components/NodeCard'
 import { receivedNetHealth } from './netHealth'
@@ -382,9 +383,9 @@ function Layout({ user, avatarURL, onLogout, children }: { user: string; avatarU
     <div className={'app' + (folded ? ' folded' : '')}>
       <TopProgress />
       <header className="mtop">
-        <button type="button" className="mtop-btn" aria-label={t('打开菜单')} aria-expanded={menu} onClick={() => setMenu(true)}><Icon.Menu /></button>
+        <GlassButton size="md" className="w-10 !px-0" aria-label={t('打开菜单')} aria-expanded={menu} onClick={() => setMenu(true)} icon={<Icon.Menu />} />
         <div className="mtop-title"><Icon.Brand size={26} /><span>{title}</span></div>
-        <button type="button" className="mtop-btn" aria-label={t('搜索')} onClick={() => setPalette(true)}><Icon.Search /></button>
+        <GlassButton size="md" className="w-10 !px-0" aria-label={t('搜索')} onClick={() => setPalette(true)} icon={<Icon.Search />} />
         <ThemeToggle themesOK={themesOK} />
       </header>
       <div className={'side-mask' + (menu ? ' on' : '')} onClick={() => setMenu(false)} aria-hidden="true" />
@@ -411,14 +412,14 @@ function Layout({ user, avatarURL, onLogout, children }: { user: string; avatarU
       </nav>
       <main className="main">
         <header className="workspace-bar">
-          <button type="button" className="side-fold" aria-label={folded ? t('展开侧栏') : t('收起侧栏')} aria-pressed={folded} aria-controls="console-sidebar" title={folded ? t('展开侧栏') : t('收起侧栏')} onClick={() => fold(!folded)}><Icon.Fold /></button>
+          <GlassButton size="sm" className="w-9 !px-0" aria-label={folded ? t('展开侧栏') : t('收起侧栏')} aria-pressed={folded} aria-controls="console-sidebar" title={folded ? t('展开侧栏') : t('收起侧栏')} onClick={() => fold(!folded)} icon={<Icon.Fold />} />
           <nav className="workspace-breadcrumb" aria-label={t('当前位置')}>
             <Link to="/"><span>{t('控制台')}</span></Link><span aria-hidden="true">/</span>
             {currentSection && currentSection.label !== currentPage?.label && <><span className="workspace-section">{currentSection.label}</span><span aria-hidden="true">/</span></>}
             <b aria-current="page">{currentPage?.label ?? title}</b>
           </nav>
           <PanelSwitcher />
-          <button type="button" className="workspace-search" aria-label={t('搜索')} onClick={() => setPalette(true)}><Icon.Search /><span>{scoped ? t('搜索页面、节点…') : t('搜索页面、节点、用户…')}</span><kbd>{isMac ? '⌘' : 'Ctrl'} K</kbd></button>
+          <GlassButton size="md" className="workspace-search !justify-start" aria-label={t('搜索')} onClick={() => setPalette(true)} icon={<Icon.Search />} iconPosition="start"><span>{scoped ? t('搜索页面、节点…') : t('搜索页面、节点、用户…')}</span><kbd>{isMac ? '⌘' : 'Ctrl'} K</kbd></GlassButton>
         </header>
         <div className="page-content" key={loc.pathname}><LoadFailures /><PageBoundary>{children}</PageBoundary></div>
       </main>

@@ -219,8 +219,23 @@ tr.sel td { background: var(--pri-soft); }
   .side-actions > button { min-width: 44px; }
 }
 
-.login { background: var(--bg); padding: 24px 16px; }
+.login { background: var(--bg); padding: 24px 16px; position: relative; }
 .login .card { border-color: var(--line); border-radius: 10px; box-shadow: var(--shadow-2); }
+
+/* Liquid-glass login: a decorative field of real DOM behind the glass
+   card (the glass engine's backdrop painter ignores pseudo-elements
+   and CSS filters, so the colour lives in elements), and the form
+   column the GlassCard now wraps. */
+.login-bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.login-bg i { position: absolute; border-radius: 50%; }
+.login-bg .b1 { width: 560px; height: 560px; top: -260px; left: -160px; background: radial-gradient(closest-side, color-mix(in srgb, var(--pri) 22%, transparent), transparent); }
+.login-bg .b2 { width: 520px; height: 520px; right: -140px; bottom: -200px; background: radial-gradient(closest-side, rgba(109, 40, 217, .30), transparent); }
+.login-bg .b3 { width: 420px; height: 420px; left: 38%; bottom: -260px; background: radial-gradient(closest-side, rgba(245, 158, 11, .20), transparent); }
+.login-bg .dots { inset: 0; border-radius: 0; background-image: radial-gradient(color-mix(in srgb, var(--ink) 13%, transparent) 1px, transparent 1.4px); background-size: 26px 26px; }
+.login > :not(.login-bg), .login-stage > :not(.login-bg) { position: relative; }
+.login-form { display: flex; flex-direction: column; gap: 16px; }
+.login-home .login-form { gap: 22px; }
+.login-mini-card { width: min(400px, 100%); }
 
 .login.login-home {
   display: grid;
@@ -257,8 +272,8 @@ tr.sel td { background: var(--pri-soft); }
 .login-features svg { width: 16px; height: 16px; color: var(--pri-ink); }
 .login-visual-foot { display: flex; align-items: center; gap: 9px; color: var(--mute); font-size: 12px; }
 .login-visual-foot svg { width: 15px; height: 15px; color: var(--pri-ink); }
-.login-stage { display: grid; place-items: center; min-width: 0; padding: clamp(16px, 4vw, 64px); }
-.login.login-home .login-card { width: min(100%, 448px); gap: 22px; padding: clamp(24px, 3.2vw, 38px); border: 1px solid var(--line); border-radius: 20px; background: var(--card); box-shadow: 0 24px 64px -36px rgba(15, 23, 42, .3), 0 2px 8px rgba(15, 23, 42, .04); }
+.login-stage { display: grid; place-items: center; min-width: 0; padding: clamp(16px, 4vw, 64px); position: relative; }
+.login.login-home .login-card { width: min(100%, 448px); }
 .login-card-brand { gap: 10px; min-height: 40px; color: var(--ink); }
 .login-card-brand > svg { flex: none; }
 .login-card-brand strong { font-size: 16px; font-weight: 650; letter-spacing: -.02em; }
@@ -287,7 +302,7 @@ tr.sel td { background: var(--pri-soft); }
 }
 @media (max-width: 480px) {
   .login-stage { padding: 14px; }
-  .login.login-home .login-card { gap: 19px; padding: 24px 20px; border-radius: 16px; }
+  .login-home .login-form { gap: 19px; }
   .login-form-copy h2 { font-size: 23px; }
 }
 
@@ -537,7 +552,7 @@ body { letter-spacing: -0.006em; }
 .login-features { gap: 8px; margin-top: 30px; }
 .login-features li { min-height: 34px; padding: 7px 10px; border-radius: var(--r); background: var(--bg); }
 .login-stage { position: relative; z-index: 1; min-height: 100svh; padding: clamp(24px, 6vw, 88px); border-left: 0; }
-.login.login-home .login-card { width: min(100%, 400px); gap: 20px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.login.login-home .login-card { width: min(100%, 400px); }
 .login-card-brand { justify-content: flex-end; min-height: 34px; padding: 0; border: 0; }
 .login-card-brand .lang-btn { width: 34px; height: 34px; border-radius: var(--r); background: transparent; }
 .login-form-copy h2 { font-size: 24px; letter-spacing: -.05em; }

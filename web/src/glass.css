@@ -5,3 +5,8 @@
    components (and future glass call sites) actually use. */
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
+
+/* The panel's dark mode is a data attribute set by theme.ts, not the OS
+   preference: bind Tailwind's dark: variant (used across the glass kit)
+   to it so glass follows the panel theme. */
+@custom-variant dark (&:where([data-mode="dark"], [data-mode="dark"] *));
