@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type JSX, type KeyboardEvent } from 'react'
 import { get, post } from '../api'
 import { t, tr } from '../i18n'
 import { Icon } from './Icons'
