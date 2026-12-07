@@ -5,6 +5,7 @@ import { NodeActivity } from './NodeCard'
 import { datetime } from '../format'
 import { t } from '../i18n'
 import type { Node } from '../types'
+import { GlassButton } from './glass'
 
 // Staged upgrades: a canary batch first, then the rest a batch at a time,
 // each batch watched for a while before the next. See internal/panel/rollout.go.
@@ -91,12 +92,12 @@ export default function RolloutPanel({ nodes, refresh }: { nodes: Node[]; refres
         <span>{t('小批升级：{what} → v{v}', { what: what ?? '', v: r.version.replace(/^v/, '') })} <span className={'tag ' + (r.state === 'failed' ? 'bad' : r.state === 'done' ? 'ok' : r.state === 'paused' ? 'warn' : 'info-tag')}>{stateText(r.state)}</span></span>
         <span className="row" style={{ flexWrap: 'wrap' }}>
           {!active && <>
-            <button className="btn sm" type="button" aria-expanded={expanded} aria-controls={detailsId} onClick={() => setExpandedId(expanded ? '' : r.id)}>{expanded ? t('收起') : t('查看详情')}</button>
-            <button className="btn sm" type="button" aria-label={t('关闭升级结果')} title={t('仅隐藏此结果，不会删除升级记录')} onClick={dismiss}>{t('关闭')}</button>
+            <GlassButton size="sm" aria-expanded={expanded} aria-controls={detailsId} onClick={() => setExpandedId(expanded ? '' : r.id)}>{expanded ? t('收起') : t('查看详情')}</GlassButton>
+            <GlassButton size="sm" aria-label={t('关闭升级结果')} title={t('仅隐藏此结果，不会删除升级记录')} onClick={dismiss}>{t('关闭')}</GlassButton>
           </>}
-          {r.state === 'running' && <button className="btn sm" type="button" disabled={busy} onClick={() => act('pause', t('已暂停'))}>{t('暂停')}</button>}
-          {r.state === 'paused' && <button className="btn sm" type="button" disabled={busy} onClick={() => act('resume', t('已继续'))}>{t('继续')}</button>}
-          {active && r.state !== 'rolling_back' && <button className="btn sm danger" type="button" disabled={busy} onClick={() => act('cancel', t('已取消'))}>{t('取消')}</button>}
+          {r.state === 'running' && <GlassButton size="sm" disabled={busy} onClick={() => act('pause', t('已暂停'))}>{t('暂停')}</GlassButton>}
+          {r.state === 'paused' && <GlassButton size="sm" disabled={busy} onClick={() => act('resume', t('已继续'))}>{t('继续')}</GlassButton>}
+          {active && r.state !== 'rolling_back' && <GlassButton size="sm" danger disabled={busy} onClick={() => act('cancel', t('已取消'))}>{t('取消')}</GlassButton>}
         </span>
       </div>
       <div id={detailsId} hidden={!expanded}>

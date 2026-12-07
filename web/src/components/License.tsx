@@ -3,6 +3,7 @@ import { get, post } from '../api'
 import { t, tr } from '../i18n'
 import { Icon } from './Icons'
 import { CopyBox, copyText, Field, useAction, useConfirm, useLoad } from './ui'
+import { GlassButton } from './glass'
 
 export type LicenseState = {
   plan: string; source: string; limits: { nodes: number; users: number; plugins?: number }; features: string[]
@@ -120,12 +121,12 @@ export default function License() {
         <div className="license-hero-foot">
           {d.checkedAt && lic && !lic.offline && <div className="license-hero-status">{t('最近联网校验：{t}', { t: new Date(d.checkedAt).toLocaleString() })}</div>}
           <div className="license-hero-actions">
-            {lic && !lic.offline && d.server && <button className="btn license-hero-check" type="button" disabled={busy || retryIn > 0}
+            {lic && !lic.offline && d.server && <GlassButton size="md" className="license-hero-check" disabled={busy || retryIn > 0}
               onClick={() => run(async () => { try { apply(await post<LicenseView>('/license/check')) } finally { v.reload() } }, t('已从授权服务器更新'))}>
-              <Icon.Refresh /> {retryIn > 0 ? t('{n} 秒后可再次校验', { n: retryIn }) : t('立即校验')}</button>}
-            {d.keys && <button className="btn license-hero-import" type="button"
+              <Icon.Refresh /> {retryIn > 0 ? t('{n} 秒后可再次校验', { n: retryIn }) : t('立即校验')}</GlassButton>}
+            {d.keys && <GlassButton size="md" className="license-hero-import" 
               onClick={() => { setMode('text'); activationRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>
-              {t('导入离线许可证')}</button>}
+              {t('导入离线许可证')}</GlassButton>}
           </div>
         </div>
       </section>
@@ -199,7 +200,7 @@ export default function License() {
             <Field label={t('激活码')} htmlFor={methodID + '-key-input'} hint={t('联网激活，许可证会绑定到本面板（实例 ID）')}>
               <div className="row" style={{ flexWrap: 'nowrap' }}>
                 <input id={methodID + '-key-input'} className="input mono" value={key} onChange={(e) => setKey(e.target.value)} placeholder="XXXXX-XXXXX-XXXXX-XXXXX" disabled={!d.server} style={{ letterSpacing: 1 }} />
-                <button className="btn pri" type="button" disabled={busy || !key.trim() || !d.server} onClick={() => run(async () => { try { await post('/license/activate', { key }); setKey('') } finally { v.reload() } }, t('已激活'))}>{t('激活')}</button>
+                <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !key.trim() || !d.server} onClick={() => run(async () => { try { await post('/license/activate', { key }); setKey('') } finally { v.reload() } }, t('已激活'))}>{t('激活')}</GlassButton>
               </div>
             </Field>
           </> : <>
@@ -207,7 +208,7 @@ export default function License() {
               <textarea id={methodID + '-text-input'} className="input mono" rows={3} value={text} onChange={(e) => setText(e.target.value)} />
             </Field>
             <div className="row">
-              <button className="btn pri" type="button" disabled={busy || !text.trim()} onClick={() => run(async () => { await post('/license', { text }); setText(''); v.reload() }, t('许可证已安装'))}>{t('安装许可证')}</button>
+              <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !text.trim()} onClick={() => run(async () => { await post('/license', { text }); setText(''); v.reload() }, t('许可证已安装'))}>{t('安装许可证')}</GlassButton>
               <label className={'btn' + (busy ? ' disabled' : '')} style={{ cursor: 'pointer' }}>
                 {t('导入许可证文件')}
                 <input type="file" accept=".lic,.txt,text/plain" hidden disabled={busy} onChange={(e) => {
@@ -245,10 +246,10 @@ export default function License() {
           {lic && !lic.offline && <div className="hint">{t('启动时自动校验，此后每 6 小时加 0–30 分钟随机延迟校验；失败后按 5 分钟、30 分钟、2 小时间隔重试。授权变更可点「立即校验」更新。')}</div>}
           {lic && !lic.offline && <div className="hint">{t('连续 14 天未成功校验后，管理修改暂停；已有代理、流量上报和订阅继续运行。联网校验成功或导入有效离线许可证后恢复。')}</div>}
           {!lic && <div className="hint">{t('输入激活码或导入许可证文件即可启用专业版功能')}</div>}
-          {lic && <div className="row"><button className="btn danger" type="button" disabled={busy} onClick={async () => {
+          {lic && <div className="row"><GlassButton size="md" danger disabled={busy} onClick={async () => {
             if (await confirm(t('停用后本面板恢复为社区版，许可证可以在另一台面板上激活。确定停用？'), { danger: true }))
               run(async () => { const r = await post<LicenseView>('/license/deactivate'); v.reload(); apply(r) }, t('已停用'))
-          }}>{t('停用（迁移）')}</button></div>}
+          }}>{t('停用（迁移）')}</GlassButton></div>}
         </section>
       </div>
     </div>

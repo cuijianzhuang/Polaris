@@ -3,6 +3,7 @@ import { get, post } from '../api'
 import { datetime, errMsg } from '../format'
 import { t } from '../i18n'
 import { useAction } from './ui'
+import { GlassButton } from './glass'
 
 export type RouteToolStatus = { state: string; agentVersion?: string; panelVersion?: string; issue?: string; path?: string; checkOutput?: string; manager?: string; canInstall: boolean; manualCommand?: string; checkedAt?: string; installState?: string; installOutput?: string; installIssue?: string }
 
@@ -74,7 +75,7 @@ export default function RouteToolSetup({ nodeId, onStatus }: { nodeId: string; o
     {status?.installState === 'succeeded' && <div className="note ok-note">{t('traceroute 安装并验证成功')}</div>}
     {status?.installIssue && <div className="note warn" role="alert">{routeIssueText(status.installIssue)}</div>}
     {error && <div className="note warn" role="alert">{error}</div>}
-    <div className="row"><button className="btn sm" disabled={busy || checking} onClick={() => void refresh()}>{t('重新检查环境')}</button>{status?.canInstall && <button className="btn pri sm" disabled={busy || checking || installing} onClick={install}>{t('一键安装 traceroute')}</button>}</div>
+    <div className="row"><GlassButton size="sm" disabled={busy || checking} onClick={() => void refresh()}>{t('重新检查环境')}</GlassButton>{status?.canInstall && <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || checking || installing} onClick={install}>{t('一键安装 traceroute')}</GlassButton>}</div>
     {status?.canInstall && <div className="hint">{t('仅在节点安装 traceroute 系统包，最长 3 分钟；不会自动修改防火墙或网络权限。')}</div>}
     {status?.manualCommand && status.state !== 'ready' && !installing && <details><summary>{t('手动安装指令')}</summary><pre className="code ops-raw">{status.manualCommand}</pre><div className="hint">{t('在 Agent 所在主机或容器内以 root 执行。')}</div></details>}
     {status?.checkOutput && <details><summary>{t('环境自检输出')}</summary><pre className="code ops-raw">{status.checkOutput}</pre></details>}

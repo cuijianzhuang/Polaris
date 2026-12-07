@@ -105,7 +105,7 @@ function ActionForm({ panel, canWrite }: { panel: RemotePanel; canWrite: boolean
       )}
       {!canWrite && <div className="note warn">{t('需要专业版许可证才能使用写操作')}</div>}
       <div className="row" style={{ marginTop: 8 }}>
-        <button className="btn pri" type="button" disabled={busy || !canWrite || !targetId.trim()} onClick={execute}>{t('执行')}</button>
+        <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !canWrite || !targetId.trim()} onClick={execute}>{t('执行')}</GlassButton>
       </div>
     </div>
   )

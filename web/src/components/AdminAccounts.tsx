@@ -26,13 +26,13 @@ export default function AdminAccounts() {
   const confirm = useConfirm()
   const nodeRole = form?.role === 'viewer' || form?.role === 'operator'
   return <section className="card" style={{ display: 'grid', gap: 12 }}>
-    <div className="ctitle"><h2>{t('后台账号与角色')}</h2><button className="btn" type="button" onClick={() => setForm({ username: '', password: '', role: 'support', nodeIds: [] })}>{t('添加后台账号')}</button></div>
+    <div className="ctitle"><h2>{t('后台账号与角色')}</h2><GlassButton size="md" onClick={() => setForm({ username: '', password: '', role: 'support', nodeIds: [] })}>{t('添加后台账号')}</GlassButton></div>
     <p className="hint">{t('角色或节点范围变化会撤销该账号的全部登录。至少保留一个超级管理员；其他角色不能管理账号或创建 API 令牌。')}</p>
     {list.error && <div className="note bad" role="alert">{list.error}</div>}
     <div className="scroll"><table><thead><tr><th>{t('用户名')}</th><th>{t('角色')}</th><th>{t('节点范围')}</th><th></th></tr></thead><tbody>
       {(list.data ?? []).map((a) => <tr key={a.id}><td>{a.username}{a.id === me.data?.id ? ' · ' + t('当前') : ''}</td><td>{roleLabels()[a.role]}</td><td>{(a.nodeIds ?? []).map((id) => nodes.data?.find((n) => n.id === id)?.name || id).join('、') || '—'}</td><td><div className="row">
-        <button className="btn sm" type="button" disabled={busy} onClick={() => setForm({ id: a.id, username: a.username, password: '', role: a.role, nodeIds: a.nodeIds ?? [] })}>{t('修改权限')}</button>
-        {a.id !== me.data?.id && <><button className="btn sm" type="button" disabled={busy} onClick={() => { setPassword(''); setReset(a) }}>{t('重置密码')}</button><button className="btn sm danger" type="button" disabled={busy} onClick={async () => { if (await confirm(t('删除后台账号 {name}？其所有登录将失效。', { name: a.username }), { danger: true })) run(async () => { await del('/admins/' + a.id); list.reload() }) }}>{t('删除')}</button></>}
+        <GlassButton size="sm" disabled={busy} onClick={() => setForm({ id: a.id, username: a.username, password: '', role: a.role, nodeIds: a.nodeIds ?? [] })}>{t('修改权限')}</GlassButton>
+        {a.id !== me.data?.id && <><GlassButton size="sm" disabled={busy} onClick={() => { setPassword(''); setReset(a) }}>{t('重置密码')}</GlassButton><GlassButton size="sm" danger disabled={busy} onClick={async () => { if (await confirm(t('删除后台账号 {name}？其所有登录将失效。', { name: a.username }), { danger: true })) run(async () => { await del('/admins/' + a.id); list.reload() }) }}>{t('删除')}</GlassButton></>}
       </div></td></tr>)}
     </tbody></table></div>
     {form && <Modal title={form.id ? t('修改权限') : t('添加后台账号')} onClose={() => { if (!busy) setForm(null) }} footer={<GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" form="admin-access" disabled={busy || (nodeRole && !form.nodeIds.length)}>{t('保存')}</GlassButton>}>

@@ -4,6 +4,7 @@ import { t } from '../i18n'
 import { Field, useLoad } from './ui'
 import { useSettingsDraft, useSettingsSave } from './SettingsDrafts'
 import Avatar from './Avatar'
+import { GlassButton } from './glass'
 
 type Profile = { username: string; avatarEmail?: string; avatarURL?: string }
 
@@ -32,6 +33,6 @@ export default function AvatarSettings({ compact = false, onSaved }: { compact?:
     </Field>
     {data.error && <p className="note bad" role="alert">{data.error}</p>}
     {saver.error && <p className="note bad" role="alert">{saver.error}</p>}
-    <div><button className="btn pri" type="button" disabled={baseline === null || !dirty || invalid || saver.busy} onClick={save}>{saver.busy ? t('保存中…') : t('保存头像设置')}</button></div>
+    <div><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={baseline === null || !dirty || invalid || saver.busy} onClick={save}>{saver.busy ? t('保存中…') : t('保存头像设置')}</GlassButton></div>
   </section>
 }

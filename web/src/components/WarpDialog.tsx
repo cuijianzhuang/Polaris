@@ -55,7 +55,7 @@ export default function WarpDialog({ nodeId, nodeName, taken, onClose, onDone }:
             </label>
           ))}
           <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-            <button className="btn sm" type="button" onClick={() => setPick(true)}>{t('选择其他 geosite 分类')}</button>
+            <GlassButton size="sm" onClick={() => setPick(true)}>{t('选择其他 geosite 分类')}</GlassButton>
             {custom.map((n) => <button key={n} type="button" className="chip on" onClick={() => setCustom((x) => x.filter((y) => y !== n))}>{n} ×</button>)}
           </div>
         </div>

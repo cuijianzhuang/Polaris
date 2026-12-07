@@ -2,6 +2,7 @@ import { useState, type Dispatch, type ReactNode, type SetStateAction } from 're
 import { get } from '../api'
 import { t } from '../i18n'
 import { useLoad } from './ui'
+import { GlassButton } from './glass'
 
 export type Settings = Record<string, any>
 export async function readSettings(signal?: AbortSignal): Promise<Settings> {
@@ -18,9 +19,9 @@ export async function readSettings(signal?: AbortSignal): Promise<Settings> {
 type Load = { data: Settings | undefined; loading: boolean; error: string; reload: () => void }
 // Failed reads are never rendered as an empty, editable configuration.
 export function SettingsGate({ state, children, ready = true, compact = false }: { state: Load; children?: ReactNode; ready?: boolean; compact?: boolean }) {
-  if (compact && state.error) return <span role="alert" className="small"><span>{t('无法读取设置，请重试。')}</span> <button className="btn sm" type="button" aria-label={t('重试')} disabled={state.loading} onClick={state.reload}>{t('重试')}</button></span>
+  if (compact && state.error) return <span role="alert" className="small"><span>{t('无法读取设置，请重试。')}</span> <GlassButton size="sm" aria-label={t('重试')} disabled={state.loading} onClick={state.reload}>{t('重试')}</GlassButton></span>
   if (compact && (!state.data || !ready)) return <span role="status" aria-busy="true">{t('加载中…')}</span>
-  if (state.error) return <div className="card" role="alert"><p>{t('无法读取设置，请重试。')}</p><p className="small mute">{state.error}</p><button className="btn" type="button" aria-label={t('重试')} disabled={state.loading} onClick={state.reload}>{t('重试')}</button></div>
+  if (state.error) return <div className="card" role="alert"><p>{t('无法读取设置，请重试。')}</p><p className="small mute">{state.error}</p><GlassButton size="md" aria-label={t('重试')} disabled={state.loading} onClick={state.reload}>{t('重试')}</GlassButton></div>
   if (!state.data || !ready) return <div className="card" role="status" aria-busy="true">{t('加载中…')}</div>
   return children
 }

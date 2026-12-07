@@ -78,16 +78,16 @@ function ChainCard({ c, nodes, inbounds, chains, onEdit, onChanged }: { c: Chain
       <div className="row">
         {firstIn && <Link className="btn sm" to={`/inbounds?node=${encodeURIComponent(firstIn.nodeId)}&inbound=${encodeURIComponent(firstIn.id)}`}>{t('打开入口入站')}</Link>}
         {landIn && landIn.id !== firstIn?.id && <Link className="btn sm" to={`/inbounds?node=${encodeURIComponent(landIn.nodeId)}&inbound=${encodeURIComponent(landIn.id)}`}>{t('打开落地入站')}</Link>}
-        <button className="btn sm" type="button" disabled={busy} onClick={() => run(async () => { await post(`/chains/${c.id}/probe`); onChanged() }, t('探测完成'))}>{t('立即探测')}</button>
-        <button className="btn sm" type="button" onClick={onEdit}>{t('编辑')}</button>
-        <button className="btn sm danger" type="button" onClick={async () => {
+        <GlassButton size="sm" disabled={busy} onClick={() => run(async () => { await post(`/chains/${c.id}/probe`); onChanged() }, t('探测完成'))}>{t('立即探测')}</GlassButton>
+        <GlassButton size="sm" onClick={onEdit}>{t('编辑')}</GlassButton>
+        <GlassButton size="sm" danger onClick={async () => {
           run(async () => {
             const preview = await post<{ etag: string; blocked: boolean; references: { kind: string; resourceId: string }[]; warnings: string[]; nodes: { name: string }[]; endpointIds: string[]; outboundIds: string[]; routingRuleIds: string[]; serviceUserIds: string[] }>(`/chains/${c.id}/change-preview`, { action: 'delete' })
             if (preview.blocked) throw new Error(t('仍有外部引用，解除引用后才能执行。') + '\n' + preview.references.map((r) => `${r.kind}: ${r.resourceId}`).join('\n'))
             const detail = [t('删除链路 {name}？相关出站、路由和服务账号会一并回收。', { name: c.name }), preview.nodes.map((n) => n.name).join(' → '), `${t('涉及发布入口')} ${preview.endpointIds.length} · ${t('出站')} ${preview.outboundIds.length} · ${t('路由规则')} ${preview.routingRuleIds.length} · ${t('服务身份')} ${preview.serviceUserIds.length}`, ...preview.warnings].join('\n')
             if (await confirm(detail, { danger: true })) { await api('DELETE', '/chains/' + c.id, undefined, { 'If-Match': preview.etag }); onChanged() }
           })
-        }}>{t('删除')}</button>
+        }}>{t('删除')}</GlassButton>
         {c.probedAt && <span className="small mute">{t('上次探测 {ago}', { ago: ago(c.probedAt) })}</span>}
       </div>
     </article>
@@ -148,7 +148,7 @@ function ChainDrawer({ chain, nodes, inbounds, onClose, onSaved }: { chain?: Cha
           </div>
         )
       })}
-      {hops.length < 4 && <div><button className="btn sm" type="button" onClick={() => setHops((x) => [...x.slice(0, -1), { nodeId: '', port: 30000 }, x[x.length - 1]])}>{t('+ 增加中转跳（最多 3 跳）')}</button></div>}
+      {hops.length < 4 && <div><GlassButton size="sm" onClick={() => setHops((x) => [...x.slice(0, -1), { nodeId: '', port: 30000 }, x[x.length - 1]])}>{t('+ 增加中转跳（最多 3 跳）')}</GlassButton></div>}
       <Field label={t('备注')} htmlFor="ch-remark"><input id="ch-remark" className="input" value={remark} onChange={(e) => setRemark(e.target.value)} /></Field>
       {mode === 'proxy' && <div className="hint">{t('下一跳的协议和传输必须受上游内核支持。sing-box 不支持 XHTTP 出站；保留 AnyTLS 入口时，可选择兼容的 WS / gRPC 落地。')}</div>}
       <div className="note">{mode === 'l4' ? t('保存后自动在落地入站上添加「中转」入口，订阅里生成「[中转名] → [落地名]」节点。') : <>{t('协议中转复用所选入站，并为其创建出站、路由和服务账号，不会新增入站。需要独立入口时，请先克隆入站并授权用户；同一入站只能用于一条协议中转路径。')}<div>{t('入口仅随链路发布；删除链路或撤销入口后，订阅不再展示，也不会自动恢复直连。')}</div></>}</div>
@@ -236,10 +236,10 @@ function CDNDrawer({ profile, others = [], onClose, onSaved }: { profile?: CDNPr
           <Field label={t('临时优选地址')} htmlFor="cdn-preferred-ips" hint={t('未编辑时，保存配置会保留服务器最新测速结果；手动修改后会替换当前自动列表，之后仍可能被来源刷新或测速上报替换。')}>
             <textarea id="cdn-preferred-ips" className="input mono" rows={5} value={f.preferredIps} onChange={(e) => { setAutomaticEdited(true); set('preferredIps', e.target.value) }} />
           </Field>
-          <div className="cdn-editor-actions"><span className="hint">{automaticEdited ? t('自动列表已编辑，保存后替换当前内容。') : t('自动列表未编辑，保存时保留服务器最新内容。')}</span><button className="btn sm" type="button" disabled={!automaticCount} onClick={() => {
+          <div className="cdn-editor-actions"><span className="hint">{automaticEdited ? t('自动列表已编辑，保存后替换当前内容。') : t('自动列表未编辑，保存时保留服务器最新内容。')}</span><GlassButton size="sm" disabled={!automaticCount} onClick={() => {
             setF((x) => ({ ...x, pinnedHosts: toLines([...new Set([...fromLines(x.pinnedHosts), ...fromLines(x.preferredIps)])]), preferredIps: '' }))
             setAutomaticEdited(true)
-          }}>{t('全部转为固定地址')}</button></div>
+          }}>{t('全部转为固定地址')}</GlassButton></div>
           <div className="form-grid">
             <Field label={t('订阅取前 N 个')} htmlFor="cdn-top-n" hint={t('只限制自动地址，0 为全部；固定地址不占名额。')}><input id="cdn-top-n" type="number" min={0} step={1} className="input mono" value={f.ipTopN} onChange={(e) => set('ipTopN', e.target.value)} /></Field>
             <Field label={t('测速点多久没上报就告警（小时）')} htmlFor="cdn-stale-hours" hint={t('只在有测速点上报过时生效；过期后遵循地址策略')}><input id="cdn-stale-hours" type="number" min={0} max={720} step={1} className="input mono" value={f.staleHours} onChange={(e) => set('staleHours', e.target.value)} /></Field>
@@ -307,13 +307,13 @@ function CDNAside({ p, onEdit, onDelete, onChanged }: { p: CDNProfile; onEdit: (
         </dl>
         {p.lastError && <div className="note bad" style={{ marginTop: 12 }}>{p.lastError}</div>}
         <div className="row" style={{ marginTop: 16 }}>
-          <button className="btn sm" type="button" onClick={onEdit}>{t('编辑')}</button>
-          {p.originMode === 'tunnel' && <button className="btn sm" type="button" onClick={() => setTunnelConfig(true)}>{t('隧道回源配置')}</button>}
-          {p.originMode === 'tunnel' && <button className="btn sm" type="button" onClick={() => setTunnelAgent(true)}>{t('Agent 托管')}</button>}
-          <button className="btn sm" type="button" disabled={busy || !p.hasToken} onClick={() => run(async () => {
+          <GlassButton size="sm" onClick={onEdit}>{t('编辑')}</GlassButton>
+          {p.originMode === 'tunnel' && <GlassButton size="sm" onClick={() => setTunnelConfig(true)}>{t('隧道回源配置')}</GlassButton>}
+          {p.originMode === 'tunnel' && <GlassButton size="sm" onClick={() => setTunnelAgent(true)}>{t('Agent 托管')}</GlassButton>}
+          <GlassButton size="sm" disabled={busy || !p.hasToken} onClick={() => run(async () => {
             setSynced(await post<{ records: string[]; sslMode?: string; cert?: string; split?: string[] }>(`/cdn-profiles/${p.id}/sync-dns`)); onChanged()
-          }, t('DNS 已同步'))}>{t('同步 DNS')}</button>
-          <button className="btn sm danger" type="button" style={{ marginLeft: 'auto' }} disabled={busy} onClick={onDelete}>{t('删除')}</button>
+          }, t('DNS 已同步'))}>{t('同步 DNS')}</GlassButton>
+          <GlassButton size="sm" danger style={{ marginLeft: 'auto' }} disabled={busy} onClick={onDelete}>{t('删除')}</GlassButton>
         </div>
         {synced && <div className="note small" style={{ marginTop: 12, overflowWrap: 'anywhere' }}>
           {t('DNS 记录：{list}', { list: synced.records.join('；') || t('无（还没有入站用这个配置档）') })}
@@ -338,7 +338,7 @@ function CDNAside({ p, onEdit, onDelete, onChanged }: { p: CDNProfile; onEdit: (
                   <div><b>{r.source}</b>{r.region && <span className="tag">{r.region}</span>}<span className="tag" style={{ marginLeft: 6 }}>{(r.scheme || 'https').toUpperCase()}:{r.port || 443}{!r.port ? ' · ' + t('旧默认') : ''}</span>{r.carrier && <span className="tag" style={{ marginLeft: 6 }}>{carrierLabel(r.carrier)}</span>} <span className="sub" style={stale ? { color: 'var(--bad)' } : undefined}>· {ago(r.at)}</span></div>
                   <div className="mono small" style={{ overflowWrap: 'anywhere' }}>{best ? `${best.ip}${best.colo ? ` · ${best.colo}` : ''} · ${Math.round(best.latencyMs)} ms${best.speed ? ` · ${best.speed.toFixed(1)} MB/s` : ''}${best.loss > 0 ? ` · ${t('丢包')} ${Math.round(best.loss * 100)}%` : ''}` : '—'} <span className="sub">{t('共 {n} 个', { n: r.ips.length })}</span></div>
                 </div>
-                <button className="btn sm" type="button" disabled={busy} onClick={() => remove(r.source)}>{t('移除')}</button>
+                <GlassButton size="sm" disabled={busy} onClick={() => remove(r.source)}>{t('移除')}</GlassButton>
               </div>
             )
           })}
@@ -348,7 +348,7 @@ function CDNAside({ p, onEdit, onDelete, onChanged }: { p: CDNProfile; onEdit: (
                 <div><b>{w.source}</b>{w.region && <span className="tag">{w.region}</span>} <span className="tag">{cdnScheme(p).toUpperCase()}:{w.port || 443}</span> <span className="tag warn" style={{ marginLeft: 6 }}>{t('等待首次上报')}</span></div>
                 <div className="sub">{t('{when}生成安装命令', { when: ago(w.createdAt) })}{w.lastUsedAt ? ' · ' + t('最近连接 {when}', { when: ago(w.lastUsedAt) }) : ''}</div>
               </div>
-              <button className="btn sm" type="button" disabled={busy} onClick={() => remove(w.source)}>{t('移除')}</button>
+              <GlassButton size="sm" disabled={busy} onClick={() => remove(w.source)}>{t('移除')}</GlassButton>
             </div>
           ))}</div>
         )}
@@ -576,9 +576,9 @@ function Routing({ nodes }: { nodes: Node[] }) {
           {nodes.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
         </select>
         <span className="spacer" />
-        <button className="btn" type="button" onClick={() => setPreset({ key: presets.data?.[0]?.key ?? '', outbound: '', nodeIds: [nodeId] })}>{t('应用规则预设')}</button>
-        <button className="btn" type="button" disabled={!node} onClick={() => setWarp(true)} title={t('一键注册 Cloudflare WARP 并添加为出站')}>{t('+ WARP')}</button>
-        <button className="btn pri" type="button" disabled={!node} onClick={() => setDrawer('new')}>{t('+ 出站')}</button>
+        <GlassButton size="md" onClick={() => setPreset({ key: presets.data?.[0]?.key ?? '', outbound: '', nodeIds: [nodeId] })}>{t('应用规则预设')}</GlassButton>
+        <GlassButton size="md" disabled={!node} onClick={() => setWarp(true)} title={t('一键注册 Cloudflare WARP 并添加为出站')}>{t('+ WARP')}</GlassButton>
+        <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={!node} onClick={() => setDrawer('new')}>{t('+ 出站')}</GlassButton>
       </div>
       {warp && node && <WarpDialog nodeId={node.id} nodeName={node.name} taken={(outs.data ?? []).map((o) => o.tag)} onClose={() => setWarp(false)}
         onDone={() => { setWarp(false); outs.reload(); rules.reload() }} />}
@@ -609,7 +609,7 @@ function Routing({ nodes }: { nodes: Node[] }) {
       </section>}
       <section className="card">
         <div className="row" style={{ justifyContent: 'space-between' }}><h2>{t('路由规则 · {name}', { name: global ? t('全局') : node?.name })}</h2>
-          <button className="btn sm" type="button" onClick={() => setDraft({ priority: (manual[manual.length - 1]?.priority ?? 0) + 10, outboundTag: tags[2] ?? 'direct', key: 'geosite', value: '' })}>{t('+ 规则')}</button></div>
+          <GlassButton size="sm" onClick={() => setDraft({ priority: (manual[manual.length - 1]?.priority ?? 0) + 10, outboundTag: tags[2] ?? 'direct', key: 'geosite', value: '' })}>{t('+ 规则')}</GlassButton></div>
         <div className="scroll" style={{ marginTop: 8 }}>
           <table>
             <thead><tr><th>{t('优先级')}</th><th>{t('匹配条件')}</th><th>{t('出口')}</th><th></th></tr></thead>
@@ -647,7 +647,7 @@ function Routing({ nodes }: { nodes: Node[] }) {
               ) : draft.key === 'geosite' || draft.key === 'geoip' ? (
                 <div className="joined">
                   <input className="input mono" value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} placeholder={draft.key === 'geosite' ? 'netflix, openai' : 'cn, private'} />
-                  <button className="btn" type="button" onClick={() => setGeoPick(draft.key as 'geosite' | 'geoip')}>{t('浏览')}</button>
+                  <GlassButton size="md" onClick={() => setGeoPick(draft.key as 'geosite' | 'geoip')}>{t('浏览')}</GlassButton>
                 </div>
               ) : <input className="input mono" disabled={draft.key === 'users'} value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} />}
               {geoPick && <GeoPicker kind={geoPick} value={fromLines(draft.value)} onChange={(v) => setDraft({ ...draft, value: v.join(', ') })} onClose={() => setGeoPick(null)} />}
@@ -656,14 +656,14 @@ function Routing({ nodes }: { nodes: Node[] }) {
               <select className="input" value={draft.outboundTag} onChange={(e) => setDraft({ ...draft, outboundTag: e.target.value })}>{tags.map((t) => <option key={t}>{t}</option>)}</select>
             </Field>
             <div className="row">
-              <button className="btn sm pri" type="button" disabled={busy} onClick={() => {
+              <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => {
                 const match: RouteMatch = {}
                 if (draft.key === 'network') match.network = draft.value
                 else if (draft.key !== 'users') (match as any)[draft.key] = fromLines(draft.value)
                 saveRules([...manual.map((x) => ({ match: x.match, outboundTag: x.outboundTag, priority: x.priority, remark: x.remark })), { match, outboundTag: draft.outboundTag, priority: draft.priority }])
                 setDraft(null)
-              }}>{t('添加')}</button>
-              <button className="btn sm" type="button" onClick={() => setDraft(null)}>{t('取消')}</button>
+              }}>{t('添加')}</GlassButton>
+              <GlassButton size="sm" onClick={() => setDraft(null)}>{t('取消')}</GlassButton>
             </div>
           </div>
         )}
@@ -842,21 +842,21 @@ function ProbeInstall({ profile: p, onPaired }: { profile: CDNProfile; onPaired:
             <option value="">{t('运营商：从名称识别')}</option>
             <option value="ct">{t('电信')}</option><option value="cu">{t('联通')}</option><option value="cm">{t('移动')}</option>
           </select>
-          <button className="btn sm pri" type="button" disabled={busy || !source.trim()} onClick={() => run(async () => {
+          <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !source.trim()} onClick={() => run(async () => {
             const r = await post<{ port?: number; source: string; token: string; mirror: string; scheme?: string; instance?: string; region?: string; carrier?: string }>(`/cdn-profiles/${p.id}/probes`, { source: source.trim(), port: probePort, ...(region ? { region } : {}), ...(carrier ? { carrier } : {}) })
             setMade(r); onPaired()
-          })}>{t('生成安装命令')}</button>
+          })}>{t('生成安装命令')}</GlassButton>
         </div>
       ) : (
         <div style={{ display: 'grid', gap: 8 }}>
           <div className="note warn small">{t('命令里含有专用令牌，只显示这一次。再次生成同名测速点会让旧令牌失效。')}</div>
-          <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}><code className="small" style={{ flex: 1, wordBreak: 'break-all' }}>{cmd}</code><button className="btn sm" type="button" onClick={async () => { await copyText(cmd!); toast(t('已复制')) }}>{t('复制')}</button></div>
-          <div><button className="btn sm" type="button" onClick={() => { setMade(null); setSource(''); setCarrier(''); setRegion('') }}>{t('再添加一个')}</button></div>
+          <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}><code className="small" style={{ flex: 1, wordBreak: 'break-all' }}>{cmd}</code><GlassButton size="sm" onClick={async () => { await copyText(cmd!); toast(t('已复制')) }}>{t('复制')}</GlassButton></div>
+          <div><GlassButton size="sm" onClick={() => { setMade(null); setSource(''); setCarrier(''); setRegion('') }}>{t('再添加一个')}</GlassButton></div>
         </div>
       )}
       <details style={{ marginTop: 8 }}>
         <summary className="hint" style={{ cursor: 'pointer' }}>{t('使用已有的 API 令牌')}</summary>
-        <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start', marginTop: 6 }}><code className="small" style={{ flex: 1, wordBreak: 'break-all' }}>{manual}</code><button className="btn sm" type="button" onClick={() => copyText(manual)}>{t('复制')}</button></div>
+        <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start', marginTop: 6 }}><code className="small" style={{ flex: 1, wordBreak: 'break-all' }}>{manual}</code><GlassButton size="sm" onClick={() => copyText(manual)}>{t('复制')}</GlassButton></div>
       </details>
     </details>
   )
@@ -885,15 +885,15 @@ function CFTokenCard({ onSaved }: { onSaved: () => void }) {
           <b>{t('Cloudflare CDN Token')}</b>
           <div className="sub small">{set ? t('已配置：所有 CDN 配置档共用') : dnsOnly ? t('未配置：暂用「系统设置」的 DNS Token，只能写 DNS 记录；同步 DNS 改 SSL 模式、签 Origin 证书需要在这里填 CDN Token') : t('未配置：填一次，所有 CDN 配置档共用')}</div>
         </div>
-        {!editing && <button className="btn sm" type="button" onClick={() => setEditing(true)}>{set ? t('更换') : t('填写')}</button>}
+        {!editing && <GlassButton size="sm" onClick={() => setEditing(true)}>{set ? t('更换') : t('填写')}</GlassButton>}
       </div>
       {editing && (
         <div style={{ marginTop: 12 }}>
           <input className="input mono" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder={t('粘贴 Cloudflare API Token')} aria-label="Cloudflare API Token" />
           <div className="sub small" style={{ marginTop: 6 }}>{t('权限：Zone.Zone 读取、Zone.DNS 编辑、Zone.Zone Settings 编辑、Zone.SSL and Certificates 编辑。用于同步 DNS 记录、设置 SSL 模式、签发 Origin 证书')}</div>
           <div className="row" style={{ marginTop: 10, gap: 8 }}>
-            <button className="btn sm pri" type="button" disabled={busy || !token.trim()} onClick={save}>{t('保存')}</button>
-            <button className="btn sm" type="button" onClick={() => { setEditing(false); setToken('') }}>{t('取消')}</button>
+            <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !token.trim()} onClick={save}>{t('保存')}</GlassButton>
+            <GlassButton size="sm" onClick={() => { setEditing(false); setToken('') }}>{t('取消')}</GlassButton>
           </div>
         </div>
       )}
@@ -929,8 +929,8 @@ function ShodanCard({ onSaved }: { onSaved: () => void }) {
           {!d.keySet && <div className="sub small" style={{ marginTop: 4 }}>{t('需要先在「系统设置 → 常规 → Shodan」填写 Shodan API Key（每天搜索一次，每页消耗 1 个查询额度）')} <Link to="/settings#general" className="link">{t('去设置')}</Link></div>}
         </div>
         <div className="row" style={{ gap: 8 }}>
-          {d.enabled && <button className="btn sm" type="button" disabled={busy} onClick={() => run(async () => { await post('/cdn-shodan/refresh'); v.reload() }, t('已搜索'))}>{t('立即搜索')}</button>}
-          <button className="btn sm" type="button" onClick={() => setOpen(!open)}>{t('设置')}</button>
+          {d.enabled && <GlassButton size="sm" disabled={busy} onClick={() => run(async () => { await post('/cdn-shodan/refresh'); v.reload() }, t('已搜索'))}>{t('立即搜索')}</GlassButton>}
+          <GlassButton size="sm" onClick={() => setOpen(!open)}>{t('设置')}</GlassButton>
           <Switch label={t('第三方反代 IP')} on={d.enabled} onChange={(on) => { if (!busy && (d.keySet || !on)) save(on) }} />
         </div>
       </div>
@@ -943,8 +943,8 @@ function ShodanCard({ onSaved }: { onSaved: () => void }) {
             <select className="input" value={f?.pages ?? d.pages} onChange={(e) => setF({ query: f?.query ?? d.query, pages: Number(e.target.value) })}>{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select>
           </Field>
           <div className="row" style={{ gap: 8, alignItems: 'flex-end' }}>
-            <button className="btn sm pri" type="button" disabled={busy || !d.keySet} onClick={() => save(true)}>{t('保存并搜索')}</button>
-            <button className="btn sm" type="button" onClick={() => { setOpen(false); setF(null) }}>{t('取消')}</button>
+            <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !d.keySet} onClick={() => save(true)}>{t('保存并搜索')}</GlassButton>
+            <GlassButton size="sm" onClick={() => { setOpen(false); setF(null) }}>{t('取消')}</GlassButton>
           </div>
           {d.sample.length > 0 && <div className="sub small mono" style={{ gridColumn: '1 / -1' }}>{t('候选示例：')}{d.sample.join('  ')}</div>}
         </div>

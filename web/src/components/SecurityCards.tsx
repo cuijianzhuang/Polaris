@@ -41,9 +41,9 @@ export function Sessions() {
   return (
     <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div className="ctitle"><span>{t('登录中的设备')}</span>
-        {ss.length > 1 && <button className="btn sm danger" type="button" disabled={busy} onClick={async () => {
+        {ss.length > 1 && <GlassButton size="sm" danger disabled={busy} onClick={async () => {
           if (await confirm(t('结束除当前设备外的所有登录？'), { danger: true, ok: t('全部结束') })) run(async () => { await post('/auth/sessions/revoke-others'); list.reload() }, t('已结束其他登录'))
-        }}>{t('结束其他所有登录')}</button>}
+        }}>{t('结束其他所有登录')}</GlassButton>}
       </div>
       <div className="sub" style={{ margin: 0 }}>{t('每次登录都是一个会话；看到不认识的设备或地址，立即结束它并修改密码。')}</div>
       <div style={{ display: 'grid', gap: 8 }}>
@@ -53,7 +53,7 @@ export function Sessions() {
               <div style={{ fontWeight: 500 }}>{s.device || t('未知设备')}{s.current && <span className="tag ok" style={{ marginLeft: 6 }}>{t('当前')}</span>}</div>
               <div className="hint mono">{s.username} · {viaLabel[s.via] ?? s.via} · {s.ip} · {t('活动于 {ago}', { ago: ago(s.lastSeen) })}</div>
             </div>
-            {!s.current && <button className="btn sm" type="button" disabled={busy} onClick={() => run(async () => { await del('/auth/sessions/' + s.id); list.reload() }, t('已结束'))}>{t('结束')}</button>}
+            {!s.current && <GlassButton size="sm" disabled={busy} onClick={() => run(async () => { await del('/auth/sessions/' + s.id); list.reload() }, t('已结束'))}>{t('结束')}</GlassButton>}
           </div>
         ))}
       </div>
@@ -101,7 +101,7 @@ export function LoginProtection() {
               <div className="mono" style={{ fontWeight: 500 }}>{b.ip}</div>
               <div className="hint">{b.reason} · {t('第 {n} 次', { n: b.bans })} · {t('至 {time}', { time: new Date(b.until!).toLocaleString() })}</div>
             </div>
-            <button className="btn sm" type="button" disabled={busy} onClick={() => run(async () => { await del('/security/bans/' + encodeURIComponent(b.ip)); info.reload() }, t('已解封'))}>{t('解封')}</button>
+            <GlassButton size="sm" disabled={busy} onClick={() => run(async () => { await del('/security/bans/' + encodeURIComponent(b.ip)); info.reload() }, t('已解封'))}>{t('解封')}</GlassButton>
           </div>
         ))}
       </>}
@@ -157,7 +157,7 @@ export function SSOProviders() {
   }, t('已保存'))
   return (
     <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div className="ctitle"><span>{t('单点登录')}</span><button className="btn sm" type="button" onClick={() => openEditor({ kind: 'oidc', name: '' })}>{t('+ 添加登录方式')}</button></div>
+      <div className="ctitle"><span>{t('单点登录')}</span><GlassButton size="sm" onClick={() => openEditor({ kind: 'oidc', name: '' })}>{t('+ 添加登录方式')}</GlassButton></div>
       <div className="sub" style={{ margin: 0 }}>{t('为登录页添加「使用 … 登录」：任意 OpenID Connect 提供方（Google、Microsoft、GitLab、Keycloak、Authentik、Okta、Auth0…）或 OAuth 2.0 服务。添加后点「绑定」把你的外部账号关联到当前管理员；开启了二次验证时仍需输入验证码。')}</div>
       <div className="toggle"><span>{t('允许注册用户使用已启用的单点登录提供方登录用户中心与面板（用户需先绑定，或以已验证邮箱自动注册）')}</span><Switch label={t('注册用户单点登录')} on={!!ssoUser} onChange={(v) => { setSsoUser(v); run(async () => { await put('/settings', { sso_user_login: String(v) }); settings.reload() }) }} /></div>
       {ps.length === 0 && <div className="hint">{t('还没有添加单点登录。')}</div>}
@@ -169,10 +169,10 @@ export function SSOProviders() {
               <div style={{ fontWeight: 500 }}>{p.name} <span className="tag">{p.kind === 'oidc' ? 'OIDC' : 'OAuth 2.0'}</span>{!p.enabled && <span className="tag warn" style={{ marginLeft: 4 }}>{t('已停用')}</span>}</div>
               <div className="hint">{b ? t('已绑定：{login}', { login: b.login }) : t('当前管理员未绑定')} · {p.issuer || p.authUrl}</div>
             </div>
-            {b ? <button className="btn sm" type="button" disabled={busy} onClick={async () => { if (await confirm(t('解除与 {name} 的绑定？之后不能再用它登录这个账号。', { name: p.name }), { danger: true, ok: t('解绑') })) run(async () => { await del('/auth/sso/bindings/' + p.id); mine.reload() }, t('已解除绑定')) }}>{t('解绑')}</button>
-              : <button className="btn sm" type="button" disabled={busy || !p.enabled} onClick={() => run(async () => { location.href = (await post<{ url: string }>(`/auth/sso/${p.id}/bind-url`)).url })}>{t('绑定')}</button>}
-            <button className="btn sm" type="button" onClick={() => openEditor({ ...p })}>{t('编辑')}</button>
-            <button className="btn sm danger" type="button" onClick={async () => { if (await confirm(t('删除登录方式 {name}？已绑定的账号一并解除。', { name: p.name }), { danger: true })) run(async () => { await del('/sso/providers/' + p.id); list.reload(); mine.reload() }) }}>{t('删除')}</button>
+            {b ? <GlassButton size="sm" disabled={busy} onClick={async () => { if (await confirm(t('解除与 {name} 的绑定？之后不能再用它登录这个账号。', { name: p.name }), { danger: true, ok: t('解绑') })) run(async () => { await del('/auth/sso/bindings/' + p.id); mine.reload() }, t('已解除绑定')) }}>{t('解绑')}</GlassButton>
+              : <GlassButton size="sm" disabled={busy || !p.enabled} onClick={() => run(async () => { location.href = (await post<{ url: string }>(`/auth/sso/${p.id}/bind-url`)).url })}>{t('绑定')}</GlassButton>}
+            <GlassButton size="sm" onClick={() => openEditor({ ...p })}>{t('编辑')}</GlassButton>
+            <GlassButton size="sm" danger onClick={async () => { if (await confirm(t('删除登录方式 {name}？已绑定的账号一并解除。', { name: p.name }), { danger: true })) run(async () => { await del('/sso/providers/' + p.id); list.reload(); mine.reload() }) }}>{t('删除')}</GlassButton>
           </div>
         )
       })}
@@ -212,7 +212,7 @@ export function SSOProviders() {
 }
 
 function CopyBoxInline({ text }: { text: string }) {
-  return <div className="row" style={{ flexWrap: 'nowrap' }}><code style={{ flex: 1, wordBreak: 'break-all' }}>{text}</code><button className="btn sm" type="button" onClick={() => copyText(text)}>{t('复制')}</button></div>
+  return <div className="row" style={{ flexWrap: 'nowrap' }}><code style={{ flex: 1, wordBreak: 'break-all' }}>{text}</code><GlassButton size="sm" onClick={() => copyText(text)}>{t('复制')}</GlassButton></div>
 }
 
 type APIToken = { id: string; name: string; pluginId?: string; prefix: string; scopes: string[]; createdBy: string; createdAt: string; lastUsedAt?: string; lastIp?: string; expiresAt?: string }
@@ -234,7 +234,7 @@ export function APITokens() {
   const toggle = (sc: string) => setForm((f) => f && ({ ...f, scopes: f.scopes.includes(sc) ? f.scopes.filter((x) => x !== sc) : [...f.scopes, sc] }))
   return (
     <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div className="ctitle"><span>{t('API 令牌')}</span><button className="btn sm" type="button" onClick={() => setForm({ name: '', scopes: ['users:read'], days: 0 })}>{t('+ 新建令牌')}</button></div>
+      <div className="ctitle"><span>{t('API 令牌')}</span><GlassButton size="sm" onClick={() => setForm({ name: '', scopes: ['users:read'], days: 0 })}>{t('+ 新建令牌')}</GlassButton></div>
       <div className="sub" style={{ margin: 0 }}>{t('给脚本和插件调用接口用，请求头带 Authorization: Bearer plt_…。令牌只能访问勾选的权限范围，不能修改设置或管理员。')}</div>
       {ts.length === 0 && <div className="hint">{t('还没有 API 令牌。')}</div>}
       {ts.map((tk) => (
@@ -245,9 +245,9 @@ export function APITokens() {
             <div className="hint">{tk.scopes.length ? tk.scopes.map((s) => labels[s] ?? s).join('、') : t('仅能读取令牌自身信息')}</div>
             <div className="hint">{tk.lastUsedAt ? t('最近使用 {when}', { when: ago(tk.lastUsedAt) }) + (tk.lastIp ? ' · ' + tk.lastIp : '') : t('从未使用')}{' · '}{tk.expiresAt ? t('{date} 到期', { date: tk.expiresAt.slice(0, 10) }) : t('永久有效')}</div>
           </div>
-          <button className="btn sm danger" type="button" disabled={busy} onClick={async () => {
+          <GlassButton size="sm" danger disabled={busy} onClick={async () => {
             if (await confirm(t('吊销令牌 {name}？使用它的脚本或插件会立即失去访问权限。', { name: tk.name }), { danger: true, ok: t('吊销') })) run(async () => { await del('/tokens/' + tk.id); list.reload() }, t('已吊销'))
-          }}>{t('吊销')}</button>
+          }}>{t('吊销')}</GlassButton>
         </div>
       ))}
       {form && (

@@ -76,9 +76,9 @@ export default function Websites() {
       return <section className="card" key={w.id}><div className="row"><strong className="mono" style={{ overflowWrap: 'anywhere' }}>{w.domain}:443</strong><span className="sp" /><span className="tag">{w.enabled ? t('已启用') : t('已停用')}</span></div>
         <p className="sub">{n?.name ?? w.nodeId} · {w.path} · {w.mode === 'static' ? t('静态网站') : t('本机服务反代')}{w.mode === 'static' ? ` · ${view.fileCount} ${t('个文件')} · ${sizeLabel(view.size)}` : ` · ${w.upstream}`}</p>
         <p className="small mute">{!w.enabled ? t('网站入口停用；已有 CDN 节点按原配置运行。') : !n || n.status === 'offline' ? t('节点离线，等待应用') : n.lastError ? n.lastError : n.desiredRev > 0 && n.appliedRev === n.desiredRev ? t('节点已应用当前配置') : t('等待节点应用配置')}</p>
-        <div className="row"><button className="btn sm" type="button" disabled={busy} onClick={() => edit(view)}>{t('编辑')}</button><Link className="btn sm" to={`/nodes?id=${encodeURIComponent(w.nodeId)}`}>{t('查看节点')}</Link><button className="btn sm" type="button" disabled={busy} onClick={async () => {
+        <div className="row"><GlassButton size="sm" disabled={busy} onClick={() => edit(view)}>{t('编辑')}</GlassButton><Link className="btn sm" to={`/nodes?id=${encodeURIComponent(w.nodeId)}`}>{t('查看节点')}</Link><GlassButton size="sm" disabled={busy} onClick={async () => {
           if (await confirm(t('删除网站入口 {domain}？网站、后台和订阅的此入口将停止服务；已有 CDN 节点保留。', { domain: w.domain }), { danger: true })) run(async () => { await del('/websites/' + w.id); if (form?.id === w.id) setForm(null); list.reload(); refresh() }, t('网站入口已删除'))
-        }}>{t('删除')}</button></div>
+        }}>{t('删除')}</GlassButton></div>
       </section>
     })}</div>
     {form && <section className="card" style={{ display: 'grid', gap: 16 }}>
@@ -103,7 +103,7 @@ export default function Websites() {
               <strong>{uploading ? t('正在上传并检查…') : uploadName || (bundle ? t('已保存的网站包') : t('上传你的静态网站'))}</strong>
               <span>{bundle ? t('网站文件：{count} 个，共 {size}', { count: bundle.fileCount, size: sizeLabel(bundle.size) }) : t('拖放 ZIP 到这里，或点击选择文件')}</span>
             </div>
-            <button className="btn sm" type="button" disabled={busy} onClick={() => uploadInput.current?.click()}>{uploading ? t('上传中…') : bundle ? t('更换 ZIP') : t('选择 ZIP')}</button>
+            <GlassButton size="sm" disabled={busy} onClick={() => uploadInput.current?.click()}>{uploading ? t('上传中…') : bundle ? t('更换 ZIP') : t('选择 ZIP')}</GlassButton>
           </div>
           <input ref={uploadInput} id="website-archive" type="file" accept=".zip,application/zip" hidden aria-label={t('选择静态网站 ZIP')} disabled={busy} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) upload(file) }} />
           <div className="website-upload-footer" role="status">
@@ -124,14 +124,14 @@ export default function Websites() {
       <h2 style={{ marginBottom: 0 }}>{t('节点路径')}</h2>
       <p className="sub" style={{ margin: 0 }}>{t('预览会读取该节点同域名、443 的 Caddy 统一回源入站。可调整其路径；保存时同步更新入站及入口，客户端需要更新订阅。')} <Link to="/inbounds">{t('管理入站')}</Link></p>
       {routes.map((r) => <Field key={r.inboundId} label={r.upstream} htmlFor={`website-route-${r.inboundId}`}><input id={`website-route-${r.inboundId}`} className="input mono" value={form.nodePaths?.[r.inboundId!] ?? r.path} disabled={busy} onChange={(e) => set({ nodePaths: { ...form.nodePaths, [r.inboundId!]: e.target.value } })} /></Field>)}
-      <div className="row"><button className="btn" type="button" disabled={busy || !form.nodeId || !form.domain || !form.certificateId} onClick={loadPreview}>{t('检查冲突并预览')}</button><span className="small mute">{t('修改配置后需重新预览，节点应用时还会校验端口。')}</span></div>
+      <div className="row"><GlassButton size="md" disabled={busy || !form.nodeId || !form.domain || !form.certificateId} onClick={loadPreview}>{t('检查冲突并预览')}</GlassButton><span className="small mute">{t('修改配置后需重新预览，节点应用时还会校验端口。')}</span></div>
       {preview && <div aria-live="polite" style={{ minWidth: 0 }}>
         {preview.errors.map((e) => <p className="note bad" role="alert" key={e}>{e}</p>)}
         {preview.warnings.map((e) => <p className="note warn" key={e}>{e}</p>)}
         <p>{t('443 端口状态：')}{({ free: t('当前空闲'), managed: t('Agent Caddy 已管理'), occupied: t('其他程序占用'), unknown: t('待节点确认') })[preview.portState]}</p>
         <div className="scroll"><table><thead><tr><th>{t('用途')}</th><th>{t('请求路径')}</th><th>{t('转发目标')}</th></tr></thead><tbody>{preview.routes.map((r) => <tr key={r.kind + r.path}><td>{kinds[r.kind]}</td><td className="mono">{r.path === '/' ? '/*' : r.path + ' / ' + r.path + '/*'}</td><td className="mono" style={{ overflowWrap: 'anywhere' }}>{r.upstream}</td></tr>)}</tbody></table></div>
       </div>}
-      <div className="row"><button className="btn pri" type="button" disabled={busy || !preview || !!preview.errors.length} onClick={() => run(async () => { await post('/websites', form); setForm(null); list.reload(); refresh() }, t('网站配置已保存，等待节点校验并应用'))}>{t('保存并发布')}</button><button className="btn" type="button" disabled={busy} onClick={close}>{t('取消')}</button></div>
+      <div className="row"><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !preview || !!preview.errors.length} onClick={() => run(async () => { await post('/websites', form); setForm(null); list.reload(); refresh() }, t('网站配置已保存，等待节点校验并应用'))}>{t('保存并发布')}</GlassButton><GlassButton size="md" disabled={busy} onClick={close}>{t('取消')}</GlassButton></div>
     </section>}
   </>
 }

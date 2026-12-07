@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, LOGIN_INFO, get, post, setToken, takeOAuthResult } from '../api'
 import { Icon } from '../components/Icons'
 import LangToggle from '../components/LangToggle'
-import { GlassButton, GlassCard, GlassTabs } from '../components/glass'
+import { GlassButton, GlassCard, GlassTabs, GlassFieldInput } from '../components/glass'
 import { t } from '../i18n'
 import { useBrand } from '../brand'
 
@@ -243,10 +243,10 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
   }}>
     <h1>{t('恢复管理员账号')}</h1>
     <div className="note warn">{t('使用离线账号恢复码重置密码。这将关闭 TOTP、撤销全部通行密钥和登录会话，整组旧恢复码随即失效。')}</div>
-    <label className="lbl" htmlFor="recover-user">{t('用户名')}</label><input id="recover-user" className="input" value={username} onChange={(e)=>setUsername(e.target.value)} autoComplete="username" required />
-    <label className="lbl" htmlFor="recover-code">{t('账号恢复码')}</label><input id="recover-code" className="input mono" value={accountCode} onChange={(e)=>setAccountCode(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} required />
-    <label className="lbl" htmlFor="recover-password">{t('新密码')}</label><input id="recover-password" className="input" type="password" value={newPassword} onChange={(e)=>setNewPassword(e.target.value)} autoComplete="new-password" minLength={8} required />
-    <label className="lbl" htmlFor="recover-password-again">{t('确认新密码')}</label><input id="recover-password-again" className="input" type="password" value={newPasswordAgain} onChange={(e)=>setNewPasswordAgain(e.target.value)} autoComplete="new-password" minLength={8} required />
+    <label className="lbl" htmlFor="recover-user">{t('用户名')}</label><GlassFieldInput size="lg" id="recover-user" className="w-full" value={username} onChange={(e)=>setUsername(e.target.value)} autoComplete="username" required />
+    <label className="lbl" htmlFor="recover-code">{t('账号恢复码')}</label><GlassFieldInput size="lg" id="recover-code" className="w-full" inputClassName="mono" value={accountCode} onChange={(e)=>setAccountCode(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} required />
+    <label className="lbl" htmlFor="recover-password">{t('新密码')}</label><GlassFieldInput size="lg" id="recover-password" className="w-full" type="password" value={newPassword} onChange={(e)=>setNewPassword(e.target.value)} autoComplete="new-password" minLength={8} required />
+    <label className="lbl" htmlFor="recover-password-again">{t('确认新密码')}</label><GlassFieldInput size="lg" id="recover-password-again" className="w-full" type="password" value={newPasswordAgain} onChange={(e)=>setNewPasswordAgain(e.target.value)} autoComplete="new-password" minLength={8} required />
     {newPasswordAgain && newPasswordAgain!==newPassword && <div className="hint">{t('两次输入的新密码不一致')}</div>}
     {err&&<div className="note bad">{err}</div>}
     <GlassButton material="tinted" size="lg" className="w-full" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || newPassword.length<8 || newPassword!==newPasswordAgain || !username || !accountCode} type="submit">{t('重置并撤销旧登录凭据')}</GlassButton>
@@ -267,7 +267,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
           <div className="note">{t('已通过 GitHub 验证，请输入二次验证码完成登录。')}</div>
           <div className="field">
             <label className="lbl" htmlFor="gt">{t('二次验证码')}</label>
-            <input className="input mono" id="gt" inputMode={recovery ? 'text' : 'numeric'} autoCapitalize="none" autoComplete="one-time-code" placeholder={recovery ? 'xxxxx-xxxxx' : t('6 位数字')} value={totp} onChange={(e) => setTotp(e.target.value)} autoFocus />
+            <GlassFieldInput size="lg" className="w-full" inputClassName="mono" id="gt" inputMode={recovery ? 'text' : 'numeric'} autoCapitalize="none" autoComplete="one-time-code" placeholder={recovery ? 'xxxxx-xxxxx' : t('6 位数字')} value={totp} onChange={(e) => setTotp(e.target.value)} autoFocus />
             <button className="link small" type="button" style={{ justifySelf: 'start', marginTop: 4 }} onClick={() => { setRecovery(!recovery); setTotp('') }}>{recovery ? t('使用验证器的 6 位验证码') : t('验证器不在身边？使用恢复码')}</button>
           </div>
           {err && <div className="note bad">{err}</div>}
@@ -288,7 +288,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
     <div className="field">
       <label className="lbl" htmlFor={id}>{t('邮箱验证码')}</label>
       <div className="row">
-        <input className="input mono" id={id} inputMode="numeric" autoCapitalize="none" autoComplete="one-time-code" placeholder={t('6 位数字')} value={mailCode} onChange={(e) => setMailCode(e.target.value)} required />
+        <GlassFieldInput size="lg" className="w-full" inputClassName="mono" id={id} inputMode="numeric" autoCapitalize="none" autoComplete="one-time-code" placeholder={t('6 位数字')} value={mailCode} onChange={(e) => setMailCode(e.target.value)} required />
         <GlassButton size="lg" type="button" disabled={busy || cooldown > 0 || !email} onClick={send}>{cooldown > 0 ? t('{n} 秒后重发', { n: cooldown }) : t('发送验证码')}</GlassButton>
       </div>
     </div>
@@ -329,7 +329,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
                 <>
                   <div className="field">
                     <label className="lbl" htmlFor="remail">{t('邮箱')}</label>
-                    <input className="input" id="remail" type="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} required />
+                    <GlassFieldInput size="lg" className="w-full" id="remail" type="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} required />
                   </div>
                   {codeField('rmc', sendMailCode)}
                   <div className="hint">{t('验证邮箱后即完成注册并登录；注册用户只能管理自己的节点。')}</div>
@@ -338,15 +338,15 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
                 <>
                   <div className="field">
                     <label className="lbl" htmlFor="ru">{t('用户名')}</label>
-                    <input className="input" id="ru" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} required />
+                    <GlassFieldInput size="lg" className="w-full" id="ru" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} required />
                   </div>
                   <div className="field">
                     <label className="lbl" htmlFor="rp">{t('密码')}</label>
-                    <input className="input" id="rp" type="password" autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} required />
+                    <GlassFieldInput size="lg" className="w-full" id="rp" type="password" autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} required />
                   </div>
                   <div className="field">
                     <label className="lbl" htmlFor="rre">{t('邮箱（选填）')}</label>
-                    <input className="input" id="rre" type="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={regEmail} onChange={(e) => setRegEmail(e.target.value)} />
+                    <GlassFieldInput size="lg" className="w-full" id="rre" type="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={regEmail} onChange={(e) => setRegEmail(e.target.value)} />
                     <div className="hint">{t('选填，仅作联系信息；绑定邮箱需在用户中心用验证码确认。')}</div>
                   </div>
                 </>
@@ -368,7 +368,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
                   {anyThirdParty && <div className="or"><span>{t('或')}</span></div>}
                   <div className="field">
                     <label className="lbl" htmlFor="acct">{t('账号')}</label>
-                    <input className="input" id="acct" ref={accountRef} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder={t('用户名或邮箱')} value={username} onChange={(e) => setUsername(e.target.value)} autoFocus required />
+                    <GlassFieldInput size="lg" className="w-full" id="acct" ref={accountRef} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder={t('用户名或邮箱')} value={username} onChange={(e) => setUsername(e.target.value)} autoFocus required />
                     {accountHint && <div className="hint">{accountHint}</div>}
                   </div>
                 </>
@@ -389,12 +389,12 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
                   {accountChip}
                   <div className="field">
                     <label className="lbl" htmlFor="p">{t('密码')}</label>
-                    <input className="input" id="p" type="password" autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={password} onChange={(e) => setPassword(e.target.value)} autoFocus required />
+                    <GlassFieldInput size="lg" className="w-full" id="p" type="password" autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={password} onChange={(e) => setPassword(e.target.value)} autoFocus required />
                   </div>
                   {needTotp && (
                     <div className="field">
                       <label className="lbl" htmlFor="t">{t('二次验证码')}</label>
-                      <input className="input mono" id="t" inputMode={recovery ? 'text' : 'numeric'} autoCapitalize="none" autoComplete="one-time-code" placeholder={recovery ? 'xxxxx-xxxxx' : t('6 位数字')} value={totp} onChange={(e) => setTotp(e.target.value)} autoFocus />
+                      <GlassFieldInput size="lg" className="w-full" inputClassName="mono" id="t" inputMode={recovery ? 'text' : 'numeric'} autoCapitalize="none" autoComplete="one-time-code" placeholder={recovery ? 'xxxxx-xxxxx' : t('6 位数字')} value={totp} onChange={(e) => setTotp(e.target.value)} autoFocus />
                       <button className="link small" type="button" style={{ justifySelf: 'start', marginTop: 4 }} onClick={() => { setRecovery(!recovery); setTotp('') }}>{recovery ? t('使用验证器的 6 位验证码') : t('验证器不在身边？使用恢复码')}</button>
                     </div>
                   )}
@@ -410,12 +410,12 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
                 <>
                   <div className="field">
                     <label className="lbl" htmlFor="rem">{t('邮箱')}</label>
-                    <input className="input" id="rem" type="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} required />
+                    <GlassFieldInput size="lg" className="w-full" id="rem" type="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} required />
                   </div>
                   {codeField('rmc2', sendResetCode)}
                   <div className="field">
                     <label className="lbl" htmlFor="rnp">{t('新密码')}</label>
-                    <input className="input" id="rnp" type="password" autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
+                    <GlassFieldInput size="lg" className="w-full" id="rnp" type="password" autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
                     <div className="hint">{t('用账号绑定的邮箱验证码重置登录密码；重置后所有设备的登录都会失效。')}</div>
                   </div>
                   <button className="link small" type="button" style={{ justifySelf: 'start' }} onClick={() => { setStep('password'); setErr('') }}>{t('返回登录')}</button>

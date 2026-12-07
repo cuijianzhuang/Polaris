@@ -209,14 +209,14 @@ export function MemberCores({ node }: { node: Node }) {
                 <td className="mono">{c.version}</td>
                 <td><span className={'st ' + (c.status === 'running' ? 'ok' : 'off')}>{c.status}</span></td>
                 <td><div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
-                  {!c.isDefault && <button className="btn sm" type="button" onClick={() =>
-                    run(async () => { await post('/nodes/' + node.id + '/cores', { type: c.type, version: c.version, isDefault: true }); list.reload() }, t('已设为默认内核'))}>{t('设为默认')}</button>}
-                  <button className="btn sm" type="button" onClick={() =>
-                    run(async () => { await post('/cores/' + c.id + '/restart'); }, t('已下发重启'))}>{t('重启')}</button>
-                  <button className="btn sm danger" type="button" onClick={async () => {
+                  {!c.isDefault && <GlassButton size="sm" onClick={() =>
+                    run(async () => { await post('/nodes/' + node.id + '/cores', { type: c.type, version: c.version, isDefault: true }); list.reload() }, t('已设为默认内核'))}>{t('设为默认')}</GlassButton>}
+                  <GlassButton size="sm" onClick={() =>
+                    run(async () => { await post('/cores/' + c.id + '/restart'); }, t('已下发重启'))}>{t('重启')}</GlassButton>
+                  <GlassButton size="sm" danger onClick={async () => {
                     if (await confirm(t('删除内核 {type}？仍承载入站的内核会被拒绝。', { type: c.type }), { danger: true, ok: t('删除') }))
                       run(async () => { await del('/cores/' + c.id); list.reload() }, t('已删除'))
-                  }}>{t('删除')}</button>
+                  }}>{t('删除')}</GlassButton>
                 </div></td>
               </tr>
             ))}
@@ -228,7 +228,7 @@ export function MemberCores({ node }: { node: Node }) {
           <select className="input" style={{ width: 180 }} value={effPick} onChange={(e) => setPick(e.target.value as CoreType)}>
             {missing.map((o) => <option key={o.type} value={o.type}>{o.label}</option>)}
           </select>
-          <button className="btn sm pri" type="button" onClick={install}>{t('安装内核')}</button>
+          <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={install}>{t('安装内核')}</GlassButton>
           <span className="small">{t('Hysteria2、TUIC 等协议需要 sing-box 内核。')}</span>
         </div>
       )}
@@ -258,7 +258,7 @@ export function MemberInbounds({ node }: { node: Node }) {
     <section className="card">
       <div className="ctitle" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <span>{t('入站')}</span>
-        <button className="btn sm pri" type="button" onClick={() => setEditing('new')}>+ {t('添加入站')}</button>
+        <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setEditing('new')}>+ {t('添加入站')}</GlassButton>
       </div>
       {list.loading ? <div className="sub">{t('加载中…')}</div> : rows.length === 0 ? <Empty>{t('还没有入站。添加后，你的订阅即可使用这个节点。')}</Empty> : (
         <div className="scroll"><table>
@@ -271,11 +271,11 @@ export function MemberInbounds({ node }: { node: Node }) {
                 <td className="mono">{i.port}</td>
                 <td><span className={'st ' + (i.enabled ? 'ok' : 'off')}>{i.enabled ? t('启用') : t('停用')}</span></td>
                 <td><div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
-                  <button className="btn sm" type="button" onClick={() => setEditing(i)}>{t('编辑')}</button>
-                  <button className="btn sm danger" type="button" onClick={async () => {
+                  <GlassButton size="sm" onClick={() => setEditing(i)}>{t('编辑')}</GlassButton>
+                  <GlassButton size="sm" danger onClick={async () => {
                     if (await confirm(t('删除入站 {tag}？', { tag: i.tag }), { danger: true, ok: t('删除') }))
                       run(async () => { await del('/inbounds/' + i.id); list.reload() }, t('已删除'))
-                  }}>{t('删除')}</button>
+                  }}>{t('删除')}</GlassButton>
                 </div></td>
               </tr>
             ))}

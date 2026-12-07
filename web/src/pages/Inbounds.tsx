@@ -82,8 +82,8 @@ function Endpoints({ inbound, onChanged, onPendingChange, onManageRelay, relayVe
             <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               <b style={{ flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere' }}>{label(e)}</b>
               <span className="row" style={{ gap: 6, flex: 'none' }}>
-                {e.kind === 'cdn' && <button className="btn sm" type="button" disabled={checking === e.id} onClick={() => check(e)}>{checking === e.id ? t('检测中…') : t('检测')}</button>}
-                <button className="btn sm danger" type="button" onClick={async () => { if (await confirmEndpoint(t('删除入口「{name}」？使用它的订阅节点会消失，客户端需要更新订阅。', { name: label(e) }), { danger: true, ok: t('删除') })) run(async () => { await del(`/inbounds/${inbound.id}/endpoints/${e.id}`); eps.reload() }) }}>{t('删除')}</button>
+                {e.kind === 'cdn' && <GlassButton size="sm" disabled={checking === e.id} onClick={() => check(e)}>{checking === e.id ? t('检测中…') : t('检测')}</GlassButton>}
+                <GlassButton size="sm" danger onClick={async () => { if (await confirmEndpoint(t('删除入口「{name}」？使用它的订阅节点会消失，客户端需要更新订阅。', { name: label(e) }), { danger: true, ok: t('删除') })) run(async () => { await del(`/inbounds/${inbound.id}/endpoints/${e.id}`); eps.reload() }) }}>{t('删除')}</GlassButton>
               </span>
             </div>
             <div className="mono small mute" style={{ overflowWrap: 'anywhere' }} title={e.target ? t('客户端经 CDN 连接的地址；SNI / Host / 路径') : undefined}>{e.target
@@ -95,7 +95,7 @@ function Endpoints({ inbound, onChanged, onPendingChange, onManageRelay, relayVe
         ))}
         {eps.data?.length === 0 && <div className="mute" style={{ padding: '12px 14px' }}>{inbound.relayOnly ? t('暂无发布入口，订阅中隐藏此入站') : t('无入口：订阅按直连生成')}</div>}
       </div>
-      {!adding && <div><button className="btn sm" type="button" onClick={() => setAdding(true)}>{t('+ 添加入口')}</button></div>}
+      {!adding && <div><GlassButton size="sm" onClick={() => setAdding(true)}>{t('+ 添加入口')}</GlassButton></div>}
       {adding && <div className="card" style={{ display: 'grid', gap: 10, background: 'var(--soft)' }}>
       <div className="row" style={{ justifyContent: 'space-between' }}><b>{t('添加入口')}</b>
         <button className="link" type="button" onClick={() => { setAdding(false); setDirty(false); setForm({ cdnProfileId: firstProfile, relayChainId: '', address: '', port: '', sni: '', host: '', path: '', remark: '' }) }}>{t('取消添加')}</button></div>
@@ -128,7 +128,7 @@ function Endpoints({ inbound, onChanged, onPendingChange, onManageRelay, relayVe
               {t('连接入口')}：{form.address || entryAddress}:{form.port || selectedChain.hops[0].port} → {inbound.tag}:{inbound.port}
               {inbound.security.type === 'tls' && <div>TLS SNI: {form.sni || landingSNI}</div>}
             </div>}
-            <div><button className="btn sm" type="button" onClick={onManageRelay}>{t('中转管理')}</button></div>
+            <div><GlassButton size="sm" onClick={onManageRelay}>{t('中转管理')}</GlassButton></div>
           </Field>
         )}
         <Field label={t('地址（可选）')}><input className="input mono" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder={t('覆盖默认地址')} /></Field>
@@ -138,7 +138,7 @@ function Endpoints({ inbound, onChanged, onPendingChange, onManageRelay, relayVe
         <Field label={t('备注')}><input className="input" value={form.remark} onChange={(e) => setForm({ ...form, remark: e.target.value })} /></Field>
       </div>
       <div className="hint">{t('点击「添加入口」后立即保存；底部「保存并下发」只保存入站配置。')}</div>
-      <div><button className="btn sm pri" type="button" disabled={busy || eps.loading || !!eps.error || (kind === 'cdn' && !form.cdnProfileId) || (kind === 'relay' && (!selectedChain || chains.loading || !!chains.error))} onClick={add}>{t('添加入口')}</button></div>
+      <div><GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || eps.loading || !!eps.error || (kind === 'cdn' && !form.cdnProfileId) || (kind === 'relay' && (!selectedChain || chains.loading || !!chains.error))} onClick={add}>{t('添加入口')}</GlassButton></div>
       </div>}
     </section>
   )
@@ -212,10 +212,10 @@ function CDNSibling({ inbound, profiles, onDone }: { inbound: Inbound; profiles:
             <option value="">{t('选择配置档')}</option>
             {profiles.map((c) => <option key={c.id} value={c.id}>{c.name} · {cdnScheme(c).toUpperCase()} · {c.originDomain}</option>)}
           </select>
-          <button className="btn sm pri" type="button" disabled={busy || !pid} onClick={() => run(async () => {
+          <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !pid} onClick={() => run(async () => {
             const r = await post<{ inbound: Inbound; port: number; profile: string; needSync: boolean; addedPort: boolean }>(`/inbounds/${inbound.id}/cdn-sibling`, { cdnProfileId: pid })
             setMade({ tag: r.inbound.tag, port: r.port, profile: r.profile, needSync: r.needSync, addedPort: r.addedPort }); onDone()
-          }, t('已新建 CDN 入站'))}>{t('新建 CDN 入站')}</button>
+          }, t('已新建 CDN 入站'))}>{t('新建 CDN 入站')}</GlassButton>
         </div>
       )}
     </div>
@@ -246,7 +246,7 @@ function FallbackEditor({ value, onChange, candidates, selfId }: { value: Fallba
         </div>
       ))}
       <div className="row">
-        <button className="btn sm" type="button" disabled={!usable.length} onClick={() => onChange([...value, { inboundId: usable[0]?.id ?? '' }])}>{t('+ 添加回落')}</button>
+        <GlassButton size="sm" disabled={!usable.length} onClick={() => onChange([...value, { inboundId: usable[0]?.id ?? '' }])}>{t('+ 添加回落')}</GlassButton>
         {!usable.length && <span className="hint">{t('该节点还没有可作回落目标的入站：新建一个监听 127.0.0.1、不开 TLS 的入站（如 VLESS-WS、Trojan）')}</span>}
       </div>
     </section>
@@ -452,7 +452,7 @@ function InboundDrawer({ nodes, editing, snellNode, onClose, onSaved, onDelete }
 
   return (
     <Drawer title={editing ? t('编辑入站 · {tag}', { tag: editing.tag }) : t('新建入站')} onClose={onClose} footer={<>
-      {editing && <button className="btn danger" type="button" style={{ marginRight: 'auto' }} onClick={() => onDelete(editing)}>{t('删除')}</button>}
+      {editing && <GlassButton size="md" danger style={{ marginRight: 'auto' }} onClick={() => onDelete(editing)}>{t('删除')}</GlassButton>}
       {editing && <GlassButton size="md" disabled={busy} title={t('从面板连接这个入站（TCP，TLS / REALITY 再握手）')} onClick={() => run(async () => {
         const h = await post<InboundHealth>(`/inbounds/${editing.id}/probe`)
         if (h.error && h.ok) toast(h.error)
@@ -473,7 +473,7 @@ function InboundDrawer({ nodes, editing, snellNode, onClose, onSaved, onDelete }
       }} />
       {!editing && <div className="note row" style={{ justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
         <span style={{ flex: '1 1 200px' }}>{t('一键按 CDN 配置档设置协议、传输、回源安全和可用端口，订阅仅发布 CDN 入口。')}</span>
-        <button className="btn sm pri" type="button" onClick={oneClickCDN}>{t('一键配置 CDN')}</button>
+        <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={oneClickCDN}>{t('一键配置 CDN')}</GlassButton>
       </div>}
       {boundChains.length > 0 && <div className="note small"><b>{t('协议中转绑定')}</b>：{boundChains.map((c) => c.name).join(' · ')}<div>{t('这是链路复用的入口入站；客户端仍使用本入站的协议、端口与用户凭据。')}</div><Link className="link" to="/chains">{t('查看链路')}</Link></div>}
       <Section step={1} title={t('基础')} summary={[node?.name, tag, port && ':' + port, enabled ? '' : t('已停用')].filter(Boolean).join(' · ')}>
@@ -487,10 +487,10 @@ function InboundDrawer({ nodes, editing, snellNode, onClose, onSaved, onDelete }
           <Field label={t('端口')} htmlFor="ib-port" hint={t('点「随机」选一个节点上未被占用的端口（含其他程序占用的端口）；保存后自动在节点防火墙放行')}>
             <div className="joined">
               <input id="ib-port" className="input mono" value={port} onChange={(e) => setPort(e.target.value)} inputMode="numeric" />
-              <button className="btn" type="button" disabled={!nodeId} onClick={() => run(async () => {
+              <GlassButton size="md" disabled={!nodeId} onClick={() => run(async () => {
                 const r = await get<{ port: number }>(`/nodes/${nodeId}/free-port`)
                 if (r.port) setPort(String(r.port))
-              })}>{t('随机')}</button>
+              })}>{t('随机')}</GlassButton>
             </div>
           </Field>
           <Field label={t('监听地址')} htmlFor="ib-listen"><input id="ib-listen" className="input mono" value={listen} onChange={(e) => setListen(e.target.value)} placeholder={t(':: (全部)')} /></Field>
@@ -552,13 +552,13 @@ function InboundDrawer({ nodes, editing, snellNode, onClose, onSaved, onDelete }
           <RelayAccessFields value={relayAccess} relayOnly={relayOnly} nodes={nodes.filter((n) => n.id !== nodeId)} onChange={(only, policy) => { setRelayOnly(only); setRelayAccess(policy); setRelayPolicySaved(false); setRelayPolicyError('') }} />
           {editing && <>
             <div className="hint">{t('访问策略单独应用到已保存的入站和受管中转线路；底部「保存并下发」不保存来源限制、PROXY 协议或来源地址。其他入站修改仍需另行保存。')}</div>
-            <div><button className="btn pri" type="button" disabled={!relayPolicyDirty} onClick={applyRelayPolicy}>{t('应用访问策略并下发')}</button></div>
+            <div><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={!relayPolicyDirty} onClick={applyRelayPolicy}>{t('应用访问策略并下发')}</GlassButton></div>
           </>}
         </fieldset>
         {editing && relayPolicyDirty && <div className="note warn" role="status">{t('访问策略有未应用的修改。启用后会同时将已保存的入站设为仅通过中转提供；请确认现有线路与来源地址。')}</div>}
         {editing && relayPolicySaved && !relayPolicyDirty && <div className="note ok-note" role="status">{t('访问策略已保存，等待节点应用。此操作不保存其他入站修改；请在「中转管理」确认各节点的应用状态。')}</div>}
         {relayPolicyError && <div className="note bad" role="alert">{t('访问策略未保存：{error}', { error: relayPolicyError })}</div>}
-        {editing && <button className="btn" type="button" disabled={busy} onClick={() => setRelaysOpen(true)}>{t('中转管理')}</button>}
+        {editing && <GlassButton size="md" disabled={busy} onClick={() => setRelaysOpen(true)}>{t('中转管理')}</GlassButton>}
       </section>
       <Section step={4} title={t('高级')} defaultOpen={!!extra.trim()} summary={extra.trim() ? t('已设置 Extra') : t('Extra（原样合并进内核配置）')}>
         <Field label="Extra" hint={t('原样合并进内核配置的 JSON')}>
@@ -575,7 +575,7 @@ function InboundDrawer({ nodes, editing, snellNode, onClose, onSaved, onDelete }
       {!editing && (draftCDNCapable
         ? <NewCDNEntry value={newCDN} onChange={(v, tunnel) => { setNewCDN(v); if (tunnel) { setListen('127.0.0.1'); setDraft((d) => normalizeDraft({ ...d, transport: { ...d.transport, type: 'ws', path: d.transport.path || '/ws' }, security: { type: 'none' } }, coreCaps)) } }} grpc={draft.transport.type === 'grpc'} tls={draft.security.type === 'tls'} port={Number(port) || 0} />
         : <Field label={t('CDN 入口')} hint={t('当前是 {combo}，不能走 CDN：CDN 只转发 WS、gRPC、HTTPUpgrade、XHTTP，而且不能用 REALITY。', { combo: `${draft.transport.type.toUpperCase()} + ${draft.security.type.toUpperCase()}` })}>
-          <div><button className="btn sm" type="button" onClick={oneClickCDN}>{t('一键配置 CDN')}</button></div>
+          <div><GlassButton size="sm" onClick={oneClickCDN}>{t('一键配置 CDN')}</GlassButton></div>
         </Field>)}
       {editing && relaysOpen && <RelayManager inbound={editing} nodes={nodes} onClose={() => setRelaysOpen(false)} onChanged={() => { setRelayVersion((v) => v + 1); onSaved() }} />}
       {preview && <Modal title={t('{core} 原生配置预览', { core: coreLabel[draft.core] })} onClose={() => setPreview('')} wide><div className="code">{preview}</div></Modal>}
@@ -667,7 +667,7 @@ function MuxGroupsPanel({ nodes, inbounds, groups, presetNode, onChanged }: { no
           <select className="input" style={{ width: 'auto' }} value={effNode} onChange={(e) => setNodeId(e.target.value)} aria-label={t('节点')}>
             {adminNodes.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
           </select>
-          <button className="btn sm pri" type="button" disabled={!adminNodes.length} onClick={() => setModal('new')}>{t('+ 新建复用组')}</button>
+          <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={!adminNodes.length} onClick={() => setModal('new')}>{t('+ 新建复用组')}</GlassButton>
         </div>
       </div>
       {rows.length === 0 ? <Empty>{t('该节点还没有复用组')}</Empty> : (
@@ -683,12 +683,12 @@ function MuxGroupsPanel({ nodes, inbounds, groups, presetNode, onChanged }: { no
                 <td>{g.enabled ? t('启用') : t('已停用')}</td>
                 <td className="rt-actions">
                   <div className="row" style={{ gap: 2 }}>
-                    <button className="btn sm" type="button" onClick={() => setModal(g)}>{t('编辑')}</button>
-                    <button className="btn sm danger" type="button" onClick={() => run(async () => {
+                    <GlassButton size="sm" onClick={() => setModal(g)}>{t('编辑')}</GlassButton>
+                    <GlassButton size="sm" danger onClick={() => run(async () => {
                       if (!(await confirm(t('删除复用组「{name}」？', { name: g.name }), { danger: true, ok: t('删除') }))) return
                       await del('/mux-groups/' + g.id)
                       onChanged()
-                    }, t('已删除'))}>{t('删除')}</button>
+                    }, t('已删除'))}>{t('删除')}</GlassButton>
                   </div>
                 </td>
               </tr>
@@ -809,11 +809,11 @@ export default function Inbounds() {
       {sel.size > 0 && (
         <div className="card row bulk-actions" style={{ gap: 8, padding: '10px 14px', position: 'sticky', zIndex: 3 }}>
           <b>{t('已选 {n} 个', { n: sel.size })}</b><span className="spacer" />
-          <button className="btn sm" type="button" onClick={() => setBulk('port')}>{t('修改端口')}</button>
-          <button className="btn sm" type="button" onClick={() => setBulk('speed')}>{t('设置限速')}</button>
-          <button className="btn sm" type="button" onClick={() => run(async () => { await post('/inbounds/bulk', { ids: [...sel], action: 'enable' }); list.reload() }, t('已启用'))}>{t('启用')}</button>
-          <button className="btn sm" type="button" onClick={() => run(async () => { await post('/inbounds/bulk', { ids: [...sel], action: 'disable' }); list.reload() }, t('已停用'))}>{t('停用')}</button>
-          <button className="btn sm" type="button" onClick={() => setSel(new Set())}>{t('取消选择')}</button>
+          <GlassButton size="sm" onClick={() => setBulk('port')}>{t('修改端口')}</GlassButton>
+          <GlassButton size="sm" onClick={() => setBulk('speed')}>{t('设置限速')}</GlassButton>
+          <GlassButton size="sm" onClick={() => run(async () => { await post('/inbounds/bulk', { ids: [...sel], action: 'enable' }); list.reload() }, t('已启用'))}>{t('启用')}</GlassButton>
+          <GlassButton size="sm" onClick={() => run(async () => { await post('/inbounds/bulk', { ids: [...sel], action: 'disable' }); list.reload() }, t('已停用'))}>{t('停用')}</GlassButton>
+          <GlassButton size="sm" onClick={() => setSel(new Set())}>{t('取消选择')}</GlassButton>
         </div>
       )}
       <div className="card flush scroll">
@@ -840,7 +840,7 @@ export default function Inbounds() {
                   <td className="rt-actions" onClick={(e) => e.stopPropagation()}>
                     <div className="row" style={{ flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
                       <Switch label={t('启用')} on={i.enabled} onChange={() => toggle(i)} />
-                      <button className="btn sm" type="button" onClick={() => setRelayInbound(i)}>{t('中转')}</button>
+                      <GlassButton size="sm" onClick={() => setRelayInbound(i)}>{t('中转')}</GlassButton>
                       <button className="icon-btn" type="button" title={t('复制到…（同节点或其他节点）')} aria-label={t('复制入站')} onClick={() => setCloning(i)}><Icon.Copy /></button>
                       <button className="icon-btn" type="button" title={t('导出 JSON')} aria-label={t('导出入站')} onClick={() => exportOne(i)}><Icon.Download /></button>
                       <button className="icon-btn" type="button" title={t('清零流量统计')} aria-label={t('清零流量')} onClick={() => resetTraffic(i)}><Icon.Reset /></button>

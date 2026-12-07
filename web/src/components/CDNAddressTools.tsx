@@ -48,9 +48,9 @@ export default function CDNAddressTools({ p, onMaintain, onChanged }: { p: CDNPr
   const changed = () => { setResult(undefined); data.reload(); onChanged() }
   return <section className="card cdn-address-tools" aria-busy={data.loading} aria-label={t('优选地址与订阅预览')}>
     <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}><h2>{t('优选地址与订阅预览')} <span className="tag">{rows.length}</span></h2>
-      <div className="row" style={{ flexWrap: 'wrap' }}><button className="btn sm" onClick={onMaintain}>{t('维护地址')}</button><button className="btn sm" onClick={() => setPolicy(true)}>{t('地址策略')}</button>
-        <button className="btn sm" type="button" onClick={() => setScheduling(true)}>{t('定时检测')}</button>
-        <button className="btn sm" disabled={busy || !p.ipSourceUrl} onClick={() => run(async () => { await post(`/cdn-profiles/${p.id}/refresh-ips`); changed() }, t('已刷新'))}>{t('刷新')}</button></div>
+      <div className="row" style={{ flexWrap: 'wrap' }}><GlassButton size="sm" onClick={onMaintain}>{t('维护地址')}</GlassButton><GlassButton size="sm" onClick={() => setPolicy(true)}>{t('地址策略')}</GlassButton>
+        <GlassButton size="sm" onClick={() => setScheduling(true)}>{t('定时检测')}</GlassButton>
+        <GlassButton size="sm" disabled={busy || !p.ipSourceUrl} onClick={() => run(async () => { await post(`/cdn-profiles/${p.id}/refresh-ips`); changed() }, t('已刷新'))}>{t('刷新')}</GlassButton></div>
     </div>
     <p className="sub">{t('固定地址不会被自动更新覆盖；来源、端口、运营商、前 N 个和禁用规则共同决定订阅选用。')}</p>
     {data.error && <div className="note bad" role="alert">{data.error}<button className="link" onClick={data.reload}>{t('重试')}</button></div>}
@@ -79,9 +79,9 @@ export default function CDNAddressTools({ p, onMaintain, onChanged }: { p: CDNPr
         <td className="small" data-label={t('测量与检测')}><div>{r.measurement && <div>{r.measurement.latencyMs} ms · {Math.round(r.measurement.loss * 100)}% · {r.measurement.speed || 0} MB/s</div>}{r.reportedAt && <div className={r.stale ? 'warn' : 'mute'}>{ago(r.reportedAt)}{r.stale && ' · ' + t('已过期')}</div>}
           <div>{r.check ? <button className="link" onClick={() => setResult(r.check)}>{r.check.ok ? t('传输检测通过') : r.check.partial ? t('检测部分完成') : t('检测未通过')} · {ago(r.check.checkedAt)}{Date.now() - Date.parse(r.check.checkedAt) > 1800000 && ' · ' + t('检测结果较旧')}</button> : r.failedAt ? <span>{t('检测未通过')} · {ago(r.failedAt)}</span> : t('未检测')}</div></div></td>
         <td data-label={t('订阅选用')}><span className={'tag ' + (r.selected ? 'ok' : r.reason === 'check_failed' ? 'bad' : '')}>{reasonLabel(r.reason)}</span></td>
-        <td className="rt-actions"><div className="row" style={{ flexWrap: 'wrap' }}><button className="btn sm" disabled={busy || data.loading || !context} onClick={() => run(async () => { setResult(undefined); const res = await post<Result>(`/cdn-profiles/${p.id}/check-address`, { endpointId: context!.endpointId, address: r.address }); setResult(res); data.reload() })}>{t('检测')}</button>
-          {r.failedAt && <button className="btn sm" disabled={busy || data.loading || !context} onClick={() => run(async () => { await del(`/cdn-profiles/${p.id}/check-address`, { endpointId: context!.endpointId, address: r.address }); changed() }, t('已重置为未检测'))}>{t('重置检测')}</button>}
-          <button className="btn sm" disabled={busy} onClick={() => run(async () => { const blocked = r.blocked ? (p.blockedHosts ?? []).filter((a) => a !== (r.blockKey || r.address)) : [...(p.blockedHosts ?? []), r.address]; await put(`/cdn-profiles/${p.id}/address-policy`, { blockedHosts: blocked, stalePolicy: p.stalePolicy || 'source' }); changed() }, t('已保存'))}>{r.blocked ? t('恢复') : t('禁用')}</button></div></td>
+        <td className="rt-actions"><div className="row" style={{ flexWrap: 'wrap' }}><GlassButton size="sm" disabled={busy || data.loading || !context} onClick={() => run(async () => { setResult(undefined); const res = await post<Result>(`/cdn-profiles/${p.id}/check-address`, { endpointId: context!.endpointId, address: r.address }); setResult(res); data.reload() })}>{t('检测')}</GlassButton>
+          {r.failedAt && <GlassButton size="sm" disabled={busy || data.loading || !context} onClick={() => run(async () => { await del(`/cdn-profiles/${p.id}/check-address`, { endpointId: context!.endpointId, address: r.address }); changed() }, t('已重置为未检测'))}>{t('重置检测')}</GlassButton>}
+          <GlassButton size="sm" disabled={busy} onClick={() => run(async () => { const blocked = r.blocked ? (p.blockedHosts ?? []).filter((a) => a !== (r.blockKey || r.address)) : [...(p.blockedHosts ?? []), r.address]; await put(`/cdn-profiles/${p.id}/address-policy`, { blockedHosts: blocked, stalePolicy: p.stalePolicy || 'source' }); changed() }, t('已保存'))}>{r.blocked ? t('恢复') : t('禁用')}</GlassButton></div></td>
       </tr>)}</tbody>
     </table></div>
     {!rows.length && <Empty>{t('还没有优选地址')}</Empty>}

@@ -87,7 +87,7 @@ function SpikeSettings() {
         <Field label={t('最少流量（GB）')} hint={t('低于这个量不提醒')}><input className="input mono" inputMode="decimal" value={f.traffic_spike_min_gb} onChange={(e) => setF({ ...f, traffic_spike_min_gb: e.target.value.replace(/[^0-9.]/g, '') })} /></Field>
         <Field label={t('无基线配额占比（%）')} hint={t('新账号没有 7 天基线时，近 24 小时用量达到配额的这个百分比才提醒，0 为关闭')}><input className="input mono" inputMode="numeric" value={f.traffic_spike_new_pct} onChange={(e) => setF({ ...f, traffic_spike_new_pct: e.target.value.replace(/[^0-9]/g, '') })} /></Field>
       </div>
-      <div><button className="btn" type="button" disabled={busy} onClick={() => run(() => put('/settings', { traffic_spike_factor: f.traffic_spike_factor || '0', traffic_spike_min_gb: f.traffic_spike_min_gb || '0', traffic_spike_new_pct: f.traffic_spike_new_pct || '0' }), t('已保存'))}>{t('保存')}</button></div>
+      <div><GlassButton size="md" disabled={busy} onClick={() => run(() => put('/settings', { traffic_spike_factor: f.traffic_spike_factor || '0', traffic_spike_min_gb: f.traffic_spike_min_gb || '0', traffic_spike_new_pct: f.traffic_spike_new_pct || '0' }), t('已保存'))}>{t('保存')}</GlassButton></div>
     </section></fieldset></SettingsGate>
   )
 }
@@ -108,7 +108,7 @@ function AbuseSettings() {
         <Field label={t('P2P 形态单小时目标 IP 上限')} hint={t('一小时内连接超过这个数个不同目标 IP，该小时计为形态异常，0 为关闭')}><input className="input mono" inputMode="numeric" {...num('abuse_p2p_dst_1h')} /></Field>
         <Field label={t('P2P 形态 24h 异常小时数')} hint={t('24 小时内异常小时达到这个数才提醒，需与上一项同时设置，0 为关闭')}><input className="input mono" inputMode="numeric" {...num('abuse_p2p_hours_24h')} /></Field>
       </div>
-      <div><button className="btn" type="button" disabled={busy} onClick={() => run(() => put('/settings', { abuse_churn_ips_24h: f.abuse_churn_ips_24h || '0', abuse_geo_countries: f.abuse_geo_countries || '0', abuse_sub_ips_24h: f.abuse_sub_ips_24h || '0', abuse_sub_uas_24h: f.abuse_sub_uas_24h || '0', abuse_p2p_dst_1h: f.abuse_p2p_dst_1h || '0', abuse_p2p_hours_24h: f.abuse_p2p_hours_24h || '0' }), t('已保存'))}>{t('保存')}</button></div>
+      <div><GlassButton size="md" disabled={busy} onClick={() => run(() => put('/settings', { abuse_churn_ips_24h: f.abuse_churn_ips_24h || '0', abuse_geo_countries: f.abuse_geo_countries || '0', abuse_sub_ips_24h: f.abuse_sub_ips_24h || '0', abuse_sub_uas_24h: f.abuse_sub_uas_24h || '0', abuse_p2p_dst_1h: f.abuse_p2p_dst_1h || '0', abuse_p2p_hours_24h: f.abuse_p2p_hours_24h || '0' }), t('已保存'))}>{t('保存')}</GlassButton></div>
     </section></fieldset></SettingsGate>
   )
 }

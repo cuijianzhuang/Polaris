@@ -54,9 +54,9 @@ function RuleDrawer({ rule, onClose, onSaved }: { rule?: Rule; onClose: () => vo
   const tunnels = gost ? gostTunnels : realmTunnels
   return (
     <Drawer title={rule ? t('编辑转发 · {name}', { name: rule.name }) : t('添加端口转发')} onClose={onClose} footer={<>
-      {rule && <button className="btn danger" type="button" style={{ marginRight: 'auto' }} onClick={async () => {
+      {rule && <GlassButton size="md" danger style={{ marginRight: 'auto' }} onClick={async () => {
         if (await confirm(t('删除转发规则 {name}？', { name: rule.name }), { danger: true, ok: t('删除') })) run(async () => { await del('/forwards/' + rule.id); onSaved() }, t('已删除'))
-      }}>{t('删除')}</button>}
+      }}>{t('删除')}</GlassButton>}
       <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
       <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !f.nodeId} onClick={save}>{t('保存')}</GlassButton>
     </>}>
@@ -76,7 +76,7 @@ function RuleDrawer({ rule, onClose, onSaved }: { rule?: Rule; onClose: () => vo
         <Field label={t('监听端口')} hint={t('留空自动选择节点上未占用的端口；保存后自动在防火墙放行')}>
           <div className="joined">
             <input className="input mono" inputMode="numeric" value={f.listenPort} onChange={(e) => set('listenPort', e.target.value)} placeholder={t('自动')} />
-            <button className="btn" type="button" disabled={!f.nodeId} onClick={() => run(async () => { const r = await get<{ port: number }>(`/nodes/${f.nodeId}/free-port`); set('listenPort', String(r.port)) })}>{t('随机')}</button>
+            <GlassButton size="md" disabled={!f.nodeId} onClick={() => run(async () => { const r = await get<{ port: number }>(`/nodes/${f.nodeId}/free-port`); set('listenPort', String(r.port)) })}>{t('随机')}</GlassButton>
           </div>
         </Field>
         <Field label={t('协议')}>
@@ -98,7 +98,7 @@ function RuleDrawer({ rule, onClose, onSaved }: { rule?: Rule; onClose: () => vo
               <button className="icon-btn" type="button" aria-label={t('删除目标')} disabled={remotes.length === 1} onClick={() => setRemotes(remotes.filter((_, j) => j !== i))}><Icon.Close /></button>
             </div>
           ))}
-          <div><button className="btn sm" type="button" onClick={() => setRemotes([...remotes, { addr: '', weight: 1, enabled: true }])}>{t('+ 添加目标')}</button></div>
+          <div><GlassButton size="sm" onClick={() => setRemotes([...remotes, { addr: '', weight: 1, enabled: true }])}>{t('+ 添加目标')}</GlassButton></div>
         </div>
       </Field>
       {multi && (
@@ -137,7 +137,7 @@ function RuleDrawer({ rule, onClose, onSaved }: { rule?: Rule; onClose: () => vo
             <Field label={t('隧道密码')} hint={t('两端相同；落地端设置后只接受带此密码的中转端，防止被当作开放代理')}>
               <div className="joined">
                 <input className="input mono" value={f.tunnelAuth} onChange={(e) => set('tunnelAuth', e.target.value)} placeholder={t('建议设置')} />
-                <button className="btn" type="button" onClick={() => set('tunnelAuth', randPass())}>{t('生成')}</button>
+                <GlassButton size="md" onClick={() => set('tunnelAuth', randPass())}>{t('生成')}</GlassButton>
               </div>
             </Field>
           )}

@@ -58,7 +58,7 @@ export default function PluginManager() {
     <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div className="ctitle">
         <span>{t('插件')} <span className="tag" style={{ marginLeft: 6 }}>{plugins.length} / {limit > 0 ? limit : t('不限')}</span></span>
-        <button className="btn sm pri" type="button" disabled={full} title={full ? t('已达到数量上限') : undefined} onClick={() => setInstalling(true)}>{t('+ 安装插件')}</button>
+        <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={full} title={full ? t('已达到数量上限') : undefined} onClick={() => setInstalling(true)}>{t('+ 安装插件')}</GlassButton>
       </div>
       <div className="sub" style={{ margin: 0 }}>
         {t('插件是运行在面板之外的独立服务，通过 API 令牌和 Webhook 与面板对接：支付与发卡、通知渠道、用户同步等。开发方法见')}{' '}
@@ -80,8 +80,8 @@ export default function PluginManager() {
             {order.map((id, i) => (
               <div key={id} className="row" style={{ gap: 6 }}>
                 <span className="tag mono">{i + 1}</span><span className="small">{name(id)}</span><span className="spacer" />
-                <button className="btn sm" type="button" disabled={busy || i === 0} onClick={() => move(i, -1)} aria-label={t('上移')}>↑</button>
-                <button className="btn sm" type="button" disabled={busy || i === order.length - 1} onClick={() => move(i, 1)} aria-label={t('下移')}>↓</button>
+                <GlassButton size="sm" disabled={busy || i === 0} onClick={() => move(i, -1)} aria-label={t('上移')}>↑</GlassButton>
+                <GlassButton size="sm" disabled={busy || i === order.length - 1} onClick={() => move(i, 1)} aria-label={t('下移')}>↓</GlassButton>
               </div>
             ))}
           </div>
@@ -95,13 +95,13 @@ export default function PluginManager() {
               <b>{p.name}</b> <span className="tag mono">{p.version}</span> {statusTag(p)}
               {m.author && <span className="small mute">{m.author}</span>}
               <span className="spacer" />
-              {m.settings?.length ? <button className="btn sm" type="button" onClick={() => setSettings(p)}>{t('设置')}</button> : null}
+              {m.settings?.length ? <GlassButton size="sm" onClick={() => setSettings(p)}>{t('设置')}</GlassButton> : null}
               {(m.pages ?? []).map((pg) => <Link key={pg.id} className="btn sm" to={`/plugins/${p.id}/${pg.id}`}>{pg.title}</Link>)}
-              <button className="btn sm" type="button" disabled={busy} onClick={() => refresh(p)}>{t('检查更新')}</button>
-              <button className="btn sm" type="button" disabled={busy} onClick={() => run(async () => { await put(`/plugins/${p.id}`, { enabled: !p.enabled }); await refreshPlugins() })}>{p.enabled ? t('停用') : t('启用')}</button>
-              <button className="btn sm danger" type="button" disabled={busy} onClick={async () => {
+              <GlassButton size="sm" disabled={busy} onClick={() => refresh(p)}>{t('检查更新')}</GlassButton>
+              <GlassButton size="sm" disabled={busy} onClick={() => run(async () => { await put(`/plugins/${p.id}`, { enabled: !p.enabled }); await refreshPlugins() })}>{p.enabled ? t('停用') : t('启用')}</GlassButton>
+              <GlassButton size="sm" danger disabled={busy} onClick={async () => {
                 if (await confirm(t('卸载插件 {name}？它的 API 令牌和 Webhook 会一并删除，插件里的数据不受影响。', { name: p.name }), { danger: true, ok: t('卸载') })) run(async () => { await del('/plugins/' + p.id); await refreshPlugins() }, t('已卸载'))
-              }}>{t('卸载')}</button>
+              }}>{t('卸载')}</GlassButton>
             </div>
             {m.description && <div className="small mute">{m.description}</div>}
             <div className="hint mono" style={{ wordBreak: 'break-all' }}>{p.baseUrl}</div>
@@ -211,7 +211,7 @@ function CredentialsModal({ r, onClose }: { r: InstallResult; onClose: () => voi
         {rows.map(([k, v]) => (
           <div key={k}>
             <div className="small mute">{k}</div>
-            <div className="row" style={{ flexWrap: 'nowrap' }}><code style={{ flex: 1, wordBreak: 'break-all' }}>{v}</code><button className="btn sm" type="button" onClick={() => copyText(v)}>{t('复制')}</button></div>
+            <div className="row" style={{ flexWrap: 'nowrap' }}><code style={{ flex: 1, wordBreak: 'break-all' }}>{v}</code><GlassButton size="sm" onClick={() => copyText(v)}>{t('复制')}</GlassButton></div>
           </div>
         ))}
       </div>

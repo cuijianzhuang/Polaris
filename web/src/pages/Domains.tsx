@@ -123,16 +123,16 @@ export default function Domains() {
           </label>
         </div>
         <div className="row" style={{ marginTop: 8 }}>
-          <button className="btn pri" type="button" disabled={busy || !auto} onClick={saveAuto}>{t('保存')}</button>
-          <button className="btn" type="button" disabled={busy || !!auto || !settings.data?.ddns_auto_provider || !settings.data?.ddns_auto_zone || unbound.length === 0} onClick={bindAll}
-            title={auto ? t('先保存设置') : undefined}>{t('为未绑定的节点补绑')}{unbound.length ? `（${unbound.length}）` : ''}</button>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !auto} onClick={saveAuto}>{t('保存')}</GlassButton>
+          <GlassButton size="md" disabled={busy || !!auto || !settings.data?.ddns_auto_provider || !settings.data?.ddns_auto_zone || unbound.length === 0} onClick={bindAll}
+            title={auto ? t('先保存设置') : undefined}>{t('为未绑定的节点补绑')}{unbound.length ? `（${unbound.length}）` : ''}</GlassButton>
         </div>
       </section></fieldset></SettingsGate>
 
       <section className="card flush scroll">
         <div className="row" style={{ padding: '14px 16px 0', justifyContent: 'space-between' }}>
           <h2 style={{ margin: 0 }}>{t('域名绑定')}</h2>
-          {(binds.data?.length ?? 0) > 0 && <button className="btn sm" type="button" disabled={busy} onClick={syncAll}>{syncing ? <><span className="spinner" />{t('同步中…')}</> : t('全部立即同步')}</button>}
+          {(binds.data?.length ?? 0) > 0 && <GlassButton size="sm" disabled={busy} onClick={syncAll}>{syncing ? <><span className="spinner" />{t('同步中…')}</> : t('全部立即同步')}</GlassButton>}
         </div>
         {binds.data?.length === 0 ? <Empty>{t('还没有域名绑定。绑定后节点的公网 IP 会自动写入 DNS 记录。')}</Empty> : (
           <table className="rtable">

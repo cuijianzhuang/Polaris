@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from 'react-dom'
 import QRCode from 'qrcode'
 import { Icon } from './Icons'
-import { GlassButton } from './glass'
+import { GlassButton, GlassLayerMount, GlassSwitch, glassHostProps } from './glass'
 import { errMsg } from '../format'
 import { ApiError } from '../api'
 import { t } from '../i18n'
@@ -44,8 +44,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="toasts" role="status" aria-live="polite">
         {items.map((t) => (
-          <div key={t.id} className={'toast' + (t.err ? ' err' : '') + (t.leaving ? ' leaving' : '')}
+          <div key={t.id} {...glassHostProps()} className={'toast relative' + (t.err ? ' err' : '') + (t.leaving ? ' leaving' : '')}
             onClick={() => { if (!t.action && t.progress === undefined) dismiss(t.id) }}>
+            <GlassLayerMount />
             <span className="toast-ico" aria-hidden="true">{t.progress !== undefined ? <span className="spinner" /> : t.err ? '!' : '✓'}</span>
             <span className="toast-text">{t.text}</span>
             {t.action && <button type="button" className="toast-act" onClick={(e) => { e.stopPropagation(); t.action!.fn(); dismiss(t.id) }}>{t.action.label}</button>}
@@ -377,7 +378,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         <Modal title={t('确认操作')} onClose={() => close(false)} footer={<>
           <GlassButton size="md" onClick={() => close(false)}>{t('取消')}</GlassButton>
           {state.danger
-            ? <button className="btn danger solid" type="button" onClick={() => close(true)}>{state.ok ?? t('确定')}</button>
+            ? <GlassButton size="md" danger material="tinted" onClick={() => close(true)}>{state.ok ?? t('确定')}</GlassButton>
             : <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => close(true)}>{state.ok ?? t('确定')}</GlassButton>}
         </>}>
           <div style={{ whiteSpace: 'pre-wrap' }}>{state.msg}</div>
@@ -399,7 +400,7 @@ export function Field({ label, hint, children, full, htmlFor }: { label: ReactNo
 }
 
 export function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
-  return <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} className={'switch' + (on ? ' on' : '')} onClick={() => onChange(!on)} />
+  return <GlassSwitch on={on} onChange={onChange} label={label} disabled={disabled} />
 }
 
 // copyText copies to the clipboard. navigator.clipboard only exists in a

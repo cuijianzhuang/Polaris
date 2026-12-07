@@ -257,7 +257,7 @@ class PageBoundary extends Component<{ children: ReactNode }, { error: Error | n
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <h2>{t('页面出错了')}</h2>
         <div className="note bad mono small" style={{ overflowWrap: 'anywhere' }}>{this.state.error.message}</div>
-        <div><button className="btn" type="button" onClick={() => location.reload()}>{t('重新加载')}</button></div>
+        <div><GlassButton size="md" onClick={() => location.reload()}>{t('重新加载')}</GlassButton></div>
       </div>
     )
   }
@@ -485,10 +485,10 @@ function Session() {
             <Login onLogin={(u) => { setRole(null); setAccessError(''); setUser(u) }} />
           ) : role === null ? (
             accessError ? (
-              <div className="card" style={{ margin: 20 }}><p role="alert">{t('无法读取账号权限')}</p><button className="btn" onClick={() => location.reload()}>{t('重新加载')}</button></div>
+              <div className="card" style={{ margin: 20 }}><p role="alert">{t('无法读取账号权限')}</p><GlassButton size="md" onClick={() => location.reload()}>{t('重新加载')}</GlassButton></div>
             ) : <AppShellSkeleton />
           ) : !['owner', 'operator', 'viewer', 'support', 'finance', 'member'].includes(role) ? (
-            <div className="card" style={{ margin: 20 }}><p role="alert">{t('无法读取账号权限')}</p><button className="btn" onClick={logout}>{t('退出登录')}</button></div>
+            <div className="card" style={{ margin: 20 }}><p role="alert">{t('无法读取账号权限')}</p><GlassButton size="md" onClick={logout}>{t('退出登录')}</GlassButton></div>
           ) : ['viewer', 'support', 'finance'].includes(role) ? (
             <StaffWorkspace role={role} username={user} avatarURL={avatarURL} onLogout={logout} />
           ) : (

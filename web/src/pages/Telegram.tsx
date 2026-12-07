@@ -74,8 +74,8 @@ export default function Telegram() {
           {f.tg_daily_report === 'true' && <Field label={t('每日报告时间（点）')} hint={t('服务器本地时间 0–23')}><input className="input mono" inputMode="numeric" value={f.tg_daily_report_hour} onChange={(e) => setF({ ...f, tg_daily_report_hour: e.target.value })} /></Field>}
           <div className="row">
             <SettingsSaveBar dirty={dirty} busy={saver.busy} loading={settings.loading} error={saver.error} onSave={save} />
-            <button className="btn" type="button" disabled={busy || !running} onClick={() => run(async () => { const r = await post<{ sent: number }>('/telegram/test'); return r }, t('测试消息已发送给所有管理员'))}>{t('发送测试消息')}</button>
-            <button className="btn" type="button" onClick={st.reload}>{t('刷新状态')}</button>
+            <GlassButton size="md" disabled={busy || !running} onClick={() => run(async () => { const r = await post<{ sent: number }>('/telegram/test'); return r }, t('测试消息已发送给所有管理员'))}>{t('发送测试消息')}</GlassButton>
+            <GlassButton size="md" onClick={st.reload}>{t('刷新状态')}</GlassButton>
           </div>
           </fieldset>
         </section></SettingsGate>
@@ -186,8 +186,8 @@ function ReminderTemplates() {
       <textarea className="input" style={{ minHeight: 90 }} value={text} placeholder={cur.ph} onChange={(e) => setValues({ ...values, ['tpl_' + kind]: e.target.value })} />
       {preview && <div className="note" style={{ whiteSpace: 'pre-wrap' }}><span className="small mute">{t('预览（{user}）：', { user: preview.user })}</span>{'\n'}{preview.text}</div>}
       <div className="row">
-        <button className="btn pri" type="button" disabled={busy} onClick={() => run(async () => { await put('/settings', Object.fromEntries(tplKinds.map((t) => ['tpl_' + t.k, f[t.k] ?? '']))); settings.reload() }, t('提醒文案已保存'))}>{t('保存')}</button>
-        {!text && <button className="btn" type="button" onClick={() => setValues({ ...values, ['tpl_' + kind]: cur.ph })}>{t('以示例为起点')}</button>}
+        <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => run(async () => { await put('/settings', Object.fromEntries(tplKinds.map((t) => ['tpl_' + t.k, f[t.k] ?? '']))); settings.reload() }, t('提醒文案已保存'))}>{t('保存')}</GlassButton>
+        {!text && <GlassButton size="md" onClick={() => setValues({ ...values, ['tpl_' + kind]: cur.ph })}>{t('以示例为起点')}</GlassButton>}
       </div>
       </fieldset>
     </section></SettingsGate>

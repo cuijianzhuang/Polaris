@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { datetime } from '../format'
 import { t } from '../i18n'
 import type { NetCollectionHealth as Health } from '../types'
+import { GlassButton } from './glass'
 
 function duration(seconds: number) {
   if (!Number.isFinite(seconds)) return '—'
@@ -40,7 +41,7 @@ export default function NetCollectionHealth({ health, compact, onRefresh }: { he
   </div>
   const modes = { boot: t('主机与网卡来源识别'), epoch: t('仅网卡来源识别'), legacy: t('旧版累计计数'), unknown: t('未确认采样格式') }
   return <section className="card" aria-label={t('网卡流量采样')}>
-    <div className="ctitle"><span>{t('网卡流量采样')} {badge}</span>{onRefresh && <button className="btn sm" type="button" onClick={onRefresh}>{t('刷新')}</button>}</div>
+    <div className="ctitle"><span>{t('网卡流量采样')} {badge}</span>{onRefresh && <GlassButton size="sm" onClick={onRefresh}>{t('刷新')}</GlassButton>}</div>
     {stale && <div className="note warn">{t('已 {duration} 无成功采样', { duration: duration(age) })}</div>}
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginTop: 10 }}>
       <div><div className="small mute">{t('最近成功采样')}</div><div className="mono small">{datetime(health.lastSampleAt)}</div></div>

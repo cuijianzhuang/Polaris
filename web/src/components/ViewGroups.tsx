@@ -48,11 +48,11 @@ export function ViewGroupPicker({ value, onChange }: { value: string[]; onChange
     <div className="ops-stack"><ErrorNote error={list.error} />
       {value.map((id, i) => <div className="row" key={id}>
         <span style={{ flex: 1 }}>{byId.get(id) ? (byId.get(id)!.icon ? byId.get(id)!.icon + ' ' : '') + byId.get(id)!.name : t('不可用，请重新选择') + ' · ' + id}{byId.get(id) && !byId.get(id)!.enabled ? ' · ' + t('已停用') : ''}</span>
-        <button className="btn sm" type="button" disabled={i === 0} aria-label={t('上移')} onClick={() => move(i, -1)}>↑</button>
-        <button className="btn sm" type="button" disabled={i === value.length - 1} aria-label={t('下移')} onClick={() => move(i, 1)}>↓</button>
-        <button className="btn sm" type="button" onClick={() => onChange(value.filter((_, j) => j !== i))}>{t('移除')}</button>
+        <GlassButton size="sm" disabled={i === 0} aria-label={t('上移')} onClick={() => move(i, -1)}>↑</GlassButton>
+        <GlassButton size="sm" disabled={i === value.length - 1} aria-label={t('下移')} onClick={() => move(i, 1)}>↓</GlassButton>
+        <GlassButton size="sm" onClick={() => onChange(value.filter((_, j) => j !== i))}>{t('移除')}</GlassButton>
       </div>)}
-      <button className="btn sm" type="button" disabled={!available.length || value.length >= 10} onClick={() => onChange([...value, available[0].id])}>{t('添加视图组')}</button>
+      <GlassButton size="sm" disabled={!available.length || value.length >= 10} onClick={() => onChange([...value, available[0].id])}>{t('添加视图组')}</GlassButton>
     </div>
   </Field>
 }
@@ -81,11 +81,11 @@ export default function ViewGroups({ meta }: { meta?: { regions: { Code: string;
   const toggleKind = (k: string) => change({ kinds: draft.kinds.includes(k) ? draft.kinds.filter((x) => x !== k) : [...draft.kinds, k] })
   const toggleChain = (id: string) => change({ chainIds: draft.chainIds.includes(id) ? draft.chainIds.filter((x) => x !== id) : [...draft.chainIds, id] })
   return <div className="ops-stack">
-    <div className="row"><div className="hint" style={{ flex: 1 }}>{t('把「一类节点在订阅里长什么样」沉淀成组：谓词挑节点、加工链改节点，在套餐里按顺序绑定。视图组只能在用户已授权的节点里做减法，未命中的节点进默认组，不会丢节点。')}</div><button className="btn pri" onClick={() => edit('new')}>+ {t('新建视图组')}</button><button className="btn" onClick={list.reload}>{t('刷新')}</button></div>
+    <div className="row"><div className="hint" style={{ flex: 1 }}>{t('把「一类节点在订阅里长什么样」沉淀成组：谓词挑节点、加工链改节点，在套餐里按顺序绑定。视图组只能在用户已授权的节点里做减法，未命中的节点进默认组，不会丢节点。')}</div><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => edit('new')}>+ {t('新建视图组')}</GlassButton><GlassButton size="md" onClick={list.reload}>{t('刷新')}</GlassButton></div>
     <ErrorNote error={list.error} />
     {delError && <div className="note warn">{delError}</div>}
     {list.data?.length === 0 && <Empty>{t('暂无视图组')}</Empty>}
-    {(list.data ?? []).map((g) => <section className="card ops-stack" key={g.id}><div className="row"><h2>{g.icon ? g.icon + ' ' : ''}{g.name}</h2><span className="tag">v{g.revision}</span>{g.pinned && <span className="tag">{t('置顶')}</span>}{!g.enabled && <span className="tag">{t('已停用')}</span>}<span className="small mute">{datetime(g.updatedAt)}</span></div>{g.remark && <div className="small mute">{g.remark}</div>}<div className="row"><button className="btn sm" onClick={() => edit(g)}>{t('编辑')}</button><button className="btn sm danger" disabled={busy} onClick={() => remove(g)}>{t('删除')}</button></div></section>)}
+    {(list.data ?? []).map((g) => <section className="card ops-stack" key={g.id}><div className="row"><h2>{g.icon ? g.icon + ' ' : ''}{g.name}</h2><span className="tag">v{g.revision}</span>{g.pinned && <span className="tag">{t('置顶')}</span>}{!g.enabled && <span className="tag">{t('已停用')}</span>}<span className="small mute">{datetime(g.updatedAt)}</span></div>{g.remark && <div className="small mute">{g.remark}</div>}<div className="row"><GlassButton size="sm" onClick={() => edit(g)}>{t('编辑')}</GlassButton><GlassButton size="sm" danger disabled={busy} onClick={() => remove(g)}>{t('删除')}</GlassButton></div></section>)}
     {editing && <Drawer wide title={editing === 'new' ? t('新建视图组') : t('编辑视图组')} onClose={() => setEditing(undefined)} footer={<><GlassButton size="md" disabled={busy} onClick={() => setEditing(undefined)}>{t('取消')}</GlassButton><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !draft.name.trim()} onClick={save}>{t('保存')}</GlassButton></>}>
       <div className="ops-stack">
         <div className="form-grid">

@@ -127,17 +127,17 @@ export default function Cores() {
                       <td data-label={t('运行时长')} className="mono small">{running && c.startedAt ? ago(c.startedAt).replace(/\s*(?:\u524d|ago)$/, '') : '—'}</td>
                       <td className="rt-actions">
                         <div className="row" style={{ flexWrap: 'nowrap', justifyContent: 'flex-end' }}>
-                          {up && <button className="btn sm pri" type="button" disabled={busy} onClick={() => upgrade(r, lv[c.type])}>{t('升级')}</button>}
-                          {back && <button className="btn sm" type="button" disabled={busy} onClick={async () => {
+                          {up && <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => upgrade(r, lv[c.type])}>{t('升级')}</GlassButton>}
+                          {back && <GlassButton size="sm" disabled={busy} onClick={async () => {
                             if (await confirm(t('把 {node} 的 {core} 回退到 v{v}？（旧版本已在节点上，秒级切换）', { node: n.name, core: coreLabel[c.type], v: c.prevVersion })))
                               run(async () => { await post(`/cores/${c.id}/rollback`); refresh() }, t('已回退到 v{v}', { v: c.prevVersion }))
-                          }}>{t('回退')}</button>}
-                          <button className="btn sm" type="button" onClick={() => setSwitching(r)}>{t('切换版本')}</button>
-                          <button className="btn sm" type="button" disabled={!n.connected || busy} onClick={() => run(() => post(`/cores/${c.id}/restart`), t('已重启'))}>{t('重启')}</button>
-                          <button className="btn sm" type="button" disabled={!n.connected} onClick={() => run(async () => {
+                          }}>{t('回退')}</GlassButton>}
+                          <GlassButton size="sm" onClick={() => setSwitching(r)}>{t('切换版本')}</GlassButton>
+                          <GlassButton size="sm" disabled={!n.connected || busy} onClick={() => run(() => post(`/cores/${c.id}/restart`), t('已重启'))}>{t('重启')}</GlassButton>
+                          <GlassButton size="sm" disabled={!n.connected} onClick={() => run(async () => {
                             const x = await get<{ logs: string; error: string }>(`/cores/${c.id}/logs?lines=300`)
                             setPreview({ title: `${n.name} · ${coreLabel[c.type]} ` + t('日志'), text: x.logs || x.error || t('（暂无日志）') })
-                          })}>{t('日志')}</button>
+                          })}>{t('日志')}</GlassButton>
                         </div>
                       </td>
                     </tr>

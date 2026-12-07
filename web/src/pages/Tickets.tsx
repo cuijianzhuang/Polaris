@@ -31,7 +31,7 @@ function TicketSettings({ onSaved }: { onSaved: () => void }) {
         <Field label={t('每人同时未关闭的工单')} hint={t('0 表示不限，默认 3')}><input className="input mono" inputMode="numeric" value={f.ticket_max_open ?? ''} placeholder="3" onChange={(e) => set('ticket_max_open', e.target.value.replace(/[^\d]/g, ''))} /></Field>
         <Field label={t('已回复后自动关闭（天）')} hint={t('回复后用户多少天没再回复就自动关闭；0 表示不自动关闭，默认 7')}><input className="input mono" inputMode="numeric" value={f.ticket_autoclose_days ?? ''} placeholder="7" onChange={(e) => set('ticket_autoclose_days', e.target.value.replace(/[^\d]/g, ''))} /></Field>
       </div>
-      <div><button className="btn pri" type="button" disabled={busy} onClick={() => run(async () => { await put('/settings', f); s.reload(); onSaved() }, t('已保存'))}>{t('保存')}</button></div>
+      <div><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => run(async () => { await put('/settings', f); s.reload(); onSaved() }, t('已保存'))}>{t('保存')}</GlassButton></div>
       </fieldset>
     </section></SettingsGate>
   )
@@ -51,7 +51,7 @@ function Thread({ id, onClose, onChanged, staff }: { id: string; onClose: () => 
     <Modal title={tk ? `#${tk.no} ${tk.subject}` : '…'} onClose={onClose} footer={<>
       {tk && tk.status !== 'closed' && <GlassButton size="md" disabled={busy} onClick={() => run(async () => { await post(`/tickets/${id}/close`); d.reload(); onChanged() }, t('已关闭'))}>{t('关闭工单')}</GlassButton>}
       {tk && tk.status === 'closed' && <GlassButton size="md" disabled={busy} onClick={() => run(async () => { await post(`/tickets/${id}/reopen`); d.reload(); onChanged() }, t('已重新打开'))}>{t('重新打开')}</GlassButton>}
-      {!staff && <button className="btn danger" type="button" disabled={busy} onClick={async () => { if (await confirm(t('删除这个工单和全部消息？'), { danger: true, ok: t('删除') })) run(async () => { await del('/tickets/' + id); onChanged(); onClose() }, t('已删除')) }}>{t('删除')}</button>}
+      {!staff && <GlassButton size="md" danger disabled={busy} onClick={async () => { if (await confirm(t('删除这个工单和全部消息？'), { danger: true, ok: t('删除') })) run(async () => { await del('/tickets/' + id); onChanged(); onClose() }, t('已删除')) }}>{t('删除')}</GlassButton>}
     </>}>
       {tk && <div className="sub" style={{ margin: '0 0 10px' }}>{tk.username} · <span className={'st ' + statusLabel[tk.status]?.[1]}>{statusLabel[tk.status]?.[0]}</span> · {datetime(tk.createdAt)}</div>}
       <div style={{ display: 'grid', gap: 10, maxHeight: '50vh', overflowY: 'auto' }}>
@@ -66,8 +66,8 @@ function Thread({ id, onClose, onChanged, staff }: { id: string; onClose: () => 
         {!staff && <AITicket id={id} onReply={async (text) => { if (!body.trim() || await confirm(t('用 AI 草稿替换当前回复内容？'))) setBody(text) }} />}
         <textarea className="input" rows={4} value={body} placeholder={t('回复内容，用户会在 Telegram 和邮件里收到')} onChange={(e) => setBody(e.target.value)} />
         <div className="row">
-          <button className="btn pri" type="button" disabled={busy || !body.trim()} onClick={() => reply(false)}>{t('回复')}</button>
-          <button className="btn" type="button" disabled={busy || !body.trim()} onClick={() => reply(true)}>{t('回复并关闭')}</button>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !body.trim()} onClick={() => reply(false)}>{t('回复')}</GlassButton>
+          <GlassButton size="md" disabled={busy || !body.trim()} onClick={() => reply(true)}>{t('回复并关闭')}</GlassButton>
         </div>
       </div>
     </Modal>
