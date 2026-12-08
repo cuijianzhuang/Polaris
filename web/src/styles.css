@@ -386,7 +386,7 @@ details.more[open] > div { animation: fade-up .25s var(--ease-out) both; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
 
 /* phones: top bar + off-canvas sidebar + bottom tabs */
-.mtop, .mtabs, .side-mask, .side-close { display: none; }
+.mtop, .mtabs, .mtabs-glass, .side-mask, .side-close { display: none; }
 @media (max-width: 760px) {
   .app { flex-direction: column; }
   .mtop { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 40; height: calc(52px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 8px 0; background: color-mix(in srgb, var(--card) 86%, transparent); backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px); color: var(--ink); border-bottom: 1px solid var(--line); }
@@ -407,6 +407,8 @@ details.more[open] > div { animation: fade-up .25s var(--ease-out) both; }
   body.noscroll { overflow: hidden; }
 
   .mtabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; z-index: 40; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow-3); }
+  .mtabs-glass { display: block; position: fixed; z-index: 40; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .mtabs-glass > * { width: 100%; }
   .mtab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 50px; border: none; background: none; border-radius: 10px; color: var(--mute); font: inherit; font-size: 11px; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .mtab svg { width: 22px; height: 22px; transition: transform var(--dur) var(--ease); }
   .mtab.active { color: var(--pri); font-weight: 600; }
@@ -1448,7 +1450,7 @@ html[data-style="midnight"] .bar > div { background:var(--pri); }
   .settings-savebar { position:sticky;bottom:calc(68px + env(safe-area-inset-bottom));z-index:5;padding:12px 0 6px;box-shadow:0 -10px 16px -16px rgba(0,0,0,.35); }
   .settings-savebar > .row { justify-content:space-between; }
   .settings-savebar .btn { min-height:44px; }
-  html[data-keyboard] .mtabs { display:none; }
+  html[data-keyboard] .mtabs, html[data-keyboard] .mtabs-glass { display:none; }
   html[data-keyboard] .settings-savebar { bottom:calc(var(--keyboard-inset, 0px) + 8px); }
 }
 

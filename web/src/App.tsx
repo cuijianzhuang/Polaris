@@ -1,9 +1,9 @@
 import StaffWorkspace, { StaffAccount } from './pages/StaffWorkspace'
 import { Component, Suspense, createContext, lazy, useCallback, useContext, useEffect, useLayoutEffect, useState, type ComponentType, type ReactNode } from 'react'
-import { createBrowserRouter, RouterProvider, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { createBrowserRouter, RouterProvider, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { BASE, get, getToken, onInflight, post, setToken, setUnauthorizedHandler, takeOAuthResult, wsURL } from './api'
 import { Icon } from './components/Icons'
-import { GlassButton, GlassLayerMount, glassHostProps } from './components/glass'
+import { GlassButton, GlassLayerMount, GlassTabBar, glassHostProps, glassOK } from './components/glass'
 import CommandPalette, { type PaletteItem } from './components/CommandPalette'
 import { recordRates } from './components/NodeCard'
 import { receivedNetHealth } from './netHealth'
@@ -339,6 +339,7 @@ function Layout({ user, avatarURL, onLogout, children }: { user: string; avatarU
   useMenuDismiss()
   const leave = useSettingsLeave()
   const { title } = useBrand()
+  const navigate = useNavigate()
   const [menu, setMenu] = useState(false) // the sidebar, as a drawer on phones
   // On wide screens the sidebar folds to an icon rail; remembered per browser.
   const [folded, setFolded] = useState(() => { try { return localStorage.getItem('polaris.sidebar') === 'folded' } catch { return false } })
@@ -389,10 +390,12 @@ function Layout({ user, avatarURL, onLogout, children }: { user: string; avatarU
         <ThemeToggle themesOK={themesOK} />
       </header>
       <div className={'side-mask' + (menu ? ' on' : '')} onClick={() => setMenu(false)} aria-hidden="true" />
-      <nav id="console-sidebar" className={'side' + (menu ? ' open' : '')} aria-label={t('主导航')}>
-        {/* No glass layer on the sidebar: it is a full-height layout
-            surface, and the engine's backdrop snapshot mis-registers on
-            it (diagonal smears on real GPUs). Glass stays on controls. */}
+      <nav id="console-sidebar" {...glassHostProps()} className={'side' + (menu ? ' open' : '')} aria-label={t('主导航')}>
+        {/* With the glass opt-in on, a glisse layer paints the sidebar's
+            frosted material (backdrop-filter based, so none of the old
+            snapshot engine's mis-registration); off, nothing renders
+            and the sidebar keeps its solid redesign surface. */}
+        <span className="side-glass" aria-hidden="true"><GlassLayerMount /></span>
         <div className="brand"><Icon.Brand size={30} /><span className="brand-name">{title}</span><button type="button" className="side-close" aria-label={t('关闭菜单')} onClick={() => setMenu(false)}><Icon.Close /></button></div>
         <div className="side-menu">
           {scoped ? (
@@ -426,11 +429,19 @@ function Layout({ user, avatarURL, onLogout, children }: { user: string; avatarU
         <div className="page-content" key={loc.pathname}><LoadFailures /><PageBoundary>{children}</PageBoundary></div>
       </main>
       <CommandPalette open={palette} onClose={() => setPalette(false)} pages={pages} nodes={nodes} searchUsers={!scoped} />
-      {!scoped && <nav {...glassHostProps()} className="mtabs" aria-label={t('快捷导航')}>
-        <GlassLayerMount />
-        {tabs.map((tb) => <NavLink key={tb.to} to={tb.to} end={tb.end} className="mtab">{tb.icon}<span>{tb.label}</span></NavLink>)}
-        <button type="button" className={'mtab' + (!inTabs || menu ? ' active' : '')} onClick={() => setMenu(true)}><Icon.More /><span>{t('更多')}</span></button>
-      </nav>}
+      {!scoped && (glassOK() ? (
+        <GlassTabBar
+          label={t('快捷导航')}
+          items={[...tabs.map((tb) => ({ value: tb.to, label: tb.label, icon: tb.icon })), { value: '__more', label: t('更多'), icon: <Icon.More /> }]}
+          value={menu || !inTabs ? '__more' : (tabs.find((tb) => (tb.end ? loc.pathname === tb.to : loc.pathname.startsWith(tb.to)))?.to ?? null)}
+          onValueChange={(v) => { if (v === '__more') setMenu(true); else navigate(v) }}
+        />
+      ) : (
+        <nav className="mtabs" aria-label={t('快捷导航')}>
+          {tabs.map((tb) => <NavLink key={tb.to} to={tb.to} end={tb.end} className="mtab">{tb.icon}<span>{tb.label}</span></NavLink>)}
+          <button type="button" className={'mtab' + (!inTabs || menu ? ' active' : '')} onClick={() => setMenu(true)}><Icon.More /><span>{t('更多')}</span></button>
+        </nav>
+      ))}
     </div>
   )
 }

@@ -15,7 +15,7 @@
 // old GlassSelectField used, now applied to inputs too.
 import { forwardRef, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { Icon } from './Icons'
-import { Button as GlisseButton, Glass as GlisseGlass, SegmentedControl as GlisseSegments, Switch as GlisseSwitch } from 'glisse'
+import { Button as GlisseButton, Glass as GlisseGlass, SegmentedControl as GlisseSegments, Switch as GlisseSwitch, TabBar as GlisseTabBar } from 'glisse'
 
 let cached: boolean | null = null
 
@@ -219,3 +219,21 @@ export const GlassFieldInput = forwardRef<HTMLInputElement, GlassFieldInputProps
     </span>
   )
 })
+
+// GlassTabBar is the phone bottom bar on glisse's iOS tab bar (the
+// selection springs between tabs). The caller owns routing: items are
+// plain values, the current value is derived from the route, and a
+// change request is handed back. Rendered only when the gate is open —
+// the caller keeps the classic .mtabs markup for the closed gate.
+export function GlassTabBar({ items, value, onValueChange, label }: {
+  items: { value: string; label: ReactNode; icon?: ReactNode }[]
+  value: string | null
+  onValueChange: (value: string) => void
+  label: string
+}) {
+  return (
+    <nav className="mtabs-glass" aria-label={label}>
+      <GlisseTabBar items={items} value={value} onValueChange={onValueChange} />
+    </nav>
+  )
+}

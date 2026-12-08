@@ -18,6 +18,13 @@
   --sans: var(--ui-font);
 }
 
+/* With the glass opt-in on, the sidebar surface itself turns frosted:
+   the nav goes transparent and the glisse layer mounted as its first
+   child paints the material behind the (lifted) content. */
+.app .side[data-glass-host] { background: transparent; position: relative; }
+.app .side .side-glass { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.app .side[data-glass-host] > :not(.side-glass) { position: relative; z-index: 1; }
+
 .app .side {
   flex-basis: 216px;
   height: 100dvh;

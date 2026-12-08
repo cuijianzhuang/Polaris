@@ -23,8 +23,8 @@ body{background:radial-gradient(ellipse at 12% 0%,color-mix(in srgb,var(--pri) 8
 /* Liquid glass (CSS), matching the portal shell: translucent card and
    fields over the page gradient, solid fallback without backdrop-filter. */
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .card{background:color-mix(in srgb,var(--card) 66%,transparent);backdrop-filter:blur(20px) saturate(1.55);-webkit-backdrop-filter:blur(20px) saturate(1.55);border-color:color-mix(in srgb,#fff 38%,var(--line));box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 32%,transparent),0 20px 60px color-mix(in srgb,var(--ink) 8%,transparent)}
-  input{background:color-mix(in srgb,var(--card) 58%,transparent);backdrop-filter:blur(12px) saturate(1.4);-webkit-backdrop-filter:blur(12px) saturate(1.4)}
+  .card{background:color-mix(in srgb,var(--card) 66%,transparent);backdrop-filter:blur(24px) saturate(1.75);-webkit-backdrop-filter:blur(24px) saturate(1.75);border-color:color-mix(in srgb,#fff 38%,var(--line));box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 26%,transparent),inset 0 1px 0 color-mix(in srgb,#fff 35%,transparent),0 20px 60px color-mix(in srgb,var(--ink) 8%,transparent)}
+  input{background:color-mix(in srgb,var(--card) 58%,transparent);backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6)}
   .code-row{background:color-mix(in srgb,var(--card) 58%,transparent);backdrop-filter:blur(12px) saturate(1.4);-webkit-backdrop-filter:blur(12px) saturate(1.4)}
   .code-row input{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
   .tabs{background:color-mix(in srgb,var(--card) 45%,transparent);backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5)}
