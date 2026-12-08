@@ -8,11 +8,11 @@
 // the same. With the pref off or absent, the classic controls render.
 import { type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { Icon } from './Icons'
-import { GlassButton as KitButton, type GlassButtonProps } from './liquid-glass/glass-button'
 import { GlassCard as KitCard } from './liquid-glass/glass-card'
-import { GlassInput as KitInput, type GlassInputProps } from './liquid-glass/glass-input'
+import { type GlassInputProps } from './liquid-glass/glass-input'
 import { GlassLayer } from './liquid-glass/glass-layer'
-import { GlassTabs as KitTabs, type GlassTabOption } from './liquid-glass/glass-tabs'
+import { type GlassTabOption } from './liquid-glass/glass-tabs'
+import { Button as GlisseButton, Input as GlisseInput, SegmentedControl as GlisseSegments, Switch as GlisseSwitch } from 'glisse'
 
 let cached: boolean | null = null
 
@@ -62,11 +62,26 @@ type GlassButtonOwnProps = {
 export function GlassButton(props: GlassButtonOwnProps & ButtonHTMLAttributes<HTMLButtonElement>) {
   const { size = 'md', material = 'clear', icon, iconPosition = 'end', tint, danger, className = '', style, children, type = 'button', ...rest } = props
   if (glassOK()) {
-    const st = danger ? (material === 'tinted' ? { background: 'var(--bad)', color: '#fff', ...style } : { color: 'var(--bad)', ...style }) : style
+    // SPIKE(glisse): buttons render through glisse; tinted -> filled with the
+    // panel accent, danger -> destructive, kit sizes shift one step down
+    // (glisse sm/md/lg = 28/32/40 vs the kit's 32/40/48).
+    const gsize = size === 'sm' ? 'md' : 'lg'
+    const { background: _bg, color: _fg, ...restStyle } = (style ?? {}) as CSSProperties
     return (
-      <KitButton size={size} material={material} icon={icon} iconPosition={iconPosition} tint={tint} className={className} style={st} type={type} {...(rest as GlassButtonProps)}>
+      <GlisseButton
+        size={gsize}
+        variant={material === 'tinted' && !danger ? 'filled' : 'glass'}
+        destructive={danger}
+        tint={material === 'tinted' && !danger ? 'var(--pri)' : danger && material !== 'tinted' ? 'var(--bad)' : undefined}
+        icon={iconPosition === 'start' ? icon : undefined}
+        className={className}
+        style={material === 'tinted' || danger ? restStyle : style}
+        type={type}
+        {...rest}
+      >
         {children}
-      </KitButton>
+        {iconPosition === 'end' ? icon : null}
+      </GlisseButton>
     )
   }
   const cls = `btn${danger ? ' danger' + (material === 'tinted' ? ' solid' : '') : material === 'tinted' ? ' pri' : ''}${size === 'sm' ? ' sm' : ''} ${className}`
@@ -103,7 +118,7 @@ export function GlassTabs<T extends string>({
   'aria-label'?: string
 }) {
   if (glassOK()) {
-    return <KitTabs options={options} value={value} onValueChange={onValueChange} size={size} aria-label={ariaLabel ?? ''} />
+    return <GlisseSegments items={options.map((o) => ({ value: o.value, label: <>{o.icon}{o.label}</> }))} value={value} onValueChange={(v) => onValueChange(v as T)} size={size} aria-label={ariaLabel ?? ''} />
   }
   if (size === 'lg') {
     return (
@@ -170,26 +185,8 @@ export function GlassSwitch({ on, onChange, label, disabled }: { on: boolean; on
   if (!glassOK()) {
     return <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} className={'switch' + (on ? ' on' : '')} onClick={() => onChange(!on)} />
   }
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!on)}
-      data-glass-host=""
-      className="relative h-[22px] w-10 flex-none cursor-pointer rounded-full border-none p-0 transition-[background-color] duration-200 disabled:cursor-not-allowed disabled:opacity-45"
-      style={{ background: on ? 'var(--pri)' : 'var(--input-strong)' }}
-    >
-      <GlassLayer material="tinted" />
-      <span
-        aria-hidden="true"
-        className="absolute top-[3px] h-4 w-4 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,.2)] transition-all duration-200"
-        style={{ left: on ? 21 : 3 }}
-      />
-    </button>
-  )
+  // SPIKE(glisse): the iOS switch, larger than the panel's 40x22 contract.
+  return <GlisseSwitch checked={on} onCheckedChange={onChange} aria-label={label} disabled={disabled} />
 }
 
 // GlassFieldInput is the kit text field behind the gate. Panel fields
@@ -201,7 +198,10 @@ export function GlassFieldInput(props: Omit<GlassInputProps, 'value'> & { value?
   // A number renders identically on the native input, so coerce here.
   if (typeof rest.value === 'number') rest.value = String(rest.value)
   if (glassOK()) {
-    return <KitInput size={size} clearable={clearable} className={className} {...(rest as GlassInputProps)} />
+    // SPIKE(glisse): panel fields drive native onChange; glisse reports
+    // onValueChange, so synthesize the value-only event handlers read.
+    const { start, end, material: _m, tint: _t, blur: _b, optics: _o, shake: _sh, clearLabel: _cl, inputClassName: _ic, onChange, ...gprops } = rest as GlassInputProps & Record<string, any>
+    return <GlisseInput size={size === 'sm' ? 'md' : 'lg'} clearable={clearable} className={className} icon={start as ReactNode} trailing={end as ReactNode} onValueChange={(v) => { if (onChange) (onChange as any)({ target: { value: v }, currentTarget: { value: v } }) }} {...(gprops as any)} />
   }
   const { start: _start, end: _end, material: _material, tint: _tint, blur: _blur, optics: _optics, shake: _shake, clearLabel: _clearLabel, inputClassName, ...inputProps } = rest as GlassInputProps & Record<string, unknown>
   return <input className={'input' + (inputClassName ? ' ' + inputClassName : '')} {...(inputProps as InputHTMLAttributes<HTMLInputElement>)} />
