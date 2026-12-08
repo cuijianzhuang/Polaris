@@ -654,3 +654,11 @@ html[data-mode="dark"]:not([data-style="blackgold"]) .login-visual {
 }
 html:not([data-style="blackgold"]):not([data-mode="dark"]) .login-visual .login-features li { background: rgba(16, 24, 40, .04); }
 
+
+/* === console redesign batch 0: shell (solid bar, sidebar polish) === */
+.workspace-bar { background: var(--card); backdrop-filter: none; -webkit-backdrop-filter: none; min-height: 52px; }
+.app .side { background: var(--card); }
+.app .side .nav { min-height: 36px; font-size: 13.5px; }
+.app .side .nav.active { background: var(--soft-2); color: var(--ink); box-shadow: inset 3px 0 0 var(--pri); }
+.app .side .nav.active svg { color: var(--pri); }
+.side-account-bar { border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px; background: var(--soft-2); }

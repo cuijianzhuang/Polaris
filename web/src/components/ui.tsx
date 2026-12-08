@@ -322,8 +322,7 @@ export function Drawer({ title, onClose, children, footer, wide }: { title: Reac
   const markEdited = (e: React.SyntheticEvent) => { if ((e.target as HTMLElement).closest?.('input:not([type=search]), textarea, select, [contenteditable]')) edited.current = true }
   return (
     <div className={'overlay' + (closing ? ' closing' : '')} onMouseDown={(e) => { if (e.target === e.currentTarget) void dismiss() }}>
-      <aside {...glassHostProps()} className={'drawer' + (wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} onInput={markEdited} onChange={markEdited}>
-        <GlassLayerMount />
+      <aside className={'drawer' + (wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} onInput={markEdited} onChange={markEdited}>
         <div className="dhead"><h2>{title}</h2><GlassButton size="sm" className="dclose w-8 !px-0" aria-label={t('关闭')} onClick={() => { void dismiss() }} icon={<Icon.Close />} iconPosition="start" /></div>
         {children}
         {footer && <div className="dfoot">{footer}</div>}
@@ -354,8 +353,7 @@ export function Modal({ title, onClose, children, footer, wide, xwide, dismissDi
   // (the drawer's animation transform would clip a fixed overlay).
   return createPortal(
     <div className={'overlay center' + (closing ? ' closing' : '')} onMouseDown={(e) => { if (e.target === e.currentTarget) dismiss() }}>
-      <div ref={ref} {...glassHostProps()} tabIndex={focusTrap ? -1 : undefined} onKeyDown={trap} className={'modal' + (xwide ? ' xwide' : wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}>
-        <GlassLayerMount />
+      <div ref={ref} tabIndex={focusTrap ? -1 : undefined} onKeyDown={trap} className={'modal' + (xwide ? ' xwide' : wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}>
         <div className="dhead"><h2>{title}</h2><GlassButton size="sm" className="dclose w-8 !px-0" aria-label={t('关闭')} disabled={dismissDisabled} onClick={dismiss} icon={<Icon.Close />} iconPosition="start" /></div>
         {children}
         {footer && <div className="dfoot">{footer}</div>}
