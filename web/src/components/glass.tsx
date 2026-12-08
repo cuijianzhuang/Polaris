@@ -1,11 +1,11 @@
 // The panel's gate to the liquid-glass kit (components/liquid-glass,
-// copied as-is). The engine re-snapshots the page backdrop on every DOM
-// mutation; with a hardware WebGL2 renderer that costs a frame, but a
-// software renderer (SwiftShader / llvmpipe — headless CI, GPU-less
-// remote desktops and VMs) needs seconds per snapshot and the whole UI
-// stalls. On software renderers the glass never mounts and the classic
-// controls render instead; no WebGL2 at all behaves the same. A stored
-// polaris.glass of "on" / "off" overrides the detection.
+// copied as-is). The glass is opt-in: it stays off unless the user turns
+// it on in Settings → Appearance (stored as polaris.glass = "on"). Even
+// then it never mounts on a software renderer (SwiftShader / llvmpipe —
+// headless CI, GPU-less remote desktops and VMs): the engine re-snapshots
+// the page backdrop on every DOM mutation and a software renderer needs
+// seconds per snapshot, stalling the whole UI. No WebGL2 at all behaves
+// the same. With the pref off or absent, the classic controls render.
 import { type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { Icon } from './Icons'
 import { GlassButton as KitButton, type GlassButtonProps } from './liquid-glass/glass-button'
@@ -16,13 +16,25 @@ import { GlassTabs as KitTabs, type GlassTabOption } from './liquid-glass/glass-
 
 let cached: boolean | null = null
 
+// glassPref reports the stored user preference; default is off.
+export function glassPref(): boolean {
+  try {
+    return localStorage.getItem('polaris.glass') === 'on'
+  } catch {
+    return false
+  }
+}
+
+export function setGlassPref(on: boolean) {
+  try {
+    localStorage.setItem('polaris.glass', on ? 'on' : 'off')
+  } catch { /* storage unavailable */ }
+  cached = null
+}
+
 export function glassOK(): boolean {
   if (cached !== null) return cached
-  try {
-    const forced = localStorage.getItem('polaris.glass')
-    if (forced === 'on') return (cached = true)
-    if (forced === 'off') return (cached = false)
-  } catch { /* storage unavailable */ }
+  if (!glassPref()) return (cached = false)
   try {
     const gl = document.createElement('canvas').getContext('webgl2')
     if (!gl) return (cached = false)

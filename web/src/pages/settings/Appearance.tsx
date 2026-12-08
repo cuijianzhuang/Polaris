@@ -1,10 +1,11 @@
+import { useState } from 'react'
 import { ProTag, useFeature } from '../../components/License'
-import { GlassButton } from '../../components/glass'
+import { GlassButton, glassPref, setGlassPref } from '../../components/glass'
 import { del, put } from '../../api'
 import { Icon } from '../../components/Icons'
 import { accents, styles, useTheme, type ThemeMode } from '../../theme'
 import { logoURL, refreshBrand, useBrand } from '../../brand'
-import { Field, useAction, useConfirm } from '../../components/ui'
+import { Field, Switch, useAction, useConfirm } from '../../components/ui'
 import { t } from '../../i18n'
 import ThemePreview from '../../components/ThemePreview'
 
@@ -17,6 +18,7 @@ export function Appearance() {
   const special = th.style === 'blackgold' && themesOK
   const activeStyle = th.style === 'blackgold' && !themesOK ? 'default' : th.style
   const shownMode = special ? 'dark' : th.mode
+  const [glass, setGlass] = useState(glassPref)
   return (
     <>
       <section className="card appearance">
@@ -50,6 +52,9 @@ export function Appearance() {
                   <i style={{ background: a.color }} aria-hidden="true" /><span>{a.label}</span><span className="accent-selected" aria-hidden="true">{!special && th.accent === a.id ? '✓' : ''}</span>
                 </button>)}
               </div>
+            </Field>
+            <Field label={t('液态玻璃')} hint={t('为按钮、开关、输入框等控件启用液态玻璃效果（实验性，默认关闭）。切换后页面会刷新。')}>
+              <Switch on={glass} label={t('液态玻璃')} onChange={(v) => { setGlassPref(v); setGlass(v); location.reload() }} />
             </Field>
           </div>
           <ThemePreview />

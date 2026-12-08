@@ -1,4 +1,6 @@
 const appearance: Record<string, string> = {
+  '液态玻璃': 'Liquid glass',
+  '为按钮、开关、输入框等控件启用液态玻璃效果（实验性，默认关闭）。切换后页面会刷新。': 'Use the liquid glass effect on controls such as buttons, switches and inputs (experimental, off by default). The page reloads when you change this.',
   '设置响应格式无效，请重试。': 'Invalid settings response. Please retry.',
   '无法读取设置，请重试。': 'Unable to load settings. Please retry.',
   '状态获取失败': 'Status unavailable',
