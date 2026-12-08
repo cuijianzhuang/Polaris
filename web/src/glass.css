@@ -1,43 +1,33 @@
-/* Liquid Glass kit support: Tailwind v4 theme + utilities ONLY.
-   Preflight is deliberately not imported — the panel's own styles.css /
-   console.css own the global reset, and the design tokens stay in
-   internal/uitheme. Utilities are generated for the classes the glass
-   components (and future glass call sites) actually use. */
+/* Liquid glass, CSS material edition. Tailwind v4 theme + utilities
+   (no preflight — the panel's own styles.css / console.css own the
+   global reset) plus the glass material classes the facade in
+   components/glass.tsx adds when the user opts in. The material is the
+   portal's recipe: a translucent surface, backdrop blur + saturate, a
+   bright rim (inset 1px) and a top specular line. No engine, no canvas:
+   hosts keep their classic DOM and the browser composites the blur. */
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 
 /* The panel's dark mode is a data attribute set by theme.ts, not the OS
-   preference: bind Tailwind's dark: variant (used across the glass kit)
-   to it so glass follows the panel theme. */
+   preference: bind Tailwind's dark: variant to it so any utility use
+   follows the panel theme. */
 @custom-variant dark (&:where([data-mode="dark"], [data-mode="dark"] *));
 
-/* The panel's global :focus-visible outline (styles.css) is unlayered and
-   beats the kit's layered outline-none, drawing a rectangle inside glass
-   fields. Glass controls draw their own focus state; keep the outline off
-   for fields inside a glass host. */
+/* Fields inside a glass host draw their own focus state (the shell's
+   :focus-within ring); the panel's global :focus-visible outline would
+   draw a rectangle inside the material. */
 [data-glass-host] input:focus-visible,
 [data-glass-host] select:focus-visible,
 [data-glass-host] textarea:focus-visible {
   outline: none;
 }
 
-/* Without Tailwind preflight (the panel's globals live in styles.css),
-   the browser's own field border survives inside kit inputs. The glass
-   host draws the only border a glass field should have. */
+/* The glass host draws the only border a glass field should have; the
+   browser's own field border must not survive inside it. */
 [data-glass-host] input,
 [data-glass-host] select,
 [data-glass-host] textarea {
   border: 0;
-}
-
-/* The glass canvas paints at z-index -1 inside its host; the host needs
-   its own stacking context or the canvas sinks behind ancestor
-   backgrounds. Kit components arrange this themselves; the panel's own
-   remaining surface hosts (toast, mobile tab bar) get it here. Layout
-   surfaces (sidebar, menus, drawers, modals, cards) no longer mount a
-   glass layer: the engine's backdrop snapshot mis-registers on them. */
-[data-glass-host]:is(.toast, .mtabs) {
-  isolation: isolate;
 }
 
 /* The wrapped native select in GlassSelectField keeps its keyboard focus
@@ -47,10 +37,113 @@
   outline-offset: 1px;
 }
 
-/* Glass field hosts are divs with width:100%; inside a flex row they must
-   shrink like the classic inputs they replaced, or paired fields (up/down
-   speed limits) squeeze each other out. */
+/* Glass field hosts are spans with width:100%; inside a flex row they
+   must shrink like the classic inputs they replace, or paired fields
+   (up/down speed limits) squeeze each other out. */
 .row > .gfield {
   flex: 1 1 0;
   min-width: 0;
+}
+
+/* ---- the material ---- */
+
+.btn.gbtn {
+  background: color-mix(in srgb, var(--card) 58%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.7);
+  backdrop-filter: blur(16px) saturate(1.7);
+  border-color: color-mix(in srgb, #fff 30%, var(--line));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, #fff 22%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #fff 32%, transparent),
+    0 4px 14px color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.btn.gbtn.pri {
+  background: color-mix(in srgb, var(--pri) 87%, transparent);
+  border-color: transparent;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 35%, transparent),
+    0 4px 14px color-mix(in srgb, var(--pri) 25%, transparent);
+}
+.btn.gbtn.danger.solid {
+  background: color-mix(in srgb, var(--bad) 88%, transparent);
+  border-color: transparent;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 30%, transparent),
+    0 4px 14px color-mix(in srgb, var(--bad) 22%, transparent);
+}
+
+.card.gcard {
+  background: color-mix(in srgb, var(--card) 66%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.75);
+  backdrop-filter: blur(24px) saturate(1.75);
+  border-color: color-mix(in srgb, #fff 38%, var(--line));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, #fff 26%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #fff 35%, transparent),
+    0 20px 60px color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.seg.gseg,
+.seg-mini.gseg {
+  background: color-mix(in srgb, var(--card) 55%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.6);
+  backdrop-filter: blur(14px) saturate(1.6);
+  border-color: color-mix(in srgb, #fff 28%, var(--line));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, #fff 20%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #fff 30%, transparent);
+}
+.seg.gseg .opt.on,
+.seg-mini.gseg button.on {
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 30%, transparent),
+    0 2px 8px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.switch.gswitch {
+  -webkit-backdrop-filter: blur(10px) saturate(1.6);
+  backdrop-filter: blur(10px) saturate(1.6);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, #fff 25%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #fff 30%, transparent);
+}
+
+.input.ginput {
+  background: color-mix(in srgb, var(--mute) 9%, color-mix(in srgb, var(--card) 55%, transparent));
+  -webkit-backdrop-filter: blur(12px) saturate(1.6);
+  backdrop-filter: blur(12px) saturate(1.6);
+  border-color: color-mix(in srgb, #fff 30%, var(--line));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #fff 16%, transparent);
+}
+
+.gselect {
+  background: color-mix(in srgb, var(--mute) 9%, color-mix(in srgb, var(--card) 55%, transparent));
+  -webkit-backdrop-filter: blur(12px) saturate(1.6);
+  backdrop-filter: blur(12px) saturate(1.6);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, #fff 22%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent);
+}
+
+/* Surface hosts: the toast and the mobile tab bar take the material on
+   their own box when the gate marks them with data-glass-host. */
+[data-glass-host].toast {
+  background: color-mix(in srgb, var(--ink) 84%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  backdrop-filter: blur(16px) saturate(1.5);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, #fff 18%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #fff 22%, transparent),
+    0 12px 34px color-mix(in srgb, var(--ink) 18%, transparent);
+}
+[data-glass-host].mtabs {
+  background: color-mix(in srgb, var(--card) 70%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.7);
+  backdrop-filter: blur(20px) saturate(1.7);
+  border-color: color-mix(in srgb, #fff 30%, var(--line));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, #fff 22%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #fff 30%, transparent),
+    0 12px 34px color-mix(in srgb, var(--ink) 10%, transparent);
 }
