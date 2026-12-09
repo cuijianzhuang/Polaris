@@ -85,7 +85,7 @@ export function NodeUnlockCard({ node }: { node: { id: string; name: string } })
           <p className="small mute" style={{ margin: '2px 0 8px' }}>{t('每个服务可指向不同地区的后端，一个节点同时解锁多地区（sing-box / mihomo / xray 生效）')}</p>
           {v.services.filter((sv) => sv.domains > 0).map((sv) => (
             <div key={sv.key} className="row small" style={{ justifyContent: 'space-between', marginTop: 6 }}>
-              <span>{sv.name}<span className="mute"> · {sv.domains} {t('个域名')}</span>{v.failedOver.includes(sv.key) && v.effectiveRoutes[sv.key] ? <span className="warn-text"> · {t('已故障切换至')} {v.backends.find((b) => b.nodeId === v.effectiveRoutes[sv.key])?.name ?? v.effectiveRoutes[sv.key]}</span> : null}</span>
+              <span>{sv.name}<span className="mute"> · {sv.domains} {t('个域名')}</span>{v.failedOver.includes(sv.key) && v.effectiveRoutes[sv.key] ? <span style={{ color: 'var(--warn)' }}> · {t('已故障切换至')} {v.backends.find((b) => b.nodeId === v.effectiveRoutes[sv.key])?.name ?? v.effectiveRoutes[sv.key]}</span> : null}</span>
               <GlassSelectField aria-label={sv.name} style={{ width: 220 }} value={routeVal[sv.key] ?? ''} disabled={save.busy}
                 onChange={(e) => { const next = { ...routeVal, [sv.key]: e.target.value }; setRoutes(next); apply({ consumerRoutes: next }) }}>
                 <option value="">{t('不使用解锁后端')}</option>
