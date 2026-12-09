@@ -2,6 +2,7 @@ import TrafficMeterHealth from '../components/TrafficMeterHealth'
 import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glass'
 import CountryFlag, { FlagText } from '../components/CountryFlag'
 import NodeNetworkTools from '../components/NodeNetworkTools'
+import { NodeUnlockCard } from '../components/NodeUnlock'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { del, get, post, put } from '../api'
@@ -610,6 +611,7 @@ export default function Nodes() {
               {member && <MemberInbounds key={sel.id} node={sel} />}
               {!scoped && <NodeExternalMetrics nodeId={sel.id} />}
               {!scoped && <NodeNetworkTools key={sel.id} node={sel} />}
+              {!scoped && <NodeUnlockCard key={'unlock-' + sel.id} node={sel} />}
               {!scoped && <NodeProvider nodeId={sel.id} onSynced={refresh} />}
               {!scoped && <LimitedUsers nodeId={sel.id} />}
               <h2>{t('内核')}</h2>

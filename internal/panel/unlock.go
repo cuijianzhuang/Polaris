@@ -155,7 +155,7 @@ type unlockView struct {
 	BackendEnabled bool                  `json:"backendEnabled"`
 	DNSPort        int                   `json:"dnsPort"`
 	ConsumerOf     string                `json:"consumerOf"`
-	Consumers      []string              `json:"consumers"`
+	Consumers      []unlockBackendOption `json:"consumers"`
 	AgentSupported bool                  `json:"agentSupported"`
 	DomainCount    int                   `json:"domainCount"`
 	ListVersion    string                `json:"listVersion"`
@@ -169,7 +169,8 @@ type unlockBackendOption struct {
 
 func (s *Server) unlockViewFor(nodeID string) unlockView {
 	row := s.nodeUnlockRow(nodeID)
-	v := unlockView{NodeID: nodeID, DNSPort: 53, DomainCount: len(s.unlockDomains()), ListVersion: unlockListVersion(s.unlockDomains())}
+	v := unlockView{NodeID: nodeID, DNSPort: 53, DomainCount: len(s.unlockDomains()), ListVersion: unlockListVersion(s.unlockDomains()),
+		Consumers: []unlockBackendOption{}, Backends: []unlockBackendOption{}}
 	var n store.Node
 	if err := s.st.DB.First(&n, "id = ?", nodeID).Error; err == nil {
 		feats := n.AgentFeatures.V
@@ -185,7 +186,12 @@ func (s *Server) unlockViewFor(nodeID string) unlockView {
 	var consumers []store.NodeUnlock
 	s.st.DB.Where("consumer_of = ?", nodeID).Find(&consumers)
 	for _, cu := range consumers {
-		v.Consumers = append(v.Consumers, cu.NodeID)
+		name := cu.NodeID
+		var cn store.Node
+		if err := s.st.DB.First(&cn, "id = ?", cu.NodeID).Error; err == nil {
+			name = cn.Name
+		}
+		v.Consumers = append(v.Consumers, unlockBackendOption{NodeID: cu.NodeID, Name: name})
 	}
 	var backends []store.NodeUnlock
 	s.st.DB.Where("backend_enabled = ?", true).Find(&backends)
@@ -201,6 +207,20 @@ func (s *Server) unlockViewFor(nodeID string) unlockView {
 		v.Backends = append(v.Backends, unlockBackendOption{NodeID: b.NodeID, Name: name})
 	}
 	return v
+}
+
+// listUnlocks returns every node's unlock role for list badges.
+func (s *Server) listUnlocks(c *gin.Context) {
+	var rows []store.NodeUnlock
+	s.st.DB.Find(&rows)
+	nodes := make(map[string]gin.H, len(rows))
+	for _, r := range rows {
+		if !r.BackendEnabled && r.ConsumerOf == "" {
+			continue
+		}
+		nodes[r.NodeID] = gin.H{"backend": r.BackendEnabled, "consumerOf": r.ConsumerOf}
+	}
+	c.JSON(http.StatusOK, gin.H{"nodes": nodes})
 }
 
 func (s *Server) getNodeUnlock(c *gin.Context) {

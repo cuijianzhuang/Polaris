@@ -36,6 +36,7 @@ func (s *Server) registerMediaRoutes(p *gin.RouterGroup) {
 // registerUnlockRoutes registers the DNS-unlock role endpoints
 // (design docs/design/dns-unlock.md).
 func (s *Server) registerUnlockRoutes(p *gin.RouterGroup) {
+	p.GET("/nodes/unlocks", s.listUnlocks)
 	p.GET("/nodes/:id/unlock", s.getNodeUnlock)
 	p.PUT("/nodes/:id/unlock", s.putNodeUnlock)
 }

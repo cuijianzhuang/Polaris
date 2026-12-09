@@ -105,7 +105,8 @@ func TestUnlockAPIValidation(t *testing.T) {
 	}
 	code, body = admin.do(http.MethodGet, "/nodes/backend/unlock", nil)
 	consumers, _ := body["consumers"].([]any)
-	if code != http.StatusOK || len(consumers) != 1 || consumers[0] != "consumer" {
+	first, _ := consumers[0].(map[string]any)
+	if code != http.StatusOK || len(consumers) != 1 || first["nodeId"] != "consumer" {
 		t.Fatalf("backend view: %d %v", code, body)
 	}
 	_ = s
