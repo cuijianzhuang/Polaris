@@ -13,6 +13,7 @@ var AgentFeatures = []string{
 	SnellPSKFeature,
 	AgentRollbackFeature,
 	RouteTraceFeature,
+	MediaCheckFeature,
 	RouteTraceToolFeature,
 	ManagedTunnelFeature,
 	RemoteTunnelFeature,

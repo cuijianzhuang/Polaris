@@ -24,3 +24,11 @@ func (s *Server) registerRouteToolRoutes(p *gin.RouterGroup) {
 	p.GET("/nodes/:id/route-traces", s.nodeRouteHistory)
 	p.GET("/nodes/:id/route-traces/:traceId", s.nodeRouteDetail)
 }
+
+// registerMediaRoutes registers the streaming-unlock check endpoints
+// (design docs/design/media-unlock-check.md).
+func (s *Server) registerMediaRoutes(p *gin.RouterGroup) {
+	p.GET("/nodes/media-checks", s.listMediaChecks)
+	p.GET("/nodes/:id/media-check", s.getNodeMediaCheck)
+	p.POST("/nodes/:id/media-check", s.triggerNodeMediaCheck)
+}
