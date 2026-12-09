@@ -3,7 +3,7 @@
   // chrome is translated server side, but labels built here were Chinese only.
   var table=window.__portalI18n||{};
   function s(key,args){var v=table[key]||'';if(args)for(var k in args)v=v.split('{'+k+'}').join(args[k]);return v}
-  var titles={overview:s('viewOverview'),subscription:s('viewSubscription'),nodes:s('viewNodes'),preferences:s('viewPreferences'),orders:s('viewOrders'),account:s('viewAccount'),help:s('viewHelp')};
+  var titles={overview:s('viewOverview'),subscription:s('viewSubscription'),nodes:s('viewNodes'),preferences:s('viewPreferences'),orders:s('viewOrders'),account:s('viewAccount'),help:s('viewHelp'),unlock:s('viewUnlock')};
   function navigate() {
     var hash=location.hash.slice(1),view=hash==='cdn-preferences'?'preferences':hash==='qr'?'subscription':hash;
     if(!titles[view])view='overview';
@@ -95,6 +95,38 @@
   document.getElementById('p-nodes-refresh').addEventListener('click',refreshNodes);
   function nodesVisible(){if(location.hash==='#nodes'&&!document.hidden&&!dialog.open)refreshNodes()}
   window.addEventListener('hashchange',nodesVisible);document.addEventListener('visibilitychange',nodesVisible);setInterval(nodesVisible,30000);nodesVisible();
+  // DNS unlock service: authorize this network's public IP per backend.
+  var unlockLoaded=false;
+  function unlockEsc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]})}
+  function renderUnlock(data){
+    var list=document.getElementById('p-unlock-list'),intro=document.getElementById('p-unlock-intro'),ipEl=document.getElementById('p-unlock-ip');
+    if(!list)return;
+    intro.textContent=s('unlockIntro');
+    ipEl.textContent=data.currentIp?s('unlockCurrentIp',{ip:data.currentIp}):'';
+    if(!data.enabled){list.innerHTML='<p class="mute">'+unlockEsc(s('unlockNotEnabled'))+'</p>';return}
+    if(!data.backends||!data.backends.length){list.innerHTML='<p class="mute">'+unlockEsc(s('unlockEmpty'))+'</p>';return}
+    list.innerHTML=data.backends.map(function(b){
+      var dns=b.endpoint+(b.dnsPort&&b.dnsPort!==53?':'+b.dnsPort:'');
+      var state=b.myIp?'<span class="p-badge verified">'+unlockEsc(s('unlockAuthorized',{ip:b.myIp}))+'</span>':'';
+      var same=b.myIp&&b.myIp===data.currentIp;
+      var btn=b.myIp
+        ?(same?'':'<button class="btn alt sm" type="button" data-unlock-authorize="'+unlockEsc(b.nodeId)+'">'+unlockEsc(s('unlockUpdate'))+'</button>')+'<button class="btn alt sm" type="button" data-unlock-revoke="'+unlockEsc(b.nodeId)+'">'+unlockEsc(s('unlockRevoke'))+'</button>'
+        :'<button class="btn pri sm" type="button" data-unlock-authorize="'+unlockEsc(b.nodeId)+'">'+unlockEsc(s('unlockAuthorize'))+'</button>';
+      return '<div class="p-unlock-row" style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)"><div><b>'+unlockEsc(b.name)+'</b>'+(b.region?' <span class="mute">'+unlockEsc(b.region)+'</span>':'')+'<div class="mute small">'+unlockEsc(s('unlockDns'))+'：<code>'+unlockEsc(dns)+'</code></div></div><div class="p-inline-actions">'+state+btn+'</div></div>';
+    }).join('');
+  }
+  function loadUnlock(){
+    fetch('/u/unlock',{credentials:'same-origin',cache:'no-store'}).then(function(r){if(r.status===401){location.replace('/u/login');throw new Error('401')}return r.json()}).then(function(data){unlockLoaded=true;renderUnlock(data)}).catch(function(){var list=document.getElementById('p-unlock-list');if(list)list.innerHTML='<p class="mute">'+unlockEsc(s('unlockFailed'))+'</p>'});
+  }
+  function unlockAction(kind,backend){
+    fetch('/u/unlock/'+kind,{method:'POST',headers:{'Content-Type':'application/json','X-Polaris-Portal':'1'},credentials:'same-origin',body:JSON.stringify({backend:backend})}).then(function(r){if(!r.ok)throw new Error('x');loadUnlock()}).catch(function(){loadUnlock()});
+  }
+  document.addEventListener('click',function(e){
+    var a=e.target.closest('[data-unlock-authorize]');if(a){unlockAction('authorize',a.getAttribute('data-unlock-authorize'));return}
+    var rv=e.target.closest('[data-unlock-revoke]');if(rv)unlockAction('revoke',rv.getAttribute('data-unlock-revoke'));
+  });
+  function unlockVisible(){if(location.hash==='#unlock')loadUnlock()}
+  window.addEventListener('hashchange',unlockVisible);unlockVisible();
   var ua=navigator.userAgent,device=/Android/i.test(ua)?'Android':/iPhone|iPad|iPod/i.test(ua)?'iOS':/Macintosh/i.test(ua)?'macOS':/Windows/i.test(ua)?'Windows':'';
   if(device){document.getElementById('p-platform-tip').textContent=s('currentDevice',{device:device});document.getElementById('p-device-guide').textContent=s('deviceGuide',{device:device})}
 })();

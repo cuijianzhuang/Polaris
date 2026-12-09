@@ -1,0 +1,116 @@
+package model
+
+import (
+	"sort"
+	"strings"
+)
+
+// UnlockFeature gates nodes acting as DNS-unlock backends: old agents
+// must not silently ignore an UnlockBackendSpec in their node spec.
+const UnlockFeature = "dns-unlock-v1"
+
+// UnlockBackendSpec turns this node into a DNS-unlock backend: an SNI
+// egress listener (80/443) plus a steering DNS responder, both serving
+// only the panel's consumer nodes and only the listed domains.
+type UnlockBackendSpec struct {
+	// DNSPort is the UDP+TCP port the steering resolver listens on.
+	DNSPort int `json:"dnsPort"`
+	// Domains are suffix-matched unlock domains (no scheme, lower-case).
+	Domains []string `json:"domains"`
+	// AllowFrom holds the consumer nodes' source IPs/CIDRs permitted to
+	// use the egress and the resolver. Empty = serve nobody.
+	AllowFrom []string `json:"allowFrom,omitempty"`
+	// Version identifies the domain list revision, echoed in status.
+	Version string `json:"version,omitempty"`
+}
+
+// UnlockDomains is the built-in unlock domain list, grouped by the same
+// service keys the media check uses. Matching is suffix-based: an entry
+// covers the domain itself and every subdomain.
+var UnlockDomains = map[string][]string{
+	"netflix":  {"netflix.com", "nflxvideo.net", "nflximg.net", "nflxext.com", "netflix.net"},
+	"disney":   {"disneyplus.com", "bamgrid.com", "dssott.com", "disney-plus.net"},
+	"youtube":  {"youtube.com", "googlevideo.com", "ytimg.com", "ggpht.com", "youtubei.googleapis.com"},
+	"tiktok":   {"tiktok.com", "tiktokcdn.com", "tiktokcdn-us.com", "byteoversea.com", "ibytedtos.com", "musical.ly"},
+	"chatgpt":  {"chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com", "auth.openai.com"},
+	"bilibili": {"bilibili.com", "bilivideo.com", "hdslb.com", "bilibili.tv", "b23.tv"},
+	"hbo":      {"max.com", "hbomax.com", "hbo.com", "hbogo.com", "hboasia.com"},
+}
+
+// UnlockServiceKeys is the routable service list for DNS unlock: the
+// media-check five plus services that are unlock targets without a
+// checker (Bilibili's region-locked catalogues, HBO/Max). "custom" is
+// the extra group for admin-added domains (unlock_custom_domains).
+var UnlockServiceKeys = []string{"netflix", "disney", "youtube", "tiktok", "chatgpt", "bilibili", "hbo"}
+
+// UnlockServiceNames labels the service keys for display.
+var UnlockServiceNames = map[string]string{
+	"netflix": "Netflix", "disney": "Disney+", "youtube": "YouTube",
+	"tiktok": "TikTok", "chatgpt": "ChatGPT", "bilibili": "哔哩哔哩", "hbo": "HBO / Max",
+	"custom": "自定义域名",
+}
+
+// UnlockDomainsFor returns one service group's domains; "custom" is
+// the admin extras.
+func UnlockDomainsFor(service string, extra []string) []string {
+	if service == "custom" {
+		out := AllUnlockDomains(extra)
+		builtin := AllUnlockDomains(nil)
+		seen := map[string]bool{}
+		for _, d := range builtin {
+			seen[d] = true
+		}
+		var res []string
+		for _, d := range out {
+			if !seen[d] {
+				res = append(res, d)
+			}
+		}
+		return res
+	}
+	return UnlockDomains[service]
+}
+
+// AllUnlockDomains flattens the built-in list plus admin extras into a
+// canonical sorted set (extras are bare domains, suffix-matched too).
+func AllUnlockDomains(extra []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	add := func(d string) {
+		d = strings.ToLower(strings.TrimSpace(strings.TrimSuffix(d, ".")))
+		if d == "" || seen[d] || strings.ContainsAny(d, " /\\:*") {
+			return
+		}
+		seen[d] = true
+		out = append(out, d)
+	}
+	for _, svc := range UnlockServiceKeys {
+		for _, d := range UnlockDomains[svc] {
+			add(d)
+		}
+	}
+	for _, d := range extra {
+		add(d)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// UnlockDomainMatch reports whether host (an SNI, Host header or DNS
+// qname, any case, optional trailing dot/port) is covered by the list.
+func UnlockDomainMatch(list []string, host string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	if i := strings.LastIndex(h, ":"); i > 0 && !strings.Contains(h, "]") {
+		h = h[:i] // strip :port from Host headers
+	}
+	h = strings.TrimSuffix(h, ".")
+	if h == "" {
+		return false
+	}
+	for _, d := range list {
+		if h == d || strings.HasSuffix(h, "."+d) {
+			return true
+		}
+	}
+	return false
+}

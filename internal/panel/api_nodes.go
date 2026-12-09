@@ -569,7 +569,7 @@ func (s *Server) deleteNodeCascade(id string) ([]string, error) {
 			}
 		}
 
-		for _, m := range []any{&store.Website{}, &store.Core{}, &store.Inbound{}, &store.Outbound{}, &store.RoutingRule{}, &store.ConfigRevision{}, &store.ForwardRule{}, &store.NodeNetBoot{}, &store.NotificationState{}, &store.NodeResourceAlert{}, &store.NodeRouteTrace{}, &store.NodeRouteSchedule{}, &store.NodeRouteScheduleState{}, &store.NodeMediaCheck{}} {
+		for _, m := range []any{&store.Website{}, &store.Core{}, &store.Inbound{}, &store.Outbound{}, &store.RoutingRule{}, &store.ConfigRevision{}, &store.ForwardRule{}, &store.NodeNetBoot{}, &store.NotificationState{}, &store.NodeResourceAlert{}, &store.NodeRouteTrace{}, &store.NodeRouteSchedule{}, &store.NodeRouteScheduleState{}, &store.NodeMediaCheck{}, &store.NodeUnlock{}} {
 			if err := tx.Where("node_id = ?", id).Delete(m).Error; err != nil {
 				return err
 			}

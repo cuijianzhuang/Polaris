@@ -17,7 +17,7 @@ import (
 var portalJSChinese = map[string]string{
 	// page titles
 	"viewOverview": "仪表盘", "viewSubscription": "我的订阅", "viewNodes": "可用节点",
-	"viewPreferences": "高级订阅设置", "viewOrders": "我的订单", "viewAccount": "个人中心", "viewHelp": "使用教程",
+	"viewPreferences": "高级订阅设置", "viewOrders": "我的订单", "viewAccount": "个人中心", "viewHelp": "使用教程", "viewUnlock": "解锁服务",
 	"userCenterTitle": "用户中心",
 	// node states and proof labels
 	"nodeOnline": "在线", "nodeOffline": "离线", "nodeUnknown": "未上报",
@@ -44,13 +44,19 @@ var portalJSChinese = map[string]string{
 	// devices
 	"currentDevice": "当前设备：{device}。请选择已安装、且支持订阅中协议的客户端。",
 	"deviceGuide":   "{device} 使用指引",
+	// unlock service
+	"unlockIntro":     "授权当前网络的公网 IP 后，把设备或路由器的 DNS 设为下方地址，即可解锁该地区的流媒体。IP 变化后重新授权即可。",
+	"unlockAuthorize": "授权当前 IP", "unlockRevoke": "取消授权", "unlockUpdate": "更新为当前 IP",
+	"unlockAuthorized": "已授权 IP：{ip}", "unlockCurrentIp": "当前 IP：{ip}",
+	"unlockNotEnabled": "解锁服务暂未开放", "unlockEmpty": "暂无可用的解锁服务",
+	"unlockDns": "DNS 地址", "unlockFailed": "操作失败，请重试",
 	// theme toggle
 	"themeDark": "深色模式", "themeLight": "浅色模式", "switchTo": "切换到{mode}",
 }
 
 var portalJSEnglish = map[string]string{
 	"viewOverview": "Dashboard", "viewSubscription": "Subscription", "viewNodes": "Nodes",
-	"viewPreferences": "Advanced subscription settings", "viewOrders": "Orders", "viewAccount": "Account", "viewHelp": "Help",
+	"viewPreferences": "Advanced subscription settings", "viewOrders": "Orders", "viewAccount": "Account", "viewHelp": "Help", "viewUnlock": "Unlock service",
 	"userCenterTitle": "User center",
 	"nodeOnline":      "Online", "nodeOffline": "Offline", "nodeUnknown": "Not reported",
 	"proofPassed": "Check passed", "proofFailed": "Check failed", "proofStale": "Recheck pending", "proofUnknown": "Not checked yet",
@@ -71,9 +77,14 @@ var portalJSEnglish = map[string]string{
 	"countBiz":              "Verified", "countReachable": "Connected", "countUnknown": "Pending", "countUnavailable": "Unavailable",
 	"nodeTotal": "{n} nodes", "countJoin": " · ",
 	"pleaseSignIn": "Please sign in again", "cannotUpdateStatus": "Could not update status", "checkFailedRetry": "Check failed, please retry",
-	"currentDevice": "This device: {device}. Pick a client you have installed that supports the protocols in your subscription.",
-	"deviceGuide":   "{device} guide",
-	"themeDark":     "Dark mode", "themeLight": "Light mode", "switchTo": "Switch to {mode}",
+	"currentDevice":   "This device: {device}. Pick a client you have installed that supports the protocols in your subscription.",
+	"deviceGuide":     "{device} guide",
+	"unlockIntro":     "After authorizing your current public IP, set your device or router DNS to the address below to unlock streaming for that region. Re-authorize when your IP changes.",
+	"unlockAuthorize": "Authorize this IP", "unlockRevoke": "Revoke", "unlockUpdate": "Update to current IP",
+	"unlockAuthorized": "Authorized IP: {ip}", "unlockCurrentIp": "Current IP: {ip}",
+	"unlockNotEnabled": "The unlock service is not available yet", "unlockEmpty": "No unlock services available",
+	"unlockDns": "DNS address", "unlockFailed": "Something went wrong, please retry",
+	"themeDark": "Dark mode", "themeLight": "Light mode", "switchTo": "Switch to {mode}",
 }
 
 // portalJSStrings renders the table as a JSON object literal assigned to

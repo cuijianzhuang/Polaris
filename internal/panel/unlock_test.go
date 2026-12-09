@@ -1,0 +1,220 @@
+package panel
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/cuijianzhuang/polaris/internal/model"
+	"github.com/cuijianzhuang/polaris/internal/store"
+)
+
+func unlockFixture(t *testing.T) (*Server, *apiClient) {
+	t.Helper()
+	s, _, admin := newAdminClient(t)
+	nodes := []store.Node{
+		{ID: "backend", Name: "backend", Address: "198.51.100.7", Status: "online"},
+		{ID: "consumer", Name: "consumer", Address: "203.0.113.9", Status: "online"},
+		{ID: "oldagent", Name: "oldagent", Status: "online"},
+	}
+	for _, n := range nodes {
+		if err := s.st.DB.Create(&n).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []string{"backend", "consumer"} {
+		if err := s.st.DB.Model(&store.Node{}).Where("id = ?", id).Update("agent_features", store.NewJSON([]string{model.UnlockFeature})).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	return s, admin
+}
+
+func TestUnlockSpecAndDNSInjection(t *testing.T) {
+	s, _ := unlockFixture(t)
+	if err := s.st.DB.Create(&store.NodeUnlock{NodeID: "backend", BackendEnabled: true, DNSPort: 1053}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := s.st.DB.Create(&store.NodeUnlock{NodeID: "consumer", ConsumerOf: "backend"}).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	spec := s.buildUnlock(&model.NodeSpec{NodeID: "backend"})
+	if spec == nil {
+		t.Fatal("backend spec missing")
+	}
+	if spec.DNSPort != 1053 || len(spec.Domains) == 0 || spec.Version == "" {
+		t.Fatalf("spec %+v", spec)
+	}
+	if len(spec.AllowFrom) != 1 || spec.AllowFrom[0] != "203.0.113.9" {
+		t.Fatalf("allowFrom %v (want the consumer's IP only)", spec.AllowFrom)
+	}
+	if got := s.buildUnlock(&model.NodeSpec{NodeID: "consumer"}); got != nil {
+		t.Fatalf("consumer must not get a backend spec: %+v", got)
+	}
+
+	dns := s.dnsSpecWithUnlock("consumer")
+	if dns == nil {
+		t.Fatal("consumer DNS spec missing")
+	}
+	var unlockSrv *model.DNSServer
+	for i := range dns.Servers {
+		if dns.Servers[i].Tag == "polaris-unlock-backend" {
+			unlockSrv = &dns.Servers[i]
+		}
+	}
+	if unlockSrv == nil {
+		t.Fatalf("no unlock server in %+v", dns.Servers)
+	}
+	if unlockSrv.Address != "udp://198.51.100.7:1053" {
+		t.Fatalf("unlock server address %q", unlockSrv.Address)
+	}
+	joined := strings.Join(unlockSrv.Domains, " ")
+	if !strings.Contains(joined, "domain:netflix.com") || !strings.Contains(joined, "domain:openai.com") {
+		t.Fatalf("unlock domains %q", joined)
+	}
+	if dns.DefaultServer() == nil {
+		t.Fatal("consumer spec must keep a default server")
+	}
+	// A non-consumer node's spec is untouched by the wrapper.
+	if got := s.dnsSpecWithUnlock("backend"); got != nil {
+		t.Fatalf("backend node DNS must stay nil, got %+v", got)
+	}
+}
+
+func TestUnlockAPIValidation(t *testing.T) {
+	s, admin := unlockFixture(t)
+	// Old agent cannot become a backend.
+	code, _ := admin.do(http.MethodPut, "/nodes/oldagent/unlock", map[string]any{"backendEnabled": true})
+	if code != http.StatusBadRequest {
+		t.Fatalf("old agent backend: %d", code)
+	}
+	// Consumer pointing at a non-backend is rejected.
+	code, _ = admin.do(http.MethodPut, "/nodes/consumer/unlock", map[string]any{"consumerOf": "backend"})
+	if code != http.StatusBadRequest {
+		t.Fatalf("consumer->non-backend: %d", code)
+	}
+	// Enable the backend, then the consumer assignment succeeds.
+	code, body := admin.do(http.MethodPut, "/nodes/backend/unlock", map[string]any{"backendEnabled": true, "dnsPort": 1053})
+	if code != http.StatusOK {
+		t.Fatalf("enable backend: %d %s", code, body)
+	}
+	code, body = admin.do(http.MethodPut, "/nodes/consumer/unlock", map[string]any{"consumerOf": "backend"})
+	if code != http.StatusOK {
+		t.Fatalf("assign consumer: %d %s", code, body)
+	}
+	code, body = admin.do(http.MethodGet, "/nodes/backend/unlock", nil)
+	consumers, _ := body["consumers"].([]any)
+	first, _ := consumers[0].(map[string]any)
+	if code != http.StatusOK || len(consumers) != 1 || first["nodeId"] != "consumer" {
+		t.Fatalf("backend view: %d %v", code, body)
+	}
+	_ = s
+}
+
+func TestUnlockMultiRegionRouting(t *testing.T) {
+	s, _ := unlockFixture(t)
+	// Second backend (JP) alongside the default one (US).
+	if err := s.st.DB.Create(&store.Node{ID: "jp", Name: "jp", Address: "203.0.113.20", Status: "online"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := s.st.DB.Model(&store.Node{}).Where("id = ?", "jp").Update("agent_features", store.NewJSON([]string{model.UnlockFeature})).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []store.NodeUnlock{
+		{NodeID: "backend", BackendEnabled: true, DNSPort: 1053},
+		{NodeID: "jp", BackendEnabled: true, DNSPort: 1053},
+		{NodeID: "consumer", ConsumerRoutes: store.NewJSON(map[string]string{
+			"netflix": "backend", "youtube": "backend", "hbo": "jp", "bilibili": "jp",
+		})},
+	} {
+		if err := s.st.DB.Create(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	dns := s.dnsSpecWithUnlock("consumer")
+	if dns == nil {
+		t.Fatal("nil dns")
+	}
+	byTag := map[string]model.DNSServer{}
+	for _, sv := range dns.Servers {
+		byTag[sv.Tag] = sv
+	}
+	us, ok := byTag["polaris-unlock-backend"]
+	if !ok {
+		t.Fatalf("missing US server: %v", byTag)
+	}
+	jp, ok := byTag["polaris-unlock-jp"]
+	if !ok {
+		t.Fatalf("missing JP server: %v", byTag)
+	}
+	usDomains := strings.Join(us.Domains, " ")
+	jpDomains := strings.Join(jp.Domains, " ")
+	if !strings.Contains(usDomains, "domain:netflix.com") || !strings.Contains(usDomains, "domain:youtube.com") {
+		t.Fatalf("US domains %q", usDomains)
+	}
+	if strings.Contains(usDomains, "domain:max.com") || strings.Contains(usDomains, "domain:bilibili.com") {
+		t.Fatalf("US server leaked JP services: %q", usDomains)
+	}
+	if !strings.Contains(jpDomains, "domain:max.com") || !strings.Contains(jpDomains, "domain:bilibili.com") {
+		t.Fatalf("JP domains %q", jpDomains)
+	}
+	if us.Address != "udp://198.51.100.7:1053" || jp.Address != "udp://203.0.113.20:1053" {
+		t.Fatalf("addresses %q / %q", us.Address, jp.Address)
+	}
+	// Both backends allow-list the consumer.
+	for _, b := range []string{"backend", "jp"} {
+		spec := s.buildUnlock(&model.NodeSpec{NodeID: b})
+		if spec == nil || !contains(spec.AllowFrom, "203.0.113.9") {
+			t.Fatalf("backend %s allowFrom %v", b, spec)
+		}
+	}
+}
+
+func TestUnlockPublicService(t *testing.T) {
+	s, srv, _ := newAdminClient(t)
+	if err := s.st.SetSetting("portal_enabled", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.st.DB.Create(&store.Node{ID: "pub", Name: "pub", Address: "198.51.100.7", Status: "online"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := s.st.DB.Create(&store.NodeUnlock{NodeID: "pub", BackendEnabled: true, DNSPort: 53, PublicService: true}).Error; err != nil {
+		t.Fatal(err)
+	}
+	portal, _ := userNodesClient(t, s, srv.URL, "unlockuser")
+
+	// Global gate off: nothing is offered.
+	code, body := portal.req("GET", "/u/unlock", nil, false)
+	if code != http.StatusOK || !strings.Contains(body, `"enabled":false`) {
+		t.Fatalf("gate off state: %d %s", code, body)
+	}
+	code, _ = portal.req("POST", "/u/unlock/authorize", map[string]any{"backend": "pub"}, true)
+	if code != http.StatusForbidden {
+		t.Fatalf("gate off authorize: %d", code)
+	}
+
+	if err := s.st.SetSetting("unlock_public_enabled", "true"); err != nil {
+		t.Fatal(err)
+	}
+	code, body = portal.req("GET", "/u/unlock", nil, false)
+	if code != http.StatusOK || !strings.Contains(body, `"endpoint":"198.51.100.7"`) {
+		t.Fatalf("state: %d %s", code, body)
+	}
+	code, body = portal.req("POST", "/u/unlock/authorize", map[string]any{"backend": "pub"}, true)
+	if code != http.StatusOK {
+		t.Fatalf("authorize: %d %s", code, body)
+	}
+	spec := s.buildUnlock(&model.NodeSpec{NodeID: "pub"})
+	if spec == nil || !contains(spec.AllowFrom, "127.0.0.1") {
+		t.Fatalf("allowFrom after authorize: %v", spec)
+	}
+	code, _ = portal.req("POST", "/u/unlock/revoke", map[string]any{"backend": "pub"}, true)
+	if code != http.StatusOK {
+		t.Fatalf("revoke: %d", code)
+	}
+	spec = s.buildUnlock(&model.NodeSpec{NodeID: "pub"})
+	if spec == nil || contains(spec.AllowFrom, "127.0.0.1") {
+		t.Fatalf("allowFrom after revoke: %v", spec)
+	}
+}

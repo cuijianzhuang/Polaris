@@ -153,7 +153,10 @@ type NodeSpec struct {
 	Websites    []WebsiteSpec `json:"websites,omitempty"`
 	Fronts      []FrontRule   `json:"fronts,omitempty"`
 	Muxes       []MuxSpec     `json:"muxes,omitempty"`
-	Tunnels     []TunnelSpec  `json:"tunnels,omitempty"`
+	// Unlock, when set, turns this node into a DNS-unlock backend
+	// (SNI egress + steering resolver). Nil = not a backend.
+	Unlock  *UnlockBackendSpec `json:"unlock,omitempty"`
+	Tunnels []TunnelSpec       `json:"tunnels,omitempty"`
 	// Supplied only over the authenticated node channel, never serialized.
 	TunnelCredentials map[string]json.RawMessage `json:"-"`
 	// IPLimits maps user id -> max concurrent source IPs (0 = unlimited);

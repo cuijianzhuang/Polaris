@@ -173,7 +173,7 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 		return nil, err
 	}
 	spec := &model.NodeSpec{NodeID: node.ID, DefaultCore: node.DefaultCore, Inbounds: []model.Inbound{}, AutoFirewall: !node.NoFirewall,
-		XrayAccessLog: node.XrayAccessLog, Geodata: s.geodataSpec(), DNS: s.dnsSpec(nodeID)}
+		XrayAccessLog: node.XrayAccessLog, Geodata: s.geodataSpec(), DNS: s.dnsSpecWithUnlock(nodeID)}
 
 	cores, err := s.nodeCores(node.ID)
 	if err != nil {
@@ -309,6 +309,7 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 	// Mux members continue the fronting loopback allocation so the two
 	// port-sharing mechanisms never hand out the same internal port.
 	spec.Muxes = s.buildMuxes(spec, frontInternalBase+len(spec.Fronts))
+	spec.Unlock = s.buildUnlock(spec)
 	if err := s.buildWebsites(spec); err != nil {
 		return nil, err
 	}

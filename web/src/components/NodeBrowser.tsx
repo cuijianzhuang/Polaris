@@ -8,6 +8,7 @@ import { Icon } from './Icons'
 import { Empty, useLoad, usePoll } from './ui'
 import { get } from '../api'
 import { MediaBadges, type MediaBulk } from './MediaCheck'
+import { UnlockBadges, type UnlockBulk } from './NodeUnlock'
 import {GlassButton, GlassFieldInput, GlassSelectField} from './glass'
 
 const VIEW_KEY = 'polaris.nodes.view'
@@ -40,6 +41,7 @@ export default function NodeBrowser({ nodes, selected, traffic, open, onOpen, on
   const view = preference ?? (nodes.length > 6 ? 'list' : 'cards')
   const chooseView = (v: View) => { setPreference(v); try { localStorage.setItem(VIEW_KEY, v) } catch { /* storage unavailable */ } }
   const media = useLoad((signal) => get<MediaBulk>('/nodes/media-checks', signal).catch(() => ({ nodes: {} } as MediaBulk)), [])
+  const unlock = useLoad((signal) => get<UnlockBulk>('/nodes/unlocks', signal).catch(() => ({ nodes: {} } as UnlockBulk)), [])
   usePoll(media.reload, 60000)
   const regions = useMemo(() => [...new Set(nodes.map((n) => n.region).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [nodes])
   const cores = useMemo(() => [...new Set(nodes.flatMap((n) => n.cores.map((c) => c.type)))].sort(), [nodes])
@@ -107,7 +109,7 @@ export default function NodeBrowser({ nodes, selected, traffic, open, onOpen, on
       </div>
       {(active || nodes.length > size) && <div className="node-browser-meta"><span role="status">{t('显示 {from}–{to} / {total} 个节点', { from: filtered.length ? (current - 1) * size + 1 : 0, to: Math.min(current * size, filtered.length), total: filtered.length })}</span>{active && <button className="link" type="button" onClick={clear}>{t('清除筛选')}</button>}{!selectedVisible && <span>{t('当前节点不在筛选结果中')}</span>}</div>}
       {filtered.length === 0 ? <div className="card"><Empty>{t('没有匹配的节点')}<GlassButton size="sm" onClick={clear}>{t('清除筛选')}</GlassButton></Empty></div> : view === 'cards' ? <div className="nodes" role="group" aria-label={t('选择节点')}>
-        {shown.map((n) => <NodeCard key={n.id} n={n} on={selected?.id === n.id} onClick={() => onSelect(n)} traffic={traffic?.[n.id]} badge={<>{badge(n)}<MediaBadges data={media.data?.nodes[n.id]} /></>} />)}
+        {shown.map((n) => <NodeCard key={n.id} n={n} on={selected?.id === n.id} onClick={() => onSelect(n)} traffic={traffic?.[n.id]} badge={<>{badge(n)}<MediaBadges data={media.data?.nodes[n.id]} /><UnlockBadges data={unlock.data?.nodes[n.id]} names={Object.fromEntries(nodes.map((x) => [x.id, x.name]))} /></>} />)}
       </div> : <div className="card flush node-list"><div className="scroll">
         <table className="rtable" aria-label={t('节点列表')}>
           <thead><tr><th scope="col">{t('节点')}</th><th scope="col">{t('状态')}</th><th scope="col">{t('归属')}</th><th scope="col">{t('资源')}</th><th scope="col">{t('实时速率')}</th><th scope="col">{t('服务器流量')}</th><th scope="col">{t('内核')}</th>{onReview && <th scope="col">{t('操作')}</th>}</tr></thead>
@@ -116,7 +118,7 @@ export default function NodeBrowser({ nodes, selected, traffic, open, onOpen, on
             const problem = n.progress?.error || n.lastError || n.cores.find((c) => c.error)?.error
             return <tr key={n.id} className={selected?.id === n.id ? 'sel' : ''} data-node-id={n.id}>
               <td className="rt-head"><button className="node-list-select" type="button" title={[nodeDisplayName(n), n.domain || n.address || n.publicIpv4 || n.publicIpv6].filter(Boolean).join('\n')} aria-pressed={selected?.id === n.id} aria-label={t('查看节点 {name}', { name: nodeDisplayName(n) })} onClick={() => onSelect(n)}>
-                <span className="node-list-name"><i className="dot" style={{ background: st.color }} /><CountryFlag code={n.flag} /> <FlagText>{nodeDisplayName(n)}</FlagText>{badge(n)}</span><span className="node-list-address">{[n.region, n.domain || n.address || n.publicIpv4 || n.publicIpv6].filter(Boolean).join(' · ') || t('无公网地址')}<MediaBadges data={media.data?.nodes[n.id]} /></span>
+                <span className="node-list-name"><i className="dot" style={{ background: st.color }} /><CountryFlag code={n.flag} /> <FlagText>{nodeDisplayName(n)}</FlagText>{badge(n)}</span><span className="node-list-address">{[n.region, n.domain || n.address || n.publicIpv4 || n.publicIpv6].filter(Boolean).join(' · ') || t('无公网地址')}<MediaBadges data={media.data?.nodes[n.id]} /><UnlockBadges data={unlock.data?.nodes[n.id]} names={Object.fromEntries(nodes.map((x) => [x.id, x.name]))} /></span>
               </button></td>
               <td data-label={t('状态')}><div className="node-list-state"><span className={'st ' + st.cls}>{st.label}</span>{n.progress?.active ? <span className="small mute">{t('处理中…')}</span> : problem ? <span className="small node-problem" title={problem}>{t('有错误')}</span> : n.appliedRev < n.desiredRev ? <span className="small mute">{t('等待同步')}</span> : null}</div></td>
               <td data-label={t('归属')}>{n.ownerId ? <span>{n.ownerName || n.ownerId}<NodeReviewBadge n={n} /></span> : <span className="mute">{t('管理员')}</span>}</td>
