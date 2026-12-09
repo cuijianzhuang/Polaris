@@ -92,6 +92,7 @@ type Config struct {
 		PluginCache     time.Duration `koanf:"plugin_cache_interval"`
 		USDT            time.Duration `koanf:"usdt_interval"`
 		RouteTraces     time.Duration `koanf:"route_traces_interval"`
+		MediaChecks     time.Duration `koanf:"media_checks_interval"`
 		Health          time.Duration `koanf:"health_interval"`
 		InboundProbe    time.Duration `koanf:"inbound_probe_interval"`
 	} `koanf:"jobs"`
@@ -143,7 +144,7 @@ func LoadConfig(path string) (*Config, error) {
 		"offline": j.Offline, "refund-recovery": j.RefundRecovery, "rollouts": j.Rollouts,
 		"user-reminders": j.UserReminders, "forward-failover": j.ForwardFailover,
 		"update-result": j.UpdateResult, "webhooks": j.Webhooks, "plugin-cache": j.PluginCache,
-		"usdt": j.USDT, "route-traces": j.RouteTraces, "health": j.Health, "inbound-probe": j.InboundProbe,
+		"usdt": j.USDT, "route-traces": j.RouteTraces, "health": j.Health, "inbound-probe": j.InboundProbe, "media-checks": j.MediaChecks,
 	} {
 		if err := validateJobInterval(name, d); err != nil {
 			return nil, err
@@ -236,6 +237,7 @@ func (c *Config) applyJobDefaults() {
 	setDefault(&j.PluginCache, 30*time.Second)
 	setDefault(&j.USDT, 30*time.Second)
 	setDefault(&j.RouteTraces, 30*time.Second)
+	setDefault(&j.MediaChecks, 10*time.Minute)
 	setDefault(&j.Health, time.Minute)
 	setDefault(&j.InboundProbe, 2*time.Minute)
 }

@@ -204,7 +204,7 @@ function Targets({ nodes, onClose, onChanged }: { nodes: PNode[]; onClose: () =>
 function StatusSettings({ url, onClose, onSaved }: { url: string; onClose: () => void; onSaved: () => void }) {
   const s = useLoad(readSettings)
   const [f, setF] = useState<Record<string, string> | null>(null)
-  const v = f ?? (s.data ? { probe_enabled: s.data.probe_enabled ?? 'true', status_page: s.data.status_page ?? 'false', status_title: s.data.status_title ?? '', status_note: s.data.status_note ?? '', status_show_traffic: s.data.status_show_traffic ?? 'false', status_show_cost: s.data.status_show_cost ?? 'false', status_service_only: s.data.status_service_only ?? 'false', probe_public_carriers: s.data.probe_public_carriers ?? 'false' } : null)
+  const v = f ?? (s.data ? { probe_enabled: s.data.probe_enabled ?? 'true', status_page: s.data.status_page ?? 'false', status_title: s.data.status_title ?? '', status_note: s.data.status_note ?? '', status_show_traffic: s.data.status_show_traffic ?? 'false', status_show_cost: s.data.status_show_cost ?? 'false', status_service_only: s.data.status_service_only ?? 'false', probe_public_carriers: s.data.probe_public_carriers ?? 'false', media_check_enabled: s.data.media_check_enabled ?? 'true', media_check_interval_hours: s.data.media_check_interval_hours ?? '24' } : null)
   const set = (k: string, x: string) => setF({ ...(v ?? {}), [k]: x })
   const { busy, run } = useAction()
   return (
@@ -214,6 +214,8 @@ function StatusSettings({ url, onClose, onSaved }: { url: string; onClose: () =>
     </>}>
       {!v || s.error ? <SettingsGate state={s} /> : <fieldset className="settings-fields" disabled={busy || s.loading}>
         <Field label={t('延迟探测')}><label className="row small"><Switch label={t('延迟探测')} on={v.probe_enabled === 'true'} onChange={(x) => set('probe_enabled', String(x))} />{t('每 10 秒从各节点测一次延迟')}</label></Field>
+        <Field label={t('流媒体定时检测')} hint={t('按间隔在各节点自动复检流媒体解锁状态（节点 Agent 需支持）')}><label className="row small"><Switch label={t('流媒体定时检测')} on={v.media_check_enabled === 'true'} onChange={(x) => set('media_check_enabled', String(x))} />{t('开启')}</label></Field>
+        {v.media_check_enabled === 'true' && <Field label={t('复检间隔（小时）')} htmlFor="st-media-hours"><GlassFieldInput id="st-media-hours" type="number" min={6} max={168} value={v.media_check_interval_hours} onChange={(e) => set('media_check_interval_hours', e.target.value)} /></Field>}
         <Field label={t('公开状态页')} hint={t('任何人打开都能看到节点在线状态、资源占用和三网延迟；不显示 IP、域名和 Agent 版本，可在节点详情里单独隐藏节点')}>
           <label className="row small"><Switch label={t('公开状态页')} on={v.status_page === 'true'} onChange={(x) => set('status_page', String(x))} />{t('开启')} <span className="mono">{url}</span></label>
         </Field>
