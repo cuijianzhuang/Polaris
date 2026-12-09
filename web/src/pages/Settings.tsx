@@ -7,6 +7,7 @@ import AvatarSettings from '../components/AvatarSettings'
 import { NotificationSettings, NetworkDatabaseSettings } from '../components/NetworkSettings'
 import { ResourceAlertSettings } from '../components/ResourceAlertSettings'
 import { UserNodesSettings } from '../components/UserNodesSettings'
+import { UnlockSettings } from '../components/UnlockSettings'
 import { useEffect, useRef, useState } from 'react'
 import { get, post, put, setToken, takeOAuthResult } from '../api'
 import { APITokens, LoginProtection, RecoveryCodesModal, Sessions, SSOProviders } from '../components/SecurityCards'
@@ -28,6 +29,7 @@ const settingTabs = [
   { id: 'update', label: t('版本与更新'), hint: t('在线升级、自动更新'), icon: <Icon.Refresh /> },
   { id: 'backup', label: t('备份与恢复'), hint: t('自动备份、恢复'), icon: <Icon.Download /> },
   { id: 'network', label: t('网络检测'), hint: t('ASN、国家省市归属'), icon: <Icon.Globe /> },
+  { id: 'unlock', label: t('解锁服务'), hint: t('DNS 解锁总开关、对外服务'), icon: <Icon.Globe /> },
   { id: 'notifications', label: t('通知策略'), hint: t('事件渠道、维护静默、告警合并'), icon: <Icon.Mail /> },
   { id: 'mail', label: t('邮件'), hint: t('SMTP、邮件提醒'), icon: <Icon.Mail /> },
   { id: 'ai', label: t('AI 助手'), hint: t('模型、知识库、诊断与客服'), icon: <Icon.Globe /> },
@@ -115,6 +117,7 @@ export default function Settings() {
         </div>
         <div className="spane" key={tab}>
         {tab === 'network' && <NetworkDatabaseSettings />}
+        {tab === 'unlock' && <UnlockSettings />}
         {tab === 'notifications' && <><NotificationSettings /><ResourceAlertSettings /></>}
         {tab === 'general' && <>
         <Access />

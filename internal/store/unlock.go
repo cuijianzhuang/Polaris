@@ -12,6 +12,11 @@ type NodeUnlock struct {
 	BackendEnabled bool
 	// DNSPort is the backend resolver's port (default 53).
 	DNSPort int
+	// Disabled is the per-node master switch for the unlock service
+	// (node settings). Zero value keeps existing rows serving; when
+	// true the node neither serves as a backend nor consumes, and its
+	// routes fail over / fall back like an offline backend's.
+	Disabled bool
 	// PublicService offers this backend as an external unlock service:
 	// portal users may authorize their own IP and use the resolver /
 	// egress directly (requires the global unlock_public_enabled).
