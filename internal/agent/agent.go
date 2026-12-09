@@ -975,6 +975,13 @@ func (a *Agent) handleCommand(ctx context.Context, c *polarisv1.Command) {
 		} else {
 			res.Output = out
 		}
+	case model.MediaCheckFeature:
+		out, err := mediaCheckCommand(ctx, c.Args)
+		if err != nil {
+			fail(err)
+		} else {
+			res.Output = out
+		}
 	case "probe":
 		out, err := probe(ctx, c.Args)
 		if err != nil {

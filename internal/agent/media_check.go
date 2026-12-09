@@ -1,0 +1,286 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/cuijianzhuang/polaris/internal/model"
+)
+
+// Streaming/AI unlock checks (design docs/design/media-unlock-check.md).
+// The agent probes each service from its own direct egress, per address
+// family, and classifies the verdict the way the community
+// RegionRestrictionCheck script does. Endpoints are package variables so
+// tests can point them at stub servers.
+
+var (
+	mediaNetflixTitleURL = "https://www.netflix.com/title/81280792"
+	mediaNetflixHomeURL  = "https://www.netflix.com/"
+	mediaDisneyURL       = "https://www.disneyplus.com/"
+	mediaYouTubeURL      = "https://www.youtube.com/premium"
+	mediaTikTokURL       = "https://www.tiktok.com/"
+	mediaOpenAIURL       = "https://api.openai.com/v1/models"
+	mediaChatGPTTraceURL = "https://chatgpt.com/cdn-cgi/trace"
+)
+
+const mediaUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+var (
+	mediaCountryCodeRe = regexp.MustCompile(`"countryCode"\s*:\s*"([A-Z]{2})"`)
+	mediaYouTubeGLRe   = regexp.MustCompile(`"GL"\s*:\s*"([A-Z]{2})"`)
+	mediaTraceLocRe    = regexp.MustCompile(`(?m)^loc=([A-Z]{2})$`)
+	mediaLocalePathRe  = regexp.MustCompile(`/[a-z]{2}-([a-z]{2})(/|$)`)
+)
+
+// mediaClient builds an HTTP client pinned to one address family, the
+// same trick probeIP uses: the dialer resolves and dials over tcp4 or
+// tcp6 only, so the request leaves through that family's egress.
+func mediaClient(network string, followRedirects bool) *http.Client {
+	dialer := &net.Dialer{Timeout: 5 * time.Second}
+	c := &http.Client{
+		Transport: &http.Transport{
+			DialContext: func(ctx context.Context, _, addr string) (net.Conn, error) {
+				return dialer.DialContext(ctx, network, addr)
+			},
+			TLSHandshakeTimeout: 5 * time.Second,
+		},
+	}
+	if !followRedirects {
+		c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+			return http.ErrUseLastResponse
+		}
+	}
+	return c
+}
+
+type mediaResponse struct {
+	Status   int
+	Body     string
+	FinalURL string
+	Cookies  []*http.Cookie
+}
+
+// mediaGet performs one GET with an 8s cap (design D7). A transport
+// error is returned as err; any HTTP response is a result.
+func mediaGet(ctx context.Context, client *http.Client, url string) (mediaResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return mediaResponse{}, err
+	}
+	req.Header.Set("User-Agent", mediaUA)
+	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
+	resp, err := client.Do(req)
+	if err != nil {
+		return mediaResponse{}, err
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	out := mediaResponse{Status: resp.StatusCode, Body: string(b), Cookies: resp.Cookies()}
+	if resp.Request != nil && resp.Request.URL != nil {
+		out.FinalURL = resp.Request.URL.String()
+	}
+	return out, nil
+}
+
+func mediaUnreachable(err error) model.MediaServiceResult {
+	return model.MediaServiceResult{Status: model.MediaStatusUnreachable, Detail: mediaErrSummary(err)}
+}
+
+func mediaErrSummary(err error) string {
+	s := err.Error()
+	if len(s) > 120 {
+		s = s[:120]
+	}
+	return s
+}
+
+func mediaCheckNetflix(ctx context.Context, client *http.Client) model.MediaServiceResult {
+	r, err := mediaGet(ctx, client, mediaNetflixTitleURL)
+	if err != nil {
+		return mediaUnreachable(err)
+	}
+	region := ""
+	if m := mediaCountryCodeRe.FindStringSubmatch(r.Body); m != nil {
+		region = m[1]
+	}
+	switch r.Status {
+	case 200:
+		return model.MediaServiceResult{Status: model.MediaStatusFull, Region: region}
+	case 404:
+		// The non-original test title is missing but the service itself
+		// answered: the catalogue is limited to originals (RRC口径).
+		home, herr := mediaGet(ctx, client, mediaNetflixHomeURL)
+		if herr != nil {
+			return mediaUnreachable(herr)
+		}
+		if home.Status == 200 {
+			if region == "" {
+				if m := mediaCountryCodeRe.FindStringSubmatch(home.Body); m != nil {
+					region = m[1]
+				}
+			}
+			return model.MediaServiceResult{Status: model.MediaStatusPartial, Region: region}
+		}
+		return model.MediaServiceResult{Status: model.MediaStatusBlocked, Region: region, Detail: fmt.Sprintf("home http %d", home.Status)}
+	case 403:
+		return model.MediaServiceResult{Status: model.MediaStatusBlocked, Region: region, Detail: "http 403"}
+	default:
+		return model.MediaServiceResult{Status: model.MediaStatusError, Region: region, Detail: fmt.Sprintf("http %d", r.Status)}
+	}
+}
+
+func mediaCheckDisney(ctx context.Context, client *http.Client) model.MediaServiceResult {
+	r, err := mediaGet(ctx, client, mediaDisneyURL)
+	if err != nil {
+		return mediaUnreachable(err)
+	}
+	region := ""
+	if m := mediaCountryCodeRe.FindStringSubmatch(r.Body); m != nil {
+		region = m[1]
+	} else if m := mediaLocalePathRe.FindStringSubmatch(r.FinalURL); m != nil {
+		region = strings.ToUpper(m[1])
+	}
+	lower := strings.ToLower(r.Body)
+	if strings.Contains(lower, "not available in your region") || strings.Contains(lower, "not available in your country") {
+		return model.MediaServiceResult{Status: model.MediaStatusBlocked, Region: region, Detail: "region notice"}
+	}
+	switch r.Status {
+	case 200:
+		return model.MediaServiceResult{Status: model.MediaStatusFull, Region: region}
+	case 403:
+		return model.MediaServiceResult{Status: model.MediaStatusBlocked, Region: region, Detail: "http 403"}
+	default:
+		return model.MediaServiceResult{Status: model.MediaStatusError, Region: region, Detail: fmt.Sprintf("http %d", r.Status)}
+	}
+}
+
+func mediaCheckYouTube(ctx context.Context, client *http.Client) model.MediaServiceResult {
+	r, err := mediaGet(ctx, client, mediaYouTubeURL)
+	if err != nil {
+		return mediaUnreachable(err)
+	}
+	region := ""
+	if m := mediaYouTubeGLRe.FindStringSubmatch(r.Body); m != nil {
+		region = m[1]
+	}
+	lower := strings.ToLower(r.Body)
+	if strings.Contains(lower, "not available in your country") || strings.Contains(lower, "premium is not available") {
+		return model.MediaServiceResult{Status: model.MediaStatusBlocked, Region: region, Detail: "region notice"}
+	}
+	if r.Status == 200 && strings.Contains(r.Body, "YouTube Premium") {
+		return model.MediaServiceResult{Status: model.MediaStatusFull, Region: region}
+	}
+	if r.Status == 403 {
+		return model.MediaServiceResult{Status: model.MediaStatusBlocked, Region: region, Detail: "http 403"}
+	}
+	return model.MediaServiceResult{Status: model.MediaStatusError, Region: region, Detail: fmt.Sprintf("http %d", r.Status)}
+}
+
+func mediaCheckTikTok(ctx context.Context, client *http.Client) model.MediaServiceResult {
+	r, err := mediaGet(ctx, client, mediaTikTokURL)
+	if err != nil {
+		return mediaUnreachable(err)
+	}
+	region := ""
+	for _, ck := range r.Cookies {
+		if ck.Name == "store-country-code" && ck.Value != "" {
+			region = strings.ToUpper(ck.Value)
+		}
+	}
+	switch {
+	case r.Status == 200 || (r.Status >= 300 && r.Status < 400):
+		return model.MediaServiceResult{Status: model.MediaStatusFull, Region: region}
+	case r.Status == 403:
+		return model.MediaServiceResult{Status: model.MediaStatusBlocked, Region: region, Detail: "http 403"}
+	default:
+		return model.MediaServiceResult{Status: model.MediaStatusError, Region: region, Detail: fmt.Sprintf("http %d", r.Status)}
+	}
+}
+
+func mediaCheckChatGPT(ctx context.Context, client *http.Client) model.MediaServiceResult {
+	region := ""
+	if tr, err := mediaGet(ctx, client, mediaChatGPTTraceURL); err == nil {
+		if m := mediaTraceLocRe.FindStringSubmatch(tr.Body); m != nil {
+			region = m[1]
+		}
+	}
+	r, err := mediaGet(ctx, client, mediaOpenAIURL)
+	if err != nil {
+		return mediaUnreachable(err)
+	}
+	switch r.Status {
+	case 401:
+		// Reachable and answering like the real API: only the key is missing.
+		return model.MediaServiceResult{Status: model.MediaStatusFull, Region: region}
+	case 403:
+		return model.MediaServiceResult{Status: model.MediaStatusBlocked, Region: region, Detail: "http 403"}
+	default:
+		return model.MediaServiceResult{Status: model.MediaStatusError, Region: region, Detail: fmt.Sprintf("http %d", r.Status)}
+	}
+}
+
+// mediaCheckFamily runs the five checks serially over one family
+// (design D7: serial per family, families may run in parallel).
+func mediaCheckFamily(ctx context.Context, family string) model.MediaCheckResult {
+	start := time.Now()
+	network := "tcp4"
+	if family == "v6" {
+		network = "tcp6"
+	}
+	follow := mediaClient(network, true)
+	noFollow := mediaClient(network, false)
+	res := model.MediaCheckResult{
+		Family:    family,
+		Services:  make(map[string]model.MediaServiceResult, len(model.MediaServiceKeys)),
+		CheckedAt: time.Now().UTC(),
+	}
+	res.Services["netflix"] = mediaCheckNetflix(ctx, follow)
+	res.Services["disney"] = mediaCheckDisney(ctx, follow)
+	res.Services["youtube"] = mediaCheckYouTube(ctx, follow)
+	res.Services["tiktok"] = mediaCheckTikTok(ctx, noFollow)
+	res.Services["chatgpt"] = mediaCheckChatGPT(ctx, follow)
+	if family == "v6" {
+		res.ExitIP = probeIP(ctx, "tcp6", defaultIPv6Echo)
+	} else {
+		res.ExitIP = probeIP(ctx, "tcp4", defaultIPv4Echo)
+	}
+	res.DurationMs = time.Since(start).Milliseconds()
+	return res
+}
+
+// mediaCheckCommand implements the media-check-v1 agent command. Args:
+// families = "v4,v6" (default both). Output: JSON []MediaCheckResult.
+func mediaCheckCommand(ctx context.Context, args map[string]string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, model.MediaCheckTimeout-5*time.Second)
+	defer cancel()
+	families := []string{"v4", "v6"}
+	if f := strings.TrimSpace(args["families"]); f != "" {
+		families = families[:0]
+		for _, p := range strings.Split(f, ",") {
+			if p = strings.TrimSpace(p); p == "v4" || p == "v6" {
+				families = append(families, p)
+			}
+		}
+		if len(families) == 0 {
+			return "", fmt.Errorf("no valid families in %q", f)
+		}
+	}
+	results := make([]model.MediaCheckResult, 0, len(families))
+	for _, fam := range families {
+		results = append(results, mediaCheckFamily(ctx, fam))
+	}
+	b, err := json.Marshal(results)
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}

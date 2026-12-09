@@ -122,6 +122,7 @@ type Server struct {
 	routeASNMu        sync.Mutex
 	routeASNCache     *routeDatabaseEntry[*asn.Database]
 	routeScheduleBusy atomic.Bool
+	mediaCheckBusy    atomic.Bool
 	leader            atomic.Bool  // holds the lease: runs scheduled jobs and the Telegram bot
 	stepdownUntil     atomic.Int64 // after yielding on request: stay out of the lease race until this unix nano
 	bus               *clusterBus  // messages between instances (PostgreSQL only)
@@ -562,6 +563,7 @@ func (s *Server) startJobs() func() {
 	add("0 41 5 * * *", "ticket-autoclose", s.autoCloseTickets)
 	add(jobCronSpec(s.cfg.Jobs.LatencyProbes, 0), "latency-probes", s.runLatencyProbes)
 	add(jobCronSpec(s.cfg.Jobs.RouteTraces, 0), "route-traces", s.runScheduledRouteTraces)
+	add(jobCronSpec(s.cfg.Jobs.MediaChecks, 15), "media-checks", s.runScheduledMediaChecks)
 	if s.isLeader() {
 		go s.backfillDaily()
 	}

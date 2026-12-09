@@ -6,6 +6,7 @@ import { datetime, errMsg } from '../format'
 import { t } from '../i18n'
 import type { Node } from '../types'
 import ProbePresetPicker from './ProbePresetPicker'
+import { MediaCheckPanel } from './MediaCheck'
 import RouteToolSetup, { routeIssueText, type RouteToolStatus } from './RouteToolSetup'
 import { Empty, Field, Modal, Switch, useAction, useLoad, usePoll } from './ui'
 import {GlassButton, GlassFieldInput, GlassSelectField} from './glass'
@@ -141,7 +142,7 @@ export default function NodeNetworkTools({ node }: { node: Node }) {
   const { search } = useLocation()
   const requested = new URLSearchParams(search).get('network') === 'route'
   const section = useRef<HTMLElement>(null)
-  const [tab, setTab] = useState<'probe' | 'route' | ''>(() => requested ? 'route' : '')
+  const [tab, setTab] = useState<'probe' | 'route' | 'media' | ''>(() => requested ? 'route' : '')
   useEffect(() => { if (requested) { setTab('route'); section.current?.scrollIntoView({ block: 'start', inline: 'nearest' }) } }, [requested])
-  return <section ref={section} className="card ops-stack" style={{ scrollMarginTop: 76 }}><div className="ctitle"><h2>{t('节点网络检测')}</h2><div className="row"><button className={'btn sm' + (tab === 'probe' ? ' pri' : '')} onClick={() => setTab(tab === 'probe' ? '' : 'probe')}>{t('测试点策略')}</button><button className={'btn sm' + (tab === 'route' ? ' pri' : '')} onClick={() => setTab(tab === 'route' ? '' : 'route')}>{t('回程与定时检测')}</button></div></div>{tab === 'probe' && <ProbePolicyEditor key={node.id} nodeId={node.id} />}{tab === 'route' && <RouteTools key={node.id} nodeId={node.id} />}</section>
+  return <section ref={section} className="card ops-stack" style={{ scrollMarginTop: 76 }}><div className="ctitle"><h2>{t('节点网络检测')}</h2><div className="row"><button className={'btn sm' + (tab === 'probe' ? ' pri' : '')} onClick={() => setTab(tab === 'probe' ? '' : 'probe')}>{t('测试点策略')}</button><button className={'btn sm' + (tab === 'route' ? ' pri' : '')} onClick={() => setTab(tab === 'route' ? '' : 'route')}>{t('回程与定时检测')}</button><button className={'btn sm' + (tab === 'media' ? ' pri' : '')} onClick={() => setTab(tab === 'media' ? '' : 'media')}>{t('流媒体检测')}</button></div></div>{tab === 'probe' && <ProbePolicyEditor key={node.id} nodeId={node.id} />}{tab === 'route' && <RouteTools key={node.id} nodeId={node.id} />}{tab === 'media' && <MediaCheckPanel key={node.id} nodeId={node.id} />}</section>
 }
