@@ -1,12 +1,15 @@
 package panel
 
 import (
+	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/cuijianzhuang/polaris/internal/model"
 	"github.com/cuijianzhuang/polaris/internal/store"
@@ -62,6 +65,15 @@ func (s *Server) unlockBackendHealthy(backendID string) bool {
 	if row == nil || !row.BackendEnabled || row.Disabled {
 		return false
 	}
+	// A fresh agent-reported listener health outranks connectivity:
+	// an online node whose resolver/egress failed to bind cannot
+	// carry unlock traffic.
+	if row.Health != "" && time.Since(row.HealthAt) < unlockHealthFresh {
+		var h model.UnlockHealth
+		if json.Unmarshal([]byte(row.Health), &h) == nil {
+			return h.Serving()
+		}
+	}
 	if s.hub != nil && s.hub.Online(backendID) {
 		return true
 	}
@@ -93,6 +105,49 @@ func (s *Server) unlockFailoverBackend(consumerID string) string {
 // healthy backend; with none healthy the service is dropped (falls
 // back to direct resolution). The second result marks failed-over
 // services.
+// unlockHealthFresh bounds how long a listener-health report counts.
+const unlockHealthFresh = 20 * time.Minute
+
+// pollUnlockHealth refreshes listener health for every enabled
+// backend whose agent supports unlock-status-v1. Runs on the media
+// schedule's leader loop.
+func (s *Server) pollUnlockHealth() {
+	if !s.unlockEnabled() {
+		return
+	}
+	var rows []store.NodeUnlock
+	if err := s.st.DB.Where("backend_enabled = ?", true).Find(&rows).Error; err != nil {
+		return
+	}
+	for _, row := range rows {
+		if row.Disabled {
+			continue
+		}
+		var n store.Node
+		if err := s.st.DB.Select("agent_features").First(&n, "id = ?", row.NodeID).Error; err != nil {
+			continue
+		}
+		if !contains(n.AgentFeatures.V, model.UnlockStatusFeature) {
+			continue
+		}
+		if s.hub == nil || !s.hub.Online(row.NodeID) {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(s.ctxBG(), 10*time.Second)
+		res, err := s.hub.Command(ctx, row.NodeID, model.UnlockStatusFeature, nil, 8*time.Second)
+		cancel()
+		if err != nil || !res.Ok || res.Output == "" {
+			continue
+		}
+		var h model.UnlockHealth
+		if json.Unmarshal([]byte(res.Output), &h) != nil {
+			continue
+		}
+		_ = s.st.DB.Model(&store.NodeUnlock{}).Where("node_id = ?", row.NodeID).
+			Updates(map[string]any{"health": res.Output, "health_at": time.Now()}).Error
+	}
+}
+
 func (s *Server) effectiveUnlockRoutes(row *store.NodeUnlock) (map[string]string, map[string]bool) {
 	if row != nil && row.Disabled {
 		return map[string]string{}, map[string]bool{}
@@ -349,6 +404,7 @@ type unlockView struct {
 type unlockBackendOption struct {
 	NodeID string `json:"nodeId"`
 	Name   string `json:"name"`
+	Region string `json:"region,omitempty"`
 }
 
 func (s *Server) unlockViewFor(nodeID string) unlockView {
@@ -408,11 +464,11 @@ func (s *Server) unlockViewFor(nodeID string) unlockView {
 			continue
 		}
 		var bn store.Node
-		name := b.NodeID
+		name, region := b.NodeID, ""
 		if err := s.st.DB.First(&bn, "id = ?", b.NodeID).Error; err == nil {
-			name = bn.Name
+			name, region = bn.Name, bn.Region
 		}
-		v.Backends = append(v.Backends, unlockBackendOption{NodeID: b.NodeID, Name: name})
+		v.Backends = append(v.Backends, unlockBackendOption{NodeID: b.NodeID, Name: name, Region: region})
 	}
 	return v
 }

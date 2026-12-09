@@ -159,12 +159,19 @@ func loopbackUpstream(up string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+// muxAltHook gets first refusal on a connection whose hello has been
+// read: returning true means the hook proxied (or dropped) it. The DNS
+// unlock egress uses it to share 443/80 with the splitter when it
+// cannot bind the port itself.
+type muxAltHook func(client net.Conn, sni string, prefix []byte, isTLS bool) bool
+
 type muxListener struct {
 	port   int
 	listen string
 	name   string
 	ln     net.Listener
 	table  atomic.Value // muxTable
+	hook   atomic.Value // muxAltHook (optional)
 	sem    chan struct{}
 	mu     sync.Mutex
 	conns  map[net.Conn]struct{}
@@ -256,6 +263,11 @@ func (l *muxListener) handle(client net.Conn, log *slog.Logger) {
 		return // truncated / malformed handshake or silent peer: drop
 	}
 	_ = client.SetReadDeadline(time.Time{})
+	if hv := l.hook.Load(); hv != nil {
+		if h, ok := hv.(muxAltHook); ok && h != nil && h(client, sni, prefix, isTLS) {
+			return
+		}
+	}
 	tbl, _ := l.table.Load().(muxTable)
 	upstream := ""
 	if isTLS && sni != "" {
@@ -308,6 +320,23 @@ type muxManager struct {
 	mu        sync.Mutex
 	log       *slog.Logger
 	listeners map[int]*muxListener
+}
+
+// setHook installs (or clears, with nil) the alt hook on the listener
+// owning port; reports whether such a listener exists.
+func (m *muxManager) setHook(port int, h muxAltHook) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l, ok := m.listeners[port]
+	if !ok {
+		return false
+	}
+	if h == nil {
+		l.hook.Store(muxAltHook(nil))
+	} else {
+		l.hook.Store(h)
+	}
+	return true
 }
 
 func newMuxManager(log *slog.Logger) *muxManager {

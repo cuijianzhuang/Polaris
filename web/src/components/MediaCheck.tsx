@@ -23,6 +23,8 @@ export const MEDIA_SERVICES: { key: string; short: string; name: string }[] = [
   { key: 'youtube', short: 'YT', name: 'YouTube' },
   { key: 'tiktok', short: 'TT', name: 'TikTok' },
   { key: 'chatgpt', short: 'GPT', name: 'ChatGPT' },
+  { key: 'bilibili', short: 'Bili', name: 'Bilibili' },
+  { key: 'hbo', short: 'HBO', name: 'HBO / Max' },
 ]
 
 export const mediaStatusText = (status: string) => ({

@@ -306,9 +306,29 @@ func (a *Agent) Apply(ctx context.Context, spec *model.NodeSpec) applyResult {
 		}
 	}
 	if a.unlock != nil {
-		if err := a.unlock.sync(spec); err != nil {
-			return applyResult{method: method, err: err}
+		uerr := a.unlock.sync(spec)
+		// 443/80 sharing: when the egress could not bind because the
+		// mux splitter owns the port, ride its listener via the hook
+		// instead of failing the whole apply.
+		shared := false
+		if a.mux != nil {
+			for _, port := range []int{443, 80} {
+				var h muxAltHook
+				if spec.Unlock != nil && a.unlock.needsHook(port) {
+					h = a.unlock.hook
+				}
+				wired := a.mux.setHook(port, h)
+				a.unlock.noteShared(port, h != nil && wired)
+				shared = shared || (h != nil && wired)
+			}
 		}
+		// Bind failures alone never fail the apply: the backend runs
+		// degraded (resolver only / mux-shared) and the panel's health
+		// poll reports it; other unlock errors still fail fast.
+		if uerr != nil && !a.unlock.bindFailuresOnly() {
+			return applyResult{method: method, err: uerr}
+		}
+		_ = shared
 	}
 	if err := a.pruneTunnelCredentials(spec.Tunnels); err != nil {
 		return applyResult{err: err, retryable: true}

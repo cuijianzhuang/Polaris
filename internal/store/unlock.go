@@ -17,6 +17,11 @@ type NodeUnlock struct {
 	// true the node neither serves as a backend nor consumes, and its
 	// routes fail over / fall back like an offline backend's.
 	Disabled bool
+	// Health is the backend's last agent-reported listener status
+	// (model.UnlockHealth JSON) with its poll time; empty until the
+	// first unlock-status-v1 poll lands.
+	Health   string
+	HealthAt time.Time
 	// PublicService offers this backend as an external unlock service:
 	// portal users may authorize their own IP and use the resolver /
 	// egress directly (requires the global unlock_public_enabled).
