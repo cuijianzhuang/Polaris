@@ -48,6 +48,8 @@ var Version = "dev"
 type Server struct {
 	renderCache         renderCache // plugin subscription output (plugin_sub.go)
 	jobs                jobRegistry // scheduled job state on this instance (jobs.go)
+	unlockFoMu          sync.Mutex
+	unlockFoSig         map[string]string
 	businessEvents      chan struct{}
 	userNoticeBusy      atomic.Bool
 	cfg                 *Config

@@ -218,3 +218,68 @@ func TestUnlockPublicService(t *testing.T) {
 		t.Fatalf("allowFrom after revoke: %v", spec)
 	}
 }
+
+func TestUnlockFailover(t *testing.T) {
+	s, _ := unlockFixture(t)
+	// Healthy alternate backend "alt" (node id sorts before "backend").
+	if err := s.st.DB.Create(&store.Node{ID: "alt", Name: "alt", Address: "203.0.113.30", Status: "online"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []store.NodeUnlock{
+		{NodeID: "alt", BackendEnabled: true, DNSPort: 1053},
+		{NodeID: "backend", BackendEnabled: true, DNSPort: 1053},
+		{NodeID: "consumer", ConsumerOf: "backend"},
+	} {
+		if err := s.st.DB.Create(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Primary healthy: no failover.
+	row := s.nodeUnlockRow("consumer")
+	eff, fo := s.effectiveUnlockRoutes(row)
+	if eff["netflix"] != "backend" || len(fo) != 0 {
+		t.Fatalf("healthy primary: %v %v", eff, fo)
+	}
+	// Primary goes offline: services fail over to alt.
+	if err := s.st.DB.Model(&store.Node{}).Where("id = ?", "backend").Update("status", "offline").Error; err != nil {
+		t.Fatal(err)
+	}
+	eff, fo = s.effectiveUnlockRoutes(row)
+	if eff["netflix"] != "alt" || !fo["netflix"] {
+		t.Fatalf("failover: %v %v", eff, fo)
+	}
+	dns := s.dnsSpecWithUnlock("consumer")
+	found := false
+	for _, sv := range dns.Servers {
+		if sv.Tag == "polaris-unlock-alt" {
+			found = true
+		}
+		if sv.Tag == "polaris-unlock-backend" {
+			t.Fatal("dead backend still injected")
+		}
+	}
+	if !found {
+		t.Fatal("failover server not injected")
+	}
+	// Alt's allow-list includes the consumer (failover candidate).
+	spec := s.buildUnlock(&model.NodeSpec{NodeID: "alt"})
+	if spec == nil || !contains(spec.AllowFrom, "203.0.113.9") {
+		t.Fatalf("alt allowFrom %v", spec)
+	}
+	// Everything down: routes drop (direct fallback), nothing injected.
+	if err := s.st.DB.Model(&store.Node{}).Where("id = ?", "alt").Update("status", "offline").Error; err != nil {
+		t.Fatal(err)
+	}
+	eff, _ = s.effectiveUnlockRoutes(row)
+	if len(eff) != 0 {
+		t.Fatalf("all down eff %v", eff)
+	}
+	// Recovery: primary back online, routes fail back.
+	if err := s.st.DB.Model(&store.Node{}).Where("id = ?", "backend").Update("status", "online").Error; err != nil {
+		t.Fatal(err)
+	}
+	eff, fo = s.effectiveUnlockRoutes(row)
+	if eff["netflix"] != "backend" || len(fo) != 0 {
+		t.Fatalf("failback: %v %v", eff, fo)
+	}
+}
