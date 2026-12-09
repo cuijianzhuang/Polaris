@@ -217,8 +217,6 @@ function StatusSettings({ url, onClose, onSaved }: { url: string; onClose: () =>
         <Field label={t('流媒体定时检测')} hint={t('按间隔在各节点自动复检流媒体解锁状态（节点 Agent 需支持）')}><label className="row small"><Switch label={t('流媒体定时检测')} on={v.media_check_enabled === 'true'} onChange={(x) => set('media_check_enabled', String(x))} />{t('开启')}</label></Field>
         {v.media_check_enabled === 'true' && <Field label={t('复检间隔（小时）')} htmlFor="st-media-hours"><GlassFieldInput id="st-media-hours" type="number" min={6} max={168} value={v.media_check_interval_hours} onChange={(e) => set('media_check_interval_hours', e.target.value)} /></Field>}
         <Field label={t('门户展示解锁')} hint={t('在用户门户与订阅页的节点列表和详情里展示该节点的流媒体解锁结果')}><label className="row small"><Switch label={t('门户展示解锁')} on={v.media_check_portal === 'true'} onChange={(x) => set('media_check_portal', String(x))} />{t('开启')}</label></Field>
-        <Field label={t('对外解锁服务')} hint={t('开放后，用户中心出现「解锁服务」：用户可授权自己的公网 IP，使用已开启对外服务的解锁后端（节点详情里逐个开启）')}><label className="row small"><Switch label={t('对外解锁服务')} on={v.unlock_public_enabled === 'true'} onChange={(x) => set('unlock_public_enabled', String(x))} />{t('开启')}</label></Field>
-        <Field label={t('解锁自定义域名')} hint={t('追加到内置解锁域名列表（每行一个域名，含子域名）')} htmlFor="st-unlock-domains"><GlassFieldInput id="st-unlock-domains" value={v.unlock_custom_domains} onChange={(e) => set('unlock_custom_domains', e.target.value)} placeholder="example.com" /></Field>
         <Field label={t('公开状态页')} hint={t('任何人打开都能看到节点在线状态、资源占用和三网延迟；不显示 IP、域名和 Agent 版本，可在节点详情里单独隐藏节点')}>
           <label className="row small"><Switch label={t('公开状态页')} on={v.status_page === 'true'} onChange={(x) => set('status_page', String(x))} />{t('开启')} <span className="mono">{url}</span></label>
         </Field>
