@@ -28,10 +28,10 @@ type UnlockBackendSpec struct {
 // service keys the media check uses. Matching is suffix-based: an entry
 // covers the domain itself and every subdomain.
 var UnlockDomains = map[string][]string{
-	"netflix": {"netflix.com", "nflxvideo.net", "nflximg.net", "nflxext.com", "netflix.net"},
-	"disney":  {"disneyplus.com", "bamgrid.com", "dssott.com", "disney-plus.net"},
-	"youtube": {"youtube.com", "googlevideo.com", "ytimg.com", "ggpht.com", "youtubei.googleapis.com"},
-	"tiktok":  {"tiktok.com", "tiktokcdn.com", "tiktokcdn-us.com", "byteoversea.com", "ibytedtos.com", "musical.ly"},
+	"netflix":  {"netflix.com", "nflxvideo.net", "nflximg.net", "nflxext.com", "netflix.net"},
+	"disney":   {"disneyplus.com", "bamgrid.com", "dssott.com", "disney-plus.net"},
+	"youtube":  {"youtube.com", "googlevideo.com", "ytimg.com", "ggpht.com", "youtubei.googleapis.com"},
+	"tiktok":   {"tiktok.com", "tiktokcdn.com", "tiktokcdn-us.com", "byteoversea.com", "ibytedtos.com", "musical.ly"},
 	"chatgpt":  {"chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com", "auth.openai.com"},
 	"bilibili": {"bilibili.com", "bilivideo.com", "hdslb.com", "bilibili.tv", "b23.tv"},
 	"hbo":      {"max.com", "hbomax.com", "hbo.com", "hbogo.com", "hboasia.com"},

@@ -68,6 +68,12 @@ func unlockBackendsOf(row *store.NodeUnlock) []string {
 	return out
 }
 
+// unlockPublicEnabled is the deployment-wide gate for offering
+// backends as an external (portal-user) unlock service.
+func (s *Server) unlockPublicEnabled() bool {
+	return s.st.GetSetting("unlock_public_enabled", "false") == "true"
+}
+
 func unlockListVersion(domains []string) string {
 	h := sha256.Sum256([]byte(strings.Join(domains, "\n")))
 	return fmt.Sprintf("%x", h[:6])
@@ -129,6 +135,15 @@ func (s *Server) buildUnlock(spec *model.NodeSpec) *model.UnlockBackendSpec {
 		}
 		for _, ip := range s.nodeKnownIPs(all[i].NodeID) {
 			allow[ip] = true
+		}
+	}
+	if row.PublicService && s.unlockPublicEnabled() {
+		var clients []store.UnlockClient
+		s.st.DB.Where("backend_node_id = ?", spec.NodeID).Find(&clients)
+		for _, cl := range clients {
+			if ip := net.ParseIP(cl.IP); ip != nil {
+				allow[ip.String()] = true
+			}
 		}
 	}
 	allowFrom := make([]string, 0, len(allow))
@@ -232,6 +247,9 @@ type unlockServiceOption struct {
 type unlockView struct {
 	NodeID         string                `json:"nodeId"`
 	BackendEnabled bool                  `json:"backendEnabled"`
+	PublicService  bool                  `json:"publicService"`
+	PublicEnabled  bool                  `json:"publicEnabled"`
+	ClientCount    int                   `json:"clientCount"`
 	DNSPort        int                   `json:"dnsPort"`
 	ConsumerOf     string                `json:"consumerOf"`
 	Consumers      []unlockBackendOption `json:"consumers"`
@@ -253,7 +271,7 @@ func (s *Server) unlockViewFor(nodeID string) unlockView {
 	extras := s.unlockCustomDomains()
 	v := unlockView{NodeID: nodeID, DNSPort: 53, DomainCount: len(s.unlockDomains()), ListVersion: unlockListVersion(s.unlockDomains()),
 		Consumers: []unlockBackendOption{}, Backends: []unlockBackendOption{},
-		ConsumerRoutes: map[string]string{}, Services: []unlockServiceOption{}}
+		ConsumerRoutes: map[string]string{}, Services: []unlockServiceOption{}, PublicEnabled: s.unlockPublicEnabled()}
 	for _, k := range append(append([]string{}, model.UnlockServiceKeys...), "custom") {
 		v.Services = append(v.Services, unlockServiceOption{Key: k, Name: model.UnlockServiceNames[k], Domains: len(model.UnlockDomainsFor(k, extras))})
 	}
@@ -264,6 +282,10 @@ func (s *Server) unlockViewFor(nodeID string) unlockView {
 	}
 	if row != nil {
 		v.BackendEnabled = row.BackendEnabled
+		v.PublicService = row.PublicService
+		var cc int64
+		s.st.DB.Model(&store.UnlockClient{}).Where("backend_node_id = ?", nodeID).Count(&cc)
+		v.ClientCount = int(cc)
 		if row.DNSPort > 0 {
 			v.DNSPort = row.DNSPort
 		}
@@ -326,6 +348,7 @@ func (s *Server) getNodeUnlock(c *gin.Context) {
 
 type unlockReq struct {
 	BackendEnabled *bool             `json:"backendEnabled"`
+	PublicService  *bool             `json:"publicService"`
 	DNSPort        int               `json:"dnsPort"`
 	ConsumerOf     *string           `json:"consumerOf"`
 	ConsumerRoutes map[string]string `json:"consumerRoutes"`
@@ -352,6 +375,9 @@ func (s *Server) putNodeUnlock(c *gin.Context) {
 	oldBackends := unlockBackendsOf(&next)
 	if req.BackendEnabled != nil {
 		next.BackendEnabled = *req.BackendEnabled
+	}
+	if req.PublicService != nil {
+		next.PublicService = *req.PublicService
 	}
 	if req.DNSPort != 0 {
 		if req.DNSPort < 1 || req.DNSPort > 65535 {

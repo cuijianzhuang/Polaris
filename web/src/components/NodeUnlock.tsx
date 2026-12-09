@@ -13,6 +13,7 @@ export type UnlockBulk = { nodes: Record<string, { backend: boolean; consumerOf:
 type UnlockView = {
   nodeId: string; backendEnabled: boolean; dnsPort: number; consumerOf: string
   consumers: { nodeId: string; name: string }[]; agentSupported: boolean; domainCount: number; listVersion: string
+  publicService: boolean; publicEnabled: boolean; clientCount: number
   backends: { nodeId: string; name: string }[]
   consumerRoutes: Record<string, string>
   services: { key: string; name: string; domains: number }[]
@@ -56,6 +57,14 @@ export function NodeUnlockCard({ node }: { node: { id: string; name: string } })
             {v.backendEnabled ? t('已开启') : t('开启')}
           </label>
         </Field>
+        {v.backendEnabled && (
+          <Field label={t('对外提供解锁服务')} hint={v.publicEnabled ? t('在用户中心向用户开放：用户授权其公网 IP 后可直接使用本后端的解锁 DNS 与出口') : t('需先在探针设置里开启全局「对外解锁服务」')}>
+            <label className="row small">
+              <Switch label={t('对外提供解锁服务')} on={v.publicService} disabled={save.busy} onChange={(x) => apply({ publicService: x })} />
+              {v.publicService ? t('已开启') : t('开启')}{v.clientCount > 0 ? ` · ${v.clientCount} ${t('个授权用户')}` : ''}
+            </label>
+          </Field>
+        )}
         {v.backendEnabled && (
           <Field label={t('解锁 DNS 端口')} htmlFor="unlock-dns-port">
             <span className="row small">

@@ -170,3 +170,51 @@ func TestUnlockMultiRegionRouting(t *testing.T) {
 		}
 	}
 }
+
+func TestUnlockPublicService(t *testing.T) {
+	s, srv, _ := newAdminClient(t)
+	if err := s.st.SetSetting("portal_enabled", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.st.DB.Create(&store.Node{ID: "pub", Name: "pub", Address: "198.51.100.7", Status: "online"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := s.st.DB.Create(&store.NodeUnlock{NodeID: "pub", BackendEnabled: true, DNSPort: 53, PublicService: true}).Error; err != nil {
+		t.Fatal(err)
+	}
+	portal, _ := userNodesClient(t, s, srv.URL, "unlockuser")
+
+	// Global gate off: nothing is offered.
+	code, body := portal.req("GET", "/u/unlock", nil, false)
+	if code != http.StatusOK || !strings.Contains(body, `"enabled":false`) {
+		t.Fatalf("gate off state: %d %s", code, body)
+	}
+	code, _ = portal.req("POST", "/u/unlock/authorize", map[string]any{"backend": "pub"}, true)
+	if code != http.StatusForbidden {
+		t.Fatalf("gate off authorize: %d", code)
+	}
+
+	if err := s.st.SetSetting("unlock_public_enabled", "true"); err != nil {
+		t.Fatal(err)
+	}
+	code, body = portal.req("GET", "/u/unlock", nil, false)
+	if code != http.StatusOK || !strings.Contains(body, `"endpoint":"198.51.100.7"`) {
+		t.Fatalf("state: %d %s", code, body)
+	}
+	code, body = portal.req("POST", "/u/unlock/authorize", map[string]any{"backend": "pub"}, true)
+	if code != http.StatusOK {
+		t.Fatalf("authorize: %d %s", code, body)
+	}
+	spec := s.buildUnlock(&model.NodeSpec{NodeID: "pub"})
+	if spec == nil || !contains(spec.AllowFrom, "127.0.0.1") {
+		t.Fatalf("allowFrom after authorize: %v", spec)
+	}
+	code, _ = portal.req("POST", "/u/unlock/revoke", map[string]any{"backend": "pub"}, true)
+	if code != http.StatusOK {
+		t.Fatalf("revoke: %d", code)
+	}
+	spec = s.buildUnlock(&model.NodeSpec{NodeID: "pub"})
+	if spec == nil || contains(spec.AllowFrom, "127.0.0.1") {
+		t.Fatalf("allowFrom after revoke: %v", spec)
+	}
+}

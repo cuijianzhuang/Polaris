@@ -29,6 +29,7 @@
 <a href="/u#overview" data-view-link="overview"{{if eq .PortalActive "overview"}} aria-current="page"{{end}}><svg><use href="#pi-home"/></svg>{{t .Lang "overview"}}</a>
 <a href="/u#subscription" data-view-link="subscription"><svg><use href="#pi-link"/></svg>{{t .Lang "subscription"}}</a>
 <a href="/u#nodes" data-view-link="nodes"><svg><use href="#pi-nodes"/></svg>{{t .Lang "nodes"}}</a>
+<a href="/u#unlock" data-view-link="unlock"><svg><use href="#pi-share"/></svg>{{t .Lang "unlock"}}</a>
 {{if .PortalMyNodesURL}}<a href="{{.PortalMyNodesURL}}"{{if eq .PortalActive "mynodes"}} aria-current="page"{{end}}><svg><use href="#pi-server"/></svg>我的节点</a>{{end}}
 {{if .PortalForwardsURL}}<a href="{{.PortalForwardsURL}}"{{if eq .PortalActive "forwards"}} aria-current="page"{{end}}><svg><use href="#pi-forward"/></svg>我的转发</a>{{end}}
 {{if .PortalSharesURL}}<a href="{{.PortalSharesURL}}"{{if eq .PortalActive "shares"}} aria-current="page"{{end}}><svg><use href="#pi-share"/></svg>分享订阅</a>{{end}}
