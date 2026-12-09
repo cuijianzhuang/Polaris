@@ -39,8 +39,9 @@ var (
 const maxClientHello = 64 << 10
 
 type muxTable struct {
-	routes   map[string]string // lower-case SNI -> upstream host:port
-	fallback string            // upstream for unmatched traffic, "" = drop
+	routes        map[string]string // lower-case SNI -> upstream host:port
+	fallback      string            // upstream for unmatched traffic, "" = drop
+	fallbackLocal bool              // fallback is an admin-chosen loopback service
 }
 
 // isMember reports whether upstream is one of the member loopback
@@ -61,7 +62,11 @@ func (t muxTable) isMember(upstream string) bool {
 // internet traffic can never be relayed to a loopback or LAN service
 // on or behind the node.
 func (l *muxListener) dialUpstream(tbl muxTable, upstream string) (net.Conn, error) {
-	if tbl.isMember(upstream) {
+	// Member routes and the explicitly flagged local fallback are
+	// loopback upstreams the panel allocated/chose: dial directly.
+	// An unflagged loopback "external" fallback stays guarded (the
+	// agent-side second line of defence).
+	if tbl.isMember(upstream) || (tbl.fallbackLocal && upstream == tbl.fallback) {
 		return net.DialTimeout("tcp", upstream, muxDialTimeout)
 	}
 	return dialPublicFallback(upstream, l.port, muxDialTimeout)
@@ -355,7 +360,7 @@ func wantedMuxes(spec *model.NodeSpec) map[int]model.MuxSpec {
 }
 
 func muxTableOf(mx model.MuxSpec) muxTable {
-	tbl := muxTable{routes: map[string]string{}, fallback: mx.Fallback}
+	tbl := muxTable{routes: map[string]string{}, fallback: mx.Fallback, fallbackLocal: mx.FallbackLocal}
 	for _, r := range mx.Routes {
 		tbl.routes[strings.ToLower(r.SNI)] = r.Upstream
 	}
