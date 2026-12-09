@@ -30,6 +30,7 @@
 18. [兼容性与功能边界](#compatibility)
 19. [配置与命令参考](#configuration)
 20. [高可用（主备）](user-guide/ha.md)
+21. [DNS 解锁（自建）](user-guide/dns-unlock.md)
 
 <a id="concepts"></a>
 
