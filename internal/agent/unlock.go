@@ -64,10 +64,14 @@ type unlockManager struct {
 	log *slog.Logger
 	cfg atomic.Pointer[unlockCfg]
 
-	mu        sync.Mutex
-	listeners map[int]*unlockListener // by port (80/443)
-	dnsSrv    map[string]*dns.Server  // "udp" / "tcp"
-	dnsPort   int
+	mu                          sync.Mutex
+	bindFailed                  map[int]bool // egress ports another process owns (mux sharing candidates)
+	shared                      map[int]bool // bind-failed ports currently carried by the mux hook
+	hookShells                  map[int]*unlockListener
+	lastBindErrs, lastOtherErrs int
+	listeners                   map[int]*unlockListener // by port (80/443)
+	dnsSrv                      map[string]*dns.Server  // "udp" / "tcp"
+	dnsPort                     int
 
 	selfMu    sync.Mutex
 	selfV4    []net.IP
@@ -86,10 +90,11 @@ type unlockRateWindow struct {
 
 func newUnlockManager(log *slog.Logger) *unlockManager {
 	return &unlockManager{
-		log:       log,
-		listeners: map[int]*unlockListener{},
-		dnsSrv:    map[string]*dns.Server{},
-		rate:      map[string]*unlockRateWindow{},
+		log:        log,
+		bindFailed: map[int]bool{},
+		listeners:  map[int]*unlockListener{},
+		dnsSrv:     map[string]*dns.Server{},
+		rate:       map[string]*unlockRateWindow{},
 	}
 }
 
@@ -109,6 +114,7 @@ func (m *unlockManager) teardownLocked() {
 		l.close()
 		delete(m.listeners, p)
 	}
+	m.bindFailed = map[int]bool{}
 	for net_, srv := range m.dnsSrv {
 		_ = srv.Shutdown()
 		delete(m.dnsSrv, net_)
@@ -127,7 +133,9 @@ func (m *unlockManager) sync(spec *model.NodeSpec) error {
 		return nil
 	}
 	want := spec.Unlock
+	m.lastBindErrs, m.lastOtherErrs = 0, 0
 	if want.DNSPort <= 0 || want.DNSPort > 65535 {
+		m.lastOtherErrs = 1
 		return fmt.Errorf("unlock DNS port %d invalid", want.DNSPort)
 	}
 	cfg := parseUnlockCfg(want)
@@ -142,9 +150,12 @@ func (m *unlockManager) sync(spec *model.NodeSpec) error {
 		}
 		ln, err := net.Listen("tcp", net.JoinHostPort("", strconv.Itoa(port)))
 		if err != nil {
+			m.bindFailed[port] = true
+			m.lastBindErrs++
 			errs = append(errs, fmt.Sprintf("unlock egress listen :%d failed: %v", port, err))
 			continue
 		}
+		delete(m.bindFailed, port)
 		l := &unlockListener{port: port, ln: ln, mgr: m,
 			sem: make(chan struct{}, muxMaxConns), conns: map[net.Conn]struct{}{}}
 		m.listeners[port] = l
@@ -176,6 +187,54 @@ func (m *unlockManager) sync(spec *model.NodeSpec) error {
 		return errors.New(strings.Join(errs, "; "))
 	}
 	return nil
+}
+
+// UnlockStatus is the backend listener health the panel polls.
+type UnlockStatus struct {
+	DNS       bool `json:"dns"`
+	Egress443 bool `json:"egress443"`
+	Egress80  bool `json:"egress80"`
+	Shared443 bool `json:"shared443"`
+	Shared80  bool `json:"shared80"`
+}
+
+// status snapshots listener health; shared ports are bind-failed
+// ports the mux splitter may be carrying for us (set by reconcile).
+func (m *unlockManager) status() UnlockStatus {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	st := UnlockStatus{DNS: len(m.dnsSrv) > 0}
+	_, st.Egress443 = m.listeners[443]
+	_, st.Egress80 = m.listeners[80]
+	st.Shared443 = m.bindFailed[443] && m.shared[443]
+	st.Shared80 = m.bindFailed[80] && m.shared[80]
+	return st
+}
+
+// bindFailuresOnly reports whether the last sync failed solely
+// because egress ports were taken (the mux-sharing case).
+func (m *unlockManager) bindFailuresOnly() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.lastBindErrs > 0 && m.lastOtherErrs == 0
+}
+
+// needsHook reports whether the egress for port failed to bind and
+// should ride the mux listener on the same port.
+func (m *unlockManager) needsHook(port int) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.bindFailed[port]
+}
+
+// noteShared records that the mux hook now carries a bind-failed port.
+func (m *unlockManager) noteShared(port int, on bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.shared == nil {
+		m.shared = map[int]bool{}
+	}
+	m.shared[port] = on
 }
 
 // refreshSelfIPs re-probes the node's public egress addresses at most
@@ -399,6 +458,12 @@ func (l *unlockListener) handle(client net.Conn, log *slog.Logger) {
 	if host == "" || !model.UnlockDomainMatch(cfg.domains, host) {
 		return
 	}
+	l.proxyWithPrefix(client, host, prefix, port, log)
+}
+
+// proxyWithPrefix dials the host publicly and splices the streams;
+// shared by the own listener path and the mux-hook path.
+func (l *unlockListener) proxyWithPrefix(client net.Conn, host string, prefix []byte, port int, log *slog.Logger) {
 	srv, err := dialPublicFallback(net.JoinHostPort(strings.ToLower(host), strconv.Itoa(port)), l.port, muxDialTimeout)
 	if err != nil {
 		log.Debug("unlock dial failed", "host", host, "err", err)
@@ -428,6 +493,59 @@ func (l *unlockListener) handle(client net.Conn, log *slog.Logger) {
 	go cp(srv, client)
 	go cp(client, srv)
 	<-done
+}
+
+// hook serves an unlock connection arriving through the mux splitter
+// (the port was already taken by it). Mirrors handle()'s admission:
+// allow-listed source and listed host only.
+func (m *unlockManager) hook(client net.Conn, sni string, prefix []byte, isTLS bool) bool {
+	cfg := m.cfg.Load()
+	if cfg == nil {
+		return false
+	}
+	if ip, ok := client.RemoteAddr().(*net.TCPAddr); !ok || !cfg.allowed(ip.IP) {
+		return false
+	}
+	host := sni
+	port := 443
+	if !isTLS {
+		port = 80
+		head := prefix
+		buf := make([]byte, 4096)
+		_ = client.SetReadDeadline(time.Now().Add(muxHelloTimeout))
+		for !strings.Contains(string(head), "\r\n\r\n") && len(head) < maxClientHello {
+			n, rerr := client.Read(buf)
+			if n > 0 {
+				head = append(head, buf[:n]...)
+			}
+			if rerr != nil {
+				break
+			}
+		}
+		_ = client.SetReadDeadline(time.Time{})
+		prefix = head
+		host = httpHost(string(head))
+	}
+	if host == "" || !model.UnlockDomainMatch(cfg.domains, host) {
+		return false
+	}
+	m.mu.Lock()
+	l := m.listeners[port]
+	if l == nil {
+		// No own listener on this port (it is the mux's): splice through
+		// a per-port shell that only borrows the proxy tail.
+		if m.hookShells == nil {
+			m.hookShells = map[int]*unlockListener{}
+		}
+		l = m.hookShells[port]
+		if l == nil {
+			l = &unlockListener{port: port, mgr: m, sem: make(chan struct{}, muxMaxConns), conns: map[net.Conn]struct{}{}}
+			m.hookShells[port] = l
+		}
+	}
+	m.mu.Unlock()
+	l.proxyWithPrefix(client, host, prefix, port, m.log)
+	return true
 }
 
 // httpHost extracts the Host header from a raw HTTP request head.

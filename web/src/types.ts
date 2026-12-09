@@ -78,7 +78,7 @@ export interface Inbound {
 }
 export interface MuxGroup {
   id: string; nodeId: string; name: string; listen: string; port: number
-  fallbackKind: '' | 'member' | 'external'; fallbackInboundId?: string; fallbackTarget?: string
+  fallbackKind: '' | 'member' | 'external' | 'local'; fallbackInboundId?: string; fallbackTarget?: string
   enabled: boolean; memberCount: number
 }
 export interface NodeQuota { userId: string; nodeId: string; nodeName: string; extra: number; extraUsed: number; limit: number; used: number }

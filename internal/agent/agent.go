@@ -977,6 +977,14 @@ func (a *Agent) handleCommand(ctx context.Context, c *polarisv1.Command) {
 		} else {
 			res.Output = out
 		}
+	case model.UnlockStatusFeature:
+		if a.unlock == nil {
+			fail(fmt.Errorf("unlock not initialized"))
+		} else if b, err := json.Marshal(a.unlock.status()); err != nil {
+			fail(err)
+		} else {
+			res.Output = string(b)
+		}
 	case model.MediaCheckFeature:
 		out, err := mediaCheckCommand(ctx, c.Args)
 		if err != nil {

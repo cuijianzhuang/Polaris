@@ -39,8 +39,9 @@ var (
 const maxClientHello = 64 << 10
 
 type muxTable struct {
-	routes   map[string]string // lower-case SNI -> upstream host:port
-	fallback string            // upstream for unmatched traffic, "" = drop
+	routes        map[string]string // lower-case SNI -> upstream host:port
+	fallback      string            // upstream for unmatched traffic, "" = drop
+	fallbackLocal bool              // fallback is an admin-chosen loopback service
 }
 
 // isMember reports whether upstream is one of the member loopback
@@ -61,7 +62,11 @@ func (t muxTable) isMember(upstream string) bool {
 // internet traffic can never be relayed to a loopback or LAN service
 // on or behind the node.
 func (l *muxListener) dialUpstream(tbl muxTable, upstream string) (net.Conn, error) {
-	if tbl.isMember(upstream) {
+	// Member routes and the explicitly flagged local fallback are
+	// loopback upstreams the panel allocated/chose: dial directly.
+	// An unflagged loopback "external" fallback stays guarded (the
+	// agent-side second line of defence).
+	if tbl.isMember(upstream) || (tbl.fallbackLocal && upstream == tbl.fallback) {
 		return net.DialTimeout("tcp", upstream, muxDialTimeout)
 	}
 	return dialPublicFallback(upstream, l.port, muxDialTimeout)
@@ -159,12 +164,19 @@ func loopbackUpstream(up string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+// muxAltHook gets first refusal on a connection whose hello has been
+// read: returning true means the hook proxied (or dropped) it. The DNS
+// unlock egress uses it to share 443/80 with the splitter when it
+// cannot bind the port itself.
+type muxAltHook func(client net.Conn, sni string, prefix []byte, isTLS bool) bool
+
 type muxListener struct {
 	port   int
 	listen string
 	name   string
 	ln     net.Listener
 	table  atomic.Value // muxTable
+	hook   atomic.Value // muxAltHook (optional)
 	sem    chan struct{}
 	mu     sync.Mutex
 	conns  map[net.Conn]struct{}
@@ -256,6 +268,11 @@ func (l *muxListener) handle(client net.Conn, log *slog.Logger) {
 		return // truncated / malformed handshake or silent peer: drop
 	}
 	_ = client.SetReadDeadline(time.Time{})
+	if hv := l.hook.Load(); hv != nil {
+		if h, ok := hv.(muxAltHook); ok && h != nil && h(client, sni, prefix, isTLS) {
+			return
+		}
+	}
 	tbl, _ := l.table.Load().(muxTable)
 	upstream := ""
 	if isTLS && sni != "" {
@@ -310,6 +327,23 @@ type muxManager struct {
 	listeners map[int]*muxListener
 }
 
+// setHook installs (or clears, with nil) the alt hook on the listener
+// owning port; reports whether such a listener exists.
+func (m *muxManager) setHook(port int, h muxAltHook) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l, ok := m.listeners[port]
+	if !ok {
+		return false
+	}
+	if h == nil {
+		l.hook.Store(muxAltHook(nil))
+	} else {
+		l.hook.Store(h)
+	}
+	return true
+}
+
 func newMuxManager(log *slog.Logger) *muxManager {
 	return &muxManager{log: log, listeners: map[int]*muxListener{}}
 }
@@ -326,7 +360,7 @@ func wantedMuxes(spec *model.NodeSpec) map[int]model.MuxSpec {
 }
 
 func muxTableOf(mx model.MuxSpec) muxTable {
-	tbl := muxTable{routes: map[string]string{}, fallback: mx.Fallback}
+	tbl := muxTable{routes: map[string]string{}, fallback: mx.Fallback, fallbackLocal: mx.FallbackLocal}
 	for _, r := range mx.Routes {
 		tbl.routes[strings.ToLower(r.SNI)] = r.Upstream
 	}

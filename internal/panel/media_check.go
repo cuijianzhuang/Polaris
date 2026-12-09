@@ -159,10 +159,8 @@ func (s *Server) runMediaCheck(parent context.Context, nodeID string) error {
 			DurationMs: r.DurationMs,
 		}
 		row.Services.V = r.Services
-		if r.Family == "v4" {
-			row.ViaServices.V = r.Via
-			row.ViaExitIP = r.ViaExitIP
-		}
+		row.ViaServices.V = r.Via
+		row.ViaExitIP = r.ViaExitIP
 		if err := s.st.DB.Save(&row).Error; err != nil {
 			return err
 		}
@@ -208,6 +206,15 @@ func (s *Server) unlockViaTargets(nodeID string) []model.MediaViaTarget {
 			target.ExpectIP = mc.ExitIP
 		}
 		out = append(out, target)
+		// IPv6 via path: when the backend has a known v6 egress, check
+		// the unlock path over AAAA + tcp6 as well.
+		var mc6 store.NodeMediaCheck
+		if err := s.st.DB.First(&mc6, "node_id = ? AND family = ?", backendID, "v6").Error; err == nil && mc6.ExitIP != "" {
+			out = append(out, model.MediaViaTarget{
+				Service: svc, Host: mc6.ExitIP, ExpectIP: mc6.ExitIP, Family: "v6",
+				DNS: net.JoinHostPort(mc6.ExitIP, fmt.Sprint(port)),
+			})
+		}
 	}
 	return out
 }
