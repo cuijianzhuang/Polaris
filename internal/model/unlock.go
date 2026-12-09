@@ -32,7 +32,43 @@ var UnlockDomains = map[string][]string{
 	"disney":  {"disneyplus.com", "bamgrid.com", "dssott.com", "disney-plus.net"},
 	"youtube": {"youtube.com", "googlevideo.com", "ytimg.com", "ggpht.com", "youtubei.googleapis.com"},
 	"tiktok":  {"tiktok.com", "tiktokcdn.com", "tiktokcdn-us.com", "byteoversea.com", "ibytedtos.com", "musical.ly"},
-	"chatgpt": {"chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com", "auth.openai.com"},
+	"chatgpt":  {"chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com", "auth.openai.com"},
+	"bilibili": {"bilibili.com", "bilivideo.com", "hdslb.com", "bilibili.tv", "b23.tv"},
+	"hbo":      {"max.com", "hbomax.com", "hbo.com", "hbogo.com", "hboasia.com"},
+}
+
+// UnlockServiceKeys is the routable service list for DNS unlock: the
+// media-check five plus services that are unlock targets without a
+// checker (Bilibili's region-locked catalogues, HBO/Max). "custom" is
+// the extra group for admin-added domains (unlock_custom_domains).
+var UnlockServiceKeys = []string{"netflix", "disney", "youtube", "tiktok", "chatgpt", "bilibili", "hbo"}
+
+// UnlockServiceNames labels the service keys for display.
+var UnlockServiceNames = map[string]string{
+	"netflix": "Netflix", "disney": "Disney+", "youtube": "YouTube",
+	"tiktok": "TikTok", "chatgpt": "ChatGPT", "bilibili": "哔哩哔哩", "hbo": "HBO / Max",
+	"custom": "自定义域名",
+}
+
+// UnlockDomainsFor returns one service group's domains; "custom" is
+// the admin extras.
+func UnlockDomainsFor(service string, extra []string) []string {
+	if service == "custom" {
+		out := AllUnlockDomains(extra)
+		builtin := AllUnlockDomains(nil)
+		seen := map[string]bool{}
+		for _, d := range builtin {
+			seen[d] = true
+		}
+		var res []string
+		for _, d := range out {
+			if !seen[d] {
+				res = append(res, d)
+			}
+		}
+		return res
+	}
+	return UnlockDomains[service]
 }
 
 // AllUnlockDomains flattens the built-in list plus admin extras into a
@@ -48,7 +84,7 @@ func AllUnlockDomains(extra []string) []string {
 		seen[d] = true
 		out = append(out, d)
 	}
-	for _, svc := range MediaServiceKeys {
+	for _, svc := range UnlockServiceKeys {
 		for _, d := range UnlockDomains[svc] {
 			add(d)
 		}

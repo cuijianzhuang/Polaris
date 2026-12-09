@@ -59,7 +59,7 @@ func TestUnlockSpecAndDNSInjection(t *testing.T) {
 	}
 	var unlockSrv *model.DNSServer
 	for i := range dns.Servers {
-		if dns.Servers[i].Tag == "polaris-unlock" {
+		if dns.Servers[i].Tag == "polaris-unlock-backend" {
 			unlockSrv = &dns.Servers[i]
 		}
 	}
@@ -110,4 +110,63 @@ func TestUnlockAPIValidation(t *testing.T) {
 		t.Fatalf("backend view: %d %v", code, body)
 	}
 	_ = s
+}
+
+func TestUnlockMultiRegionRouting(t *testing.T) {
+	s, _ := unlockFixture(t)
+	// Second backend (JP) alongside the default one (US).
+	if err := s.st.DB.Create(&store.Node{ID: "jp", Name: "jp", Address: "203.0.113.20", Status: "online"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := s.st.DB.Model(&store.Node{}).Where("id = ?", "jp").Update("agent_features", store.NewJSON([]string{model.UnlockFeature})).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []store.NodeUnlock{
+		{NodeID: "backend", BackendEnabled: true, DNSPort: 1053},
+		{NodeID: "jp", BackendEnabled: true, DNSPort: 1053},
+		{NodeID: "consumer", ConsumerRoutes: store.NewJSON(map[string]string{
+			"netflix": "backend", "youtube": "backend", "hbo": "jp", "bilibili": "jp",
+		})},
+	} {
+		if err := s.st.DB.Create(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	dns := s.dnsSpecWithUnlock("consumer")
+	if dns == nil {
+		t.Fatal("nil dns")
+	}
+	byTag := map[string]model.DNSServer{}
+	for _, sv := range dns.Servers {
+		byTag[sv.Tag] = sv
+	}
+	us, ok := byTag["polaris-unlock-backend"]
+	if !ok {
+		t.Fatalf("missing US server: %v", byTag)
+	}
+	jp, ok := byTag["polaris-unlock-jp"]
+	if !ok {
+		t.Fatalf("missing JP server: %v", byTag)
+	}
+	usDomains := strings.Join(us.Domains, " ")
+	jpDomains := strings.Join(jp.Domains, " ")
+	if !strings.Contains(usDomains, "domain:netflix.com") || !strings.Contains(usDomains, "domain:youtube.com") {
+		t.Fatalf("US domains %q", usDomains)
+	}
+	if strings.Contains(usDomains, "domain:max.com") || strings.Contains(usDomains, "domain:bilibili.com") {
+		t.Fatalf("US server leaked JP services: %q", usDomains)
+	}
+	if !strings.Contains(jpDomains, "domain:max.com") || !strings.Contains(jpDomains, "domain:bilibili.com") {
+		t.Fatalf("JP domains %q", jpDomains)
+	}
+	if us.Address != "udp://198.51.100.7:1053" || jp.Address != "udp://203.0.113.20:1053" {
+		t.Fatalf("addresses %q / %q", us.Address, jp.Address)
+	}
+	// Both backends allow-list the consumer.
+	for _, b := range []string{"backend", "jp"} {
+		spec := s.buildUnlock(&model.NodeSpec{NodeID: b})
+		if spec == nil || !contains(spec.AllowFrom, "203.0.113.9") {
+			t.Fatalf("backend %s allowFrom %v", b, spec)
+		}
+	}
 }

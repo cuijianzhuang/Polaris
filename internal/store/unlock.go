@@ -12,8 +12,12 @@ type NodeUnlock struct {
 	BackendEnabled bool
 	// DNSPort is the backend resolver's port (default 53).
 	DNSPort int
-	// ConsumerOf is the backend node id steering this node ("" = not a
-	// consumer).
+	// ConsumerOf is the legacy single-backend steering target (""
+	// = not a consumer). ConsumerRoutes refines it per service.
 	ConsumerOf string `gorm:"size:64;index"`
+	// ConsumerRoutes maps unlock service key -> backend node id (""
+	// clears that service). It overlays ConsumerOf, which supplies the
+	// target for every service not listed here.
+	ConsumerRoutes JSON[map[string]string] `json:"consumerRoutes"`
 	UpdatedAt  time.Time
 }

@@ -430,6 +430,8 @@ const operations: Record<string, string> = {
   "不使用解锁后端": "No unlock backend",
   "个域名": "domains",
   "作消费节点": "Consume an unlock backend",
+  "作消费节点（按服务分流）": "Consume unlock backends (per-service routing)",
+  "每个服务可指向不同地区的后端，一个节点同时解锁多地区（sing-box / mihomo / xray 生效）": "Each service can point at a backend in a different region, unlocking several regions from one node (applies to sing-box / mihomo / xray)",
   "作解锁后端": "Serve as unlock backend",
   "域名列表": "Domain list",
   "尚无消费节点使用本后端": "No consumer nodes use this backend yet",

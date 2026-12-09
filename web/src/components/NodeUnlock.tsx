@@ -14,6 +14,8 @@ type UnlockView = {
   nodeId: string; backendEnabled: boolean; dnsPort: number; consumerOf: string
   consumers: { nodeId: string; name: string }[]; agentSupported: boolean; domainCount: number; listVersion: string
   backends: { nodeId: string; name: string }[]
+  consumerRoutes: Record<string, string>
+  services: { key: string; name: string; domains: number }[]
 }
 
 // UnlockBadges marks backend / consumer roles in the node list.
@@ -30,13 +32,13 @@ export function UnlockBadges({ data, names }: { data?: { backend: boolean; consu
 export function NodeUnlockCard({ node }: { node: { id: string; name: string } }) {
   const view = useLoad((signal) => get<UnlockView>(`/nodes/${node.id}/unlock`, signal), [node.id])
   const [port, setPort] = useState('')
-  const [consumerOf, setConsumerOf] = useState<string | null>(null)
+  const [routes, setRoutes] = useState<Record<string, string> | null>(null)
   const save = useAction()
   const v = view.data
   if (view.loading) return <section className="card"><h2>{t('DNS 解锁')}</h2><Empty>{t('加载中…')}</Empty></section>
   if (!v) return null
   const portVal = port === '' ? String(v.dnsPort) : port
-  const consumerVal = consumerOf ?? v.consumerOf
+  const routeVal = routes ?? v.consumerRoutes
   const apply = (patch: Record<string, unknown>) => save.run(async () => {
     await put(`/nodes/${node.id}/unlock`, patch)
     view.reload()
@@ -67,12 +69,20 @@ export function NodeUnlockCard({ node }: { node: { id: string; name: string } })
             {v.consumers.length ? `${t('消费节点')}：${v.consumers.map((x) => x.name).join('、')}` : t('尚无消费节点使用本后端')}
           </p>
         )}
-        <Field label={t('作消费节点')} hint={t('本节点的流媒体/AI 域名解析将经所选后端解锁（sing-box / mihomo / xray 生效）')}>
-          <GlassSelectField aria-label={t('作消费节点')} value={consumerVal} onChange={(e) => { setConsumerOf(e.target.value); apply({ consumerOf: e.target.value }) }}>
-            <option value="">{t('不使用解锁后端')}</option>
-            {v.backends.map((b) => <option key={b.nodeId} value={b.nodeId}>{b.name}</option>)}
-          </GlassSelectField>
-        </Field>
+        <div style={{ marginTop: 14 }}>
+          <div className="small" style={{ fontWeight: 600 }}>{t('作消费节点（按服务分流）')}</div>
+          <p className="small mute" style={{ margin: '2px 0 8px' }}>{t('每个服务可指向不同地区的后端，一个节点同时解锁多地区（sing-box / mihomo / xray 生效）')}</p>
+          {v.services.filter((sv) => sv.domains > 0).map((sv) => (
+            <div key={sv.key} className="row small" style={{ justifyContent: 'space-between', marginTop: 6 }}>
+              <span>{sv.name}<span className="mute"> · {sv.domains} {t('个域名')}</span></span>
+              <GlassSelectField aria-label={sv.name} style={{ width: 220 }} value={routeVal[sv.key] ?? ''} disabled={save.busy}
+                onChange={(e) => { const next = { ...routeVal, [sv.key]: e.target.value }; setRoutes(next); apply({ consumerRoutes: next }) }}>
+                <option value="">{t('不使用解锁后端')}</option>
+                {v.backends.map((b) => <option key={b.nodeId} value={b.nodeId}>{b.name}</option>)}
+              </GlassSelectField>
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   )
