@@ -124,6 +124,7 @@ type Agent struct {
 	sh   *shaper     // tc bandwidth caps for the spec's limited ports
 	lim  *limiter    // per-user speed limits (cores detour limited users here)
 	mux  *muxManager // SNI mux listeners (spec.Muxes), agent-internal
+	unlock *unlockManager // DNS-unlock backend (spec.Unlock), agent-internal
 
 	updateMu  sync.Mutex // only one staged binary/upgrade journal at a time
 	restartMu sync.Mutex
@@ -159,6 +160,7 @@ func New(cfg Config, log *slog.Logger) (*Agent, error) {
 	a.sh = newShaper(cfg.DataDir)
 	a.lim = newLimiter(cfg.DataDir, log)
 	a.mux = newMuxManager(log)
+	a.unlock = newUnlockManager(log)
 	a.installer = &Installer{Dir: filepath.Join(cfg.DataDir, "cores"), Mirror: cfg.Mirror, AllowUnverified: cfg.AllowUnverified}
 	a.progress.send = func(p *polarisv1.Progress) {
 		_ = a.send(&polarisv1.AgentMessage{Msg: &polarisv1.AgentMessage_Progress{Progress: p}})

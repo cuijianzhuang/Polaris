@@ -1,0 +1,442 @@
+package agent
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/cuijianzhuang/polaris/internal/model"
+	"github.com/miekg/dns"
+)
+
+// DNS-unlock backend (design docs/design/dns-unlock.md): this node
+// serves an SNI egress (443/80) and a steering DNS resolver for the
+// panel's consumer nodes. Both surfaces are locked down by design:
+// only allow-listed source IPs (the consumer nodes) may use them, and
+// only the panel-issued unlock domains are answered / relayed — the
+// backend never becomes an open proxy or an open resolver.
+
+type unlockCfg struct {
+	domains []string
+	allow   []net.IPNet
+	version string
+}
+
+func parseUnlockCfg(spec *model.UnlockBackendSpec) *unlockCfg {
+	cfg := &unlockCfg{domains: spec.Domains, version: spec.Version}
+	for _, a := range spec.AllowFrom {
+		if ip := net.ParseIP(a); ip != nil {
+			bits := 128
+			if ip.To4() != nil {
+				bits = 32
+			}
+			cfg.allow = append(cfg.allow, net.IPNet{IP: ip, Mask: net.CIDRMask(bits, bits)})
+			continue
+		}
+		if _, n, err := net.ParseCIDR(a); err == nil {
+			cfg.allow = append(cfg.allow, *n)
+		}
+	}
+	return cfg
+}
+
+func (c *unlockCfg) allowed(ip net.IP) bool {
+	if c == nil || ip == nil {
+		return false
+	}
+	for _, n := range c.allow {
+		if n.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+type unlockManager struct {
+	log *slog.Logger
+	cfg atomic.Pointer[unlockCfg]
+
+	mu        sync.Mutex
+	listeners map[int]*unlockListener // by port (80/443)
+	dnsSrv    map[string]*dns.Server  // "udp" / "tcp"
+	dnsPort   int
+
+	selfMu    sync.Mutex
+	selfV4    []net.IP
+	selfV6    []net.IP
+	selfAt    time.Time
+	probeFunc func(network string) string // tests stub this
+
+	rateMu sync.Mutex
+	rate   map[string]*unlockRateWindow
+}
+
+type unlockRateWindow struct {
+	start time.Time
+	count int
+}
+
+func newUnlockManager(log *slog.Logger) *unlockManager {
+	return &unlockManager{
+		log:       log,
+		listeners: map[int]*unlockListener{},
+		dnsSrv:    map[string]*dns.Server{},
+		rate:      map[string]*unlockRateWindow{},
+	}
+}
+
+// closeStale tears everything down when the next spec no longer wants
+// this node as a backend (called before cores rebind, like the mux).
+func (m *unlockManager) closeStale(next *model.NodeSpec) {
+	if next != nil && next.Unlock != nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.teardownLocked()
+}
+
+func (m *unlockManager) teardownLocked() {
+	for p, l := range m.listeners {
+		l.close()
+		delete(m.listeners, p)
+	}
+	for net_, srv := range m.dnsSrv {
+		_ = srv.Shutdown()
+		delete(m.dnsSrv, net_)
+	}
+	m.dnsPort = 0
+	m.cfg.Store(nil)
+}
+
+// sync reconciles listeners and the resolver with the spec: surviving
+// pieces swap their config in place, new ones bind, stale ones close.
+func (m *unlockManager) sync(spec *model.NodeSpec) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if spec == nil || spec.Unlock == nil {
+		m.teardownLocked()
+		return nil
+	}
+	want := spec.Unlock
+	if want.DNSPort <= 0 || want.DNSPort > 65535 {
+		return fmt.Errorf("unlock DNS port %d invalid", want.DNSPort)
+	}
+	cfg := parseUnlockCfg(want)
+	m.cfg.Store(cfg)
+	m.refreshSelfIPs()
+
+	var errs []string
+	// Egress listeners on 443 (TLS/SNI) and 80 (HTTP/Host).
+	for _, port := range []int{443, 80} {
+		if _, ok := m.listeners[port]; ok {
+			continue
+		}
+		ln, err := net.Listen("tcp", net.JoinHostPort("", strconv.Itoa(port)))
+		if err != nil {
+			errs = append(errs, fmt.Sprintf("unlock egress listen :%d failed: %v", port, err))
+			continue
+		}
+		l := &unlockListener{port: port, ln: ln, mgr: m,
+			sem: make(chan struct{}, muxMaxConns), conns: map[net.Conn]struct{}{}}
+		m.listeners[port] = l
+		go l.serve(m.log)
+		m.log.Info("unlock egress listener up", "port", port)
+	}
+	// Steering resolver (UDP + TCP on the same port).
+	if m.dnsPort != want.DNSPort {
+		for net_, srv := range m.dnsSrv {
+			_ = srv.Shutdown()
+			delete(m.dnsSrv, net_)
+		}
+		m.dnsPort = want.DNSPort
+	}
+	for _, network := range []string{"udp", "tcp"} {
+		if _, ok := m.dnsSrv[network]; ok {
+			continue
+		}
+		srv := &dns.Server{Addr: net.JoinHostPort("", strconv.Itoa(want.DNSPort)), Net: network, Handler: dns.HandlerFunc(m.serveDNS)}
+		m.dnsSrv[network] = srv
+		go func() {
+			if err := srv.ListenAndServe(); err != nil {
+				m.log.Warn("unlock DNS listener failed", "network", network, "port", want.DNSPort, "err", err)
+			}
+		}()
+		m.log.Info("unlock DNS listener up", "network", network, "port", want.DNSPort)
+	}
+	if len(errs) > 0 {
+		return errors.New(strings.Join(errs, "; "))
+	}
+	return nil
+}
+
+// refreshSelfIPs re-probes the node's public egress addresses at most
+// once per 10 minutes; the resolver answers with them.
+func (m *unlockManager) refreshSelfIPs() {
+	m.selfMu.Lock()
+	defer m.selfMu.Unlock()
+	if time.Since(m.selfAt) < 10*time.Minute && (len(m.selfV4) > 0 || len(m.selfV6) > 0) {
+		return
+	}
+	probe := m.probeFunc
+	if probe == nil {
+		probe = func(network string) string {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			if network == "tcp6" {
+				return probeIP(ctx, "tcp6", defaultIPv6Echo)
+			}
+			return probeIP(ctx, "tcp4", defaultIPv4Echo)
+		}
+	}
+	var v4, v6 []net.IP
+	if ip := net.ParseIP(probe("tcp4")); ip != nil {
+		v4 = []net.IP{ip}
+	}
+	if ip := net.ParseIP(probe("tcp6")); ip != nil {
+		v6 = []net.IP{ip}
+	}
+	if len(v4) > 0 || len(v6) > 0 {
+		m.selfV4, m.selfV6, m.selfAt = v4, v6, time.Now()
+	}
+}
+
+func (m *unlockManager) selfIPs(qtype uint16) []net.IP {
+	m.selfMu.Lock()
+	defer m.selfMu.Unlock()
+	if qtype == dns.TypeAAAA {
+		return m.selfV6
+	}
+	return m.selfV4
+}
+
+// rateOK is a fixed-window limiter: at most 600 queries per source IP
+// per minute — far above a consumer node's steering lookups, far below
+// amplification-flood usefulness.
+func (m *unlockManager) rateOK(ip string) bool {
+	m.rateMu.Lock()
+	defer m.rateMu.Unlock()
+	now := time.Now()
+	w, ok := m.rate[ip]
+	if !ok || now.Sub(w.start) >= time.Minute {
+		if len(m.rate) > 4096 {
+			m.rate = map[string]*unlockRateWindow{}
+		}
+		m.rate[ip] = &unlockRateWindow{start: now, count: 1}
+		return true
+	}
+	w.count++
+	return w.count <= 600
+}
+
+// serveDNS answers unlock-listed names with the backend's own public
+// IPs and refuses everything else (including allow-list misses).
+func (m *unlockManager) serveDNS(w dns.ResponseWriter, r *dns.Msg) {
+	cfg := m.cfg.Load()
+	remote := w.RemoteAddr()
+	var srcIP net.IP
+	switch a := remote.(type) {
+	case *net.UDPAddr:
+		srcIP = a.IP
+	case *net.TCPAddr:
+		srcIP = a.IP
+	}
+	reply := new(dns.Msg)
+	reply.SetReply(r)
+	if cfg == nil || !cfg.allowed(srcIP) || !m.rateOK(srcIP.String()) || len(r.Question) != 1 {
+		reply.Rcode = dns.RcodeRefused
+		_ = w.WriteMsg(reply)
+		return
+	}
+	q := r.Question[0]
+	if !model.UnlockDomainMatch(cfg.domains, q.Name) {
+		reply.Rcode = dns.RcodeRefused
+		_ = w.WriteMsg(reply)
+		return
+	}
+	if q.Qtype == dns.TypeA || q.Qtype == dns.TypeAAAA {
+		ttl := uint32(60)
+		for _, ip := range m.selfIPs(q.Qtype) {
+			if q.Qtype == dns.TypeA && ip.To4() != nil {
+				reply.Answer = append(reply.Answer, &dns.A{Hdr: dns.RR_Header{Name: q.Name, Rrtype: dns.TypeA, Class: dns.ClassINET, Ttl: ttl}, A: ip})
+			}
+			if q.Qtype == dns.TypeAAAA && ip.To4() == nil {
+				reply.Answer = append(reply.Answer, &dns.AAAA{Hdr: dns.RR_Header{Name: q.Name, Rrtype: dns.TypeAAAA, Class: dns.ClassINET, Ttl: ttl}, AAAA: ip})
+			}
+		}
+	}
+	// Other qtypes for listed names: NOERROR with no records (NODATA),
+	// so resolvers do not fall back to another path for the same name.
+	_ = w.WriteMsg(reply)
+}
+
+// --- SNI egress listener -------------------------------------------------
+
+type unlockListener struct {
+	port int
+	ln   net.Listener
+	mgr  *unlockManager
+
+	mu     sync.Mutex
+	closed bool
+	sem    chan struct{}
+	conns  map[net.Conn]struct{}
+}
+
+func (l *unlockListener) close() {
+	l.mu.Lock()
+	if l.closed {
+		l.mu.Unlock()
+		return
+	}
+	l.closed = true
+	conns := l.conns
+	l.conns = map[net.Conn]struct{}{}
+	l.mu.Unlock()
+	_ = l.ln.Close()
+	for c := range conns {
+		_ = c.Close()
+	}
+}
+
+func (l *unlockListener) track(c net.Conn) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.closed {
+		return false
+	}
+	l.conns[c] = struct{}{}
+	return true
+}
+
+func (l *unlockListener) untrack(c net.Conn) {
+	l.mu.Lock()
+	delete(l.conns, c)
+	l.mu.Unlock()
+}
+
+func (l *unlockListener) serve(log *slog.Logger) {
+	var lastErrLog time.Time
+	for {
+		c, err := l.ln.Accept()
+		if err != nil {
+			l.mu.Lock()
+			closed := l.closed
+			l.mu.Unlock()
+			if closed {
+				return
+			}
+			if time.Since(lastErrLog) >= 10*time.Second {
+				log.Warn("unlock accept failed, retrying", "port", l.port, "err", err)
+				lastErrLog = time.Now()
+			}
+			time.Sleep(muxAcceptRetry)
+			continue
+		}
+		select {
+		case l.sem <- struct{}{}:
+		default:
+			_ = c.Close()
+			continue
+		}
+		if !l.track(c) {
+			<-l.sem
+			_ = c.Close()
+			continue
+		}
+		go func() {
+			defer func() { <-l.sem }()
+			defer l.untrack(c)
+			l.handle(c, log)
+		}()
+	}
+}
+
+// handle routes one connection: allow-listed source, listed host only,
+// then a guarded public dial to the host itself (the sniproxy move).
+func (l *unlockListener) handle(client net.Conn, log *slog.Logger) {
+	defer client.Close()
+	cfg := l.mgr.cfg.Load()
+	if cfg == nil {
+		return
+	}
+	if ip, ok := client.RemoteAddr().(*net.TCPAddr); !ok || !cfg.allowed(ip.IP) {
+		return
+	}
+	_ = client.SetReadDeadline(time.Now().Add(muxHelloTimeout))
+	host, prefix, isTLS, err := readClientHelloSNI(client)
+	if err != nil {
+		return
+	}
+	port := 80
+	if isTLS {
+		port = 443
+	} else {
+		// Plain HTTP: read the rest of the request head to find Host.
+		head := prefix
+		buf := make([]byte, 4096)
+		for !strings.Contains(string(head), "\r\n\r\n") && len(head) < maxClientHello {
+			n, rerr := client.Read(buf)
+			if n > 0 {
+				head = append(head, buf[:n]...)
+			}
+			if rerr != nil {
+				break
+			}
+		}
+		prefix = head
+		host = httpHost(string(head))
+	}
+	_ = client.SetReadDeadline(time.Time{})
+	if host == "" || !model.UnlockDomainMatch(cfg.domains, host) {
+		return
+	}
+	srv, err := dialPublicFallback(net.JoinHostPort(strings.ToLower(host), strconv.Itoa(port)), l.port, muxDialTimeout)
+	if err != nil {
+		log.Debug("unlock dial failed", "host", host, "err", err)
+		return
+	}
+	defer srv.Close()
+	l.mu.Lock()
+	l.conns[srv] = struct{}{}
+	l.mu.Unlock()
+	defer l.untrack(srv)
+	if len(prefix) > 0 {
+		_ = srv.SetWriteDeadline(time.Now().Add(muxDialTimeout))
+		_, werr := srv.Write(prefix)
+		_ = srv.SetWriteDeadline(time.Time{})
+		if werr != nil {
+			return
+		}
+	}
+	done := make(chan struct{}, 2)
+	cp := func(dst, src net.Conn) {
+		_, _ = io.Copy(dst, src)
+		if tc, ok := dst.(*net.TCPConn); ok {
+			_ = tc.CloseWrite()
+		}
+		done <- struct{}{}
+	}
+	go cp(srv, client)
+	go cp(client, srv)
+	<-done
+}
+
+// httpHost extracts the Host header from a raw HTTP request head.
+func httpHost(head string) string {
+	for _, line := range strings.Split(head, "\r\n") {
+		k, v, ok := strings.Cut(line, ":")
+		if ok && strings.EqualFold(strings.TrimSpace(k), "host") {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}

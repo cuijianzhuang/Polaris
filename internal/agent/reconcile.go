@@ -154,6 +154,9 @@ func (a *Agent) Apply(ctx context.Context, spec *model.NodeSpec) applyResult {
 	if a.mux != nil {
 		a.mux.closeStale(spec)
 	}
+	if a.unlock != nil {
+		a.unlock.closeStale(spec)
+	}
 	method := "hot"
 	retryable := false
 	wanted := map[model.CoreType]model.CoreSpec{}
@@ -299,6 +302,11 @@ func (a *Agent) Apply(ctx context.Context, spec *model.NodeSpec) applyResult {
 	// loopback ports before the splitter routes to them.
 	if a.mux != nil {
 		if err := a.mux.sync(spec); err != nil {
+			return applyResult{method: method, err: err}
+		}
+	}
+	if a.unlock != nil {
+		if err := a.unlock.sync(spec); err != nil {
 			return applyResult{method: method, err: err}
 		}
 	}

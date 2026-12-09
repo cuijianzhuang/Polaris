@@ -14,6 +14,7 @@ var AgentFeatures = []string{
 	AgentRollbackFeature,
 	RouteTraceFeature,
 	MediaCheckFeature,
+	UnlockFeature,
 	RouteTraceToolFeature,
 	ManagedTunnelFeature,
 	RemoteTunnelFeature,
