@@ -59,7 +59,7 @@ func unlockRoutesOf(row *store.NodeUnlock) map[string]string {
 // or the persisted online status).
 func (s *Server) unlockBackendHealthy(backendID string) bool {
 	row := s.nodeUnlockRow(backendID)
-	if row == nil || !row.BackendEnabled {
+	if row == nil || !row.BackendEnabled || row.Disabled {
 		return false
 	}
 	if s.hub != nil && s.hub.Online(backendID) {
@@ -94,6 +94,9 @@ func (s *Server) unlockFailoverBackend(consumerID string) string {
 // back to direct resolution). The second result marks failed-over
 // services.
 func (s *Server) effectiveUnlockRoutes(row *store.NodeUnlock) (map[string]string, map[string]bool) {
+	if row != nil && row.Disabled {
+		return map[string]string{}, map[string]bool{}
+	}
 	configured := unlockRoutesOf(row)
 	out := map[string]string{}
 	failedOver := map[string]bool{}
@@ -132,10 +135,17 @@ func unlockBackendsOf(row *store.NodeUnlock) []string {
 	return out
 }
 
+// unlockEnabled is the master switch for the whole DNS unlock
+// service (admin settings → unlock service). Default on, so existing
+// roles keep working until an admin turns the service off.
+func (s *Server) unlockEnabled() bool {
+	return s.st.GetSetting("unlock_enabled", "true") == "true"
+}
+
 // unlockPublicEnabled is the deployment-wide gate for offering
 // backends as an external (portal-user) unlock service.
 func (s *Server) unlockPublicEnabled() bool {
-	return s.st.GetSetting("unlock_public_enabled", "false") == "true"
+	return s.unlockEnabled() && s.st.GetSetting("unlock_public_enabled", "false") == "true"
 }
 
 func unlockListVersion(domains []string) string {
@@ -186,8 +196,11 @@ func (s *Server) nodeUnlockRow(nodeID string) *store.NodeUnlock {
 // the node is not an enabled backend. AllowFrom is the union of its
 // consumer nodes' known IPs — the backend serves nobody else.
 func (s *Server) buildUnlock(spec *model.NodeSpec) *model.UnlockBackendSpec {
+	if !s.unlockEnabled() {
+		return nil
+	}
 	row := s.nodeUnlockRow(spec.NodeID)
-	if row == nil || !row.BackendEnabled {
+	if row == nil || !row.BackendEnabled || row.Disabled {
 		return nil
 	}
 	var all []store.NodeUnlock
@@ -196,7 +209,7 @@ func (s *Server) buildUnlock(spec *model.NodeSpec) *model.UnlockBackendSpec {
 	for i := range all {
 		// Configured consumers of this backend, plus every routed
 		// consumer: any of them may fail over to this backend (F2).
-		if len(unlockRoutesOf(&all[i])) == 0 {
+		if all[i].Disabled || len(unlockRoutesOf(&all[i])) == 0 {
 			continue
 		}
 		for _, ip := range s.nodeKnownIPs(all[i].NodeID) {
@@ -237,6 +250,9 @@ func (s *Server) buildUnlock(spec *model.NodeSpec) *model.UnlockBackendSpec {
 // backends). Without any steering the spec is dnsSpec's output as-is.
 func (s *Server) dnsSpecWithUnlock(nodeID string) *model.DNSSpec {
 	base := s.dnsSpec(nodeID)
+	if !s.unlockEnabled() {
+		return base
+	}
 	row := s.nodeUnlockRow(nodeID)
 	routes, _ := s.effectiveUnlockRoutes(row)
 	if len(routes) == 0 {
@@ -313,6 +329,7 @@ type unlockServiceOption struct {
 type unlockView struct {
 	NodeID          string                `json:"nodeId"`
 	BackendEnabled  bool                  `json:"backendEnabled"`
+	ServiceEnabled  bool                  `json:"serviceEnabled"`
 	PublicService   bool                  `json:"publicService"`
 	PublicEnabled   bool                  `json:"publicEnabled"`
 	ClientCount     int                   `json:"clientCount"`
@@ -340,7 +357,7 @@ func (s *Server) unlockViewFor(nodeID string) unlockView {
 	v := unlockView{NodeID: nodeID, DNSPort: 53, DomainCount: len(s.unlockDomains()), ListVersion: unlockListVersion(s.unlockDomains()),
 		Consumers: []unlockBackendOption{}, Backends: []unlockBackendOption{},
 		ConsumerRoutes: map[string]string{}, Services: []unlockServiceOption{}, PublicEnabled: s.unlockPublicEnabled(),
-		EffectiveRoutes: map[string]string{}, FailedOver: []string{}}
+		EffectiveRoutes: map[string]string{}, FailedOver: []string{}, ServiceEnabled: true}
 	for _, k := range append(append([]string{}, model.UnlockServiceKeys...), "custom") {
 		v.Services = append(v.Services, unlockServiceOption{Key: k, Name: model.UnlockServiceNames[k], Domains: len(model.UnlockDomainsFor(k, extras))})
 	}
@@ -351,6 +368,7 @@ func (s *Server) unlockViewFor(nodeID string) unlockView {
 	}
 	if row != nil {
 		v.BackendEnabled = row.BackendEnabled
+		v.ServiceEnabled = !row.Disabled
 		v.PublicService = row.PublicService
 		var cc int64
 		s.st.DB.Model(&store.UnlockClient{}).Where("backend_node_id = ?", nodeID).Count(&cc)
@@ -424,6 +442,7 @@ func (s *Server) getNodeUnlock(c *gin.Context) {
 type unlockReq struct {
 	BackendEnabled *bool             `json:"backendEnabled"`
 	PublicService  *bool             `json:"publicService"`
+	ServiceEnabled *bool             `json:"serviceEnabled"`
 	DNSPort        int               `json:"dnsPort"`
 	ConsumerOf     *string           `json:"consumerOf"`
 	ConsumerRoutes map[string]string `json:"consumerRoutes"`
@@ -446,6 +465,10 @@ func (s *Server) putNodeUnlock(c *gin.Context) {
 	if row != nil {
 		next = *row
 	}
+	if !s.unlockEnabled() && ((req.BackendEnabled != nil && *req.BackendEnabled) || (req.PublicService != nil && *req.PublicService)) {
+		badRequest(c, fmt.Errorf("解锁服务总开关未开启（设置 → 解锁服务）"))
+		return
+	}
 	oldBackend := next.BackendEnabled
 	oldBackends := unlockBackendsOf(&next)
 	if req.BackendEnabled != nil {
@@ -453,6 +476,9 @@ func (s *Server) putNodeUnlock(c *gin.Context) {
 	}
 	if req.PublicService != nil {
 		next.PublicService = *req.PublicService
+	}
+	if req.ServiceEnabled != nil {
+		next.Disabled = !*req.ServiceEnabled
 	}
 	if req.DNSPort != 0 {
 		if req.DNSPort < 1 || req.DNSPort > 65535 {
@@ -516,6 +542,9 @@ func (s *Server) putNodeUnlock(c *gin.Context) {
 // failover and failback land without admin action (design F2). Runs
 // on the leader from the media-check job cadence.
 func (s *Server) reconcileUnlockFailover() {
+	if !s.unlockEnabled() {
+		return
+	}
 	var rows []store.NodeUnlock
 	s.st.DB.Find(&rows)
 	s.unlockFoMu.Lock()

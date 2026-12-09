@@ -14,6 +14,7 @@ type UnlockView = {
   nodeId: string; backendEnabled: boolean; dnsPort: number; consumerOf: string
   consumers: { nodeId: string; name: string }[]; agentSupported: boolean; domainCount: number; listVersion: string
   publicService: boolean; publicEnabled: boolean; clientCount: number
+  serviceEnabled: boolean
   backends: { nodeId: string; name: string }[]
   consumerRoutes: Record<string, string>
   effectiveRoutes: Record<string, string>
@@ -53,6 +54,13 @@ export function NodeUnlockCard({ node }: { node: { id: string; name: string } })
         <span className="tag">{t('域名列表')} v{v.listVersion} · {v.domainCount} {t('个域名')}</span>
       </div>
       <div style={{ marginTop: 10 }}>
+        <Field label={t('解锁服务（本节点总开关）')} hint={t('关闭后本节点不作后端、也不作消费节点，配置保留；消费它的节点会自动故障切换或回落直连')}>
+          <label className="row small">
+            <Switch label={t('解锁服务（本节点总开关）')} on={v.serviceEnabled} disabled={save.busy} onChange={(x) => apply({ serviceEnabled: x })} />
+            {v.serviceEnabled ? t('已开启') : t('已关闭')}
+          </label>
+        </Field>
+        {v.serviceEnabled && (<>
         <Field label={t('作解锁后端')} hint={v.agentSupported ? t('开启后本节点对外提供 SNI 出口与解锁 DNS，消费节点的流媒体流量将从本节点出网') : t('当前 Agent 不支持（需升级 Agent）')}>
           <label className="row small">
             <Switch label={t('作解锁后端')} on={v.backendEnabled} disabled={!v.agentSupported || save.busy} onChange={(x) => apply({ backendEnabled: x })} />
@@ -60,7 +68,7 @@ export function NodeUnlockCard({ node }: { node: { id: string; name: string } })
           </label>
         </Field>
         {v.backendEnabled && (
-          <Field label={t('对外提供解锁服务')} hint={v.publicEnabled ? t('在用户中心向用户开放：用户授权其公网 IP 后可直接使用本后端的解锁 DNS 与出口') : t('需先在探针设置里开启全局「对外解锁服务」')}>
+          <Field label={t('对外提供解锁服务')} hint={v.publicEnabled ? t('在用户中心向用户开放：用户授权其公网 IP 后可直接使用本后端的解锁 DNS 与出口') : t('需先在设置 → 解锁服务里开启「对外解锁服务」')}>
             <label className="row small">
               <Switch label={t('对外提供解锁服务')} on={v.publicService} disabled={save.busy} onChange={(x) => apply({ publicService: x })} />
               {v.publicService ? t('已开启') : t('开启')}{v.clientCount > 0 ? ` · ${v.clientCount} ${t('个授权用户')}` : ''}
@@ -94,6 +102,7 @@ export function NodeUnlockCard({ node }: { node: { id: string; name: string } })
             </div>
           ))}
         </div>
+        </>)}
       </div>
     </section>
   )

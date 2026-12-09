@@ -309,3 +309,63 @@ func TestUnlockViaTargets(t *testing.T) {
 		t.Fatalf("backend targets %v", got)
 	}
 }
+
+func TestUnlockMasterSwitches(t *testing.T) {
+	s, _ := unlockFixture(t)
+	for _, row := range []store.NodeUnlock{
+		{NodeID: "backend", BackendEnabled: true, DNSPort: 1053},
+		{NodeID: "consumer", ConsumerOf: "backend"},
+	} {
+		if err := s.st.DB.Create(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Node-level switch off on the backend: it stops serving and the
+	// consumer's routes drop (no other backend to fail over to).
+	if err := s.st.DB.Model(&store.NodeUnlock{}).Where("node_id = ?", "backend").Update("disabled", true).Error; err != nil {
+		t.Fatal(err)
+	}
+	if spec := s.buildUnlock(&model.NodeSpec{NodeID: "backend"}); spec != nil {
+		t.Fatalf("disabled backend still serves: %+v", spec)
+	}
+	if dns := s.dnsSpecWithUnlock("consumer"); dns != nil {
+		for _, sv := range dns.Servers {
+			if strings.HasPrefix(sv.Tag, "polaris-unlock") {
+				t.Fatalf("route to disabled backend injected: %+v", sv)
+			}
+		}
+	}
+	// Node-level switch off on the consumer: no steering at all.
+	if err := s.st.DB.Model(&store.NodeUnlock{}).Where("node_id = ?", "backend").Update("disabled", false).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := s.st.DB.Model(&store.NodeUnlock{}).Where("node_id = ?", "consumer").Update("disabled", true).Error; err != nil {
+		t.Fatal(err)
+	}
+	eff, _ := s.effectiveUnlockRoutes(s.nodeUnlockRow("consumer"))
+	if len(eff) != 0 {
+		t.Fatalf("disabled consumer routes %v", eff)
+	}
+	if err := s.st.DB.Model(&store.NodeUnlock{}).Where("node_id = ?", "consumer").Update("disabled", false).Error; err != nil {
+		t.Fatal(err)
+	}
+	// Global master switch off: nothing serves, nothing steers.
+	if err := s.st.SetSetting("unlock_enabled", "false"); err != nil {
+		t.Fatal(err)
+	}
+	if spec := s.buildUnlock(&model.NodeSpec{NodeID: "backend"}); spec != nil {
+		t.Fatalf("master off backend still serves")
+	}
+	eff, _ = s.effectiveUnlockRoutes(s.nodeUnlockRow("consumer"))
+	_ = eff // effective routes are config-level; steering is gated in dnsSpecWithUnlock
+	if dns := s.dnsSpecWithUnlock("consumer"); dns != nil {
+		for _, sv := range dns.Servers {
+			if strings.HasPrefix(sv.Tag, "polaris-unlock") {
+				t.Fatalf("master off still steers: %+v", sv)
+			}
+		}
+	}
+	if got := s.unlockViaTargets("consumer"); len(got) != 0 {
+		t.Fatalf("master off via targets %v", got)
+	}
+}

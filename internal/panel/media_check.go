@@ -175,6 +175,9 @@ func (s *Server) runMediaCheck(parent context.Context, nodeID string) error {
 // (failover-applied) backend that has a known address. ExpectIP is the
 // backend's own latest measured exit, when it has one.
 func (s *Server) unlockViaTargets(nodeID string) []model.MediaViaTarget {
+	if !s.unlockEnabled() {
+		return nil
+	}
 	row := s.nodeUnlockRow(nodeID)
 	if row == nil {
 		return nil
