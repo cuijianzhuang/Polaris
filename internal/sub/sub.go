@@ -204,6 +204,17 @@ type DayUsage struct {
 }
 
 // PageLink is one node shown on the info page.
+// MediaBadge is one streaming/AI unlock verdict shown on the portal
+// and subscription pages next to a node (panel media checks). Label is
+// the localized status text, computed by the panel.
+type MediaBadge struct {
+	Short  string `json:"short"`
+	Name   string `json:"name"`
+	Status string `json:"status"`
+	Region string `json:"region,omitempty"`
+	Label  string `json:"label"`
+}
+
 type PageLink struct {
 	Key        string
 	Online     string
@@ -219,6 +230,13 @@ type PageLink struct {
 	StateLabel string
 	Reason     string
 	CheckedAt  string
+	// Media carries the egress node's streaming unlock verdicts (empty
+	// when the deployment has not enabled portal display or the node
+	// was never checked). MediaText is the same verdicts as plain
+	// lines for the detail dialog; MediaAt is the check time (RFC3339).
+	Media     []MediaBadge
+	MediaText string
+	MediaAt   string
 }
 
 // usage summarises the plan: used, total, left and percent.

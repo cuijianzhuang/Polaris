@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/cuijianzhuang/polaris/internal/store"
@@ -87,6 +88,8 @@ func (s *Server) portalNodeDetails(info *sub.Info, clientNodes []sub.Node) error
 	for _, cr := range cores {
 		nodeCores[cr.NodeID] = append(nodeCores[cr.NodeID], cr)
 	}
+	mediaByNode := s.loadPortalMedia(nodeIDs)
+	mediaOn := mediaByNode != nil
 	for _, client := range clientNodes {
 		if in, ok := inbounds[client.PanelInboundID]; ok && in.Core == "mihomo" {
 			cumulative := false
@@ -205,6 +208,9 @@ func (s *Server) portalNodeDetails(info *sub.Info, clientNodes []sub.Node) error
 				link.Reason = "连接检查通过，尚未完成代理认证与数据传输验证。"
 			}
 		}
+		if mediaOn {
+			link.Media, link.MediaText, link.MediaAt = portalMediaFor(n, chainMap, mediaByNode)
+		}
 		info.Links = append(info.Links, link)
 	}
 	return nil
@@ -247,7 +253,84 @@ func (s *Server) portalNodeStatus(c *gin.Context) {
 		if state == "unknown" && link.Network == "passed" {
 			state = "reachable"
 		}
-		items = append(items, gin.H{"key": link.Key, "state": state, "label": link.StateLabel, "reason": link.Reason, "checkedAt": link.CheckedAt, "online": link.Online, "network": link.Network, "business": link.Business, "scope": link.CheckScope})
+		items = append(items, gin.H{"key": link.Key, "state": state, "label": link.StateLabel, "reason": link.Reason, "checkedAt": link.CheckedAt, "online": link.Online, "network": link.Network, "business": link.Business, "scope": link.CheckScope, "media": link.Media, "mediaText": link.MediaText, "mediaAt": link.MediaAt})
 	}
 	c.JSON(http.StatusOK, gin.H{"items": items, "at": time.Now().UTC()})
+}
+
+var portalMediaServices = []struct{ key, short, name string }{
+	{"netflix", "NF", "Netflix"},
+	{"disney", "DP", "Disney+"},
+	{"youtube", "YT", "YouTube"},
+	{"tiktok", "TT", "TikTok"},
+	{"chatgpt", "GPT", "ChatGPT"},
+}
+
+var portalMediaStatusText = map[string]string{
+	"full": "全解锁", "partial": "部分可用", "blocked": "已封锁",
+	"unreachable": "不可达", "error": "检测异常",
+}
+
+// loadPortalMedia returns the latest media-check row per node (IPv4
+// preferred) when portal display is enabled, or nil when it is off.
+func (s *Server) loadPortalMedia(nodeIDs []string) map[string]store.NodeMediaCheck {
+	if !s.mediaCheckPortalEnabled() || len(nodeIDs) == 0 {
+		return nil
+	}
+	var mrows []store.NodeMediaCheck
+	if err := s.st.DB.Where("node_id IN ?", nodeIDs).Find(&mrows).Error; err != nil {
+		return nil
+	}
+	out := make(map[string]store.NodeMediaCheck, len(mrows))
+	for _, r := range mrows {
+		if cur, ok := out[r.NodeID]; !ok || (cur.Family != "v4" && r.Family == "v4") {
+			out[r.NodeID] = r
+		}
+	}
+	return out
+}
+
+// portalMediaFor resolves a subscription node's egress (the last hop
+// of its relay chain, or the node itself) and renders its verdicts.
+func portalMediaFor(n sub.Node, chains map[string]store.Chain, mediaByNode map[string]store.NodeMediaCheck) ([]sub.MediaBadge, string, string) {
+	egress := n.PanelNodeID
+	if ch, ok := chains[n.PanelChainID]; ok && len(ch.Hops.V) > 0 {
+		egress = ch.Hops.V[len(ch.Hops.V)-1].NodeID
+	}
+	row, ok := mediaByNode[egress]
+	if !ok {
+		return nil, "", ""
+	}
+	return portalMediaBadges(row)
+}
+
+// portalMediaBadges renders one stored media-check row as portal
+// badges plus plain-text lines for the node detail dialog.
+func portalMediaBadges(row store.NodeMediaCheck) ([]sub.MediaBadge, string, string) {
+	badges := make([]sub.MediaBadge, 0, len(portalMediaServices))
+	lines := make([]string, 0, len(portalMediaServices))
+	for _, sv := range portalMediaServices {
+		r, ok := row.Services.V[sv.key]
+		if !ok {
+			continue
+		}
+		label := portalMediaStatusText[r.Status]
+		if label == "" {
+			label = r.Status
+		}
+		badges = append(badges, sub.MediaBadge{Short: sv.short, Name: sv.name, Status: r.Status, Region: r.Region, Label: label})
+		line := sv.name + "：" + label
+		if r.Region != "" {
+			line += " · " + r.Region
+		}
+		lines = append(lines, line)
+	}
+	if len(badges) == 0 {
+		return nil, "", ""
+	}
+	family := "IPv4"
+	if row.Family == "v6" {
+		family = "IPv6"
+	}
+	return badges, strings.Join(lines, "\n") + "\n（" + family + " 出口）", row.CheckedAt.UTC().Format(time.RFC3339)
 }

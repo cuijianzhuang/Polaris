@@ -110,6 +110,14 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible,s
 .p-node-list { padding:0 20px; }
 .p-node-row { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:20px; padding:19px 0; border-bottom:1px solid var(--line); min-width:0; }
 .p-node-row:last-of-type { border-bottom:0; }
+.p-node-media { grid-column:1 / -1; display:flex; gap:6px; flex-wrap:wrap; margin-top:-10px; }
+.p-node-media[hidden] { display:none; }
+.p-media { font-size:10px; font-weight:600; letter-spacing:.02em; padding:2px 6px; border-radius:5px; color:var(--mute); background:var(--bg); white-space:nowrap; }
+.p-media.full { color:var(--ok); background:var(--note); }
+.p-media.partial, .p-media.error { color:var(--warn); background:color-mix(in srgb,var(--warn) 10%,var(--card)); }
+.p-media.blocked { color:var(--bad); background:color-mix(in srgb,var(--bad) 10%,var(--card)); }
+.p-media-text { white-space:pre-line; margin:0; }
+.p-dialog-sub { font-size:13px; margin:14px 0 6px; }
 .p-node-name { min-width:0; display:grid; gap:5px; }
 .p-node-name b { font-size:14px; overflow-wrap:anywhere; }
 .p-node-name>.mute { font-size:12px; }

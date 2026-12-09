@@ -19,6 +19,12 @@ import (
 
 const mediaCheckCooldown = 60 * time.Second
 
+// mediaCheckPortalEnabled gates showing unlock verdicts on the user
+// portal and subscription pages (the admin views are not gated).
+func (s *Server) mediaCheckPortalEnabled() bool {
+	return s.st.GetSetting("media_check_portal", "true") == "true"
+}
+
 var (
 	errMediaCommand = errors.New("流媒体检测未完成，请检查节点状态或稍后重试")
 	errMediaResult  = errors.New("节点返回了无效的流媒体检测结果")

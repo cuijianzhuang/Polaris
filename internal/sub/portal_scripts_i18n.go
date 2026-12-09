@@ -24,7 +24,7 @@ var portalJSChinese = map[string]string{
 	"proofPassed": "检查通过", "proofFailed": "检查失败", "proofStale": "待复检", "proofUnknown": "尚未检查",
 	"bizPassed": "认证与传输通过", "bizFailed": "最近验证失败", "bizStale": "验证已过期", "bizUnknown": "尚未验证",
 	// node status list
-	"lastCheck": "最近检查：{time}", "noRecentCheck": "暂无近期检查记录",
+	"lastCheck": "最近检查：{time}", "noRecentCheck": "暂无近期检查记录", "mediaCheckedAt": "解锁检测：{time}",
 	"statusUpdatedAt":    "状态更新于 {time} · 后台检查记录，不是本地测速",
 	"statusUpdateFailed": "节点状态更新失败，已保留上次结果，请重试",
 	"viewReason":         "查看原因", "viewDetail": "查看详情", "viewAbout": "查看{name}",
@@ -55,7 +55,7 @@ var portalJSEnglish = map[string]string{
 	"nodeOnline":      "Online", "nodeOffline": "Offline", "nodeUnknown": "Not reported",
 	"proofPassed": "Check passed", "proofFailed": "Check failed", "proofStale": "Recheck pending", "proofUnknown": "Not checked yet",
 	"bizPassed": "Credentials and transport OK", "bizFailed": "Last verification failed", "bizStale": "Verification expired", "bizUnknown": "Not verified yet",
-	"lastCheck": "Last checked: {time}", "noRecentCheck": "No recent check",
+	"lastCheck": "Last checked: {time}", "noRecentCheck": "No recent check", "mediaCheckedAt": "Unlock check: {time}",
 	"statusUpdatedAt":    "Status updated {time} · checked by the panel, not measured locally",
 	"statusUpdateFailed": "Could not update node status. Showing the previous result — please retry.",
 	"viewReason":         "Why", "viewDetail": "Details", "viewAbout": "View {name}",

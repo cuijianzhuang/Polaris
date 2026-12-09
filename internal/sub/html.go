@@ -102,6 +102,8 @@ img.qr{display:block;margin:0 auto;width:200px;height:200px;background:#fff;bord
 svg{display:block;width:100%;height:auto}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--mute);margin-top:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .node{border-top:1px solid var(--line);padding:10px 0}.node:first-of-type{border-top:0}
+.node-media{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.node-media-text{white-space:pre-line;font-size:12px;color:var(--mute);margin:6px 0 0}
+.p-media{font-size:10px;font-weight:600;letter-spacing:.02em;padding:2px 6px;border-radius:5px;color:var(--mute);background:var(--bg);white-space:nowrap}.p-media.full{color:var(--ok);background:var(--note)}.p-media.partial,.p-media.error{color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,var(--card))}.p-media.blocked{color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--card))}
 details summary{cursor:pointer;list-style:none}details summary::-webkit-details-marker{display:none}
 .node-list-toggle{display:flex;align-items:center;gap:10px;min-height:44px}.node-list-toggle h2{margin:0;flex:1}.node-list-toggle:focus-visible{outline:2px solid var(--pri);outline-offset:4px;border-radius:4px}
 .node-list-toggle::after{content:"";width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin:0 3px 4px}
@@ -162,7 +164,7 @@ main:not(.p-main) .qr{border:1px solid var(--line);box-shadow:0 5px 18px #000000
 </div><p class="mute" style="margin:10px 0 0">按钮无反应时，复制上方链接到客户端手动添加订阅。</p></section>
 {{if .Links}}<details class="card node-list"><summary class="node-list-toggle"><h2>节点（{{len .Links}}）</h2><span class="mute when-closed">展开</span><span class="mute when-open">收起</span></summary>
 {{range .Links}}<div class="node"><details><summary class="row nw"><span class="nm" title="{{.Name}}">{{flagText .Name}}</span><span class="tag">{{.Protocol}}</span><button class="btn sm" type="button" data-copy="{{.Link}}">复制</button></summary>
-{{if .QR}}<img class="qr" style="margin-top:10px" src="{{.QR}}" alt="{{.Name}} 二维码">{{end}}</details></div>{{end}}
+{{if .Media}}<div class="node-media">{{range .Media}}<span class="p-media {{.Status}}">{{.Short}}{{if .Region}} {{.Region}}{{end}}</span>{{end}}</div><p class="node-media-text">{{.MediaText}}</p>{{end}}{{if .QR}}<img class="qr" style="margin-top:10px" src="{{.QR}}" alt="{{.Name}} 二维码">{{end}}</details></div>{{end}}
 </details>{{end}}
 {{if and .Portal .Extras}}<section class="card"><h2>更多服务</h2><div class="grid">
 {{range .Extras}}<a class="btn" href="{{.URL}}"{{if .External}} target="_blank" rel="noopener"{{end}}>{{.Title}}</a>{{end}}

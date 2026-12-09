@@ -426,6 +426,8 @@ const operations: Record<string, string> = {
   "节点网络检测": "Node network checks",
   "流媒体检测": "Streaming checks",
   "流媒体定时检测": "Scheduled streaming checks",
+  "门户展示解锁": "Show unlock results in the portal",
+  "在用户门户与订阅页的节点列表和详情里展示该节点的流媒体解锁结果": "Show each node's streaming unlock results in the user portal and on subscription pages, in the node list and node details",
   "按间隔在各节点自动复检流媒体解锁状态（节点 Agent 需支持）": "Re-check streaming unlock status on every node at the interval (the node agent must support it)",
   "复检间隔（小时）": "Recheck interval (hours)",
   "全解锁": "Fully unlocked",
