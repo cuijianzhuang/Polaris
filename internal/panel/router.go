@@ -327,6 +327,7 @@ func (s *Server) Router() http.Handler {
 	p.GET("/nodes/:id/carriers", s.nodeCarriers)
 	s.registerRouteToolRoutes(p)
 	s.registerMediaRoutes(p)
+	s.registerUnlockRoutes(p)
 	p.GET("/nodes/:id/probe-policy", s.getNodeProbePolicy)
 	p.PUT("/nodes/:id/probe-policy", s.putNodeProbePolicy)
 	p.GET("/nodes/:id/provider", s.getNodeProvider)

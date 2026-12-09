@@ -32,3 +32,10 @@ func (s *Server) registerMediaRoutes(p *gin.RouterGroup) {
 	p.GET("/nodes/:id/media-check", s.getNodeMediaCheck)
 	p.POST("/nodes/:id/media-check", s.triggerNodeMediaCheck)
 }
+
+// registerUnlockRoutes registers the DNS-unlock role endpoints
+// (design docs/design/dns-unlock.md).
+func (s *Server) registerUnlockRoutes(p *gin.RouterGroup) {
+	p.GET("/nodes/:id/unlock", s.getNodeUnlock)
+	p.PUT("/nodes/:id/unlock", s.putNodeUnlock)
+}

@@ -215,18 +215,22 @@ func (a *agentService) GetSpec(ctx context.Context, req *connect.Request[polaris
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	var spec struct {
-		Websites    []model.WebsiteSpec `json:"websites"`
-		AccessRules []json.RawMessage   `json:"accessRules"`
-		Inbounds    []model.Inbound     `json:"inbounds"`
-		Tunnels     []model.TunnelSpec  `json:"tunnels"`
-		Cores       []model.CoreSpec    `json:"cores"`
-		Muxes       []model.MuxSpec     `json:"muxes"`
+		Websites    []model.WebsiteSpec      `json:"websites"`
+		AccessRules []json.RawMessage        `json:"accessRules"`
+		Inbounds    []model.Inbound          `json:"inbounds"`
+		Tunnels     []model.TunnelSpec       `json:"tunnels"`
+		Cores       []model.CoreSpec         `json:"cores"`
+		Muxes       []model.MuxSpec          `json:"muxes"`
+		Unlock      *model.UnlockBackendSpec `json:"unlock"`
 	}
 	if err := json.Unmarshal([]byte(raw), &spec); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	if len(spec.Websites) > 0 && !contains(features, model.WebsiteFeature) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("此配置需要支持统一网站入口的新版 Agent"))
+	}
+	if spec.Unlock != nil && !contains(features, model.UnlockFeature) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("此配置需要支持 DNS 解锁的新版 Agent"))
 	}
 	if len(spec.Muxes) > 0 && !contains(features, model.MuxFeature) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("此配置需要支持 SNI 端口复用的新版 Agent"))
