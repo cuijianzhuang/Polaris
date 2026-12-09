@@ -150,11 +150,34 @@ func routingHeader(v string) string {
 func (s *Server) pageExtras(info *sub.Info, u *store.User, nodes []sub.Node) {
 	info.Announce = strings.TrimSpace(s.st.GetSetting("sub_announce", ""))
 	info.SupportURL = s.st.GetSetting("sub_support_url", "")
+	var mediaByNode map[string]store.NodeMediaCheck
+	mediaChains := map[string]store.Chain{}
+	if s.mediaCheckPortalEnabled() {
+		var nodeIDs, chainIDs []string
+		for _, n := range nodes {
+			nodeIDs = append(nodeIDs, n.PanelNodeID)
+			chainIDs = append(chainIDs, n.PanelChainID)
+		}
+		var chains []store.Chain
+		if err := s.st.DB.Where("id IN ?", chainIDs).Find(&chains).Error; err == nil {
+			for _, ch := range chains {
+				mediaChains[ch.ID] = ch
+				for _, h := range ch.Hops.V {
+					nodeIDs = append(nodeIDs, h.NodeID)
+				}
+			}
+		}
+		mediaByNode = s.loadPortalMedia(nodeIDs)
+	}
 	for _, n := range nodes {
 		if n.Source == "info" {
 			continue
 		}
-		info.Links = append(info.Links, sub.PageLink{Name: n.Name, Protocol: sub.ProtocolLabel(n), Link: sub.ShareLink(n)})
+		link := sub.PageLink{Name: n.Name, Protocol: sub.ProtocolLabel(n), Link: sub.ShareLink(n)}
+		if mediaByNode != nil {
+			link.Media, link.MediaText, link.MediaAt = portalMediaFor(n, mediaChains, mediaByNode)
+		}
+		info.Links = append(info.Links, link)
 	}
 	if u == nil {
 		return
