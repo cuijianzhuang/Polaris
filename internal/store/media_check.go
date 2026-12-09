@@ -18,4 +18,8 @@ type NodeMediaCheck struct {
 	Services   JSON[map[string]model.MediaServiceResult] `json:"services"`
 	CheckedAt  time.Time                                 `json:"checkedAt"`
 	DurationMs int64                                     `json:"durationMs"`
+	// Via-path verdicts (unlock consumers only, v4 rows): the same
+	// services checked through their unlock backends (design F1).
+	ViaServices JSON[map[string]model.MediaServiceResult] `json:"viaServices"`
+	ViaExitIP   string                                    `gorm:"size:45" json:"viaExitIp,omitempty"`
 }

@@ -283,3 +283,29 @@ func TestUnlockFailover(t *testing.T) {
 		t.Fatalf("failback: %v %v", eff, fo)
 	}
 }
+
+func TestUnlockViaTargets(t *testing.T) {
+	s, _ := unlockFixture(t)
+	if err := s.st.DB.Create(&store.NodeUnlock{NodeID: "backend", BackendEnabled: true, DNSPort: 1053}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := s.st.DB.Create(&store.NodeUnlock{NodeID: "consumer", ConsumerRoutes: store.NewJSON(map[string]string{"netflix": "backend", "bilibili": "backend"})}).Error; err != nil {
+		t.Fatal(err)
+	}
+	// The backend's own measured exit becomes the expectation.
+	if err := s.st.DB.Create(&store.NodeMediaCheck{NodeID: "backend", Family: "v4", ExitIP: "198.51.100.99"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	targets := s.unlockViaTargets("consumer")
+	if len(targets) != 1 {
+		t.Fatalf("targets %v", targets)
+	}
+	tg := targets[0]
+	if tg.Service != "netflix" || tg.Host != "198.51.100.7" || tg.DNS != "198.51.100.7:1053" || tg.ExpectIP != "198.51.100.99" {
+		t.Fatalf("target %+v", tg)
+	}
+	// Non-consumers get no targets.
+	if got := s.unlockViaTargets("backend"); len(got) != 0 {
+		t.Fatalf("backend targets %v", got)
+	}
+}

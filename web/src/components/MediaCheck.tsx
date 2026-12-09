@@ -13,7 +13,7 @@ export type MediaFamilyResult = { exitIp?: string; services: Record<string, Medi
 export type MediaBulk = { nodes: Record<string, Record<string, MediaFamilyResult>> }
 type MediaView = {
   nodeId: string; supported: boolean; online: boolean
-  families: { family: string; exitIp?: string; services: Record<string, MediaServiceResult>; checkedAt: string; durationMs: number }[]
+  families: { family: string; exitIp?: string; services: Record<string, MediaServiceResult>; checkedAt: string; durationMs: number; via?: Record<string, MediaServiceResult>; viaExitIp?: string }[]
   checkedAt?: string; cooldownSeconds?: number
 }
 
@@ -71,19 +71,21 @@ export function MediaCheckPanel({ nodeId }: { nodeId: string }) {
       {view?.families.map((f) => (
         <div key={f.family} className="ops-stack" style={{ gap: 6 }}>
           <div className="row" style={{ justifyContent: 'space-between' }}>
-            <strong>{f.family === 'v6' ? 'IPv6' : 'IPv4'}{f.exitIp ? <span className="mono small mute" style={{ marginLeft: 8 }}>{f.exitIp}</span> : null}</strong>
+            <strong>{f.family === 'v6' ? 'IPv6' : 'IPv4'}{f.exitIp ? <span className="mono small mute" style={{ marginLeft: 8 }}>{f.exitIp}</span> : null}{f.viaExitIp ? <span className="mono small mute" style={{ marginLeft: 8 }}>{t('经解锁出口')} {f.viaExitIp}</span> : null}</strong>
             <span className="small mute">{datetime(f.checkedAt)}</span>
           </div>
           <table className="rtable">
             <tbody>
               {MEDIA_SERVICES.map((sv) => {
                 const r = f.services?.[sv.key]
+                const vr = f.via?.[sv.key]
                 return (
                   <tr key={sv.key}>
                     <td style={{ fontWeight: 500 }}>{sv.name}</td>
                     <td>{r ? <span className={'st ' + mediaStatusCls(r.status)}>{mediaStatusText(r.status)}</span> : <span className="mute">—</span>}</td>
                     <td className="mono">{r?.region || '—'}</td>
-                    <td className="small mute">{r?.detail || ''}</td>
+                    <td>{f.via ? (vr ? <span className={'st ' + mediaStatusCls(vr.status)} title={t('经解锁路径')}>{mediaStatusText(vr.status)}{vr.region ? ' · ' + vr.region : ''}</span> : <span className="mute">—</span>) : null}</td>
+                    <td className="small mute">{vr?.detail || r?.detail || ''}</td>
                   </tr>
                 )
               })}

@@ -432,6 +432,8 @@ const operations: Record<string, string> = {
   "作消费节点": "Consume an unlock backend",
   "作消费节点（按服务分流）": "Consume unlock backends (per-service routing)",
   "已故障切换至": "Failed over to",
+  "经解锁出口": "Via unlock exit",
+  "经解锁路径": "Via unlock path",
   "个授权用户": "authorized users",
   "在用户中心向用户开放：用户授权其公网 IP 后可直接使用本后端的解锁 DNS 与出口": "Offered in the user center: after authorizing their public IP, users can use this backend's unlock DNS and egress directly",
   "对外提供解锁服务": "Offer as a public unlock service",

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/cuijianzhuang/polaris/internal/model"
+	"github.com/miekg/dns"
 )
 
 // Streaming/AI unlock checks (design docs/design/media-unlock-check.md).
@@ -278,9 +279,144 @@ func mediaCheckCommand(ctx context.Context, args map[string]string) (string, err
 	for _, fam := range families {
 		results = append(results, mediaCheckFamily(ctx, fam))
 	}
+	if raw := strings.TrimSpace(args["via"]); raw != "" {
+		var targets []model.MediaViaTarget
+		if json.Unmarshal([]byte(raw), &targets) == nil && len(targets) > 0 {
+			via, viaExit := mediaCheckVia(ctx, targets)
+			for i := range results {
+				if results[i].Family == "v4" {
+					results[i].Via = via
+					results[i].ViaExitIP = viaExit
+				}
+			}
+		}
+	}
 	b, err := json.Marshal(results)
 	if err != nil {
 		return "", err
 	}
 	return string(b), nil
+}
+
+// --- via-unlock checks (design dns-unlock F1) ---
+
+// viaProbeHosts are the DNS probe names per service for the resolver
+// leg of a via check (the steering resolver must answer these with
+// the backend's own egress IP).
+var viaProbeHosts = map[string]string{
+	"netflix": "www.netflix.com",
+	"disney":  "www.disneyplus.com",
+	"youtube": "www.youtube.com",
+	"tiktok":  "www.tiktok.com",
+	"chatgpt": "chatgpt.com",
+}
+
+// viaClient builds an HTTP client whose every connection is pinned to
+// the backend's egress address on 443 — the SNI (from the URL host)
+// is what the backend's egress routes on, exactly like a real
+// consumer's traffic.
+func viaClient(backendHost string, followRedirects bool) *http.Client {
+	dialer := &net.Dialer{Timeout: 5 * time.Second}
+	target := net.JoinHostPort(backendHost, "443")
+	c := &http.Client{
+		Transport: &http.Transport{
+			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				return dialer.DialContext(ctx, "tcp4", target)
+			},
+			TLSHandshakeTimeout: 5 * time.Second,
+		},
+	}
+	if !followRedirects {
+		c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+			return http.ErrUseLastResponse
+		}
+	}
+	return c
+}
+
+// viaDNSExchange is the resolver transport for via checks; a package
+// variable so tests can stub it (some sandboxes drop UDP replies).
+var viaDNSExchange = func(ctx context.Context, server string, m *dns.Msg) (*dns.Msg, error) {
+	c := &dns.Client{Net: "udp", Timeout: 5 * time.Second}
+	r, _, err := c.ExchangeContext(ctx, m, server)
+	return r, err
+}
+
+// viaResolve queries the backend's steering resolver for the probe
+// host and returns the A answers.
+func viaResolve(ctx context.Context, server, host string) ([]string, error) {
+	m := new(dns.Msg)
+	m.SetQuestion(dns.Fqdn(host), dns.TypeA)
+	r, err := viaDNSExchange(ctx, server, m)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, rr := range r.Answer {
+		if a, ok := rr.(*dns.A); ok {
+			out = append(out, a.A.String())
+		}
+	}
+	return out, nil
+}
+
+// mediaCheckViaOne runs one service's checker through its unlock
+// backend: resolver leg first (the backend resolver must answer the
+// probe host, with the expected egress IP when known), then the
+// service probe pinned through the backend's SNI egress.
+func mediaCheckViaOne(ctx context.Context, t model.MediaViaTarget) (model.MediaServiceResult, string) {
+	host := viaProbeHosts[t.Service]
+	if host == "" || t.Host == "" || t.DNS == "" {
+		return model.MediaServiceResult{Status: model.MediaStatusError, Detail: "解锁路径参数不完整"}, ""
+	}
+	answers, err := viaResolve(ctx, t.DNS, host)
+	if err != nil {
+		return model.MediaServiceResult{Status: model.MediaStatusUnreachable, Detail: "解锁 DNS 无应答"}, ""
+	}
+	if len(answers) == 0 {
+		return model.MediaServiceResult{Status: model.MediaStatusUnreachable, Detail: "解锁 DNS 未返回后端 IP"}, ""
+	}
+	exitIP := answers[0]
+	if t.ExpectIP != "" {
+		found := false
+		for _, a := range answers {
+			if a == t.ExpectIP {
+				found = true
+				exitIP = a
+			}
+		}
+		if !found {
+			return model.MediaServiceResult{Status: model.MediaStatusError, Detail: "解锁 DNS 应答与后端出口不符"}, exitIP
+		}
+	}
+	follow := viaClient(t.Host, true)
+	noFollow := viaClient(t.Host, false)
+	switch t.Service {
+	case "netflix":
+		return mediaCheckNetflix(ctx, follow), exitIP
+	case "disney":
+		return mediaCheckDisney(ctx, follow), exitIP
+	case "youtube":
+		return mediaCheckYouTube(ctx, follow), exitIP
+	case "tiktok":
+		return mediaCheckTikTok(ctx, noFollow), exitIP
+	case "chatgpt":
+		return mediaCheckChatGPT(ctx, follow), exitIP
+	}
+	return model.MediaServiceResult{Status: model.MediaStatusError, Detail: "未知服务"}, exitIP
+}
+
+// mediaCheckVia runs every via target serially and returns the
+// per-service verdicts plus the first observed backend exit IP.
+func mediaCheckVia(ctx context.Context, targets []model.MediaViaTarget) (map[string]model.MediaServiceResult, string) {
+	out := make(map[string]model.MediaServiceResult, len(targets))
+	exitIP := ""
+	for _, t := range targets {
+		res, ip := mediaCheckViaOne(ctx, t)
+		out[t.Service] = res
+		if exitIP == "" && ip != "" {
+			exitIP = ip
+		}
+	}
+	return out, exitIP
 }

@@ -311,22 +311,22 @@ type unlockServiceOption struct {
 }
 
 type unlockView struct {
-	NodeID         string                `json:"nodeId"`
-	BackendEnabled bool                  `json:"backendEnabled"`
-	PublicService  bool                  `json:"publicService"`
-	PublicEnabled  bool                  `json:"publicEnabled"`
-	ClientCount    int                   `json:"clientCount"`
-	DNSPort        int                   `json:"dnsPort"`
-	ConsumerOf     string                `json:"consumerOf"`
-	Consumers      []unlockBackendOption `json:"consumers"`
-	AgentSupported bool                  `json:"agentSupported"`
-	DomainCount    int                   `json:"domainCount"`
-	ListVersion    string                `json:"listVersion"`
-	Backends       []unlockBackendOption `json:"backends"`
-	ConsumerRoutes map[string]string     `json:"consumerRoutes"`
-	EffectiveRoutes map[string]string    `json:"effectiveRoutes"`
-	FailedOver     []string              `json:"failedOver"`
-	Services       []unlockServiceOption `json:"services"`
+	NodeID          string                `json:"nodeId"`
+	BackendEnabled  bool                  `json:"backendEnabled"`
+	PublicService   bool                  `json:"publicService"`
+	PublicEnabled   bool                  `json:"publicEnabled"`
+	ClientCount     int                   `json:"clientCount"`
+	DNSPort         int                   `json:"dnsPort"`
+	ConsumerOf      string                `json:"consumerOf"`
+	Consumers       []unlockBackendOption `json:"consumers"`
+	AgentSupported  bool                  `json:"agentSupported"`
+	DomainCount     int                   `json:"domainCount"`
+	ListVersion     string                `json:"listVersion"`
+	Backends        []unlockBackendOption `json:"backends"`
+	ConsumerRoutes  map[string]string     `json:"consumerRoutes"`
+	EffectiveRoutes map[string]string     `json:"effectiveRoutes"`
+	FailedOver      []string              `json:"failedOver"`
+	Services        []unlockServiceOption `json:"services"`
 }
 
 type unlockBackendOption struct {
