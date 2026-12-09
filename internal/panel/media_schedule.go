@@ -51,7 +51,11 @@ func mediaCheckDue(last, now time.Time, interval time.Duration) bool {
 }
 
 func (s *Server) runScheduledMediaChecks() {
-	if !s.isLeader() || !s.mediaCheckBusy.CompareAndSwap(false, true) {
+	if !s.isLeader() {
+		return
+	}
+	s.reconcileUnlockFailover()
+	if !s.mediaCheckBusy.CompareAndSwap(false, true) {
 		return
 	}
 	defer s.mediaCheckBusy.Store(false)

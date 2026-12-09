@@ -36,6 +36,20 @@ type MediaCheckResult struct {
 	Services   map[string]MediaServiceResult `json:"services"`
 	CheckedAt  time.Time                     `json:"checkedAt"`
 	DurationMs int64                         `json:"durationMs"`
+	// Via carries the through-the-unlock-backend verdicts (v4 only,
+	// design dns-unlock F1): per service, the same checkers run with
+	// traffic pinned through the service's unlock backend.
+	Via       map[string]MediaServiceResult `json:"via,omitempty"`
+	ViaExitIP string                        `json:"viaExitIp,omitempty"`
+}
+
+// MediaViaTarget tells the agent where one service's unlock backend
+// lives for a via-path check.
+type MediaViaTarget struct {
+	Service  string `json:"service"`
+	Host     string `json:"host"` // backend egress IP (dial :443 here)
+	DNS      string `json:"dns"`  // backend steering resolver host:port
+	ExpectIP string `json:"expectIp,omitempty"`
 }
 
 // MediaServiceKeys is the canonical v1 service set, in display order.

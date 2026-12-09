@@ -54,6 +54,70 @@ func unlockRoutesOf(row *store.NodeUnlock) map[string]string {
 	return out
 }
 
+// unlockBackendHealthy reports whether a backend can serve now: its
+// unlock role is enabled and its node is online (live hub connection
+// or the persisted online status).
+func (s *Server) unlockBackendHealthy(backendID string) bool {
+	row := s.nodeUnlockRow(backendID)
+	if row == nil || !row.BackendEnabled {
+		return false
+	}
+	if s.hub != nil && s.hub.Online(backendID) {
+		return true
+	}
+	var n store.Node
+	if err := s.st.DB.Select("status").First(&n, "id = ?", backendID).Error; err != nil {
+		return false
+	}
+	return n.Status == "online"
+}
+
+// unlockFailoverBackend picks the failover target for a consumer: the
+// first healthy enabled backend (node id order), or "" when none.
+func (s *Server) unlockFailoverBackend(consumerID string) string {
+	var rows []store.NodeUnlock
+	s.st.DB.Where("backend_enabled = ?", true).Order("node_id").Find(&rows)
+	for _, r := range rows {
+		if r.NodeID == consumerID {
+			continue
+		}
+		if s.unlockBackendHealthy(r.NodeID) {
+			return r.NodeID
+		}
+	}
+	return ""
+}
+
+// effectiveUnlockRoutes applies failover (design addendum F2) to the
+// configured routes: an unhealthy primary is replaced by the first
+// healthy backend; with none healthy the service is dropped (falls
+// back to direct resolution). The second result marks failed-over
+// services.
+func (s *Server) effectiveUnlockRoutes(row *store.NodeUnlock) (map[string]string, map[string]bool) {
+	configured := unlockRoutesOf(row)
+	out := map[string]string{}
+	failedOver := map[string]bool{}
+	var alt string
+	altKnown := false
+	for svc, primary := range configured {
+		if primary == row.NodeID {
+			continue
+		}
+		if s.unlockBackendHealthy(primary) {
+			out[svc] = primary
+			continue
+		}
+		if !altKnown {
+			alt, altKnown = s.unlockFailoverBackend(row.NodeID), true
+		}
+		if alt != "" {
+			out[svc] = alt
+			failedOver[svc] = true
+		}
+	}
+	return out, failedOver
+}
+
 // unlockBackendsOf lists the distinct backends a row steers to.
 func unlockBackendsOf(row *store.NodeUnlock) []string {
 	seen := map[string]bool{}
@@ -130,7 +194,9 @@ func (s *Server) buildUnlock(spec *model.NodeSpec) *model.UnlockBackendSpec {
 	s.st.DB.Find(&all)
 	allow := map[string]bool{}
 	for i := range all {
-		if !contains(unlockBackendsOf(&all[i]), spec.NodeID) {
+		// Configured consumers of this backend, plus every routed
+		// consumer: any of them may fail over to this backend (F2).
+		if len(unlockRoutesOf(&all[i])) == 0 {
 			continue
 		}
 		for _, ip := range s.nodeKnownIPs(all[i].NodeID) {
@@ -172,7 +238,7 @@ func (s *Server) buildUnlock(spec *model.NodeSpec) *model.UnlockBackendSpec {
 func (s *Server) dnsSpecWithUnlock(nodeID string) *model.DNSSpec {
 	base := s.dnsSpec(nodeID)
 	row := s.nodeUnlockRow(nodeID)
-	routes := unlockRoutesOf(row)
+	routes, _ := s.effectiveUnlockRoutes(row)
 	if len(routes) == 0 {
 		return base
 	}
@@ -245,20 +311,22 @@ type unlockServiceOption struct {
 }
 
 type unlockView struct {
-	NodeID         string                `json:"nodeId"`
-	BackendEnabled bool                  `json:"backendEnabled"`
-	PublicService  bool                  `json:"publicService"`
-	PublicEnabled  bool                  `json:"publicEnabled"`
-	ClientCount    int                   `json:"clientCount"`
-	DNSPort        int                   `json:"dnsPort"`
-	ConsumerOf     string                `json:"consumerOf"`
-	Consumers      []unlockBackendOption `json:"consumers"`
-	AgentSupported bool                  `json:"agentSupported"`
-	DomainCount    int                   `json:"domainCount"`
-	ListVersion    string                `json:"listVersion"`
-	Backends       []unlockBackendOption `json:"backends"`
-	ConsumerRoutes map[string]string     `json:"consumerRoutes"`
-	Services       []unlockServiceOption `json:"services"`
+	NodeID          string                `json:"nodeId"`
+	BackendEnabled  bool                  `json:"backendEnabled"`
+	PublicService   bool                  `json:"publicService"`
+	PublicEnabled   bool                  `json:"publicEnabled"`
+	ClientCount     int                   `json:"clientCount"`
+	DNSPort         int                   `json:"dnsPort"`
+	ConsumerOf      string                `json:"consumerOf"`
+	Consumers       []unlockBackendOption `json:"consumers"`
+	AgentSupported  bool                  `json:"agentSupported"`
+	DomainCount     int                   `json:"domainCount"`
+	ListVersion     string                `json:"listVersion"`
+	Backends        []unlockBackendOption `json:"backends"`
+	ConsumerRoutes  map[string]string     `json:"consumerRoutes"`
+	EffectiveRoutes map[string]string     `json:"effectiveRoutes"`
+	FailedOver      []string              `json:"failedOver"`
+	Services        []unlockServiceOption `json:"services"`
 }
 
 type unlockBackendOption struct {
@@ -271,7 +339,8 @@ func (s *Server) unlockViewFor(nodeID string) unlockView {
 	extras := s.unlockCustomDomains()
 	v := unlockView{NodeID: nodeID, DNSPort: 53, DomainCount: len(s.unlockDomains()), ListVersion: unlockListVersion(s.unlockDomains()),
 		Consumers: []unlockBackendOption{}, Backends: []unlockBackendOption{},
-		ConsumerRoutes: map[string]string{}, Services: []unlockServiceOption{}, PublicEnabled: s.unlockPublicEnabled()}
+		ConsumerRoutes: map[string]string{}, Services: []unlockServiceOption{}, PublicEnabled: s.unlockPublicEnabled(),
+		EffectiveRoutes: map[string]string{}, FailedOver: []string{}}
 	for _, k := range append(append([]string{}, model.UnlockServiceKeys...), "custom") {
 		v.Services = append(v.Services, unlockServiceOption{Key: k, Name: model.UnlockServiceNames[k], Domains: len(model.UnlockDomainsFor(k, extras))})
 	}
@@ -291,6 +360,12 @@ func (s *Server) unlockViewFor(nodeID string) unlockView {
 		}
 		v.ConsumerOf = row.ConsumerOf
 		v.ConsumerRoutes = unlockRoutesOf(row)
+		eff, fo := s.effectiveUnlockRoutes(row)
+		v.EffectiveRoutes = eff
+		for svc := range fo {
+			v.FailedOver = append(v.FailedOver, svc)
+		}
+		sort.Strings(v.FailedOver)
 	}
 	var allRows []store.NodeUnlock
 	s.st.DB.Find(&allRows)
@@ -434,4 +509,42 @@ func (s *Server) putNodeUnlock(c *gin.Context) {
 	}
 	s.auditCtx(c, "unlock.update", node.Name, fmt.Sprintf("backend=%v port=%d routes=%v", next.BackendEnabled, next.DNSPort, unlockRoutesOf(&next)))
 	c.JSON(http.StatusOK, s.unlockViewFor(nodeID))
+}
+
+// reconcileUnlockFailover re-pushes consumers whose effective routes
+// changed since the last pass (a backend went down or recovered), so
+// failover and failback land without admin action (design F2). Runs
+// on the leader from the media-check job cadence.
+func (s *Server) reconcileUnlockFailover() {
+	var rows []store.NodeUnlock
+	s.st.DB.Find(&rows)
+	s.unlockFoMu.Lock()
+	if s.unlockFoSig == nil {
+		s.unlockFoSig = map[string]string{}
+	}
+	sig := s.unlockFoSig
+	s.unlockFoMu.Unlock()
+	for i := range rows {
+		if len(unlockRoutesOf(&rows[i])) == 0 {
+			continue
+		}
+		eff, _ := s.effectiveUnlockRoutes(&rows[i])
+		keys := make([]string, 0, len(eff))
+		for k := range eff {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		var b strings.Builder
+		for _, k := range keys {
+			b.WriteString(k + "=" + eff[k] + ";")
+		}
+		cur := b.String()
+		s.unlockFoMu.Lock()
+		prev, seen := sig[rows[i].NodeID]
+		sig[rows[i].NodeID] = cur
+		s.unlockFoMu.Unlock()
+		if seen && prev != cur {
+			s.MarkDirty("unlock failover changed", rows[i].NodeID)
+		}
+	}
 }

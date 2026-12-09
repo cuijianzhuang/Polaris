@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net"
 	"net/http"
 	"time"
 
@@ -38,10 +40,15 @@ func (s *Server) mediaCheckView(n store.Node) gin.H {
 	families := make([]gin.H, 0, len(rows))
 	var last time.Time
 	for _, r := range rows {
-		families = append(families, gin.H{
+		fam := gin.H{
 			"family": r.Family, "exitIp": r.ExitIP, "services": r.Services.V,
 			"checkedAt": r.CheckedAt, "durationMs": r.DurationMs,
-		})
+		}
+		if len(r.ViaServices.V) > 0 {
+			fam["via"] = r.ViaServices.V
+			fam["viaExitIp"] = r.ViaExitIP
+		}
+		families = append(families, fam)
 		if r.CheckedAt.After(last) {
 			last = r.CheckedAt
 		}
@@ -126,7 +133,13 @@ func (s *Server) triggerNodeMediaCheck(c *gin.Context) {
 func (s *Server) runMediaCheck(parent context.Context, nodeID string) error {
 	ctx, cancel := context.WithTimeout(parent, model.MediaCheckTimeout)
 	defer cancel()
-	res, err := s.hub.Command(ctx, nodeID, model.MediaCheckFeature, map[string]string{"families": "v4,v6"}, model.MediaCheckTimeout-5*time.Second)
+	args := map[string]string{"families": "v4,v6"}
+	if targets := s.unlockViaTargets(nodeID); len(targets) > 0 {
+		if b, err := json.Marshal(targets); err == nil {
+			args["via"] = string(b)
+		}
+	}
+	res, err := s.hub.Command(ctx, nodeID, model.MediaCheckFeature, args, model.MediaCheckTimeout-5*time.Second)
 	if err != nil || !res.Ok {
 		return errMediaCommand
 	}
@@ -146,9 +159,52 @@ func (s *Server) runMediaCheck(parent context.Context, nodeID string) error {
 			DurationMs: r.DurationMs,
 		}
 		row.Services.V = r.Services
+		if r.Family == "v4" {
+			row.ViaServices.V = r.Via
+			row.ViaExitIP = r.ViaExitIP
+		}
 		if err := s.st.DB.Save(&row).Error; err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// unlockViaTargets builds the via-path check targets for a consumer
+// node (design F1): one entry per checker service with an effective
+// (failover-applied) backend that has a known address. ExpectIP is the
+// backend's own latest measured exit, when it has one.
+func (s *Server) unlockViaTargets(nodeID string) []model.MediaViaTarget {
+	row := s.nodeUnlockRow(nodeID)
+	if row == nil {
+		return nil
+	}
+	eff, _ := s.effectiveUnlockRoutes(row)
+	var out []model.MediaViaTarget
+	for _, svc := range model.MediaServiceKeys {
+		backendID := eff[svc]
+		if backendID == "" {
+			continue
+		}
+		ips := s.nodeKnownIPs(backendID)
+		if len(ips) == 0 {
+			continue
+		}
+		brow := s.nodeUnlockRow(backendID)
+		port := 53
+		if brow != nil && brow.DNSPort > 0 {
+			port = brow.DNSPort
+		}
+		target := model.MediaViaTarget{
+			Service: svc,
+			Host:    ips[0],
+			DNS:     net.JoinHostPort(ips[0], fmt.Sprint(port)),
+		}
+		var mc store.NodeMediaCheck
+		if err := s.st.DB.First(&mc, "node_id = ? AND family = ?", backendID, "v4").Error; err == nil && mc.ExitIP != "" {
+			target.ExpectIP = mc.ExitIP
+		}
+		out = append(out, target)
+	}
+	return out
 }
