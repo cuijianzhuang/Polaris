@@ -55,7 +55,7 @@ const PRESETS: { label: string; name: string; key: string; domains: string; regi
   { label: 'U-NEXT', name: 'U-NEXT', key: 'unext', domains: 'unext.jp\nnxtv.jp', regions: 'JP' },
   { label: 'TVer', name: 'TVer', key: 'tver', domains: 'tver.jp\nedge.api.brightcove.com\nplayers.brightcove.net', regions: 'JP' },
   { label: 'Viu', name: 'Viu', key: 'viu', domains: 'viu.com\nviu.tv\nviu.now.com\nd1k2us671qcoau.cloudfront.net\nd2anahhhmp1ffz.cloudfront.net\ndfp6rglgjqszk.cloudfront.net\nd3o7oi00quuwqu.cloudfront.net', regions: 'HK, SG' },
-  { label: '动画疯', name: '动画疯', key: 'bahamut', domains: 'gamer.com.tw\nbahamut.com.tw\nbahamut.akamaized.net\ngamer-cds.cdn.hinet.net\nviblast.com', regions: 'TW' },
+  { label: 'Bahamut', name: 'Bahamut', key: 'bahamut', domains: 'gamer.com.tw\nbahamut.com.tw\nbahamut.akamaized.net\ngamer-cds.cdn.hinet.net\nviblast.com', regions: 'TW' },
   { label: 'KKTV', name: 'KKTV', key: 'kktv', domains: 'kktv.com.tw\nkktv.me\nkk.stream', regions: 'TW' },
   { label: 'MyTVSuper', name: 'MyTVSuper', key: 'mytvsuper', domains: 'mytvsuper.com\ntvb.com\ntvbanywhere.com', regions: 'HK' },
   { label: 'Paramount+', name: 'Paramount+', key: 'paramount', domains: 'paramountplus.com\ncbsaavideo.com\ncbsivideo.com\npplusstatic.com\nlink.theplatform.com', regions: 'US' },
