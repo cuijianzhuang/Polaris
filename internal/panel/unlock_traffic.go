@@ -68,13 +68,19 @@ func (s *Server) foldUnlockTraffic(backendID string, snap unlockTrafSnap) {
 		}
 		key := s.unlockConsumerKeyForIP(backendID, ip)
 		rec := store.UnlockTrafficDay{BackendNodeID: backendID, Day: day, ConsumerKey: key, Up: dUp, Down: dDown}
-		_ = s.st.DB.Clauses(clause.OnConflict{
+		// The accumulation must reference the target row qualified
+		// and the proposed row via EXCLUDED: bare column names are
+		// ambiguous in PostgreSQL's ON CONFLICT DO UPDATE (SQLite
+		// accepts them, which hid this until the PG CI job ran).
+		if err := s.st.DB.Clauses(clause.OnConflict{
 			Columns: []clause.Column{{Name: "backend_node_id"}, {Name: "day"}, {Name: "consumer_key"}},
 			DoUpdates: clause.Assignments(map[string]any{
-				"up":   gorm.Expr("up + ?", dUp),
-				"down": gorm.Expr("down + ?", dDown),
+				"up":   gorm.Expr("unlock_traffic_days.up + excluded.up"),
+				"down": gorm.Expr("unlock_traffic_days.down + excluded.down"),
 			}),
-		}).Create(&rec).Error
+		}).Create(&rec).Error; err != nil {
+			s.log.Warn("unlock traffic fold failed", "backend", backendID, "consumer", key, "err", err)
+		}
 	}
 	if b, err := json.Marshal(snap); err == nil {
 		_ = s.st.DB.Model(&store.NodeUnlock{}).Where("node_id = ?", backendID).
