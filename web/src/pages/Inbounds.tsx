@@ -598,7 +598,7 @@ function MuxGroupModal({ nodes, inbounds, editing, presetNode, onClose, onDone }
   const memberCandidates = inbounds.filter((i) => i.nodeId === nodeId && (!i.muxGroupId || i.muxGroupId === editing?.id))
   const save = () => run(async () => {
     const body = { nodeId, name, listen, port: Number(port), enabled,
-      fallbackKind: kind, fallbackInboundId: kind === 'member' ? fbInbound : '', fallbackTarget: kind === 'external' ? fbTarget.trim() : '' }
+      fallbackKind: kind, fallbackInboundId: kind === 'member' ? fbInbound : '', fallbackTarget: kind === 'external' || kind === 'local' ? fbTarget.trim() : '' }
     if (editing) await put('/mux-groups/' + editing.id, body)
     else await post('/mux-groups', body)
     onDone()
@@ -622,6 +622,7 @@ function MuxGroupModal({ nodes, inbounds, editing, presetNode, onClose, onDone }
       <Field label={t('未命中回落')} hint={t('SNI 对不上任何成员（或没有 SNI、不是 TLS）时的去向；透传到外部真站时对方看到的是探测流量，风险见手册')}>
         <GlassSelectField value={kind} onChange={(e) => setKind(e.target.value)}>
           <option value="external">{t('外部真站透传')}</option>
+          <option value="local">{t('本机服务（回环）')}</option>
           <option value="member">{t('组内成员兜底')}</option>
           <option value="">{t('不回落（直接断开）')}</option>
         </GlassSelectField>
@@ -629,6 +630,11 @@ function MuxGroupModal({ nodes, inbounds, editing, presetNode, onClose, onDone }
       {kind === 'external' && (
         <Field label={t('真站目标')} htmlFor="mx-target" hint={t('host:port，例如 www.example.com:443')}>
           <GlassFieldInput inputClassName="mono" id="mx-target" value={fbTarget} onChange={(e) => setFbTarget(e.target.value)} placeholder="www.example.com:443" />
+        </Field>
+      )}
+      {kind === 'local' && (
+        <Field label={t('本机服务目标')} htmlFor="mx-target" hint={t('回环地址 host:port，例如把本机 OpenResty 挪到 127.0.0.1:8443 后填它，分流器接管 443、网站照常')}>
+          <GlassFieldInput inputClassName="mono" id="mx-target" value={fbTarget} onChange={(e) => setFbTarget(e.target.value)} placeholder="127.0.0.1:8443" />
         </Field>
       )}
       {kind === 'member' && (
@@ -654,7 +660,7 @@ function MuxGroupsPanel({ nodes, inbounds, groups, presetNode, onChanged }: { no
   const adminNodes = nodes.filter((n) => !n.ownerId)
   const effNode = nodeId || presetNode || adminNodes[0]?.id || ''
   const rows = groups.filter((g) => g.nodeId === effNode)
-  const fbLabel = (g: MuxGroup) => g.fallbackKind === 'external' ? g.fallbackTarget
+  const fbLabel = (g: MuxGroup) => g.fallbackKind === 'external' || g.fallbackKind === 'local' ? g.fallbackTarget
     : g.fallbackKind === 'member' ? (inbounds.find((i) => i.id === g.fallbackInboundId)?.tag ?? '—') : t('不回落')
   return (
     <div className="card" style={{ marginTop: 14 }}>

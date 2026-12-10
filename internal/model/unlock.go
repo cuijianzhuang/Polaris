@@ -14,6 +14,28 @@ const UnlockFeature = "dns-unlock-v1"
 // backends whose agent advertises it.
 const UnlockProxyFeature = "unlock-proxy-v1"
 
+// UnlockStatusFeature is the agent command reporting the unlock
+// backend's listener health: {dns, egress443, egress80, shared443,
+// shared80, proxy} booleans as JSON.
+const UnlockStatusFeature = "unlock-status-v1"
+
+// UnlockHealth mirrors the agent's unlock status report.
+type UnlockHealth struct {
+	DNS       bool `json:"dns"`
+	Egress443 bool `json:"egress443"`
+	Egress80  bool `json:"egress80"`
+	Shared443 bool `json:"shared443"`
+	Shared80  bool `json:"shared80"`
+	Proxy     bool `json:"proxy"`
+}
+
+// Serving reports whether the backend can actually carry DNS-mode
+// unlock traffic: resolver up and the 443 egress either bound or
+// mux-shared. Proxy-mode health is the Proxy bit alone.
+func (h UnlockHealth) Serving() bool {
+	return h.DNS && (h.Egress443 || h.Shared443)
+}
+
 // UnlockBackendSpec turns this node into a DNS-unlock backend: an SNI
 // egress listener (80/443) plus a steering DNS responder, both serving
 // only the panel's consumer nodes and only the listed domains.

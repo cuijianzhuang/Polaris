@@ -51,6 +51,7 @@ func mediaCheckDue(last, now time.Time, interval time.Duration) bool {
 }
 
 func (s *Server) runScheduledMediaChecks() {
+	s.pollUnlockHealth()
 	if !s.isLeader() {
 		return
 	}

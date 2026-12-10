@@ -15,6 +15,7 @@ var AgentFeatures = []string{
 	RouteTraceFeature,
 	MediaCheckFeature,
 	UnlockFeature,
+	UnlockStatusFeature,
 	UnlockProxyFeature,
 	RouteTraceToolFeature,
 	ManagedTunnelFeature,

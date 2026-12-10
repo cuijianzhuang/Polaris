@@ -1,6 +1,7 @@
 package panel
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -10,6 +11,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/cuijianzhuang/polaris/internal/model"
 	"github.com/cuijianzhuang/polaris/internal/store"
@@ -65,6 +67,15 @@ func (s *Server) unlockBackendHealthy(backendID string) bool {
 	if row == nil || !row.BackendEnabled || row.Disabled {
 		return false
 	}
+	// A fresh agent-reported listener health outranks connectivity:
+	// an online node whose resolver/egress failed to bind cannot
+	// carry unlock traffic.
+	if row.Health != "" && time.Since(row.HealthAt) < unlockHealthFresh {
+		var h model.UnlockHealth
+		if json.Unmarshal([]byte(row.Health), &h) == nil {
+			return h.Serving()
+		}
+	}
 	if s.hub != nil && s.hub.Online(backendID) {
 		return true
 	}
@@ -78,13 +89,17 @@ func (s *Server) unlockBackendHealthy(backendID string) bool {
 // unlockFailoverBackend picks the failover target for a consumer: the
 // first healthy enabled backend (node id order), or "" when none.
 func (s *Server) unlockFailoverBackend(consumerID string) string {
+	return s.unlockFailoverBackendFor(consumerID, "dns")
+}
+
+func (s *Server) unlockFailoverBackendFor(consumerID, mode string) string {
 	var rows []store.NodeUnlock
 	s.st.DB.Where("backend_enabled = ?", true).Order("node_id").Find(&rows)
 	for _, r := range rows {
 		if r.NodeID == consumerID {
 			continue
 		}
-		if s.unlockBackendHealthy(r.NodeID) {
+		if s.unlockBackendHealthyFor(r.NodeID, mode) {
 			return r.NodeID
 		}
 	}
@@ -96,6 +111,69 @@ func (s *Server) unlockFailoverBackend(consumerID string) string {
 // healthy backend; with none healthy the service is dropped (falls
 // back to direct resolution). The second result marks failed-over
 // services.
+// unlockHealthFresh bounds how long a listener-health report counts.
+const unlockHealthFresh = 20 * time.Minute
+
+// pollUnlockHealth refreshes listener health for every enabled
+// backend whose agent supports unlock-status-v1. Runs on the media
+// schedule's leader loop.
+func (s *Server) pollUnlockHealth() {
+	if !s.unlockEnabled() {
+		return
+	}
+	var rows []store.NodeUnlock
+	if err := s.st.DB.Where("backend_enabled = ?", true).Find(&rows).Error; err != nil {
+		return
+	}
+	for _, row := range rows {
+		if row.Disabled {
+			continue
+		}
+		var n store.Node
+		if err := s.st.DB.Select("agent_features").First(&n, "id = ?", row.NodeID).Error; err != nil {
+			continue
+		}
+		if !contains(n.AgentFeatures.V, model.UnlockStatusFeature) {
+			continue
+		}
+		if s.hub == nil || !s.hub.Online(row.NodeID) {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(s.ctxBG(), 10*time.Second)
+		res, err := s.hub.Command(ctx, row.NodeID, model.UnlockStatusFeature, nil, 8*time.Second)
+		cancel()
+		if err != nil || !res.Ok || res.Output == "" {
+			continue
+		}
+		var h model.UnlockHealth
+		if json.Unmarshal([]byte(res.Output), &h) != nil {
+			continue
+		}
+		_ = s.st.DB.Model(&store.NodeUnlock{}).Where("node_id = ?", row.NodeID).
+			Updates(map[string]any{"health": res.Output, "health_at": time.Now()}).Error
+	}
+}
+
+// unlockBackendHealthyFor judges health for one transport: a fresh
+// health report's Proxy bit decides proxy-mode services, Serving()
+// decides DNS-mode ones.
+func (s *Server) unlockBackendHealthyFor(backendID, mode string) bool {
+	if mode != "proxy" {
+		return s.unlockBackendHealthy(backendID)
+	}
+	row := s.nodeUnlockRow(backendID)
+	if row == nil || !row.BackendEnabled || row.Disabled {
+		return false
+	}
+	if row.Health != "" && time.Since(row.HealthAt) < unlockHealthFresh {
+		var h model.UnlockHealth
+		if json.Unmarshal([]byte(row.Health), &h) == nil {
+			return h.Proxy
+		}
+	}
+	return s.unlockBackendHealthy(backendID)
+}
+
 func (s *Server) effectiveUnlockRoutes(row *store.NodeUnlock) (map[string]string, map[string]bool) {
 	if row != nil && row.Disabled {
 		return map[string]string{}, map[string]bool{}
@@ -103,20 +181,21 @@ func (s *Server) effectiveUnlockRoutes(row *store.NodeUnlock) (map[string]string
 	configured := unlockRoutesOf(row)
 	out := map[string]string{}
 	failedOver := map[string]bool{}
-	var alt string
-	altKnown := false
+	altByMode := map[string]string{}
+	altKnown := map[string]bool{}
 	for svc, primary := range configured {
 		if primary == row.NodeID {
 			continue
 		}
-		if s.unlockBackendHealthy(primary) {
+		mode := unlockModeOf(row, svc)
+		if s.unlockBackendHealthyFor(primary, mode) {
 			out[svc] = primary
 			continue
 		}
-		if !altKnown {
-			alt, altKnown = s.unlockFailoverBackend(row.NodeID), true
+		if !altKnown[mode] {
+			altByMode[mode], altKnown[mode] = s.unlockFailoverBackendFor(row.NodeID, mode), true
 		}
-		if alt != "" {
+		if alt := altByMode[mode]; alt != "" {
 			out[svc] = alt
 			failedOver[svc] = true
 		}
@@ -419,6 +498,7 @@ type unlockView struct {
 type unlockBackendOption struct {
 	NodeID         string `json:"nodeId"`
 	Name           string `json:"name"`
+	Region         string `json:"region,omitempty"`
 	ProxySupported bool   `json:"proxySupported,omitempty"`
 }
 
@@ -482,13 +562,13 @@ func (s *Server) unlockViewFor(nodeID string) unlockView {
 			continue
 		}
 		var bn store.Node
-		name := b.NodeID
+		name, region := b.NodeID, ""
 		proxyOK := false
 		if err := s.st.DB.First(&bn, "id = ?", b.NodeID).Error; err == nil {
-			name = bn.Name
+			name, region = bn.Name, bn.Region
 			proxyOK = contains(bn.AgentFeatures.V, model.UnlockProxyFeature)
 		}
-		v.Backends = append(v.Backends, unlockBackendOption{NodeID: b.NodeID, Name: name, ProxySupported: proxyOK})
+		v.Backends = append(v.Backends, unlockBackendOption{NodeID: b.NodeID, Name: name, Region: region, ProxySupported: proxyOK})
 	}
 	return v
 }

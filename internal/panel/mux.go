@@ -216,6 +216,22 @@ func (s *Server) validateMuxGroup(g *store.MuxGroup, selfID string) error {
 		if fb.MuxGroupID != "" && fb.MuxGroupID != selfID {
 			return fmt.Errorf("兜底入站「%s」属于另一个复用组", fb.Tag)
 		}
+	case model.MuxFallbackLocal:
+		// Local fallback hands unmatched traffic to a service on the
+		// node itself (e.g. OpenResty moved to 127.0.0.1:8443 so the
+		// splitter can own 443). Loopback literals only, set by an
+		// admin on purpose — unlike the external fallback this is the
+		// node's own service, reached only because the admin said so.
+		host, port, err := net.SplitHostPort(strings.TrimSpace(g.FallbackTarget))
+		if err != nil {
+			return fmt.Errorf("本机回落目标需为 127.0.0.1:port 形式")
+		}
+		if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
+			return fmt.Errorf("本机回落目标必须是回环地址（127.0.0.1:port）")
+		}
+		if p, err := strconv.Atoi(port); err != nil || p <= 0 || p > 65535 {
+			return fmt.Errorf("本机回落目标端口无效")
+		}
 	case model.MuxFallbackExternal:
 		host, port, err := net.SplitHostPort(strings.TrimSpace(g.FallbackTarget))
 		if err != nil || host == "" {
@@ -332,6 +348,9 @@ func (s *Server) buildMuxes(spec *model.NodeSpec, internalBase int) []model.MuxS
 			}
 		case model.MuxFallbackExternal:
 			ms.Fallback = g.FallbackTarget
+		case model.MuxFallbackLocal:
+			ms.Fallback = g.FallbackTarget
+			ms.FallbackLocal = true
 		}
 		out = append(out, ms)
 	}

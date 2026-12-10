@@ -50,6 +50,9 @@ type MediaViaTarget struct {
 	Host     string `json:"host"` // backend egress IP (dial :443 here)
 	DNS      string `json:"dns"`  // backend steering resolver host:port
 	ExpectIP string `json:"expectIp,omitempty"`
+	// Family selects the via path's address family ("v6" for IPv6
+	// backends; empty means v4).
+	Family string `json:"family,omitempty"`
 	// Mode "proxy" checks through the backend's SOCKS proxy instead
 	// of its resolver+SNI egress (appendix 5); Proxy* then apply.
 	Mode      string `json:"mode,omitempty"`
@@ -60,4 +63,4 @@ type MediaViaTarget struct {
 }
 
 // MediaServiceKeys is the canonical v1 service set, in display order.
-var MediaServiceKeys = []string{"netflix", "disney", "youtube", "tiktok", "chatgpt"}
+var MediaServiceKeys = []string{"netflix", "disney", "youtube", "tiktok", "chatgpt", "bilibili", "hbo"}

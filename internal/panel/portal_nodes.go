@@ -264,6 +264,8 @@ var portalMediaServices = []struct{ key, short, name string }{
 	{"youtube", "YT", "YouTube"},
 	{"tiktok", "TT", "TikTok"},
 	{"chatgpt", "GPT", "ChatGPT"},
+	{"bilibili", "Bili", "哔哩哔哩"},
+	{"hbo", "HBO", "HBO / Max"},
 }
 
 var portalMediaStatusText = map[string]string{

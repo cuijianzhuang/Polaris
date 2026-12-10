@@ -837,7 +837,7 @@ func (s *Server) deleteUser(c *gin.Context) {
 		return
 	}
 	err := s.st.DB.Transaction(func(tx *gorm.DB) error {
-		for _, m := range []any{&store.UserGroup{}, &store.UserAccess{}, &store.UserNodeQuota{}, &store.ForwardRule{}} {
+		for _, m := range []any{&store.UserGroup{}, &store.UserAccess{}, &store.UserNodeQuota{}, &store.ForwardRule{}, &store.UnlockClient{}} {
 			if err := tx.Where("user_id = ?", u.ID).Delete(m).Error; err != nil {
 				return err
 			}

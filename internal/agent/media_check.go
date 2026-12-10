@@ -32,6 +32,8 @@ var (
 	mediaTikTokURL       = "https://www.tiktok.com/"
 	mediaOpenAIURL       = "https://api.openai.com/v1/models"
 	mediaChatGPTTraceURL = "https://chatgpt.com/cdn-cgi/trace"
+	mediaBilibiliZoneURL = "https://api.bilibili.com/x/web-interface/zone"
+	mediaMaxURL          = "https://www.max.com/"
 )
 
 const mediaUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -232,6 +234,53 @@ func mediaCheckChatGPT(ctx context.Context, client *http.Client) model.MediaServ
 	}
 }
 
+// mediaCheckBilibili identifies the exit region via Bilibili's own
+// zone API: exits in HK/TW/MO see the full (incl. region-locked)
+// catalogue; anywhere else — mainland included — the HK/TW-only
+// titles stay locked, which reads as partial.
+func mediaCheckBilibili(ctx context.Context, client *http.Client) model.MediaServiceResult {
+	r, err := mediaGet(ctx, client, mediaBilibiliZoneURL)
+	if err != nil {
+		return mediaUnreachable(err)
+	}
+	if r.Status != 200 {
+		return model.MediaServiceResult{Status: model.MediaStatusError, Detail: fmt.Sprintf("http %d", r.Status)}
+	}
+	var zone struct {
+		Data struct {
+			CountryCode int `json:"country_code"`
+		} `json:"data"`
+	}
+	if json.Unmarshal([]byte(r.Body), &zone) != nil || zone.Data.CountryCode == 0 {
+		return model.MediaServiceResult{Status: model.MediaStatusError, Detail: "zone parse"}
+	}
+	regions := map[int]string{86: "CN", 852: "HK", 886: "TW", 853: "MO", 81: "JP", 65: "SG", 1: "US", 82: "KR", 44: "GB"}
+	region := regions[zone.Data.CountryCode]
+	switch zone.Data.CountryCode {
+	case 852, 886, 853:
+		return model.MediaServiceResult{Status: model.MediaStatusFull, Region: region}
+	default:
+		return model.MediaServiceResult{Status: model.MediaStatusPartial, Region: region, Detail: "非港澳台出口"}
+	}
+}
+
+// mediaCheckHBO probes Max (HBO): the service answers 200/redirects
+// in served regions and 403 in unserved ones.
+func mediaCheckHBO(ctx context.Context, client *http.Client) model.MediaServiceResult {
+	r, err := mediaGet(ctx, client, mediaMaxURL)
+	if err != nil {
+		return mediaUnreachable(err)
+	}
+	switch {
+	case r.Status == 200 || (r.Status >= 300 && r.Status < 400):
+		return model.MediaServiceResult{Status: model.MediaStatusFull}
+	case r.Status == 403:
+		return model.MediaServiceResult{Status: model.MediaStatusBlocked, Detail: "http 403"}
+	default:
+		return model.MediaServiceResult{Status: model.MediaStatusError, Detail: fmt.Sprintf("http %d", r.Status)}
+	}
+}
+
 // mediaCheckFamily runs the five checks serially over one family
 // (design D7: serial per family, families may run in parallel).
 func mediaCheckFamily(ctx context.Context, family string) model.MediaCheckResult {
@@ -252,6 +301,8 @@ func mediaCheckFamily(ctx context.Context, family string) model.MediaCheckResult
 	res.Services["youtube"] = mediaCheckYouTube(ctx, follow)
 	res.Services["tiktok"] = mediaCheckTikTok(ctx, noFollow)
 	res.Services["chatgpt"] = mediaCheckChatGPT(ctx, follow)
+	res.Services["bilibili"] = mediaCheckBilibili(ctx, follow)
+	res.Services["hbo"] = mediaCheckHBO(ctx, noFollow)
 	if family == "v6" {
 		res.ExitIP = probeIP(ctx, "tcp6", defaultIPv6Echo)
 	} else {
@@ -285,11 +336,17 @@ func mediaCheckCommand(ctx context.Context, args map[string]string) (string, err
 	if raw := strings.TrimSpace(args["via"]); raw != "" {
 		var targets []model.MediaViaTarget
 		if json.Unmarshal([]byte(raw), &targets) == nil && len(targets) > 0 {
-			via, viaExit := mediaCheckVia(ctx, targets)
+			byFamily := map[string][]model.MediaViaTarget{}
+			for _, t := range targets {
+				fam := t.Family
+				if fam == "" {
+					fam = "v4"
+				}
+				byFamily[fam] = append(byFamily[fam], t)
+			}
 			for i := range results {
-				if results[i].Family == "v4" {
-					results[i].Via = via
-					results[i].ViaExitIP = viaExit
+				if ts := byFamily[results[i].Family]; len(ts) > 0 {
+					results[i].Via, results[i].ViaExitIP = mediaCheckVia(ctx, ts)
 				}
 			}
 		}
@@ -307,11 +364,13 @@ func mediaCheckCommand(ctx context.Context, args map[string]string) (string, err
 // leg of a via check (the steering resolver must answer these with
 // the backend's own egress IP).
 var viaProbeHosts = map[string]string{
-	"netflix": "www.netflix.com",
-	"disney":  "www.disneyplus.com",
-	"youtube": "www.youtube.com",
-	"tiktok":  "www.tiktok.com",
-	"chatgpt": "chatgpt.com",
+	"netflix":  "www.netflix.com",
+	"disney":   "www.disneyplus.com",
+	"youtube":  "www.youtube.com",
+	"tiktok":   "www.tiktok.com",
+	"chatgpt":  "chatgpt.com",
+	"bilibili": "www.bilibili.com",
+	"hbo":      "www.max.com",
 }
 
 // viaClient builds an HTTP client whose every connection is pinned to
@@ -360,10 +419,14 @@ func mediaCheckViaProxy(ctx context.Context, t model.MediaViaTarget) (model.Medi
 func viaClient(backendHost string, followRedirects bool) *http.Client {
 	dialer := &net.Dialer{Timeout: 5 * time.Second}
 	target := net.JoinHostPort(backendHost, "443")
+	network := "tcp4"
+	if ip := net.ParseIP(backendHost); ip != nil && ip.To4() == nil {
+		network = "tcp6"
+	}
 	c := &http.Client{
 		Transport: &http.Transport{
 			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-				return dialer.DialContext(ctx, "tcp4", target)
+				return dialer.DialContext(ctx, network, target)
 			},
 			TLSHandshakeTimeout: 5 * time.Second,
 		},
@@ -386,17 +449,24 @@ var viaDNSExchange = func(ctx context.Context, server string, m *dns.Msg) (*dns.
 
 // viaResolve queries the backend's steering resolver for the probe
 // host and returns the A answers.
-func viaResolve(ctx context.Context, server, host string) ([]string, error) {
+func viaResolve(ctx context.Context, server, host string, v6 bool) ([]string, error) {
 	m := new(dns.Msg)
-	m.SetQuestion(dns.Fqdn(host), dns.TypeA)
+	qtype := dns.TypeA
+	if v6 {
+		qtype = dns.TypeAAAA
+	}
+	m.SetQuestion(dns.Fqdn(host), qtype)
 	r, err := viaDNSExchange(ctx, server, m)
 	if err != nil {
 		return nil, err
 	}
 	var out []string
 	for _, rr := range r.Answer {
-		if a, ok := rr.(*dns.A); ok {
+		switch a := rr.(type) {
+		case *dns.A:
 			out = append(out, a.A.String())
+		case *dns.AAAA:
+			out = append(out, a.AAAA.String())
 		}
 	}
 	return out, nil
@@ -414,7 +484,7 @@ func mediaCheckViaOne(ctx context.Context, t model.MediaViaTarget) (model.MediaS
 	if host == "" || t.Host == "" || t.DNS == "" {
 		return model.MediaServiceResult{Status: model.MediaStatusError, Detail: "解锁路径参数不完整"}, ""
 	}
-	answers, err := viaResolve(ctx, t.DNS, host)
+	answers, err := viaResolve(ctx, t.DNS, host, t.Family == "v6")
 	if err != nil {
 		return model.MediaServiceResult{Status: model.MediaStatusUnreachable, Detail: "解锁 DNS 无应答"}, ""
 	}
@@ -453,6 +523,10 @@ func mediaCheckWithClients(ctx context.Context, service string, follow, noFollow
 		return mediaCheckTikTok(ctx, noFollow), exitIP
 	case "chatgpt":
 		return mediaCheckChatGPT(ctx, follow), exitIP
+	case "bilibili":
+		return mediaCheckBilibili(ctx, follow), exitIP
+	case "hbo":
+		return mediaCheckHBO(ctx, noFollow), exitIP
 	}
 	return model.MediaServiceResult{Status: model.MediaStatusError, Detail: "未知服务"}, exitIP
 }

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/cuijianzhuang/polaris/internal/model"
 	"github.com/cuijianzhuang/polaris/internal/store"
@@ -297,12 +298,13 @@ func TestUnlockViaTargets(t *testing.T) {
 		t.Fatal(err)
 	}
 	targets := s.unlockViaTargets("consumer")
-	if len(targets) != 1 {
+	if len(targets) != 2 {
 		t.Fatalf("targets %v", targets)
 	}
-	tg := targets[0]
-	if tg.Service != "netflix" || tg.Host != "198.51.100.7" || tg.DNS != "198.51.100.7:1053" || tg.ExpectIP != "198.51.100.99" {
-		t.Fatalf("target %+v", tg)
+	for _, tg := range targets {
+		if tg.Host != "198.51.100.7" || tg.DNS != "198.51.100.7:1053" || tg.ExpectIP != "198.51.100.99" {
+			t.Fatalf("target %+v", tg)
+		}
 	}
 	// Non-consumers get no targets.
 	if got := s.unlockViaTargets("backend"); len(got) != 0 {
@@ -425,5 +427,35 @@ func TestUnlockProxyMode(t *testing.T) {
 	}
 	if bySvc["youtube"].Mode == "proxy" || bySvc["youtube"].DNS == "" {
 		t.Fatalf("youtube target %+v", bySvc["youtube"])
+	}
+}
+
+func TestUnlockBackendHealthReport(t *testing.T) {
+	s, _ := unlockFixture(t)
+	row := store.NodeUnlock{NodeID: "backend", BackendEnabled: true, DNSPort: 1053}
+	if err := s.st.DB.Create(&row).Error; err != nil {
+		t.Fatal(err)
+	}
+	setHealth := func(h string, age time.Duration) {
+		t.Helper()
+		if err := s.st.DB.Model(&store.NodeUnlock{}).Where("node_id = ?", "backend").
+			Updates(map[string]any{"health": h, "health_at": time.Now().Add(-age)}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Fresh report, egress dead: unhealthy despite the node being up.
+	setHealth(`{"dns":true,"egress443":false,"egress80":false,"shared443":false,"shared80":false}`, time.Minute)
+	if s.unlockBackendHealthy("backend") {
+		t.Fatal("fresh dead-egress report must be unhealthy")
+	}
+	// Fresh report, mux-shared 443: healthy.
+	setHealth(`{"dns":true,"egress443":false,"egress80":false,"shared443":true,"shared80":false}`, time.Minute)
+	if !s.unlockBackendHealthy("backend") {
+		t.Fatal("mux-shared backend must be healthy")
+	}
+	// Stale report: ignored, connectivity fallback decides (online).
+	setHealth(`{"dns":false}`, time.Hour)
+	if !s.unlockBackendHealthy("backend") {
+		t.Fatal("stale report must fall back to connectivity")
 	}
 }

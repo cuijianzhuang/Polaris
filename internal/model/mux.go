@@ -9,6 +9,7 @@ const (
 	MuxFallbackNone     = ""         // unmatched traffic is dropped (connection closed)
 	MuxFallbackMember   = "member"   // unmatched traffic goes to one member inbound
 	MuxFallbackExternal = "external" // unmatched traffic goes to an outside host:port
+	MuxFallbackLocal    = "local"    // unmatched traffic goes to an admin-set loopback service (e.g. the node's own web server moved behind the splitter)
 )
 
 // MuxRoute is one SNI -> loopback upstream mapping inside a MuxSpec.
@@ -37,4 +38,8 @@ type MuxSpec struct {
 	Fallback string `json:"fallback,omitempty"`
 	// FallbackInbound is the member tag when Fallback is a member.
 	FallbackInbound string `json:"fallbackInbound,omitempty"`
+	// FallbackLocal marks Fallback as an admin-chosen loopback service
+	// (MuxFallbackLocal): the agent dials it directly instead of
+	// applying the external-fallback public-address guard.
+	FallbackLocal bool `json:"fallbackLocal,omitempty"`
 }

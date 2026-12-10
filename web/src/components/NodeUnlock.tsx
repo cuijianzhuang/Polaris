@@ -15,7 +15,7 @@ type UnlockView = {
   consumers: { nodeId: string; name: string }[]; agentSupported: boolean; domainCount: number; listVersion: string
   publicService: boolean; publicEnabled: boolean; clientCount: number
   serviceEnabled: boolean
-  backends: { nodeId: string; name: string; proxySupported?: boolean }[]
+  backends: { nodeId: string; name: string; region?: string; proxySupported?: boolean }[]
   consumerRoutes: Record<string, string>
   consumerModes: Record<string, string>
   effectiveRoutes: Record<string, string>
@@ -40,12 +40,40 @@ export function NodeUnlockCard({ node }: { node: { id: string; name: string } })
   const [routes, setRoutes] = useState<Record<string, string> | null>(null)
   const save = useAction()
   const v = view.data
+  const [modes, setModes] = useState<Record<string, string> | null>(null)
+  const modeVal = modes ?? v?.consumerModes ?? {}
   if (view.loading) return <section className="card"><h2>{t('DNS 解锁')}</h2><Empty>{t('加载中…')}</Empty></section>
   if (!v) return null
   const portVal = port === '' ? String(v.dnsPort) : port
   const routeVal = routes ?? v.consumerRoutes
-  const [modes, setModes] = useState<Record<string, string> | null>(null)
-  const modeVal = modes ?? v.consumerModes
+  const applyRoutes = (next: Record<string, string>) => { setRoutes(next); apply({ consumerRoutes: next }) }
+  const allServices = v.services.filter((sv) => sv.domains > 0).map((sv) => sv.key)
+  const applyAll = (backendId: string) => {
+    const next: Record<string, string> = {}
+    for (const k of allServices) next[k] = backendId
+    applyRoutes(next)
+  }
+  // Common template: route each service to the first backend in its
+  // preferred regions; services without a regional match keep their
+  // current choice.
+  const REGION_PREFS: Record<string, string[]> = {
+    netflix: ['SG', 'US', 'JP', 'HK', 'TW'],
+    disney: ['US', 'SG', 'JP'],
+    youtube: ['US', 'SG', 'JP', 'HK'],
+    tiktok: ['SG', 'JP', 'US'],
+    chatgpt: ['US', 'JP', 'SG'],
+    bilibili: ['HK', 'TW', 'MO'],
+    hbo: ['JP', 'US', 'SG', 'HK'],
+  }
+  const applyRegionTemplate = () => {
+    const next = { ...routeVal }
+    for (const k of allServices) {
+      const prefs = REGION_PREFS[k] ?? []
+      const hit = prefs.map((r) => v.backends.find((b) => (b.region ?? '').toUpperCase() === r)).find(Boolean)
+      if (hit) next[k] = hit.nodeId
+    }
+    applyRoutes(next)
+  }
   const apply = (patch: Record<string, unknown>) => save.run(async () => {
     await put(`/nodes/${node.id}/unlock`, patch)
     view.reload()
@@ -94,14 +122,25 @@ export function NodeUnlockCard({ node }: { node: { id: string; name: string } })
         <div style={{ marginTop: 14 }}>
           <div className="small" style={{ fontWeight: 600 }}>{t('作消费节点（按服务分流）')}</div>
           <p className="small mute" style={{ margin: '2px 0 8px' }}>{t('每个服务可指向不同地区的后端，一个节点同时解锁多地区（sing-box / mihomo / xray 生效）')}</p>
+          {v.backends.length > 0 && (
+            <div className="row small" style={{ gap: 8, flexWrap: 'wrap', margin: '0 0 6px' }}>
+              <GlassButton size="sm" disabled={save.busy} onClick={applyRegionTemplate}>{t('常用模板：按地区自动匹配')}</GlassButton>
+              <GlassSelectField aria-label={t('全部走同一后端')} style={{ width: 200 }} value="" disabled={save.busy}
+                onChange={(e) => { if (e.target.value) applyAll(e.target.value) }}>
+                <option value="">{t('全部走同一后端…')}</option>
+                {v.backends.map((b) => <option key={b.nodeId} value={b.nodeId}>{b.name}{(b.region ?? '') ? ` · ${b.region}` : ''}</option>)}
+              </GlassSelectField>
+              <GlassButton size="sm" disabled={save.busy} onClick={() => applyAll('')}>{t('全部清空')}</GlassButton>
+            </div>
+          )}
           {v.services.filter((sv) => sv.domains > 0).map((sv) => (
             <div key={sv.key} className="row small" style={{ justifyContent: 'space-between', marginTop: 6 }}>
               <span>{sv.name}<span className="mute"> · {sv.domains} {t('个域名')}</span>{v.failedOver.includes(sv.key) && v.effectiveRoutes[sv.key] ? <span style={{ color: 'var(--warn)' }}> · {t('已故障切换至')} {v.backends.find((b) => b.nodeId === v.effectiveRoutes[sv.key])?.name ?? v.effectiveRoutes[sv.key]}</span> : null}</span>
               <span className="row small" style={{ gap: 6 }}>
                 <GlassSelectField aria-label={sv.name} style={{ width: 200 }} value={routeVal[sv.key] ?? ''} disabled={save.busy}
-                  onChange={(e) => { const next = { ...routeVal, [sv.key]: e.target.value }; setRoutes(next); apply({ consumerRoutes: next }) }}>
+                  onChange={(e) => { const next = { ...routeVal, [sv.key]: e.target.value }; setRoutes(next); applyRoutes(next) }}>
                   <option value="">{t('不使用解锁后端')}</option>
-                  {v.backends.map((b) => <option key={b.nodeId} value={b.nodeId}>{b.name}</option>)}
+                  {v.backends.map((b) => <option key={b.nodeId} value={b.nodeId}>{b.name}{(b.region ?? '') ? ` · ${b.region}` : ''}</option>)}
                 </GlassSelectField>
                 {(routeVal[sv.key] ?? '') !== '' && (
                   <GlassSelectField aria-label={t('解锁模式')} style={{ width: 92 }} value={modeVal[sv.key] ?? 'dns'} disabled={save.busy}

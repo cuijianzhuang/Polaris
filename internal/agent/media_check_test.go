@@ -151,7 +151,7 @@ func TestMediaCheckVia(t *testing.T) {
 	dnsAddr := "198.51.100.7:1053"
 
 	ctx := context.Background()
-	answers, err := viaResolve(ctx, dnsAddr, "www.netflix.com")
+	answers, err := viaResolve(ctx, dnsAddr, "www.netflix.com", false)
 	if err != nil || len(answers) != 1 || answers[0] != "203.0.113.7" {
 		t.Fatalf("viaResolve: %v %v", answers, err)
 	}
@@ -171,5 +171,30 @@ func TestMediaCheckVia(t *testing.T) {
 	res, _ = mediaCheckViaOne(ctx, model.MediaViaTarget{Service: "youtube", Host: "127.0.0.1", DNS: "127.0.0.1:1"})
 	if res.Status != model.MediaStatusUnreachable || !strings.Contains(res.Detail, "DNS") {
 		t.Fatalf("dns down: %+v", res)
+	}
+}
+
+func TestMediaCheckBilibiliHBO(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "zone") {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"code":0,"data":{"country_code":852}}`))
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+	oldZone, oldMax := mediaBilibiliZoneURL, mediaMaxURL
+	mediaBilibiliZoneURL, mediaMaxURL = srv.URL+"/x/web-interface/zone", srv.URL+"/"
+	defer func() { mediaBilibiliZoneURL, mediaMaxURL = oldZone, oldMax }()
+
+	ctx := context.Background()
+	res := mediaCheckBilibili(ctx, mediaClient("tcp4", true))
+	if res.Status != model.MediaStatusFull || res.Region != "HK" {
+		t.Fatalf("bilibili HK: %+v", res)
+	}
+	res = mediaCheckHBO(ctx, mediaClient("tcp4", false))
+	if res.Status != model.MediaStatusFull {
+		t.Fatalf("hbo: %+v", res)
 	}
 }
