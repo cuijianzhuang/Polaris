@@ -76,7 +76,7 @@ export function UnlockSettings() {
       const effD = parseMap(info.data.unlock_domains_effective)
       const effT = parseMap(info.data.unlock_templates_effective)
       let customs: { key: string; name: string }[] = []
-      try { customs = JSON.parse(String(info.data.unlock_services_custom ?? '[]')) } catch { customs = [] }
+      try { const p = JSON.parse(String(info.data.unlock_services_custom ?? '[]')); customs = Array.isArray(p) ? p : [] } catch { customs = [] }
       const effP = (() => { try { return JSON.parse(String(info.data.unlock_probes_effective ?? '{}')) as Record<string, string> } catch { return {} } })()
       const mk = (key: string, name: string, builtin: boolean): SvcRow => ({
         key, name, builtin,

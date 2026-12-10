@@ -1,6 +1,7 @@
 package panel
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -169,4 +170,30 @@ func TestUnlockTrafficFoldAndOverview(t *testing.T) {
 		t.Fatalf("overview %d %s", rec.Code, rec.Body.String())
 	}
 	_ = c
+}
+
+func TestUnlockSettingsCustomListNeverNull(t *testing.T) {
+	s, _ := unlockFixture(t)
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest("GET", "/settings", nil)
+	s.getSettings(ctx)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("settings %d: %s", recorder.Code, recorder.Body.String())
+	}
+	var out map[string]any
+	if err := json.Unmarshal(recorder.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	// The settings page JSON.parses these string fields and maps over
+	// them; a "null" string (nil slice/map marshalled) crashes it with
+	// "Cannot read properties of null (reading 'map')".
+	if got := out["unlock_services_custom"]; got != "[]" {
+		t.Fatalf("unlock_services_custom = %v, want []", got)
+	}
+	for _, k := range []string{"unlock_probes_effective", "unlock_templates_effective", "unlock_domains_effective"} {
+		if got, _ := out[k].(string); got == "" || got == "null" {
+			t.Fatalf("%s = %q, want a JSON object", k, got)
+		}
+	}
 }
