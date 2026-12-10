@@ -50,6 +50,13 @@ type MediaViaTarget struct {
 	Host     string `json:"host"` // backend egress IP (dial :443 here)
 	DNS      string `json:"dns"`  // backend steering resolver host:port
 	ExpectIP string `json:"expectIp,omitempty"`
+	// Mode "proxy" checks through the backend's SOCKS proxy instead
+	// of its resolver+SNI egress (appendix 5); Proxy* then apply.
+	Mode      string `json:"mode,omitempty"`
+	ProxyHost string `json:"proxyHost,omitempty"`
+	ProxyPort int    `json:"proxyPort,omitempty"`
+	ProxyUser string `json:"proxyUser,omitempty"`
+	ProxyPass string `json:"proxyPass,omitempty"`
 }
 
 // MediaServiceKeys is the canonical v1 service set, in display order.

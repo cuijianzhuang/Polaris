@@ -369,3 +369,61 @@ func TestUnlockMasterSwitches(t *testing.T) {
 		t.Fatalf("master off via targets %v", got)
 	}
 }
+
+func TestUnlockProxyMode(t *testing.T) {
+	s, _ := unlockFixture(t)
+	// Backend agent must advertise the proxy capability.
+	if err := s.st.DB.Model(&store.Node{}).Where("id = ?", "backend").
+		Update("agent_features", store.NewJSON([]string{model.UnlockFeature, model.UnlockProxyFeature})).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []store.NodeUnlock{
+		{NodeID: "backend", BackendEnabled: true, DNSPort: 1053},
+		{NodeID: "consumer", ConsumerRoutes: store.NewJSON(map[string]string{"netflix": "backend", "youtube": "backend"}),
+			ConsumerModes: store.NewJSON(map[string]string{"netflix": "proxy"})},
+	} {
+		if err := s.st.DB.Create(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Backend spec hosts the SOCKS proxy with generated credentials.
+	bspec := s.buildUnlock(&model.NodeSpec{NodeID: "backend"})
+	if bspec == nil || bspec.ProxyPort == 0 || bspec.ProxyPass == "" {
+		t.Fatalf("backend spec proxy %+v", bspec)
+	}
+	// Consumer spec: proxy outbound + rule for netflix only; youtube
+	// stays DNS-steered (no outbound), netflix gets no DNS server.
+	spec := &model.NodeSpec{NodeID: "consumer"}
+	s.applyUnlockProxy(spec)
+	if len(spec.Outbounds) != 1 || spec.Outbounds[0].Type != model.OutSOCKS {
+		t.Fatalf("outbounds %+v", spec.Outbounds)
+	}
+	if len(spec.Routes) != 1 || spec.Routes[0].Outbound != spec.Outbounds[0].Tag {
+		t.Fatalf("routes %+v", spec.Routes)
+	}
+	for _, d := range spec.Routes[0].Match.DomainSuffix {
+		if d == "youtube.com" {
+			t.Fatal("youtube leaked into proxy rule")
+		}
+	}
+	dns := s.dnsSpecWithUnlock("consumer")
+	for _, sv := range dns.Servers {
+		for _, d := range sv.Domains {
+			if strings.Contains(d, "netflix") {
+				t.Fatalf("proxy-mode netflix still DNS-steered: %+v", sv)
+			}
+		}
+	}
+	// Via targets: netflix via proxy, youtube via DNS.
+	targets := s.unlockViaTargets("consumer")
+	bySvc := map[string]model.MediaViaTarget{}
+	for _, tg := range targets {
+		bySvc[tg.Service] = tg
+	}
+	if bySvc["netflix"].Mode != "proxy" || bySvc["netflix"].ProxyPort == 0 {
+		t.Fatalf("netflix target %+v", bySvc["netflix"])
+	}
+	if bySvc["youtube"].Mode == "proxy" || bySvc["youtube"].DNS == "" {
+		t.Fatalf("youtube target %+v", bySvc["youtube"])
+	}
+}

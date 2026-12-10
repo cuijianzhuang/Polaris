@@ -65,6 +65,7 @@ type unlockManager struct {
 	cfg atomic.Pointer[unlockCfg]
 
 	mu        sync.Mutex
+	proxy     *unlockProxyListener
 	listeners map[int]*unlockListener // by port (80/443)
 	dnsSrv    map[string]*dns.Server  // "udp" / "tcp"
 	dnsPort   int
@@ -112,6 +113,10 @@ func (m *unlockManager) teardownLocked() {
 	for net_, srv := range m.dnsSrv {
 		_ = srv.Shutdown()
 		delete(m.dnsSrv, net_)
+	}
+	if m.proxy != nil {
+		_ = m.proxy.ln.Close()
+		m.proxy = nil
 	}
 	m.dnsPort = 0
 	m.cfg.Store(nil)
@@ -172,6 +177,7 @@ func (m *unlockManager) sync(spec *model.NodeSpec) error {
 		}()
 		m.log.Info("unlock DNS listener up", "network", network, "port", want.DNSPort)
 	}
+	m.syncProxyLocked(want)
 	if len(errs) > 0 {
 		return errors.New(strings.Join(errs, "; "))
 	}

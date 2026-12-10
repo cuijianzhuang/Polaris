@@ -1,7 +1,10 @@
 package panel
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -235,12 +238,78 @@ func (s *Server) buildUnlock(spec *model.NodeSpec) *model.UnlockBackendSpec {
 	if port <= 0 {
 		port = 53
 	}
-	return &model.UnlockBackendSpec{
+	out := &model.UnlockBackendSpec{
 		DNSPort:   port,
 		Domains:   domains,
 		AllowFrom: allowFrom,
 		Version:   unlockListVersion(domains),
 	}
+	// Proxy mode (appendix 5): host the SOCKS proxy only when a
+	// proxy-mode consumer actually routes here and the agent can.
+	if s.backendProxyWanted(spec.NodeID) && s.nodeSupportsFeature(spec.NodeID, model.UnlockProxyFeature) {
+		if pp, user, pass, ok := s.backendProxyCreds(spec.NodeID); ok {
+			out.ProxyPort, out.ProxyUser, out.ProxyPass = pp, user, pass
+		}
+	}
+	return out
+}
+
+// unlockModeOf returns a consumer's transport for one service.
+func unlockModeOf(row *store.NodeUnlock, svc string) string {
+	if row != nil && row.ConsumerModes.V != nil && row.ConsumerModes.V[svc] == "proxy" {
+		return "proxy"
+	}
+	return "dns"
+}
+
+func (s *Server) nodeSupportsFeature(nodeID, feature string) bool {
+	var n store.Node
+	if err := s.st.DB.Select("agent_features").First(&n, "id = ?", nodeID).Error; err != nil {
+		return false
+	}
+	return contains(n.AgentFeatures.V, feature)
+}
+
+// backendProxyWanted reports whether any consumer's effective
+// proxy-mode route lands on this backend.
+func (s *Server) backendProxyWanted(backendID string) bool {
+	var all []store.NodeUnlock
+	s.st.DB.Find(&all)
+	for i := range all {
+		if all[i].Disabled {
+			continue
+		}
+		eff, _ := s.effectiveUnlockRoutes(&all[i])
+		for svc, b := range eff {
+			if b == backendID && unlockModeOf(&all[i], svc) == "proxy" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// backendProxyCreds returns the backend's SOCKS credentials,
+// generating and persisting them on first use.
+func (s *Server) backendProxyCreds(backendID string) (int, string, string, bool) {
+	row := s.nodeUnlockRow(backendID)
+	if row == nil {
+		return 0, "", "", false
+	}
+	if row.ProxyPort > 0 && row.ProxySecret != "" {
+		return row.ProxyPort, "polaris", row.ProxySecret, true
+	}
+	buf := make([]byte, 12)
+	if _, err := rand.Read(buf); err != nil {
+		return 0, "", "", false
+	}
+	secret := hex.EncodeToString(buf)
+	port := 10810
+	if err := s.st.DB.Model(&store.NodeUnlock{}).Where("node_id = ?", backendID).
+		Updates(map[string]any{"proxy_port": port, "proxy_secret": secret}).Error; err != nil {
+		return 0, "", "", false
+	}
+	return port, "polaris", secret, true
 }
 
 // dnsSpecWithUnlock wraps dnsSpec: a consumer node gets one extra
@@ -260,8 +329,8 @@ func (s *Server) dnsSpecWithUnlock(nodeID string) *model.DNSSpec {
 	}
 	byBackend := map[string][]string{}
 	for svc, backendID := range routes {
-		if backendID == nodeID {
-			continue
+		if backendID == nodeID || unlockModeOf(row, svc) == "proxy" {
+			continue // proxy-mode services steer via outbound rules, not DNS
 		}
 		byBackend[backendID] = append(byBackend[backendID], svc)
 	}
@@ -341,14 +410,16 @@ type unlockView struct {
 	ListVersion     string                `json:"listVersion"`
 	Backends        []unlockBackendOption `json:"backends"`
 	ConsumerRoutes  map[string]string     `json:"consumerRoutes"`
+	ConsumerModes   map[string]string     `json:"consumerModes"`
 	EffectiveRoutes map[string]string     `json:"effectiveRoutes"`
 	FailedOver      []string              `json:"failedOver"`
 	Services        []unlockServiceOption `json:"services"`
 }
 
 type unlockBackendOption struct {
-	NodeID string `json:"nodeId"`
-	Name   string `json:"name"`
+	NodeID         string `json:"nodeId"`
+	Name           string `json:"name"`
+	ProxySupported bool   `json:"proxySupported,omitempty"`
 }
 
 func (s *Server) unlockViewFor(nodeID string) unlockView {
@@ -356,7 +427,7 @@ func (s *Server) unlockViewFor(nodeID string) unlockView {
 	extras := s.unlockCustomDomains()
 	v := unlockView{NodeID: nodeID, DNSPort: 53, DomainCount: len(s.unlockDomains()), ListVersion: unlockListVersion(s.unlockDomains()),
 		Consumers: []unlockBackendOption{}, Backends: []unlockBackendOption{},
-		ConsumerRoutes: map[string]string{}, Services: []unlockServiceOption{}, PublicEnabled: s.unlockPublicEnabled(),
+		ConsumerRoutes: map[string]string{}, ConsumerModes: map[string]string{}, Services: []unlockServiceOption{}, PublicEnabled: s.unlockPublicEnabled(),
 		EffectiveRoutes: map[string]string{}, FailedOver: []string{}, ServiceEnabled: true}
 	for _, k := range append(append([]string{}, model.UnlockServiceKeys...), "custom") {
 		v.Services = append(v.Services, unlockServiceOption{Key: k, Name: model.UnlockServiceNames[k], Domains: len(model.UnlockDomainsFor(k, extras))})
@@ -378,6 +449,9 @@ func (s *Server) unlockViewFor(nodeID string) unlockView {
 		}
 		v.ConsumerOf = row.ConsumerOf
 		v.ConsumerRoutes = unlockRoutesOf(row)
+		if row.ConsumerModes.V != nil {
+			v.ConsumerModes = row.ConsumerModes.V
+		}
 		eff, fo := s.effectiveUnlockRoutes(row)
 		v.EffectiveRoutes = eff
 		for svc := range fo {
@@ -409,10 +483,12 @@ func (s *Server) unlockViewFor(nodeID string) unlockView {
 		}
 		var bn store.Node
 		name := b.NodeID
+		proxyOK := false
 		if err := s.st.DB.First(&bn, "id = ?", b.NodeID).Error; err == nil {
 			name = bn.Name
+			proxyOK = contains(bn.AgentFeatures.V, model.UnlockProxyFeature)
 		}
-		v.Backends = append(v.Backends, unlockBackendOption{NodeID: b.NodeID, Name: name})
+		v.Backends = append(v.Backends, unlockBackendOption{NodeID: b.NodeID, Name: name, ProxySupported: proxyOK})
 	}
 	return v
 }
@@ -446,6 +522,7 @@ type unlockReq struct {
 	DNSPort        int               `json:"dnsPort"`
 	ConsumerOf     *string           `json:"consumerOf"`
 	ConsumerRoutes map[string]string `json:"consumerRoutes"`
+	ConsumerModes  map[string]string `json:"consumerModes"`
 }
 
 func (s *Server) putNodeUnlock(c *gin.Context) {
@@ -491,6 +568,27 @@ func (s *Server) putNodeUnlock(c *gin.Context) {
 		// Per-service steering replaces the legacy single target.
 		next.ConsumerOf = ""
 		next.ConsumerRoutes = store.NewJSON(req.ConsumerRoutes)
+	}
+	if req.ConsumerModes != nil {
+		for svc, mode := range req.ConsumerModes {
+			if mode != "proxy" && mode != "dns" && mode != "" {
+				badRequest(c, fmt.Errorf("未知解锁模式 %q", mode))
+				return
+			}
+			if mode == "proxy" {
+				target := unlockRoutesOf(&next)[svc]
+				if target == "" {
+					badRequest(c, fmt.Errorf("服务 %s 未选后端，不能设为代理模式", svc))
+					return
+				}
+				var bn store.Node
+				if err := s.st.DB.Select("agent_features").First(&bn, "id = ?", target).Error; err != nil || !contains(bn.AgentFeatures.V, model.UnlockProxyFeature) {
+					badRequest(c, fmt.Errorf("后端 %s 的 Agent 不支持代理模式（需升级 Agent）", target))
+					return
+				}
+			}
+		}
+		next.ConsumerModes = store.NewJSON(req.ConsumerModes)
 	} else if req.ConsumerOf != nil {
 		next.ConsumerOf = *req.ConsumerOf
 		next.ConsumerRoutes = store.NewJSON(map[string]string(nil))
@@ -498,6 +596,20 @@ func (s *Server) putNodeUnlock(c *gin.Context) {
 	if next.BackendEnabled && !contains(node.AgentFeatures.V, model.UnlockFeature) {
 		badRequest(c, fmt.Errorf("该节点 Agent 不支持 DNS 解锁（需升级 Agent）"))
 		return
+	}
+	// Final proxy-mode consistency: every proxy-mode service's
+	// backend must run a proxy-capable agent (covers route changes
+	// made while a proxy mode was already set).
+	for svc, mode := range next.ConsumerModes.V {
+		if mode != "proxy" {
+			continue
+		}
+		target := unlockRoutesOf(&next)[svc]
+		var bn store.Node
+		if target == "" || s.st.DB.Select("agent_features").First(&bn, "id = ?", target).Error != nil || !contains(bn.AgentFeatures.V, model.UnlockProxyFeature) {
+			badRequest(c, fmt.Errorf("服务 %s 的后端不支持代理模式（需升级后端 Agent）", svc))
+			return
+		}
 	}
 	for _, target := range unlockBackendsOf(&next) {
 		if target == nodeID {
@@ -576,4 +688,67 @@ func (s *Server) reconcileUnlockFailover() {
 			s.MarkDirty("unlock failover changed", rows[i].NodeID)
 		}
 	}
+}
+
+// applyUnlockProxy appends the proxy-mode steering (appendix 5) to a
+// consumer's spec: one socks outbound per used backend plus domain
+// rules for the services routed there in proxy mode. DNS-mode
+// services are untouched (they steer through dnsSpecWithUnlock).
+func (s *Server) applyUnlockProxy(spec *model.NodeSpec) {
+	if !s.unlockEnabled() {
+		return
+	}
+	row := s.nodeUnlockRow(spec.NodeID)
+	if row == nil || row.Disabled {
+		return
+	}
+	eff, _ := s.effectiveUnlockRoutes(row)
+	byBackend := map[string][]string{}
+	for svc, backendID := range eff {
+		if backendID == spec.NodeID || unlockModeOf(row, svc) != "proxy" {
+			continue
+		}
+		byBackend[backendID] = append(byBackend[backendID], svc)
+	}
+	if len(byBackend) == 0 {
+		return
+	}
+	extras := s.unlockCustomDomains()
+	backendIDs := make([]string, 0, len(byBackend))
+	for id := range byBackend {
+		backendIDs = append(backendIDs, id)
+	}
+	sort.Strings(backendIDs)
+	for _, backendID := range backendIDs {
+		if !s.nodeSupportsFeature(backendID, model.UnlockProxyFeature) {
+			continue
+		}
+		ips := s.nodeKnownIPs(backendID)
+		if len(ips) == 0 {
+			continue
+		}
+		port, user, pass, ok := s.backendProxyCreds(backendID)
+		if !ok {
+			continue
+		}
+		tag := "polaris-unlock-" + backendID
+		settings, err := json.Marshal(model.OutboundSettings{Server: ips[0], Port: port, Username: user, Password: pass})
+		if err != nil {
+			continue
+		}
+		spec.Outbounds = append(spec.Outbounds, model.Outbound{
+			ID: "unlock-proxy-" + backendID, NodeID: spec.NodeID, Tag: tag,
+			Type: model.OutSOCKS, Settings: settings,
+		})
+		var domains []string
+		for _, svc := range byBackend[backendID] {
+			domains = append(domains, model.UnlockDomainsFor(svc, extras)...)
+		}
+		sort.Strings(domains)
+		spec.Routes = append(spec.Routes, model.RouteRule{
+			ID: "unlock-proxy-" + backendID, NodeID: spec.NodeID, Priority: -500,
+			Match: model.RouteMatch{DomainSuffix: domains}, Outbound: tag,
+		})
+	}
+	sortRules(spec.Routes)
 }

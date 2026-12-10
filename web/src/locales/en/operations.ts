@@ -428,6 +428,8 @@ const operations: Record<string, string> = {
   "流媒体定时检测": "Scheduled streaming checks",
   "DNS 解锁": "DNS unlock",
   "不使用解锁后端": "No unlock backend",
+  "解锁模式": "Unlock mode",
+  "代理": "Proxy",
   "个域名": "domains",
   "作消费节点": "Consume an unlock backend",
   "作消费节点（按服务分流）": "Consume unlock backends (per-service routing)",

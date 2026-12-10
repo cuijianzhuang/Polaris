@@ -310,6 +310,7 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 	// port-sharing mechanisms never hand out the same internal port.
 	spec.Muxes = s.buildMuxes(spec, frontInternalBase+len(spec.Fronts))
 	spec.Unlock = s.buildUnlock(spec)
+	s.applyUnlockProxy(spec)
 	if err := s.buildWebsites(spec); err != nil {
 		return nil, err
 	}

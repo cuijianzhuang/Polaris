@@ -15,8 +15,9 @@ type UnlockView = {
   consumers: { nodeId: string; name: string }[]; agentSupported: boolean; domainCount: number; listVersion: string
   publicService: boolean; publicEnabled: boolean; clientCount: number
   serviceEnabled: boolean
-  backends: { nodeId: string; name: string }[]
+  backends: { nodeId: string; name: string; proxySupported?: boolean }[]
   consumerRoutes: Record<string, string>
+  consumerModes: Record<string, string>
   effectiveRoutes: Record<string, string>
   failedOver: string[]
   services: { key: string; name: string; domains: number }[]
@@ -43,6 +44,8 @@ export function NodeUnlockCard({ node }: { node: { id: string; name: string } })
   if (!v) return null
   const portVal = port === '' ? String(v.dnsPort) : port
   const routeVal = routes ?? v.consumerRoutes
+  const [modes, setModes] = useState<Record<string, string> | null>(null)
+  const modeVal = modes ?? v.consumerModes
   const apply = (patch: Record<string, unknown>) => save.run(async () => {
     await put(`/nodes/${node.id}/unlock`, patch)
     view.reload()
@@ -94,11 +97,20 @@ export function NodeUnlockCard({ node }: { node: { id: string; name: string } })
           {v.services.filter((sv) => sv.domains > 0).map((sv) => (
             <div key={sv.key} className="row small" style={{ justifyContent: 'space-between', marginTop: 6 }}>
               <span>{sv.name}<span className="mute"> · {sv.domains} {t('个域名')}</span>{v.failedOver.includes(sv.key) && v.effectiveRoutes[sv.key] ? <span style={{ color: 'var(--warn)' }}> · {t('已故障切换至')} {v.backends.find((b) => b.nodeId === v.effectiveRoutes[sv.key])?.name ?? v.effectiveRoutes[sv.key]}</span> : null}</span>
-              <GlassSelectField aria-label={sv.name} style={{ width: 220 }} value={routeVal[sv.key] ?? ''} disabled={save.busy}
-                onChange={(e) => { const next = { ...routeVal, [sv.key]: e.target.value }; setRoutes(next); apply({ consumerRoutes: next }) }}>
-                <option value="">{t('不使用解锁后端')}</option>
-                {v.backends.map((b) => <option key={b.nodeId} value={b.nodeId}>{b.name}</option>)}
-              </GlassSelectField>
+              <span className="row small" style={{ gap: 6 }}>
+                <GlassSelectField aria-label={sv.name} style={{ width: 200 }} value={routeVal[sv.key] ?? ''} disabled={save.busy}
+                  onChange={(e) => { const next = { ...routeVal, [sv.key]: e.target.value }; setRoutes(next); apply({ consumerRoutes: next }) }}>
+                  <option value="">{t('不使用解锁后端')}</option>
+                  {v.backends.map((b) => <option key={b.nodeId} value={b.nodeId}>{b.name}</option>)}
+                </GlassSelectField>
+                {(routeVal[sv.key] ?? '') !== '' && (
+                  <GlassSelectField aria-label={t('解锁模式')} style={{ width: 92 }} value={modeVal[sv.key] ?? 'dns'} disabled={save.busy}
+                    onChange={(e) => { const next = { ...modeVal, [sv.key]: e.target.value }; setModes(next); apply({ consumerModes: next }) }}>
+                    <option value="dns">DNS</option>
+                    <option value="proxy" disabled={!v.backends.find((b) => b.nodeId === routeVal[sv.key])?.proxySupported}>{t('代理')}</option>
+                  </GlassSelectField>
+                )}
+              </span>
             </div>
           ))}
         </div>

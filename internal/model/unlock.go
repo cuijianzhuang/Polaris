@@ -9,6 +9,11 @@ import (
 // must not silently ignore an UnlockBackendSpec in their node spec.
 const UnlockFeature = "dns-unlock-v1"
 
+// UnlockProxyFeature gates the agent-hosted SOCKS5 unlock proxy
+// (design appendix 5): the panel only steers proxy-mode services at
+// backends whose agent advertises it.
+const UnlockProxyFeature = "unlock-proxy-v1"
+
 // UnlockBackendSpec turns this node into a DNS-unlock backend: an SNI
 // egress listener (80/443) plus a steering DNS responder, both serving
 // only the panel's consumer nodes and only the listed domains.
@@ -22,6 +27,12 @@ type UnlockBackendSpec struct {
 	AllowFrom []string `json:"allowFrom,omitempty"`
 	// Version identifies the domain list revision, echoed in status.
 	Version string `json:"version,omitempty"`
+	// Proxy (appendix 5) turns on the agent-hosted SOCKS5 server for
+	// proxy-mode consumers: no 443/80 or resolver needed on the
+	// backend. Zero port = proxy mode off for this backend.
+	ProxyPort int    `json:"proxyPort,omitempty"`
+	ProxyUser string `json:"proxyUser,omitempty"`
+	ProxyPass string `json:"proxyPass,omitempty"`
 }
 
 // UnlockDomains is the built-in unlock domain list, grouped by the same
