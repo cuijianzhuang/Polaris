@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"github.com/cuijianzhuang/polaris/internal/model"
 	"github.com/cuijianzhuang/polaris/internal/pki"
 	"github.com/cuijianzhuang/polaris/internal/store"
 	"github.com/cuijianzhuang/polaris/internal/sub"
@@ -138,7 +139,7 @@ var editableSettings = map[string]bool{
 	"portal_email_register": true, "register_email_domains": true, "register_trial_plan": true, "register_ip_daily": true,
 	"register_password": true, "user_nodes_mode": true, "panel_member_login": true, "portal_public_url": true, "sso_user_login": true,
 	"remind_expire_days": true, "remind_usage_pct": true, "tg_daily_report": true, "tg_daily_report_hour": true,
-	"unlock_custom_domains": true, "sub_enabled": true, "sub_base_url": true, "sub_title": true, "sub_support_url": true, "sub_show_info": true, "sub_announce": true,
+	"unlock_custom_domains": true, "unlock_service_domains": true, "unlock_route_templates": true, "sub_enabled": true, "sub_base_url": true, "sub_title": true, "sub_support_url": true, "sub_show_info": true, "sub_announce": true,
 	"sub_routing_enabled": true, "sub_routing_rules": true, "sub_show_bot": true, "portal_enabled": true, "sub_show_rate": true, "traffic_spike_factor": true, "traffic_spike_min_gb": true, "traffic_spike_new_pct": true, "abuse_churn_ips_24h": true, "abuse_geo_countries": true, "abuse_sub_ips_24h": true, "abuse_sub_uas_24h": true, "abuse_p2p_dst_1h": true, "abuse_p2p_hours_24h": true, "resource_alert_enabled": true, "resource_alert_cpu": true, "resource_alert_mem": true, "resource_alert_disk": true, "resource_alert_minutes": true, "login_allowlist": true, "login_ban_failures": true,
 	"inbound_probe": true, "audit_changes": true, "sub_host_strict": true,
 	"tpl_traffic_warn": true, "tpl_expire_warn": true, "tpl_user_limited": true, "tpl_user_expired": true, "tpl_user_active": true,
@@ -214,6 +215,28 @@ func (s *Server) getSettings(c *gin.Context) {
 	var unlockClients int64
 	s.st.DB.Model(&store.UnlockClient{}).Count(&unlockClients)
 	out["unlock_backends"] = unlockBackends
+	{
+		effDomains := map[string][]string{}
+		for _, svc := range model.UnlockServiceKeys {
+			effDomains[svc] = s.unlockDomainsFor(svc, nil)
+		}
+		if b, err := json.Marshal(effDomains); err == nil {
+			out["unlock_domains_effective"] = string(b)
+		}
+		if b, err := json.Marshal(s.unlockRouteTemplates()); err == nil {
+			out["unlock_templates_effective"] = string(b)
+		}
+		builtinDomains := map[string][]string{}
+		for _, svc := range model.UnlockServiceKeys {
+			builtinDomains[svc] = model.UnlockDomainsFor(svc, nil)
+		}
+		if b, err := json.Marshal(builtinDomains); err == nil {
+			out["unlock_domains_builtin"] = string(b)
+		}
+		if b, err := json.Marshal(builtinRouteTemplates); err == nil {
+			out["unlock_templates_builtin"] = string(b)
+		}
+	}
 	out["unlock_consumers"] = unlockConsumers
 	out["unlock_clients"] = unlockClients
 	out["acme_ready"] = s.acmeConfigured()
@@ -255,6 +278,16 @@ func (s *Server) putSettings(c *gin.Context) {
 		if err := validatePaymentSetting(k, v); err != nil {
 			badRequest(c, err)
 			return
+		}
+	}
+	for _, k := range []string{"unlock_service_domains", "unlock_route_templates"} {
+		if v, ok := req[k]; ok {
+			normalized, err := validateUnlockMaintained(k, v)
+			if err != nil {
+				badRequest(c, err)
+				return
+			}
+			req[k] = normalized
 		}
 	}
 	if v, ok := req["update_notify_chat"]; ok {
@@ -383,7 +416,8 @@ func (s *Server) putSettings(c *gin.Context) {
 			break
 		}
 	}
-	if _, toggled := changes["unlock_enabled"]; toggled {
+	_, domainsChanged := changes["unlock_service_domains"]
+	if _, toggled := changes["unlock_enabled"]; toggled || domainsChanged {
 		// The unlock master switch is part of backend and consumer
 		// specs: re-push every node in an unlock role at once.
 		var rows []store.NodeUnlock

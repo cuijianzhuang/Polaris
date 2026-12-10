@@ -18,6 +18,7 @@ type UnlockView = {
   backends: { nodeId: string; name: string; region?: string; proxySupported?: boolean }[]
   consumerRoutes: Record<string, string>
   consumerModes: Record<string, string>
+  templates: Record<string, string[]>
   effectiveRoutes: Record<string, string>
   failedOver: string[]
   services: { key: string; name: string; domains: number }[]
@@ -54,21 +55,12 @@ export function NodeUnlockCard({ node }: { node: { id: string; name: string } })
     applyRoutes(next)
   }
   // Common template: route each service to the first backend in its
-  // preferred regions; services without a regional match keep their
-  // current choice.
-  const REGION_PREFS: Record<string, string[]> = {
-    netflix: ['SG', 'US', 'JP', 'HK', 'TW'],
-    disney: ['US', 'SG', 'JP'],
-    youtube: ['US', 'SG', 'JP', 'HK'],
-    tiktok: ['SG', 'JP', 'US'],
-    chatgpt: ['US', 'JP', 'SG'],
-    bilibili: ['HK', 'TW', 'MO'],
-    hbo: ['JP', 'US', 'SG', 'HK'],
-  }
+  // preferred regions (maintained in settings → unlock service);
+  // services without a regional match keep their current choice.
   const applyRegionTemplate = () => {
     const next = { ...routeVal }
     for (const k of allServices) {
-      const prefs = REGION_PREFS[k] ?? []
+      const prefs = v.templates?.[k] ?? []
       const hit = prefs.map((r) => v.backends.find((b) => (b.region ?? '').toUpperCase() === r)).find(Boolean)
       if (hit) next[k] = hit.nodeId
     }

@@ -25,7 +25,19 @@ import (
 // unlockDomains returns the effective unlock domain list: the built-in
 // per-service set plus the admin's custom additions.
 func (s *Server) unlockDomains() []string {
-	return model.AllUnlockDomains(s.unlockCustomDomains())
+	extras := s.unlockCustomDomains()
+	seen := map[string]bool{}
+	var out []string
+	for _, svc := range append(append([]string{}, model.UnlockServiceKeys...), "custom") {
+		for _, d := range s.unlockDomainsFor(svc, extras) {
+			if !seen[d] {
+				seen[d] = true
+				out = append(out, d)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 func (s *Server) unlockCustomDomains() []string {
@@ -440,7 +452,7 @@ func (s *Server) dnsSpecWithUnlock(nodeID string) *model.DNSSpec {
 		svcs := byBackend[backendID]
 		sort.Strings(svcs)
 		for _, svc := range svcs {
-			for _, d := range model.UnlockDomainsFor(svc, extras) {
+			for _, d := range s.unlockDomainsFor(svc, extras) {
 				domains = append(domains, "domain:"+d)
 			}
 		}
@@ -490,6 +502,7 @@ type unlockView struct {
 	Backends        []unlockBackendOption `json:"backends"`
 	ConsumerRoutes  map[string]string     `json:"consumerRoutes"`
 	ConsumerModes   map[string]string     `json:"consumerModes"`
+	Templates       map[string][]string   `json:"templates"`
 	EffectiveRoutes map[string]string     `json:"effectiveRoutes"`
 	FailedOver      []string              `json:"failedOver"`
 	Services        []unlockServiceOption `json:"services"`
@@ -507,10 +520,10 @@ func (s *Server) unlockViewFor(nodeID string) unlockView {
 	extras := s.unlockCustomDomains()
 	v := unlockView{NodeID: nodeID, DNSPort: 53, DomainCount: len(s.unlockDomains()), ListVersion: unlockListVersion(s.unlockDomains()),
 		Consumers: []unlockBackendOption{}, Backends: []unlockBackendOption{},
-		ConsumerRoutes: map[string]string{}, ConsumerModes: map[string]string{}, Services: []unlockServiceOption{}, PublicEnabled: s.unlockPublicEnabled(),
+		ConsumerRoutes: map[string]string{}, ConsumerModes: map[string]string{}, Templates: s.unlockRouteTemplates(), Services: []unlockServiceOption{}, PublicEnabled: s.unlockPublicEnabled(),
 		EffectiveRoutes: map[string]string{}, FailedOver: []string{}, ServiceEnabled: true}
 	for _, k := range append(append([]string{}, model.UnlockServiceKeys...), "custom") {
-		v.Services = append(v.Services, unlockServiceOption{Key: k, Name: model.UnlockServiceNames[k], Domains: len(model.UnlockDomainsFor(k, extras))})
+		v.Services = append(v.Services, unlockServiceOption{Key: k, Name: model.UnlockServiceNames[k], Domains: len(s.unlockDomainsFor(k, extras))})
 	}
 	var n store.Node
 	if err := s.st.DB.First(&n, "id = ?", nodeID).Error; err == nil {
@@ -822,7 +835,7 @@ func (s *Server) applyUnlockProxy(spec *model.NodeSpec) {
 		})
 		var domains []string
 		for _, svc := range byBackend[backendID] {
-			domains = append(domains, model.UnlockDomainsFor(svc, extras)...)
+			domains = append(domains, s.unlockDomainsFor(svc, extras)...)
 		}
 		sort.Strings(domains)
 		spec.Routes = append(spec.Routes, model.RouteRule{
