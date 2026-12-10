@@ -191,6 +191,21 @@ func (s *Server) unlockViaTargets(nodeID string) []model.MediaViaTarget {
 		if len(ips) == 0 {
 			continue
 		}
+		if unlockModeOf(row, svc) == "proxy" {
+			// Proxy-mode via: check through the backend's SOCKS proxy.
+			if !s.nodeSupportsFeature(backendID, model.UnlockProxyFeature) {
+				continue
+			}
+			pp, user, pass, ok := s.backendProxyCreds(backendID)
+			if !ok {
+				continue
+			}
+			out = append(out, model.MediaViaTarget{
+				Service: svc, Mode: "proxy",
+				ProxyHost: ips[0], ProxyPort: pp, ProxyUser: user, ProxyPass: pass,
+			})
+			continue
+		}
 		brow := s.nodeUnlockRow(backendID)
 		port := 53
 		if brow != nil && brow.DNSPort > 0 {

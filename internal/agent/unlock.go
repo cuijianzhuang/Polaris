@@ -65,6 +65,7 @@ type unlockManager struct {
 	cfg atomic.Pointer[unlockCfg]
 
 	mu                          sync.Mutex
+	proxy                       *unlockProxyListener
 	bindFailed                  map[int]bool // egress ports another process owns (mux sharing candidates)
 	shared                      map[int]bool // bind-failed ports currently carried by the mux hook
 	hookShells                  map[int]*unlockListener
@@ -118,6 +119,10 @@ func (m *unlockManager) teardownLocked() {
 	for net_, srv := range m.dnsSrv {
 		_ = srv.Shutdown()
 		delete(m.dnsSrv, net_)
+	}
+	if m.proxy != nil {
+		_ = m.proxy.ln.Close()
+		m.proxy = nil
 	}
 	m.dnsPort = 0
 	m.cfg.Store(nil)
@@ -183,6 +188,7 @@ func (m *unlockManager) sync(spec *model.NodeSpec) error {
 		}()
 		m.log.Info("unlock DNS listener up", "network", network, "port", want.DNSPort)
 	}
+	m.syncProxyLocked(want)
 	if len(errs) > 0 {
 		return errors.New(strings.Join(errs, "; "))
 	}
@@ -196,6 +202,7 @@ type UnlockStatus struct {
 	Egress80  bool `json:"egress80"`
 	Shared443 bool `json:"shared443"`
 	Shared80  bool `json:"shared80"`
+	Proxy     bool `json:"proxy"`
 }
 
 // status snapshots listener health; shared ports are bind-failed
@@ -208,6 +215,7 @@ func (m *unlockManager) status() UnlockStatus {
 	_, st.Egress80 = m.listeners[80]
 	st.Shared443 = m.bindFailed[443] && m.shared[443]
 	st.Shared80 = m.bindFailed[80] && m.shared[80]
+	st.Proxy = m.proxy != nil
 	return st
 }
 

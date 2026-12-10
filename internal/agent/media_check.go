@@ -7,6 +7,9 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strconv"
+
+	"golang.org/x/net/proxy"
 	"regexp"
 	"strings"
 	"time"
@@ -374,6 +377,45 @@ var viaProbeHosts = map[string]string{
 // the backend's egress address on 443 — the SNI (from the URL host)
 // is what the backend's egress routes on, exactly like a real
 // consumer's traffic.
+// proxyClient builds an HTTP client whose connections go through
+// the backend's SOCKS5 unlock proxy (appendix 5 via path).
+func proxyClient(t model.MediaViaTarget, followRedirects bool) *http.Client {
+	var auth *proxy.Auth
+	if t.ProxyUser != "" {
+		auth = &proxy.Auth{User: t.ProxyUser, Password: t.ProxyPass}
+	}
+	dialer, err := proxy.SOCKS5("tcp", net.JoinHostPort(t.ProxyHost, strconv.Itoa(t.ProxyPort)), auth, &net.Dialer{Timeout: 5 * time.Second})
+	if err != nil {
+		return nil
+	}
+	c := &http.Client{Transport: &http.Transport{
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			return dialer.Dial(network, addr)
+		},
+		TLSHandshakeTimeout: 5 * time.Second,
+	}}
+	if !followRedirects {
+		c.CheckRedirect = func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }
+	}
+	return c
+}
+
+func mediaCheckViaProxy(ctx context.Context, t model.MediaViaTarget) (model.MediaServiceResult, string) {
+	if t.ProxyHost == "" || t.ProxyPort <= 0 {
+		return model.MediaServiceResult{Status: model.MediaStatusError, Detail: "解锁代理参数不完整"}, ""
+	}
+	follow := proxyClient(t, true)
+	noFollow := proxyClient(t, false)
+	if follow == nil || noFollow == nil {
+		return model.MediaServiceResult{Status: model.MediaStatusError, Detail: "解锁代理拨号器构建失败"}, ""
+	}
+	res, _ := mediaCheckWithClients(ctx, t.Service, follow, noFollow, "")
+	if res.Status == model.MediaStatusUnreachable {
+		res.Detail = "经解锁代理不可达"
+	}
+	return res, t.ProxyHost
+}
+
 func viaClient(backendHost string, followRedirects bool) *http.Client {
 	dialer := &net.Dialer{Timeout: 5 * time.Second}
 	target := net.JoinHostPort(backendHost, "443")
@@ -435,6 +477,9 @@ func viaResolve(ctx context.Context, server, host string, v6 bool) ([]string, er
 // probe host, with the expected egress IP when known), then the
 // service probe pinned through the backend's SNI egress.
 func mediaCheckViaOne(ctx context.Context, t model.MediaViaTarget) (model.MediaServiceResult, string) {
+	if t.Mode == "proxy" {
+		return mediaCheckViaProxy(ctx, t)
+	}
 	host := viaProbeHosts[t.Service]
 	if host == "" || t.Host == "" || t.DNS == "" {
 		return model.MediaServiceResult{Status: model.MediaStatusError, Detail: "解锁路径参数不完整"}, ""
@@ -461,7 +506,13 @@ func mediaCheckViaOne(ctx context.Context, t model.MediaViaTarget) (model.MediaS
 	}
 	follow := viaClient(t.Host, true)
 	noFollow := viaClient(t.Host, false)
-	switch t.Service {
+	return mediaCheckWithClients(ctx, t.Service, follow, noFollow, exitIP)
+}
+
+// mediaCheckWithClients runs one service's checker over prepared
+// HTTP clients (shared by the DNS-egress and proxy via paths).
+func mediaCheckWithClients(ctx context.Context, service string, follow, noFollow *http.Client, exitIP string) (model.MediaServiceResult, string) {
+	switch service {
 	case "netflix":
 		return mediaCheckNetflix(ctx, follow), exitIP
 	case "disney":

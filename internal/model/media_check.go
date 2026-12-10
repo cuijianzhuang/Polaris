@@ -53,6 +53,13 @@ type MediaViaTarget struct {
 	// Family selects the via path's address family ("v6" for IPv6
 	// backends; empty means v4).
 	Family string `json:"family,omitempty"`
+	// Mode "proxy" checks through the backend's SOCKS proxy instead
+	// of its resolver+SNI egress (appendix 5); Proxy* then apply.
+	Mode      string `json:"mode,omitempty"`
+	ProxyHost string `json:"proxyHost,omitempty"`
+	ProxyPort int    `json:"proxyPort,omitempty"`
+	ProxyUser string `json:"proxyUser,omitempty"`
+	ProxyPass string `json:"proxyPass,omitempty"`
 }
 
 // MediaServiceKeys is the canonical v1 service set, in display order.

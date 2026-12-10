@@ -9,9 +9,14 @@ import (
 // must not silently ignore an UnlockBackendSpec in their node spec.
 const UnlockFeature = "dns-unlock-v1"
 
+// UnlockProxyFeature gates the agent-hosted SOCKS5 unlock proxy
+// (design appendix 5): the panel only steers proxy-mode services at
+// backends whose agent advertises it.
+const UnlockProxyFeature = "unlock-proxy-v1"
+
 // UnlockStatusFeature is the agent command reporting the unlock
 // backend's listener health: {dns, egress443, egress80, shared443,
-// shared80} booleans as JSON.
+// shared80, proxy} booleans as JSON.
 const UnlockStatusFeature = "unlock-status-v1"
 
 // UnlockHealth mirrors the agent's unlock status report.
@@ -21,10 +26,12 @@ type UnlockHealth struct {
 	Egress80  bool `json:"egress80"`
 	Shared443 bool `json:"shared443"`
 	Shared80  bool `json:"shared80"`
+	Proxy     bool `json:"proxy"`
 }
 
-// Serving reports whether the backend can actually carry unlock
-// traffic: resolver up and the 443 egress either bound or mux-shared.
+// Serving reports whether the backend can actually carry DNS-mode
+// unlock traffic: resolver up and the 443 egress either bound or
+// mux-shared. Proxy-mode health is the Proxy bit alone.
 func (h UnlockHealth) Serving() bool {
 	return h.DNS && (h.Egress443 || h.Shared443)
 }
@@ -42,6 +49,12 @@ type UnlockBackendSpec struct {
 	AllowFrom []string `json:"allowFrom,omitempty"`
 	// Version identifies the domain list revision, echoed in status.
 	Version string `json:"version,omitempty"`
+	// Proxy (appendix 5) turns on the agent-hosted SOCKS5 server for
+	// proxy-mode consumers: no 443/80 or resolver needed on the
+	// backend. Zero port = proxy mode off for this backend.
+	ProxyPort int    `json:"proxyPort,omitempty"`
+	ProxyUser string `json:"proxyUser,omitempty"`
+	ProxyPass string `json:"proxyPass,omitempty"`
 }
 
 // UnlockDomains is the built-in unlock domain list, grouped by the same
