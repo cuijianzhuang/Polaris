@@ -183,3 +183,10 @@ NodeMediaCheck.ViaServices（仅 v4），消费节点检测面板展示「经解
 - **解锁流量计量**：Agent 在出口/SOCKS/mux-hook 三条路径以计数连接累计字节（总量 + 按来源 IP），随 unlock-status 回报；面板在健康轮询里做差分，落 UnlockTrafficDay（按后端×日×消费方归属：消费节点按已知 IP 映射、对外用户按授权记录、其余记 ip: 来源），总览页展示今日归属明细。Agent 重启计数清零按「差分=当前值」处理。
 - **出口监听端口可配置**：NodeUnlock.EgressHTTPSPort/EgressHTTPPort（0=443/80），经 spec 下发，Agent 监听与健康位按角色跟随；非标准端口需管理员在机器上做按来源 REDIRECT（指南给出命令模板），或改用代理模式。
 - **线上实测**：仍待用户在真实节点执行（台湾后端 + 一台消费），指南已备全流程；本轮功能同样先经测试验证。
+
+## 附记 9（2026-12-10，NF 域名清单并入，用户给链接后「加上」）
+
+域名数据参考 NF（doc.nfdns.top「解锁域名收集」）公开清单，按收紧口径并入：
+- **内置补全**：chatgpt 补 sora.com / chat.com / ai.com / livekit.cloud；hbo 补 hbomaxcdn.com / discomax.com / maxgo.com / hbonow.com / cinemax.com（youtube 的 youtubei.googleapis.com、bilibili 的主机清单已被现有后缀条目覆盖，不动；Netflix/Disney 清单 NF 仅在 TG 分发、未并入）。
+- **预设扩容**：设置页一键预设从 DMM/Hulu 两个扩到 18 个（新增 Prime Video、DAZN、Claude、Gemini、Grok、Abema、NicoNico、U-NEXT、TVer、Viu、动画疯、KKTV、MyTVSuper、Paramount+、Peacock、Discovery+），DMM/Hulu 同步补全为 NF 的平台域名集。
+- **收紧规则**：只收平台自有域名、API 主机与具名 CDN 主机；剔除整段 CDN 后缀（cloudfront.net / akamaized.net）、广告与统计域名（doubleclick、tealium 等）、共享基础设施域名（digicert.com、challenges.cloudflare.com、hinet.net 整段、AWS cognito 端点）。
