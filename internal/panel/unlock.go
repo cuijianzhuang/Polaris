@@ -28,7 +28,7 @@ func (s *Server) unlockDomains() []string {
 	extras := s.unlockCustomDomains()
 	seen := map[string]bool{}
 	var out []string
-	for _, svc := range append(append([]string{}, model.UnlockServiceKeys...), "custom") {
+	for _, svc := range append(s.unlockServiceKeys(), "custom") {
 		for _, d := range s.unlockDomainsFor(svc, extras) {
 			if !seen[d] {
 				seen[d] = true
@@ -522,8 +522,8 @@ func (s *Server) unlockViewFor(nodeID string) unlockView {
 		Consumers: []unlockBackendOption{}, Backends: []unlockBackendOption{},
 		ConsumerRoutes: map[string]string{}, ConsumerModes: map[string]string{}, Templates: s.unlockRouteTemplates(), Services: []unlockServiceOption{}, PublicEnabled: s.unlockPublicEnabled(),
 		EffectiveRoutes: map[string]string{}, FailedOver: []string{}, ServiceEnabled: true}
-	for _, k := range append(append([]string{}, model.UnlockServiceKeys...), "custom") {
-		v.Services = append(v.Services, unlockServiceOption{Key: k, Name: model.UnlockServiceNames[k], Domains: len(s.unlockDomainsFor(k, extras))})
+	for _, k := range append(s.unlockServiceKeys(), "custom") {
+		v.Services = append(v.Services, unlockServiceOption{Key: k, Name: s.unlockServiceName(k), Domains: len(s.unlockDomainsFor(k, extras))})
 	}
 	var n store.Node
 	if err := s.st.DB.First(&n, "id = ?", nodeID).Error; err == nil {

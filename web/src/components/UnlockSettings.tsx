@@ -3,13 +3,16 @@ import { get, put } from '../api'
 import { t } from '../i18n'
 import { SettingsSaveBar, useSettingsDraft, useSettingsSave } from './SettingsDrafts'
 import { Field, Switch, useLoad } from './ui'
-import { GlassFieldInput } from './glass'
+import { GlassButton, GlassFieldInput } from './glass'
 
-// Unlock service card (settings → unlock service): the master switch
-// for the whole self-hosted DNS unlock feature, the public-service
-// gate, and the custom domain additions. Per-node roles live on the
-// node detail card; this is the deployment-wide control point.
-const UNLOCK_SERVICES: { key: string; name: string }[] = [
+// Unlock service card (settings → unlock service): master switch,
+// public-service gate, custom domains, and the maintained streaming
+// service registry — built-in platforms' domain lists and region
+// templates are editable, and operators can register additional
+// platforms (steering only; built-in platforms also have media
+// checkers).
+
+const BUILTIN_SERVICES: { key: string; name: string }[] = [
   { key: 'netflix', name: 'Netflix' },
   { key: 'disney', name: 'Disney+' },
   { key: 'youtube', name: 'YouTube' },
@@ -19,11 +22,8 @@ const UNLOCK_SERVICES: { key: string; name: string }[] = [
   { key: 'hbo', name: 'HBO / Max' },
 ]
 
-type UnlockForm = {
-  enabled: boolean; pub: boolean; domains: string
-  svcDomains: Record<string, string>
-  templates: Record<string, string>
-}
+type SvcRow = { key: string; name: string; builtin: boolean; domainsText: string; regionsText: string }
+type UnlockForm = { enabled: boolean; pub: boolean; domains: string; services: SvcRow[] }
 
 function parseMap(raw: unknown): Record<string, string[]> {
   try {
@@ -32,21 +32,42 @@ function parseMap(raw: unknown): Record<string, string[]> {
   } catch { return {} }
 }
 
+function slugify(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32)
+}
+
+const PRESETS: { label: string; name: string; key: string; domains: string; regions: string }[] = [
+  { label: 'DMM', name: 'DMM', key: 'dmm', domains: 'dmm.com\ndmm.co.jp', regions: 'JP' },
+  { label: 'Hulu', name: 'Hulu', key: 'hulu', domains: 'hulu.com\nhulu.jp', regions: 'US, JP' },
+]
+
 export function UnlockSettings() {
   const info = useLoad((signal) => get<Record<string, any>>('/settings', signal))
   const [form, setForm] = useState<UnlockForm | null>(null)
   const [baseline, setBaseline] = useState('')
+  const [openKey, setOpenKey] = useState<string>('')
+  const [draft, setDraft] = useState({ name: '', key: '', domains: '', regions: '' })
+  const [addError, setAddError] = useState('')
   const saver = useSettingsSave()
   useEffect(() => {
     if (info.data) {
       const effD = parseMap(info.data.unlock_domains_effective)
       const effT = parseMap(info.data.unlock_templates_effective)
+      let customs: { key: string; name: string }[] = []
+      try { customs = JSON.parse(String(info.data.unlock_services_custom ?? '[]')) } catch { customs = [] }
+      const mk = (key: string, name: string, builtin: boolean): SvcRow => ({
+        key, name, builtin,
+        domainsText: (effD[key] ?? []).join('\n'),
+        regionsText: (effT[key] ?? []).join(', '),
+      })
       const next: UnlockForm = {
         enabled: (info.data.unlock_enabled ?? 'true') === 'true',
         pub: (info.data.unlock_public_enabled ?? 'false') === 'true',
         domains: info.data.unlock_custom_domains ?? '',
-        svcDomains: Object.fromEntries(UNLOCK_SERVICES.map((sv) => [sv.key, (effD[sv.key] ?? []).join('\n')])),
-        templates: Object.fromEntries(UNLOCK_SERVICES.map((sv) => [sv.key, (effT[sv.key] ?? []).join(', ')])),
+        services: [
+          ...BUILTIN_SERVICES.map((sv) => mk(sv.key, sv.name, true)),
+          ...customs.map((sv) => mk(sv.key, sv.name, false)),
+        ],
       }
       setForm(next)
       setBaseline(JSON.stringify(next))
@@ -61,14 +82,15 @@ export function UnlockSettings() {
         unlock_enabled: String(form.enabled),
         unlock_public_enabled: String(form.pub),
         unlock_custom_domains: form.domains,
-        unlock_service_domains: JSON.stringify(Object.fromEntries(UNLOCK_SERVICES.map((sv) => [
+        unlock_service_domains: JSON.stringify(Object.fromEntries(form.services.map((sv) => [
           sv.key,
-          (form.svcDomains[sv.key] ?? '').split(/\n+/).map((x) => x.trim()).filter(Boolean),
+          sv.domainsText.split(/\n+/).map((x) => x.trim()).filter(Boolean),
         ]))),
-        unlock_route_templates: JSON.stringify(Object.fromEntries(UNLOCK_SERVICES.map((sv) => [
+        unlock_route_templates: JSON.stringify(Object.fromEntries(form.services.map((sv) => [
           sv.key,
-          (form.templates[sv.key] ?? '').split(/[,，\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean),
+          sv.regionsText.split(/[,，\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean),
         ]))),
+        unlock_service_names: JSON.stringify(Object.fromEntries(form.services.filter((sv) => !sv.builtin).map((sv) => [sv.key, sv.name]))),
       })
       setBaseline(JSON.stringify(form))
       info.reload()
@@ -79,6 +101,25 @@ export function UnlockSettings() {
     discard: () => { if (baseline) setForm(JSON.parse(baseline)) },
   })
   const v = form
+  const setSvc = (key: string, patch: Partial<SvcRow>) => {
+    if (!v) return
+    setForm({ ...v, services: v.services.map((sv) => (sv.key === key ? { ...sv, ...patch } : sv)) })
+  }
+  const addService = (preset?: typeof PRESETS[number]) => {
+    if (!v) return
+    const name = (preset?.name ?? draft.name).trim()
+    const key = (preset?.key ?? (draft.key.trim() || slugify(name)))
+    const domains = preset?.domains ?? draft.domains
+    const regions = preset?.regions ?? draft.regions
+    if (!name) { setAddError(t('请填写平台名称')); return }
+    if (!/^[a-z0-9][a-z0-9_-]{1,31}$/.test(key)) { setAddError(t('平台标识不合法（小写字母/数字/-/_）')); return }
+    if (v.services.some((sv) => sv.key === key)) { setAddError(t('该平台标识已存在')); return }
+    if (!domains.trim()) { setAddError(t('请至少填写一个域名')); return }
+    setAddError('')
+    setForm({ ...v, services: [...v.services, { key, name, builtin: false, domainsText: domains, regionsText: regions }] })
+    setDraft({ name: '', key: '', domains: '', regions: '' })
+    setOpenKey(key)
+  }
   return (
     <section className="card ops-stack">
       <div className="ctitle"><h2>{t('解锁服务')}</h2></div>
@@ -100,23 +141,77 @@ export function UnlockSettings() {
         <Field label={t('解锁自定义域名')} hint={t('追加到内置解锁域名列表（每行一个域名，含子域名）')} htmlFor="unlock-domains">
           <GlassFieldInput id="unlock-domains" value={v?.domains ?? ''} disabled={!v?.enabled} onChange={(e) => v && setForm({ ...v, domains: e.target.value })} placeholder="example.com" />
         </Field>
-        <div className="ctitle" style={{ marginTop: 8 }}><h3>{t('流媒体服务域名')}</h3></div>
-        <div className="hint">{t('每个平台用于解锁分流的域名列表（每行一个，含子域名）。保存后替换该平台的内置列表；改动会立即下发到所有解锁后端与消费节点。')}</div>
-        {UNLOCK_SERVICES.map((sv) => (
-          <Field key={sv.key} label={sv.name} htmlFor={`unlock-svc-${sv.key}`}>
-            <textarea id={`unlock-svc-${sv.key}`} className="input mono" rows={4} style={{ width: '100%', fontSize: 12 }}
-              value={v?.svcDomains[sv.key] ?? ''} disabled={!v?.enabled}
-              onChange={(e) => v && setForm({ ...v, svcDomains: { ...v.svcDomains, [sv.key]: e.target.value } })} />
+      </fieldset>
+      {info.data && (
+        <p className="small mute">
+          {t('当前状态')}：{info.data.unlock_backends ?? 0} {t('个解锁后端')} · {info.data.unlock_consumers ?? 0} {t('个消费节点')} · {info.data.unlock_clients ?? 0} {t('个对外授权用户')}
+        </p>
+      )}
+
+      <div className="ctitle" style={{ marginTop: 4 }}><h3>{t('流媒体平台')}</h3></div>
+      <div className="hint">{t('每个平台用于解锁分流的域名列表与地区偏好（模板）。保存后替换该平台的内置列表，改动立即下发到所有解锁后端与消费节点。自定义平台只参与分流，不带流媒体检测。')}</div>
+      <fieldset className="settings-fields" disabled={saver.busy || info.loading || !v}>
+        {(v?.services ?? []).map((sv) => {
+          const domainCount = sv.domainsText.split(/\n+/).map((x) => x.trim()).filter(Boolean).length
+          const open = openKey === sv.key
+          return (
+            <div key={sv.key} style={{ borderTop: '1px solid var(--border, #e5e7eb)', padding: '8px 0' }}>
+              <div className="row small" style={{ justifyContent: 'space-between' }}>
+                <span>
+                  <strong>{sv.name}</strong>
+                  {!sv.builtin && <span className="mute"> · {t('自定义')}</span>}
+                  <span className="mute"> · {domainCount} {t('个域名')}</span>
+                  {sv.regionsText && <span className="mute"> · {sv.regionsText}</span>}
+                </span>
+                <span className="row small" style={{ gap: 6 }}>
+                  <GlassButton size="sm" onClick={() => setOpenKey(open ? '' : sv.key)}>{open ? t('收起') : t('编辑')}</GlassButton>
+                  {!sv.builtin && (
+                    <GlassButton size="sm" onClick={() => v && setForm({ ...v, services: v.services.filter((x) => x.key !== sv.key) })}>{t('删除')}</GlassButton>
+                  )}
+                </span>
+              </div>
+              {open && (
+                <div style={{ marginTop: 8 }}>
+                  {!sv.builtin && (
+                    <Field label={t('平台名称')} htmlFor={`usvc-name-${sv.key}`}>
+                      <GlassFieldInput id={`usvc-name-${sv.key}`} value={sv.name} onChange={(e) => setSvc(sv.key, { name: e.target.value })} />
+                    </Field>
+                  )}
+                  <Field label={t('域名列表')} hint={t('每行一个域名，含子域名')} htmlFor={`usvc-domains-${sv.key}`}>
+                    <textarea id={`usvc-domains-${sv.key}`} className="input mono" rows={4} style={{ width: '100%', fontSize: 12 }}
+                      value={sv.domainsText} onChange={(e) => setSvc(sv.key, { domainsText: e.target.value })} />
+                  </Field>
+                  <Field label={t('地区偏好')} hint={t('模板「按地区自动匹配」的优先顺序（两位地区代码，逗号分隔）')} htmlFor={`usvc-regions-${sv.key}`}>
+                    <GlassFieldInput id={`usvc-regions-${sv.key}`} value={sv.regionsText} onChange={(e) => setSvc(sv.key, { regionsText: e.target.value })} placeholder="SG, US, JP" />
+                  </Field>
+                </div>
+              )}
+            </div>
+          )
+        })}
+        <div style={{ borderTop: '1px solid var(--border, #e5e7eb)', paddingTop: 10 }}>
+          <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
+            <strong>{t('添加平台')}</strong>
+            {PRESETS.map((p) => (
+              <GlassButton key={p.key} size="sm" onClick={() => addService(p)}>+ {p.label}</GlassButton>
+            ))}
+          </div>
+          <Field label={t('平台名称')} htmlFor="usvc-new-name">
+            <GlassFieldInput id="usvc-new-name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value, key: slugify(e.target.value) })} placeholder="Prime Video" />
           </Field>
-        ))}
-        <div className="ctitle" style={{ marginTop: 8 }}><h3>{t('分流模板（地区偏好）')}</h3></div>
-        <div className="hint">{t('节点详情里「按地区自动匹配」模板使用的地区优先顺序（两位地区代码，逗号分隔，靠前优先）。')}</div>
-        {UNLOCK_SERVICES.map((sv) => (
-          <Field key={sv.key} label={sv.name} htmlFor={`unlock-tpl-${sv.key}`}>
-            <GlassFieldInput id={`unlock-tpl-${sv.key}`} value={v?.templates[sv.key] ?? ''} disabled={!v?.enabled}
-              onChange={(e) => v && setForm({ ...v, templates: { ...v.templates, [sv.key]: e.target.value } })} placeholder="SG, US, JP" />
+          <Field label={t('平台标识')} hint={t('小写字母/数字/-/_，保存后不可修改')} htmlFor="usvc-new-key">
+            <GlassFieldInput id="usvc-new-key" value={draft.key} onChange={(e) => setDraft({ ...draft, key: e.target.value })} placeholder="primevideo" />
           </Field>
-        ))}
+          <Field label={t('域名列表')} hint={t('每行一个域名，含子域名')} htmlFor="usvc-new-domains">
+            <textarea id="usvc-new-domains" className="input mono" rows={3} style={{ width: '100%', fontSize: 12 }}
+              value={draft.domains} onChange={(e) => setDraft({ ...draft, domains: e.target.value })} placeholder={'primevideo.com\namazonvideo.com'} />
+          </Field>
+          <Field label={t('地区偏好')} htmlFor="usvc-new-regions">
+            <GlassFieldInput id="usvc-new-regions" value={draft.regions} onChange={(e) => setDraft({ ...draft, regions: e.target.value })} placeholder="US, JP" />
+          </Field>
+          {addError && <div className="note warn" role="alert">{addError}</div>}
+          <GlassButton size="sm" onClick={() => addService()}>{t('添加平台')}</GlassButton>
+        </div>
         <div>
           <button type="button" className="btn" disabled={!v || saver.busy} onClick={() => {
             if (!v || !info.data) return
@@ -124,17 +219,13 @@ export function UnlockSettings() {
             const bt = parseMap(info.data.unlock_templates_builtin)
             setForm({
               ...v,
-              svcDomains: Object.fromEntries(UNLOCK_SERVICES.map((sv) => [sv.key, (bd[sv.key] ?? []).join('\n')])),
-              templates: Object.fromEntries(UNLOCK_SERVICES.map((sv) => [sv.key, (bt[sv.key] ?? []).join(', ')])),
+              services: v.services.map((sv) => sv.builtin
+                ? { ...sv, domainsText: (bd[sv.key] ?? []).join('\n'), regionsText: (bt[sv.key] ?? []).join(', ') }
+                : sv),
             })
           }}>{t('恢复内置域名与模板')}</button>
         </div>
       </fieldset>
-      {info.data && (
-        <p className="small mute">
-          {t('当前状态')}：{info.data.unlock_backends ?? 0} {t('个解锁后端')} · {info.data.unlock_consumers ?? 0} {t('个消费节点')} · {info.data.unlock_clients ?? 0} {t('个对外授权用户')}
-        </p>
-      )}
       <SettingsSaveBar loading={info.loading} dirty={dirty} busy={saver.busy} error={saver.error || info.error} disabled={info.loading || !info.data} onSave={save} />
     </section>
   )
