@@ -334,7 +334,11 @@ func TestStatusServiceUptime(t *testing.T) {
 	createdB := slotNow.Add(-12 * time.Hour)
 	mkNode("up-b", createdB)
 	var slotsB []time.Time
-	for at := createdB; at.Before(slotNow); at = at.Add(metricSlot) {
+	// Seed two slots past slotNow: buildServiceSnapshot reads its own
+	// clock, and if the run crosses a slot boundary while seeding, the
+	// snapshot expects one more slot than the test seeded — a young
+	// node's perfect day then reads 143/144 = 99.3 instead of 100.
+	for at := createdB; at.Before(slotNow.Add(2 * metricSlot)); at = at.Add(metricSlot) {
 		slotsB = append(slotsB, at)
 	}
 	seed("up-b", slotsB)
