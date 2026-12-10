@@ -324,6 +324,23 @@ jobs:
           generate_release_notes: true
           prerelease: ${{ needs.version.outputs.prerelease == 'true' }}
 
+      - name: Prune old releases (keep latest 10)
+        if: steps.latest.outputs.stale != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          # Housekeeping: only the newest 10 release entries stay
+          # (tags are untouched). Best-effort: a failed delete warns
+          # but never fails the release itself.
+          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --paginate --slurp |
+          jq -r '[.[][]] | sort_by(.created_at) | reverse | .[10:][] | .id' |
+          while read -r id; do
+            [ -z "$id" ] && continue
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/$id" \
+              || echo "::warning::failed to prune release $id"
+          done
+
   image:
     needs: [version, test]
     # Tag releases, manual runs, and merges to main all publish; the
