@@ -11,7 +11,7 @@ import { Empty, Field, Switch, useAction, useLoad } from './ui'
 export type UnlockBulk = { nodes: Record<string, { backend: boolean; consumerOf: string }> }
 
 type UnlockView = {
-  nodeId: string; backendEnabled: boolean; dnsPort: number; consumerOf: string
+  nodeId: string; backendEnabled: boolean; dnsPort: number; egressHttpsPort: number; egressHttpPort: number; consumerOf: string
   consumers: { nodeId: string; name: string }[]; agentSupported: boolean; domainCount: number; listVersion: string
   publicService: boolean; publicEnabled: boolean; clientCount: number
   serviceEnabled: boolean
@@ -42,10 +42,12 @@ export function NodeUnlockCard({ node }: { node: { id: string; name: string } })
   const save = useAction()
   const v = view.data
   const [modes, setModes] = useState<Record<string, string> | null>(null)
+  const [egress, setEgress] = useState<{ https: string; http: string } | null>(null)
   const modeVal = modes ?? v?.consumerModes ?? {}
   if (view.loading) return <section className="card"><h2>{t('DNS 解锁')}</h2><Empty>{t('加载中…')}</Empty></section>
   if (!v) return null
   const portVal = port === '' ? String(v.dnsPort) : port
+  const egressVal = egress ?? { https: v.egressHttpsPort ? String(v.egressHttpsPort) : '', http: v.egressHttpPort ? String(v.egressHttpPort) : '' }
   const routeVal = routes ?? v.consumerRoutes
   const applyRoutes = (next: Record<string, string>) => { setRoutes(next); apply({ consumerRoutes: next }) }
   const allServices = v.services.filter((sv) => sv.domains > 0).map((sv) => sv.key)
@@ -96,6 +98,17 @@ export function NodeUnlockCard({ node }: { node: { id: string; name: string } })
               <Switch label={t('对外提供解锁服务')} on={v.publicService} disabled={save.busy} onChange={(x) => apply({ publicService: x })} />
               {v.publicService ? t('已开启') : t('开启')}{v.clientCount > 0 ? ` · ${v.clientCount} ${t('个授权用户')}` : ''}
             </label>
+          </Field>
+        )}
+        {v.backendEnabled && (
+          <Field label={t('出口监听端口')} hint={t('留空 = 默认 443 / 80。改成其他端口后，服务流量仍到 443/80，需在机器上按用户指南做按来源重定向（或改走代理模式）')} htmlFor="unlock-egress-https">
+            <span className="row small">
+              <span className="mute">HTTPS</span>
+              <GlassFieldInput id="unlock-egress-https" type="number" min={0} max={65535} style={{ width: 100 }} value={egressVal.https} placeholder="443" onChange={(e) => setEgress({ ...egressVal, https: e.target.value })} />
+              <span className="mute">HTTP</span>
+              <GlassFieldInput id="unlock-egress-http" type="number" min={0} max={65535} style={{ width: 100 }} value={egressVal.http} placeholder="80" onChange={(e) => setEgress({ ...egressVal, http: e.target.value })} />
+              <GlassButton size="sm" disabled={save.busy} onClick={() => apply({ egressHttpsPort: Number(egressVal.https || 0), egressHttpPort: Number(egressVal.http || 0) })}>{t('保存')}</GlassButton>
+            </span>
           </Field>
         )}
         {v.backendEnabled && (

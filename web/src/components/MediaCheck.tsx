@@ -13,6 +13,7 @@ export type MediaFamilyResult = { exitIp?: string; services: Record<string, Medi
 export type MediaBulk = { nodes: Record<string, Record<string, MediaFamilyResult>> }
 type MediaView = {
   nodeId: string; supported: boolean; online: boolean
+  customServices?: { key: string; name: string }[]
   families: { family: string; exitIp?: string; services: Record<string, MediaServiceResult>; checkedAt: string; durationMs: number; via?: Record<string, MediaServiceResult>; viaExitIp?: string }[]
   checkedAt?: string; cooldownSeconds?: number
 }
@@ -40,7 +41,10 @@ export function MediaBadges({ data }: { data?: Record<string, MediaFamilyResult>
   if (!data) return null
   const fam = data.v4 ?? data.v6
   if (!fam) return null
-  const tip = (label: string, f?: MediaFamilyResult) => f ? MEDIA_SERVICES.map((sv) => {
+  const extra = Object.keys(fam.services ?? {}).filter((k) => !MEDIA_SERVICES.some((sv) => sv.key === k))
+    .map((k) => ({ key: k, short: k, name: k }))
+  const svcList = [...MEDIA_SERVICES, ...extra]
+  const tip = (label: string, f?: MediaFamilyResult) => f ? svcList.map((sv) => {
     const r = f.services?.[sv.key]
     return r ? `${label} ${sv.name}：${mediaStatusText(r.status)}${r.region ? ' · ' + r.region : ''}` : ''
   }).filter(Boolean).join('\n') : ''
@@ -48,7 +52,7 @@ export function MediaBadges({ data }: { data?: Record<string, MediaFamilyResult>
     (fam.checkedAt ? `\n${t('检测于')} ${datetime(fam.checkedAt)}` : '')
   return (
     <span className="mbadges" title={title}>
-      {MEDIA_SERVICES.map((sv) => {
+      {svcList.map((sv) => {
         const r = fam.services?.[sv.key]
         if (!r) return null
         return <span key={sv.key} className={'mbadge ' + mediaStatusCls(r.status)}>{sv.short}{r.region ? ' ' + r.region : ''}</span>
@@ -61,6 +65,7 @@ export function MediaCheckPanel({ nodeId }: { nodeId: string }) {
   const info = useLoad((signal) => get<MediaView>(`/nodes/${nodeId}/media-check`, signal), [nodeId])
   const { busy, run } = useAction()
   const view = info.data
+  const svcList = [...MEDIA_SERVICES, ...((view?.customServices ?? []).map((c) => ({ key: c.key, short: c.name, name: c.name })))]
   const trigger = async () => {
     const v = await run(() => post<MediaView>(`/nodes/${nodeId}/media-check`, {}), t('检测完成'))
     if (v) info.reload()
@@ -78,7 +83,7 @@ export function MediaCheckPanel({ nodeId }: { nodeId: string }) {
           </div>
           <table className="rtable">
             <tbody>
-              {MEDIA_SERVICES.map((sv) => {
+              {svcList.map((sv) => {
                 const r = f.services?.[sv.key]
                 const vr = f.via?.[sv.key]
                 return (

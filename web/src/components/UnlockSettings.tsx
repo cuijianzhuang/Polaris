@@ -3,6 +3,7 @@ import { get, put } from '../api'
 import { t } from '../i18n'
 import { SettingsSaveBar, useSettingsDraft, useSettingsSave } from './SettingsDrafts'
 import { Field, Switch, useLoad } from './ui'
+import { bytes } from '../format'
 import { GlassButton, GlassFieldInput } from './glass'
 
 // Unlock service card (settings → unlock service): master switch,
@@ -22,7 +23,7 @@ const BUILTIN_SERVICES: { key: string; name: string }[] = [
   { key: 'hbo', name: 'HBO / Max' },
 ]
 
-type SvcRow = { key: string; name: string; builtin: boolean; domainsText: string; regionsText: string }
+type SvcRow = { key: string; name: string; builtin: boolean; domainsText: string; regionsText: string; probeText: string }
 type UnlockForm = { enabled: boolean; pub: boolean; domains: string; services: SvcRow[] }
 
 function parseMap(raw: unknown): Record<string, string[]> {
@@ -55,10 +56,12 @@ export function UnlockSettings() {
       const effT = parseMap(info.data.unlock_templates_effective)
       let customs: { key: string; name: string }[] = []
       try { customs = JSON.parse(String(info.data.unlock_services_custom ?? '[]')) } catch { customs = [] }
+      const effP = (() => { try { return JSON.parse(String(info.data.unlock_probes_effective ?? '{}')) as Record<string, string> } catch { return {} } })()
       const mk = (key: string, name: string, builtin: boolean): SvcRow => ({
         key, name, builtin,
         domainsText: (effD[key] ?? []).join('\n'),
         regionsText: (effT[key] ?? []).join(', '),
+        probeText: effP[key] ?? '',
       })
       const next: UnlockForm = {
         enabled: (info.data.unlock_enabled ?? 'true') === 'true',
@@ -91,6 +94,7 @@ export function UnlockSettings() {
           sv.regionsText.split(/[,，\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean),
         ]))),
         unlock_service_names: JSON.stringify(Object.fromEntries(form.services.filter((sv) => !sv.builtin).map((sv) => [sv.key, sv.name]))),
+        unlock_service_probes: JSON.stringify(Object.fromEntries(form.services.filter((sv) => !sv.builtin && sv.probeText.trim()).map((sv) => [sv.key, sv.probeText.trim()]))),
       })
       setBaseline(JSON.stringify(form))
       info.reload()
@@ -116,7 +120,7 @@ export function UnlockSettings() {
     if (v.services.some((sv) => sv.key === key)) { setAddError(t('该平台标识已存在')); return }
     if (!domains.trim()) { setAddError(t('请至少填写一个域名')); return }
     setAddError('')
-    setForm({ ...v, services: [...v.services, { key, name, builtin: false, domainsText: domains, regionsText: regions }] })
+    setForm({ ...v, services: [...v.services, { key, name, builtin: false, domainsText: domains, regionsText: regions, probeText: '' }] })
     setDraft({ name: '', key: '', domains: '', regions: '' })
     setOpenKey(key)
   }
@@ -181,6 +185,11 @@ export function UnlockSettings() {
                     <textarea id={`usvc-domains-${sv.key}`} className="input mono" rows={4} style={{ width: '100%', fontSize: 12 }}
                       value={sv.domainsText} onChange={(e) => setSvc(sv.key, { domainsText: e.target.value })} />
                   </Field>
+                  {!sv.builtin && (
+                    <Field label={t('检测地址')} hint={t('填一个该平台的 https 地址，流媒体检测会用通用探活测它（留空则该平台不参与检测）')} htmlFor={`usvc-probe-${sv.key}`}>
+                      <GlassFieldInput id={`usvc-probe-${sv.key}`} value={sv.probeText} onChange={(e) => setSvc(sv.key, { probeText: e.target.value })} placeholder="https://www.example.com/" />
+                    </Field>
+                  )}
                   <Field label={t('地区偏好')} hint={t('模板「按地区自动匹配」的优先顺序（两位地区代码，逗号分隔）')} htmlFor={`usvc-regions-${sv.key}`}>
                     <GlassFieldInput id={`usvc-regions-${sv.key}`} value={sv.regionsText} onChange={(e) => setSvc(sv.key, { regionsText: e.target.value })} placeholder="SG, US, JP" />
                   </Field>
@@ -227,6 +236,65 @@ export function UnlockSettings() {
         </div>
       </fieldset>
       <SettingsSaveBar loading={info.loading} dirty={dirty} busy={saver.busy} error={saver.error || info.error} disabled={info.loading || !info.data} onSave={save} />
+      <UnlockOverview />
     </section>
+  )
+}
+
+type OverviewData = {
+  day: string
+  backends: {
+    nodeId: string; name: string; region?: string; serviceOn: boolean; public: boolean
+    health?: { dns: boolean; egress443: boolean; egress80: boolean; shared443: boolean; shared80: boolean; proxy: boolean }
+    domainCount: number; consumers: number; clients: number
+    traffic: { consumerKey: string; up: number; down: number }[]
+  }[]
+  consumers: { nodeId: string; name: string; routes: Record<string, { backend: string; backendName: string; mode: string; failedOver: boolean }> }[]
+}
+
+function UnlockOverview() {
+  const ov = useLoad((signal) => get<OverviewData>('/nodes/unlock-overview', signal))
+  const d = ov.data
+  return (
+    <div style={{ marginTop: 18 }}>
+      <div className="ctitle"><h3>{t('解锁总览')}</h3></div>
+      {ov.loading && <div className="hint">{t('加载中…')}</div>}
+      {d && d.backends.length === 0 && <div className="hint">{t('尚无解锁后端。')}</div>}
+      {d && d.backends.map((b) => {
+        const serving = b.health ? (b.health.dns && (b.health.egress443 || b.health.shared443)) : null
+        const totUp = b.traffic.reduce((a, r) => a + r.up, 0)
+        const totDown = b.traffic.reduce((a, r) => a + r.down, 0)
+        return (
+          <div key={b.nodeId} style={{ borderTop: '1px solid var(--border, #e5e7eb)', padding: '8px 0' }}>
+            <div className="row small" style={{ justifyContent: 'space-between' }}>
+              <span><strong>{b.name}</strong>{b.region ? <span className="mute"> · {b.region}</span> : null}
+                <span className="mute"> · {b.domainCount} {t('个域名')} · {b.consumers} {t('个消费')} · {b.clients} {t('个授权用户')}</span></span>
+              <span className="mute">
+                {!b.serviceOn ? t('本节点已停用') : serving === null ? t('暂无健康报告') : serving ? t('健康') : t('监听异常')}
+                {b.health?.proxy ? ' · SOCKS ✓' : ''}
+              </span>
+            </div>
+            {(totUp > 0 || totDown > 0) && (
+              <div className="small mute" style={{ marginTop: 2 }}>
+                {t('今日流量')} ↑{bytes(totUp)} ↓{bytes(totDown)}
+                {b.traffic.map((r) => (
+                  <span key={r.consumerKey}> · {r.consumerKey}：↑{bytes(r.up)} ↓{bytes(r.down)}</span>
+                ))}
+              </div>
+            )}
+          </div>
+        )
+      })}
+      {d && d.consumers.length > 0 && (
+        <div style={{ marginTop: 10 }}>
+          <div className="small"><strong>{t('消费关系')}</strong></div>
+          {d.consumers.map((cu) => (
+            <div key={cu.nodeId} className="small mute" style={{ marginTop: 2 }}>
+              {cu.name}: {Object.entries(cu.routes).map(([svc, r]) => `${svc} → ${r.backendName}${r.mode === 'proxy' ? ` (${t('代理')})` : ''}${r.failedOver ? ` (${t('已切换')})` : ''}`).join('; ')}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }

@@ -574,6 +574,7 @@ func (s *Server) deleteNodeCascade(id string) ([]string, error) {
 				return err
 			}
 		}
+		tx.Where("backend_node_id = ?", id).Delete(&store.UnlockTrafficDay{})
 		tx.Where("kind = ? AND target_id = ?", "node", id).Delete(&store.UserAccess{})
 		tx.Where("node_id = ?", id).Delete(&store.GroupNode{})
 		tx.Where("node_id = ?", id).Delete(&store.NodeCost{})

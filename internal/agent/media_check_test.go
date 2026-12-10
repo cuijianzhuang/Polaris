@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/cuijianzhuang/polaris/internal/model"
 	"github.com/miekg/dns"
@@ -196,5 +197,22 @@ func TestMediaCheckBilibiliHBO(t *testing.T) {
 	res = mediaCheckHBO(ctx, mediaClient("tcp4", false))
 	if res.Status != model.MediaStatusFull {
 		t.Fatalf("hbo: %+v", res)
+	}
+}
+
+func TestMediaCheckGenericProbe(t *testing.T) {
+	ok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) }))
+	defer ok.Close()
+	blocked := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(403) }))
+	defer blocked.Close()
+	c := &http.Client{Timeout: 3 * time.Second}
+	if r := mediaCheckGeneric(context.Background(), c, ok.URL); r.Status != model.MediaStatusFull {
+		t.Fatalf("200 probe %+v", r)
+	}
+	if r := mediaCheckGeneric(context.Background(), c, blocked.URL); r.Status != model.MediaStatusBlocked {
+		t.Fatalf("403 probe %+v", r)
+	}
+	if r := mediaCheckGeneric(context.Background(), c, "http://127.0.0.1:1/"); r.Status != model.MediaStatusUnreachable {
+		t.Fatalf("dead probe %+v", r)
 	}
 }

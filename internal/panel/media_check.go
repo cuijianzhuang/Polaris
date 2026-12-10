@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"sort"
 	"time"
 
 	"github.com/cuijianzhuang/polaris/internal/model"
@@ -53,11 +54,25 @@ func (s *Server) mediaCheckView(n store.Node) gin.H {
 			last = r.CheckedAt
 		}
 	}
+	customSvcs := []gin.H{}
+	{
+		probes := s.unlockServiceProbes()
+		names := s.unlockCustomServiceNames()
+		ks := make([]string, 0, len(probes))
+		for k := range probes {
+			ks = append(ks, k)
+		}
+		sort.Strings(ks)
+		for _, k := range ks {
+			customSvcs = append(customSvcs, gin.H{"key": k, "name": names[k]})
+		}
+	}
 	view := gin.H{
-		"nodeId":    n.ID,
-		"supported": contains(n.AgentFeatures.V, model.MediaCheckFeature),
-		"online":    s.hub.Online(n.ID),
-		"families":  families,
+		"customServices": customSvcs,
+		"nodeId":         n.ID,
+		"supported":      contains(n.AgentFeatures.V, model.MediaCheckFeature),
+		"online":         s.hub.Online(n.ID),
+		"families":       families,
 	}
 	if !last.IsZero() {
 		view["checkedAt"] = last
@@ -134,6 +149,11 @@ func (s *Server) runMediaCheck(parent context.Context, nodeID string) error {
 	ctx, cancel := context.WithTimeout(parent, model.MediaCheckTimeout)
 	defer cancel()
 	args := map[string]string{"families": "v4,v6"}
+	if probes := s.unlockServiceProbes(); len(probes) > 0 {
+		if b, err := json.Marshal(probes); err == nil {
+			args["probes"] = string(b)
+		}
+	}
 	if targets := s.unlockViaTargets(nodeID); len(targets) > 0 {
 		if b, err := json.Marshal(targets); err == nil {
 			args["via"] = string(b)
@@ -181,8 +201,17 @@ func (s *Server) unlockViaTargets(nodeID string) []model.MediaViaTarget {
 		return nil
 	}
 	eff, _ := s.effectiveUnlockRoutes(row)
+	probes := s.unlockServiceProbes()
+	svcKeys := append(append([]string{}, model.MediaServiceKeys...), func() []string {
+		ks := make([]string, 0, len(probes))
+		for k := range probes {
+			ks = append(ks, k)
+		}
+		sort.Strings(ks)
+		return ks
+	}()...)
 	var out []model.MediaViaTarget
-	for _, svc := range model.MediaServiceKeys {
+	for _, svc := range svcKeys {
 		backendID := eff[svc]
 		if backendID == "" {
 			continue
@@ -201,7 +230,7 @@ func (s *Server) unlockViaTargets(nodeID string) []model.MediaViaTarget {
 				continue
 			}
 			out = append(out, model.MediaViaTarget{
-				Service: svc, Mode: "proxy",
+				Service: svc, Mode: "proxy", ProbeURL: probes[svc],
 				ProxyHost: ips[0], ProxyPort: pp, ProxyUser: user, ProxyPass: pass,
 			})
 			continue
@@ -212,9 +241,9 @@ func (s *Server) unlockViaTargets(nodeID string) []model.MediaViaTarget {
 			port = brow.DNSPort
 		}
 		target := model.MediaViaTarget{
-			Service: svc,
-			Host:    ips[0],
-			DNS:     net.JoinHostPort(ips[0], fmt.Sprint(port)),
+			Service: svc, ProbeURL: probes[svc],
+			Host: ips[0],
+			DNS:  net.JoinHostPort(ips[0], fmt.Sprint(port)),
 		}
 		var mc store.NodeMediaCheck
 		if err := s.st.DB.First(&mc, "node_id = ? AND family = ?", backendID, "v4").Error; err == nil && mc.ExitIP != "" {
@@ -223,12 +252,14 @@ func (s *Server) unlockViaTargets(nodeID string) []model.MediaViaTarget {
 		out = append(out, target)
 		// IPv6 via path: when the backend has a known v6 egress, check
 		// the unlock path over AAAA + tcp6 as well.
-		var mc6 store.NodeMediaCheck
-		if err := s.st.DB.First(&mc6, "node_id = ? AND family = ?", backendID, "v6").Error; err == nil && mc6.ExitIP != "" {
-			out = append(out, model.MediaViaTarget{
-				Service: svc, Host: mc6.ExitIP, ExpectIP: mc6.ExitIP, Family: "v6",
-				DNS: net.JoinHostPort(mc6.ExitIP, fmt.Sprint(port)),
-			})
+		if probes[svc] == "" {
+			var mc6 store.NodeMediaCheck
+			if err := s.st.DB.First(&mc6, "node_id = ? AND family = ?", backendID, "v6").Error; err == nil && mc6.ExitIP != "" {
+				out = append(out, model.MediaViaTarget{
+					Service: svc, Host: mc6.ExitIP, ExpectIP: mc6.ExitIP, Family: "v6",
+					DNS: net.JoinHostPort(mc6.ExitIP, fmt.Sprint(port)),
+				})
+			}
 		}
 	}
 	return out

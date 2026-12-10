@@ -63,3 +63,31 @@ func TestUnlockProxyAuthAndGuard(t *testing.T) {
 		t.Fatal("non-allowlisted source dialed")
 	}
 }
+
+func TestUnlockProxyTrafficCounted(t *testing.T) {
+	m := newUnlockManager(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	port := freePort(t)
+	spec := &model.NodeSpec{NodeID: "n1", Unlock: &model.UnlockBackendSpec{
+		DNSPort: freePort(t), Domains: []string{"netflix.com"},
+		AllowFrom: []string{"127.0.0.1"},
+		ProxyPort: port, ProxyUser: "polaris", ProxyPass: "secret",
+	}}
+	_ = m.sync(spec)
+	defer m.sync(nil)
+	d, err := proxy.SOCKS5("tcp", fmt.Sprintf("127.0.0.1:%d", port), &proxy.Auth{User: "polaris", Password: "secret"}, &net.Dialer{Timeout: 2 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = d.Dial("tcp", "127.0.0.1:9") // guard refuses; handshake bytes still counted
+	up, down, srcs := m.trafficSnapshot()
+	if up == 0 || down == 0 {
+		t.Fatalf("traffic not counted up=%d down=%d", up, down)
+	}
+	if _, ok := srcs["127.0.0.1"]; !ok {
+		t.Fatalf("source attribution missing %v", srcs)
+	}
+	st := m.status()
+	if st.TrafUp != up || st.TrafDown != down {
+		t.Fatalf("status traffic %d/%d vs %d/%d", st.TrafUp, st.TrafDown, up, down)
+	}
+}

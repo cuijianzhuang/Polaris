@@ -25,13 +25,28 @@ import (
 // backend never becomes an open proxy or an open resolver.
 
 type unlockCfg struct {
-	domains []string
-	allow   []net.IPNet
-	version string
+	domains   []string
+	allow     []net.IPNet
+	version   string
+	httpsPort int
+	httpPort  int
+}
+
+func (c *unlockCfg) portFor(tls bool) int {
+	if tls {
+		return c.httpsPort
+	}
+	return c.httpPort
 }
 
 func parseUnlockCfg(spec *model.UnlockBackendSpec) *unlockCfg {
-	cfg := &unlockCfg{domains: spec.Domains, version: spec.Version}
+	cfg := &unlockCfg{domains: spec.Domains, version: spec.Version, httpsPort: spec.HTTPSPort, httpPort: spec.HTTPPort}
+	if cfg.httpsPort <= 0 {
+		cfg.httpsPort = 443
+	}
+	if cfg.httpPort <= 0 {
+		cfg.httpPort = 80
+	}
 	for _, a := range spec.AllowFrom {
 		if ip := net.ParseIP(a); ip != nil {
 			bits := 128
@@ -82,6 +97,67 @@ type unlockManager struct {
 
 	rateMu sync.Mutex
 	rate   map[string]*unlockRateWindow
+
+	trafMu           sync.Mutex
+	trafUp, trafDown int64
+	trafSrc          map[string][2]int64
+}
+
+// addTraffic accumulates unlock byte counters overall and per
+// source IP (capped; the panel attributes sources to consumers).
+func (m *unlockManager) addTraffic(src string, up, down int64) {
+	m.trafMu.Lock()
+	defer m.trafMu.Unlock()
+	m.trafUp += up
+	m.trafDown += down
+	if m.trafSrc == nil {
+		m.trafSrc = map[string][2]int64{}
+	}
+	if _, ok := m.trafSrc[src]; ok || len(m.trafSrc) < 128 {
+		cur := m.trafSrc[src]
+		m.trafSrc[src] = [2]int64{cur[0] + up, cur[1] + down}
+	}
+}
+
+func (m *unlockManager) trafficSnapshot() (int64, int64, map[string][2]int64) {
+	m.trafMu.Lock()
+	defer m.trafMu.Unlock()
+	out := make(map[string][2]int64, len(m.trafSrc))
+	for k, v := range m.trafSrc {
+		out[k] = v
+	}
+	return m.trafUp, m.trafDown, out
+}
+
+// unlockCountingConn counts bytes through an unlock connection:
+// reads are the consumer's upload, writes its download.
+type unlockCountingConn struct {
+	net.Conn
+	mgr *unlockManager
+	src string
+}
+
+func (c *unlockCountingConn) Read(b []byte) (int, error) {
+	n, err := c.Conn.Read(b)
+	if n > 0 {
+		c.mgr.addTraffic(c.src, int64(n), 0)
+	}
+	return n, err
+}
+
+func (c *unlockCountingConn) Write(b []byte) (int, error) {
+	n, err := c.Conn.Write(b)
+	if n > 0 {
+		c.mgr.addTraffic(c.src, 0, int64(n))
+	}
+	return n, err
+}
+
+func (c *unlockCountingConn) CloseWrite() error {
+	if cw, ok := c.Conn.(interface{ CloseWrite() error }); ok {
+		return cw.CloseWrite()
+	}
+	return nil
 }
 
 type unlockRateWindow struct {
@@ -149,7 +225,7 @@ func (m *unlockManager) sync(spec *model.NodeSpec) error {
 
 	var errs []string
 	// Egress listeners on 443 (TLS/SNI) and 80 (HTTP/Host).
-	for _, port := range []int{443, 80} {
+	for _, port := range []int{cfg.httpsPort, cfg.httpPort} {
 		if _, ok := m.listeners[port]; ok {
 			continue
 		}
@@ -203,6 +279,11 @@ type UnlockStatus struct {
 	Shared443 bool `json:"shared443"`
 	Shared80  bool `json:"shared80"`
 	Proxy     bool `json:"proxy"`
+	// Cumulative unlock traffic since agent start; the panel turns
+	// consecutive snapshots into per-day usage.
+	TrafUp   int64               `json:"trafUp"`
+	TrafDown int64               `json:"trafDown"`
+	Sources  map[string][2]int64 `json:"sources,omitempty"`
 }
 
 // status snapshots listener health; shared ports are bind-failed
@@ -211,11 +292,16 @@ func (m *unlockManager) status() UnlockStatus {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	st := UnlockStatus{DNS: len(m.dnsSrv) > 0}
-	_, st.Egress443 = m.listeners[443]
-	_, st.Egress80 = m.listeners[80]
-	st.Shared443 = m.bindFailed[443] && m.shared[443]
-	st.Shared80 = m.bindFailed[80] && m.shared[80]
+	httpsPort, httpPort := 443, 80
+	if cfg := m.cfg.Load(); cfg != nil {
+		httpsPort, httpPort = cfg.httpsPort, cfg.httpPort
+	}
+	_, st.Egress443 = m.listeners[httpsPort]
+	_, st.Egress80 = m.listeners[httpPort]
+	st.Shared443 = m.bindFailed[httpsPort] && m.shared[httpsPort]
+	st.Shared80 = m.bindFailed[httpPort] && m.shared[httpPort]
 	st.Proxy = m.proxy != nil
+	st.TrafUp, st.TrafDown, st.Sources = m.trafficSnapshot()
 	return st
 }
 
@@ -435,9 +521,11 @@ func (l *unlockListener) handle(client net.Conn, log *slog.Logger) {
 	if cfg == nil {
 		return
 	}
-	if ip, ok := client.RemoteAddr().(*net.TCPAddr); !ok || !cfg.allowed(ip.IP) {
+	ip, ok := client.RemoteAddr().(*net.TCPAddr)
+	if !ok || !cfg.allowed(ip.IP) {
 		return
 	}
+	client = &unlockCountingConn{Conn: client, mgr: l.mgr, src: ip.IP.String()}
 	_ = client.SetReadDeadline(time.Now().Add(muxHelloTimeout))
 	host, prefix, isTLS, err := readClientHelloSNI(client)
 	if err != nil {
@@ -493,8 +581,8 @@ func (l *unlockListener) proxyWithPrefix(client net.Conn, host string, prefix []
 	done := make(chan struct{}, 2)
 	cp := func(dst, src net.Conn) {
 		_, _ = io.Copy(dst, src)
-		if tc, ok := dst.(*net.TCPConn); ok {
-			_ = tc.CloseWrite()
+		if cw, ok := dst.(interface{ CloseWrite() error }); ok {
+			_ = cw.CloseWrite()
 		}
 		done <- struct{}{}
 	}
@@ -511,13 +599,13 @@ func (m *unlockManager) hook(client net.Conn, sni string, prefix []byte, isTLS b
 	if cfg == nil {
 		return false
 	}
-	if ip, ok := client.RemoteAddr().(*net.TCPAddr); !ok || !cfg.allowed(ip.IP) {
+	ip, ok := client.RemoteAddr().(*net.TCPAddr)
+	if !ok || !cfg.allowed(ip.IP) {
 		return false
 	}
 	host := sni
-	port := 443
+	port := cfg.portFor(isTLS)
 	if !isTLS {
-		port = 80
 		head := prefix
 		buf := make([]byte, 4096)
 		_ = client.SetReadDeadline(time.Now().Add(muxHelloTimeout))
@@ -537,6 +625,7 @@ func (m *unlockManager) hook(client net.Conn, sni string, prefix []byte, isTLS b
 	if host == "" || !model.UnlockDomainMatch(cfg.domains, host) {
 		return false
 	}
+	client = &unlockCountingConn{Conn: client, mgr: m, src: ip.IP.String()}
 	m.mu.Lock()
 	l := m.listeners[port]
 	if l == nil {
