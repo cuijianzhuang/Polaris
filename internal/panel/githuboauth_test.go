@@ -129,3 +129,55 @@ func TestGitHubLogin(t *testing.T) {
 	}
 	_ = srv
 }
+
+func TestGitHubTokenHTMLErrorPages(t *testing.T) {
+	var tokenCalls int
+	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/login/oauth/access_token":
+			tokenCalls++
+			if tokenCalls == 1 {
+				// GitHub edge error page: HTML, not JSON. The code
+				// is not consumed, so the retry must succeed.
+				w.WriteHeader(http.StatusServiceUnavailable)
+				w.Write([]byte("<html><head><title>Service Unavailable</title></head><body>busy</body></html>"))
+				return
+			}
+			json.NewEncoder(w).Encode(map[string]string{"access_token": "tok"})
+		case "/user":
+			json.NewEncoder(w).Encode(map[string]any{"id": 4242, "login": "octo"})
+		}
+	}))
+	defer gh.Close()
+	oldWeb, oldAPI := ghOAuthWeb, ghOAuthAPI
+	ghOAuthWeb, ghOAuthAPI = gh.URL, gh.URL
+	defer func() { ghOAuthWeb, ghOAuthAPI = oldWeb, oldAPI }()
+
+	s, _, c := newAdminClient(t)
+	c.do("PUT", "/settings", map[string]string{"github_client_id": "cid", "github_client_secret": "s3cret"})
+	u, err := s.githubIdentity(t.Context(), "good", "https://panel.example/auth/github/callback")
+	if err != nil || u == nil || u.Login != "octo" {
+		t.Fatalf("identity after one 503: %+v %v (token calls %d)", u, err, tokenCalls)
+	}
+	if tokenCalls != 2 {
+		t.Fatalf("token calls %d, want 2 (one retry)", tokenCalls)
+	}
+}
+
+func TestGitHubTokenHTMLErrorIsDiagnosable(t *testing.T) {
+	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		w.Write([]byte("<html><head><title>GitHub · Not Found</title></head></html>"))
+	}))
+	defer gh.Close()
+	oldWeb, oldAPI := ghOAuthWeb, ghOAuthAPI
+	ghOAuthWeb, ghOAuthAPI = gh.URL, gh.URL
+	defer func() { ghOAuthWeb, ghOAuthAPI = oldWeb, oldAPI }()
+
+	s, _, c := newAdminClient(t)
+	c.do("PUT", "/settings", map[string]string{"github_client_id": "cid", "github_client_secret": "s3cret"})
+	_, err := s.githubIdentity(t.Context(), "good", "https://panel.example/auth/github/callback")
+	if err == nil || !strings.Contains(err.Error(), "404") || !strings.Contains(err.Error(), "Not Found") {
+		t.Fatalf("error should name the status and page title, got %v", err)
+	}
+}

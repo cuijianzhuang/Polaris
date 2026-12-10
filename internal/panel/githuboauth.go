@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -115,32 +116,88 @@ type githubUser struct {
 	Login string `json:"login"`
 }
 
+// githubToken exchanges the authorization code for an access token.
+// GitHub's edge (or a proxy in front of it) sometimes answers the token
+// endpoint with an HTML error page instead of JSON; a bare JSON decode
+// error ("invalid character '<' …") says nothing, so a non-JSON reply is
+// reported with its status and page title, and a 5xx is retried once —
+// an edge error page does not consume the code.
+func (s *Server) githubToken(ctx context.Context, id, secret, code, redirect string) (string, error) {
+	var lastErr error
+	for attempt := 0; attempt < 2; attempt++ {
+		if attempt > 0 {
+			select {
+			case <-ctx.Done():
+				return "", ctx.Err()
+			case <-time.After(time.Second):
+			}
+		}
+		form := url.Values{"client_id": {id}, "client_secret": {secret}, "code": {code}, "redirect_uri": {redirect}}
+		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, ghOAuthWeb+"/login/oauth/access_token", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Accept", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			lastErr = fmt.Errorf("GitHub 授权失败：%w", err)
+			continue
+		}
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		resp.Body.Close()
+		var tok struct {
+			AccessToken string `json:"access_token"`
+			Error       string `json:"error_description"`
+		}
+		if json.Unmarshal(body, &tok) == nil {
+			if tok.AccessToken != "" {
+				return tok.AccessToken, nil
+			}
+			return "", fmt.Errorf("GitHub 授权失败：%s", orDefault(tok.Error, "未返回访问令牌"))
+		}
+		snippet := bodySnippet(body)
+		s.log.Warn("github token exchange non-JSON reply", "status", resp.Status, "attempt", attempt+1, "snippet", snippet)
+		lastErr = fmt.Errorf("GitHub 授权失败：令牌接口返回 %s（%s）", resp.Status, snippet)
+		if resp.StatusCode < 500 {
+			return "", lastErr
+		}
+	}
+	return "", lastErr
+}
+
+// bodySnippet condenses a non-JSON reply for an error message: the
+// <title> of an HTML error page when there is one, else the first
+// words of the body.
+func bodySnippet(b []byte) string {
+	t := strings.TrimSpace(string(b))
+	if i := strings.Index(strings.ToLower(t), "<title>"); i >= 0 {
+		if rest := t[i+len("<title>"):]; rest != "" {
+			if j := strings.Index(strings.ToLower(rest), "</title>"); j >= 0 {
+				t = strings.TrimSpace(rest[:j])
+			}
+		}
+	}
+	t = strings.Join(strings.Fields(t), " ")
+	if len(t) > 120 {
+		t = t[:120] + "…"
+	}
+	if t == "" {
+		t = "空响应"
+	}
+	return t
+}
+
 // githubIdentity exchanges the code and reads the GitHub user.
 func (s *Server) githubIdentity(ctx context.Context, code, redirect string) (*githubUser, error) {
 	id, secret := s.githubCreds()
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	form := url.Values{"client_id": {id}, "client_secret": {secret}, "code": {code}, "redirect_uri": {redirect}}
-	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, ghOAuthWeb+"/login/oauth/access_token", strings.NewReader(form.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("Accept", "application/json")
-	resp, err := http.DefaultClient.Do(req)
+	token, err := s.githubToken(ctx, id, secret, code, redirect)
 	if err != nil {
 		return nil, err
 	}
-	var tok struct {
-		AccessToken string `json:"access_token"`
-		Error       string `json:"error_description"`
-	}
-	err = json.NewDecoder(resp.Body).Decode(&tok)
-	resp.Body.Close()
-	if err != nil || tok.AccessToken == "" {
-		return nil, fmt.Errorf("GitHub 授权失败：%s", orDefault(tok.Error, fmt.Sprint(err)))
-	}
-	req, _ = http.NewRequestWithContext(ctx, http.MethodGet, ghOAuthAPI+"/user", nil)
-	req.Header.Set("Authorization", "Bearer "+tok.AccessToken)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, ghOAuthAPI+"/user", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Accept", "application/vnd.github+json")
-	resp, err = http.DefaultClient.Do(req)
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
