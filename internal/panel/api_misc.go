@@ -225,7 +225,7 @@ func (s *Server) getSettings(c *gin.Context) {
 			Key  string `json:"key"`
 			Name string `json:"name"`
 		}
-		var customs []customSvc
+		customs := []customSvc{} // never nil: the settings page parses this as a JSON array; a nil slice marshals to "null" and crashes it
 		names := s.unlockCustomServiceNames()
 		keys := make([]string, 0, len(names))
 		for k := range names {
