@@ -49,6 +49,11 @@ type UnlockBackendSpec struct {
 	AllowFrom []string `json:"allowFrom,omitempty"`
 	// Version identifies the domain list revision, echoed in status.
 	Version string `json:"version,omitempty"`
+	// HTTPSPort/HTTPPort override the egress listen ports (default
+	// 443/80). Non-standard ports need an admin-side redirect of the
+	// service ports to steer traffic in (see the user guide).
+	HTTPSPort int `json:"httpsPort,omitempty"`
+	HTTPPort  int `json:"httpPort,omitempty"`
 	// Proxy (appendix 5) turns on the agent-hosted SOCKS5 server for
 	// proxy-mode consumers: no 443/80 or resolver needed on the
 	// backend. Zero port = proxy mode off for this backend.

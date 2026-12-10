@@ -163,6 +163,14 @@ func (s *Server) pollUnlockHealth() {
 		}
 		_ = s.st.DB.Model(&store.NodeUnlock{}).Where("node_id = ?", row.NodeID).
 			Updates(map[string]any{"health": res.Output, "health_at": time.Now()}).Error
+		var traf struct {
+			TrafUp   int64               `json:"trafUp"`
+			TrafDown int64               `json:"trafDown"`
+			Sources  map[string][2]int64 `json:"sources"`
+		}
+		if json.Unmarshal([]byte(res.Output), &traf) == nil && len(traf.Sources) > 0 {
+			s.foldUnlockTraffic(row.NodeID, unlockTrafSnap{Up: traf.TrafUp, Down: traf.TrafDown, Sources: traf.Sources})
+		}
 	}
 }
 
@@ -334,6 +342,8 @@ func (s *Server) buildUnlock(spec *model.NodeSpec) *model.UnlockBackendSpec {
 		Domains:   domains,
 		AllowFrom: allowFrom,
 		Version:   unlockListVersion(domains),
+		HTTPSPort: row.EgressHTTPSPort,
+		HTTPPort:  row.EgressHTTPPort,
 	}
 	// Proxy mode (appendix 5): host the SOCKS proxy only when a
 	// proxy-mode consumer actually routes here and the agent can.
@@ -494,6 +504,8 @@ type unlockView struct {
 	PublicEnabled   bool                  `json:"publicEnabled"`
 	ClientCount     int                   `json:"clientCount"`
 	DNSPort         int                   `json:"dnsPort"`
+	EgressHTTPSPort int                   `json:"egressHttpsPort"`
+	EgressHTTPPort  int                   `json:"egressHttpPort"`
 	ConsumerOf      string                `json:"consumerOf"`
 	Consumers       []unlockBackendOption `json:"consumers"`
 	AgentSupported  bool                  `json:"agentSupported"`
@@ -540,6 +552,8 @@ func (s *Server) unlockViewFor(nodeID string) unlockView {
 		if row.DNSPort > 0 {
 			v.DNSPort = row.DNSPort
 		}
+		v.EgressHTTPSPort = row.EgressHTTPSPort
+		v.EgressHTTPPort = row.EgressHTTPPort
 		v.ConsumerOf = row.ConsumerOf
 		v.ConsumerRoutes = unlockRoutesOf(row)
 		if row.ConsumerModes.V != nil {
@@ -609,13 +623,15 @@ func (s *Server) getNodeUnlock(c *gin.Context) {
 }
 
 type unlockReq struct {
-	BackendEnabled *bool             `json:"backendEnabled"`
-	PublicService  *bool             `json:"publicService"`
-	ServiceEnabled *bool             `json:"serviceEnabled"`
-	DNSPort        int               `json:"dnsPort"`
-	ConsumerOf     *string           `json:"consumerOf"`
-	ConsumerRoutes map[string]string `json:"consumerRoutes"`
-	ConsumerModes  map[string]string `json:"consumerModes"`
+	BackendEnabled  *bool             `json:"backendEnabled"`
+	PublicService   *bool             `json:"publicService"`
+	ServiceEnabled  *bool             `json:"serviceEnabled"`
+	DNSPort         int               `json:"dnsPort"`
+	EgressHTTPSPort int               `json:"egressHttpsPort"`
+	EgressHTTPPort  int               `json:"egressHttpPort"`
+	ConsumerOf      *string           `json:"consumerOf"`
+	ConsumerRoutes  map[string]string `json:"consumerRoutes"`
+	ConsumerModes   map[string]string `json:"consumerModes"`
 }
 
 func (s *Server) putNodeUnlock(c *gin.Context) {
@@ -656,6 +672,20 @@ func (s *Server) putNodeUnlock(c *gin.Context) {
 			return
 		}
 		next.DNSPort = req.DNSPort
+	}
+	if req.EgressHTTPSPort != 0 || req.EgressHTTPPort != 0 {
+		for _, p := range []int{req.EgressHTTPSPort, req.EgressHTTPPort} {
+			if p < 0 || p > 65535 {
+				badRequest(c, fmt.Errorf("出口监听端口不合法"))
+				return
+			}
+		}
+		if req.EgressHTTPSPort > 0 && req.EgressHTTPSPort == req.EgressHTTPPort {
+			badRequest(c, fmt.Errorf("HTTPS 与 HTTP 出口端口不能相同"))
+			return
+		}
+		next.EgressHTTPSPort = req.EgressHTTPSPort
+		next.EgressHTTPPort = req.EgressHTTPPort
 	}
 	if req.ConsumerRoutes != nil {
 		// Per-service steering replaces the legacy single target.

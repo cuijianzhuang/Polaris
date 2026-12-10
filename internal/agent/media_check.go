@@ -7,6 +7,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
+	"sort"
 	"strconv"
 
 	"golang.org/x/net/proxy"
@@ -333,6 +335,30 @@ func mediaCheckCommand(ctx context.Context, args map[string]string) (string, err
 	for _, fam := range families {
 		results = append(results, mediaCheckFamily(ctx, fam))
 	}
+	// Admin-registered custom services have no built-in checker:
+	// probe their configured URL generically on the v4 pass.
+	if raw := strings.TrimSpace(args["probes"]); raw != "" {
+		var probes map[string]string
+		if json.Unmarshal([]byte(raw), &probes) == nil {
+			for i := range results {
+				if results[i].Family != "v4" {
+					continue
+				}
+				keys := make([]string, 0, len(probes))
+				for k := range probes {
+					keys = append(keys, k)
+				}
+				sort.Strings(keys)
+				for _, k := range keys {
+					if probes[k] == "" {
+						continue
+					}
+					follow := mediaClient("tcp4", true)
+					results[i].Services[k] = mediaCheckGeneric(ctx, follow, probes[k])
+				}
+			}
+		}
+	}
 	if raw := strings.TrimSpace(args["via"]); raw != "" {
 		var targets []model.MediaViaTarget
 		if json.Unmarshal([]byte(raw), &targets) == nil && len(targets) > 0 {
@@ -373,6 +399,33 @@ var viaProbeHosts = map[string]string{
 	"hbo":      "www.max.com",
 }
 
+// mediaCheckGeneric probes an arbitrary service URL: any 2xx/3xx
+// means the platform answered from this egress; 403/451 mean the
+// region is refused; other statuses are partial; transport errors
+// are unreachable. Used for admin-registered custom services.
+func mediaCheckGeneric(ctx context.Context, client *http.Client, rawURL string) model.MediaServiceResult {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return model.MediaServiceResult{Status: model.MediaStatusError, Detail: "检测地址不合法"}
+	}
+	req.Header.Set("User-Agent", mediaUA)
+	resp, err := client.Do(req)
+	if err != nil {
+		return model.MediaServiceResult{Status: model.MediaStatusUnreachable, Detail: "连接失败"}
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	code := resp.StatusCode
+	switch {
+	case code >= 200 && code < 400:
+		return model.MediaServiceResult{Status: model.MediaStatusFull, Detail: fmt.Sprintf("通用探活 HTTP %d", code)}
+	case code == 403 || code == 451:
+		return model.MediaServiceResult{Status: model.MediaStatusBlocked, Detail: fmt.Sprintf("通用探活 HTTP %d（被拒绝）", code)}
+	default:
+		return model.MediaServiceResult{Status: model.MediaStatusPartial, Detail: fmt.Sprintf("通用探活 HTTP %d", code)}
+	}
+}
+
 // viaClient builds an HTTP client whose every connection is pinned to
 // the backend's egress address on 443 — the SNI (from the URL host)
 // is what the backend's egress routes on, exactly like a real
@@ -398,6 +451,41 @@ func proxyClient(t model.MediaViaTarget, followRedirects bool) *http.Client {
 		c.CheckRedirect = func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }
 	}
 	return c
+}
+
+// mediaCheckViaGeneric runs the generic probe for a custom service
+// through the unlock path (proxy mode directly; DNS mode after the
+// resolver leg proves the steering works for the probe host).
+func mediaCheckViaGeneric(ctx context.Context, t model.MediaViaTarget) (model.MediaServiceResult, string) {
+	u, err := url.Parse(t.ProbeURL)
+	if err != nil || u.Host == "" {
+		return model.MediaServiceResult{Status: model.MediaStatusError, Detail: "检测地址不合法"}, ""
+	}
+	if t.Mode == "proxy" {
+		follow := proxyClient(t, true)
+		if follow == nil {
+			return model.MediaServiceResult{Status: model.MediaStatusError, Detail: "解锁代理拨号器构建失败"}, ""
+		}
+		return mediaCheckGeneric(ctx, follow, t.ProbeURL), t.ProxyHost
+	}
+	answers, err := viaResolve(ctx, t.DNS, u.Hostname(), false)
+	if err != nil || len(answers) == 0 {
+		return model.MediaServiceResult{Status: model.MediaStatusUnreachable, Detail: "解锁 DNS 无应答"}, ""
+	}
+	exitIP := answers[0]
+	if t.ExpectIP != "" {
+		found := false
+		for _, a := range answers {
+			if a == t.ExpectIP {
+				found = true
+				exitIP = a
+			}
+		}
+		if !found {
+			return model.MediaServiceResult{Status: model.MediaStatusError, Detail: "解锁 DNS 未返回后端 IP"}, exitIP
+		}
+	}
+	return mediaCheckGeneric(ctx, viaClient(t.Host, true), t.ProbeURL), exitIP
 }
 
 func mediaCheckViaProxy(ctx context.Context, t model.MediaViaTarget) (model.MediaServiceResult, string) {
@@ -477,6 +565,9 @@ func viaResolve(ctx context.Context, server, host string, v6 bool) ([]string, er
 // probe host, with the expected egress IP when known), then the
 // service probe pinned through the backend's SNI egress.
 func mediaCheckViaOne(ctx context.Context, t model.MediaViaTarget) (model.MediaServiceResult, string) {
+	if t.ProbeURL != "" {
+		return mediaCheckViaGeneric(ctx, t)
+	}
 	if t.Mode == "proxy" {
 		return mediaCheckViaProxy(ctx, t)
 	}

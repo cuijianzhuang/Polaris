@@ -3,6 +3,7 @@ package panel
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"sort"
 	"strings"
 
@@ -74,6 +75,28 @@ func (s *Server) unlockServiceKeys() []string {
 	}
 	sort.Strings(keys)
 	return append(out, keys...)
+}
+
+// unlockServiceProbes reads the generic probe URLs registered for
+// custom services (setting unlock_service_probes: key -> https URL).
+// Only custom services use generic probes; built-ins have checkers.
+func (s *Server) unlockServiceProbes() map[string]string {
+	raw := strings.TrimSpace(s.st.GetSetting("unlock_service_probes", ""))
+	if raw == "" {
+		return map[string]string{}
+	}
+	var m map[string]string
+	if json.Unmarshal([]byte(raw), &m) != nil {
+		return map[string]string{}
+	}
+	names := s.unlockCustomServiceNames()
+	out := map[string]string{}
+	for k, u := range m {
+		if _, ok := names[k]; ok && strings.HasPrefix(u, "https://") {
+			out[k] = u
+		}
+	}
+	return out
 }
 
 func (s *Server) unlockServiceName(key string) string {
@@ -227,6 +250,28 @@ func validateUnlockMaintained(key, raw string) (string, error) {
 				}
 			}
 			out[svc] = clean
+		}
+		b, err := json.Marshal(out)
+		return string(b), err
+	case "unlock_service_probes":
+		var m map[string]string
+		if err := json.Unmarshal([]byte(raw), &m); err != nil {
+			return "", fmt.Errorf("自定义平台检测地址不是合法 JSON")
+		}
+		out := map[string]string{}
+		for k, u := range m {
+			u = strings.TrimSpace(u)
+			if !validServiceKey(k) {
+				return "", fmt.Errorf("平台标识 %q 不合法", k)
+			}
+			if u == "" {
+				continue
+			}
+			parsed, err := url.Parse(u)
+			if err != nil || parsed.Scheme != "https" || parsed.Host == "" || len(u) > 300 {
+				return "", fmt.Errorf("平台 %q 的检测地址不合法（需 https URL）", k)
+			}
+			out[k] = u
 		}
 		b, err := json.Marshal(out)
 		return string(b), err

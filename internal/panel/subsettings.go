@@ -175,7 +175,7 @@ func (s *Server) pageExtras(info *sub.Info, u *store.User, nodes []sub.Node) {
 		}
 		link := sub.PageLink{Name: n.Name, Protocol: sub.ProtocolLabel(n), Link: sub.ShareLink(n)}
 		if mediaByNode != nil {
-			link.Media, link.MediaText, link.MediaAt = portalMediaFor(n, mediaChains, mediaByNode)
+			link.Media, link.MediaText, link.MediaAt = s.portalMediaFor(n, mediaChains, mediaByNode)
 		}
 		info.Links = append(info.Links, link)
 	}

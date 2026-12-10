@@ -55,6 +55,9 @@ type MediaViaTarget struct {
 	Family string `json:"family,omitempty"`
 	// Mode "proxy" checks through the backend's SOCKS proxy instead
 	// of its resolver+SNI egress (appendix 5); Proxy* then apply.
+	// ProbeURL is the generic probe endpoint for admin-registered
+	// custom services (no built-in checker); empty for built-ins.
+	ProbeURL  string `json:"probeUrl,omitempty"`
 	Mode      string `json:"mode,omitempty"`
 	ProxyHost string `json:"proxyHost,omitempty"`
 	ProxyPort int    `json:"proxyPort,omitempty"`

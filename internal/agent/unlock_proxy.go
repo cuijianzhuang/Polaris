@@ -64,9 +64,11 @@ func (l *unlockProxyListener) allowed(ip net.IP) bool {
 func (l *unlockProxyListener) handle(client net.Conn) {
 	defer client.Close()
 	_ = client.SetReadDeadline(time.Now().Add(muxHelloTimeout))
-	if ip, ok := client.RemoteAddr().(*net.TCPAddr); !ok || !l.allowed(ip.IP) {
+	ip, ok := client.RemoteAddr().(*net.TCPAddr)
+	if !ok || !l.allowed(ip.IP) {
 		return
 	}
+	client = &unlockCountingConn{Conn: client, mgr: l.mgr, src: ip.IP.String()}
 	head := make([]byte, 2)
 	if _, err := io.ReadFull(client, head); err != nil || head[0] != 0x05 {
 		return
@@ -171,8 +173,8 @@ func (l *unlockProxyListener) handle(client net.Conn) {
 	done := make(chan struct{}, 2)
 	cp := func(dst, src net.Conn) {
 		_, _ = io.Copy(dst, src)
-		if tc, ok := dst.(*net.TCPConn); ok {
-			_ = tc.CloseWrite()
+		if cw, ok := dst.(interface{ CloseWrite() error }); ok {
+			_ = cw.CloseWrite()
 		}
 		done <- struct{}{}
 	}

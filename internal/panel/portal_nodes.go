@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -209,7 +210,7 @@ func (s *Server) portalNodeDetails(info *sub.Info, clientNodes []sub.Node) error
 			}
 		}
 		if mediaOn {
-			link.Media, link.MediaText, link.MediaAt = portalMediaFor(n, chainMap, mediaByNode)
+			link.Media, link.MediaText, link.MediaAt = s.portalMediaFor(n, chainMap, mediaByNode)
 		}
 		info.Links = append(info.Links, link)
 	}
@@ -294,7 +295,7 @@ func (s *Server) loadPortalMedia(nodeIDs []string) map[string]store.NodeMediaChe
 
 // portalMediaFor resolves a subscription node's egress (the last hop
 // of its relay chain, or the node itself) and renders its verdicts.
-func portalMediaFor(n sub.Node, chains map[string]store.Chain, mediaByNode map[string]store.NodeMediaCheck) ([]sub.MediaBadge, string, string) {
+func (s *Server) portalMediaFor(n sub.Node, chains map[string]store.Chain, mediaByNode map[string]store.NodeMediaCheck) ([]sub.MediaBadge, string, string) {
 	egress := n.PanelNodeID
 	if ch, ok := chains[n.PanelChainID]; ok && len(ch.Hops.V) > 0 {
 		egress = ch.Hops.V[len(ch.Hops.V)-1].NodeID
@@ -303,15 +304,30 @@ func portalMediaFor(n sub.Node, chains map[string]store.Chain, mediaByNode map[s
 	if !ok {
 		return nil, "", ""
 	}
-	return portalMediaBadges(row)
+	return s.portalMediaBadges(row)
 }
 
 // portalMediaBadges renders one stored media-check row as portal
 // badges plus plain-text lines for the node detail dialog.
-func portalMediaBadges(row store.NodeMediaCheck) ([]sub.MediaBadge, string, string) {
-	badges := make([]sub.MediaBadge, 0, len(portalMediaServices))
-	lines := make([]string, 0, len(portalMediaServices))
-	for _, sv := range portalMediaServices {
+func (s *Server) portalMediaBadges(row store.NodeMediaCheck) ([]sub.MediaBadge, string, string) {
+	services := portalMediaServices
+	// Admin-registered custom platforms with a probe URL report
+	// results too; show them with their registered names.
+	{
+		probes := s.unlockServiceProbes()
+		names := s.unlockCustomServiceNames()
+		ks := make([]string, 0, len(probes))
+		for k := range probes {
+			ks = append(ks, k)
+		}
+		sort.Strings(ks)
+		for _, k := range ks {
+			services = append(services, struct{ key, short, name string }{k, names[k], names[k]})
+		}
+	}
+	badges := make([]sub.MediaBadge, 0, len(services))
+	lines := make([]string, 0, len(services))
+	for _, sv := range services {
 		r, ok := row.Services.V[sv.key]
 		if !ok {
 			continue

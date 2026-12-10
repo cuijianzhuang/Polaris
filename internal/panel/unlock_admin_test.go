@@ -1,8 +1,13 @@
 package panel
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
 
 	"github.com/cuijianzhuang/polaris/internal/model"
 	"github.com/cuijianzhuang/polaris/internal/store"
@@ -119,4 +124,49 @@ func TestUnlockCustomServices(t *testing.T) {
 	if _, err := validateUnlockMaintained("unlock_service_domains", `{"primevideo":["primevideo.com"]}`); err != nil {
 		t.Fatalf("valid custom key rejected: %v", err)
 	}
+}
+
+func TestUnlockTrafficFoldAndOverview(t *testing.T) {
+	s, c := unlockFixture(t)
+	for _, row := range []store.NodeUnlock{
+		{NodeID: "backend", BackendEnabled: true, DNSPort: 1053, EgressHTTPSPort: 8443},
+		{NodeID: "consumer", ConsumerRoutes: store.NewJSON(map[string]string{"netflix": "backend"})},
+	} {
+		if err := s.st.DB.Create(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Egress port reaches the backend spec.
+	bspec := s.buildUnlock(&model.NodeSpec{NodeID: "backend"})
+	if bspec == nil || bspec.HTTPSPort != 8443 {
+		t.Fatalf("egress port in spec %+v", bspec)
+	}
+	// Two snapshots: deltas fold into today's row, attributed to the
+	// consumer node by its known IP (203.0.113.5 in the fixture).
+	snap1 := unlockTrafSnap{Up: 100, Down: 900, Sources: map[string][2]int64{"203.0.113.9": {100, 900}}}
+	s.foldUnlockTraffic("backend", snap1)
+	snap2 := unlockTrafSnap{Up: 250, Down: 2000, Sources: map[string][2]int64{"203.0.113.9": {250, 2000}}}
+	s.foldUnlockTraffic("backend", snap2)
+	day := time.Now().Format("2006-01-02")
+	var rows []store.UnlockTrafficDay
+	s.st.DB.Where("day = ?", day).Find(&rows)
+	if len(rows) != 1 || rows[0].ConsumerKey != "consumer" || rows[0].Up != 250 || rows[0].Down != 2000 {
+		t.Fatalf("traffic rows %+v", rows)
+	}
+	// Agent restart (counters drop): delta = current values.
+	snap3 := unlockTrafSnap{Up: 10, Down: 20, Sources: map[string][2]int64{"203.0.113.9": {10, 20}}}
+	s.foldUnlockTraffic("backend", snap3)
+	s.st.DB.Where("day = ?", day).Find(&rows)
+	if len(rows) != 1 || rows[0].Up != 260 || rows[0].Down != 2020 {
+		t.Fatalf("after restart %+v", rows)
+	}
+	// Overview carries the backend with today's traffic + consumer.
+	rec := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(rec)
+	ctx.Request = httptest.NewRequest(http.MethodGet, "/nodes/unlock-overview", nil)
+	s.unlockOverview(ctx)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"consumerKey":"consumer"`) || !strings.Contains(rec.Body.String(), `"backendName":"backend"`) {
+		t.Fatalf("overview %d %s", rec.Code, rec.Body.String())
+	}
+	_ = c
 }
