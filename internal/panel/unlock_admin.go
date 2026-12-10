@@ -25,6 +25,64 @@ var builtinRouteTemplates = map[string][]string{
 	"hbo":      {"JP", "US", "SG", "HK"},
 }
 
+// validServiceKey reports whether key may name a custom service:
+// a lower-case slug that does not collide with a built-in service.
+func validServiceKey(key string) bool {
+	if key == "" || len(key) > 32 || key == "custom" {
+		return false
+	}
+	if model.UnlockServiceNames[key] != "" {
+		return false // built-in keys are not custom services
+	}
+	for _, r := range key {
+		if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-' || r == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+// unlockCustomServiceNames reads the admin-registered custom
+// services (setting unlock_service_names: key -> display name).
+func (s *Server) unlockCustomServiceNames() map[string]string {
+	raw := strings.TrimSpace(s.st.GetSetting("unlock_service_names", ""))
+	if raw == "" {
+		return map[string]string{}
+	}
+	var m map[string]string
+	if json.Unmarshal([]byte(raw), &m) != nil {
+		return map[string]string{}
+	}
+	out := map[string]string{}
+	for k, name := range m {
+		name = strings.TrimSpace(name)
+		if validServiceKey(k) && name != "" {
+			out[k] = name
+		}
+	}
+	return out
+}
+
+// unlockServiceKeys enumerates every steering service: built-ins in
+// canonical order, then admin-registered custom services by key.
+func (s *Server) unlockServiceKeys() []string {
+	out := append([]string{}, model.UnlockServiceKeys...)
+	customs := s.unlockCustomServiceNames()
+	keys := make([]string, 0, len(customs))
+	for k := range customs {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return append(out, keys...)
+}
+
+func (s *Server) unlockServiceName(key string) string {
+	if n := model.UnlockServiceNames[key]; n != "" {
+		return n
+	}
+	return s.unlockCustomServiceNames()[key]
+}
+
 // cleanUnlockDomains validates and normalizes a domain list:
 // lower-case, trimmed, de-duplicated, sorted; every entry must be a
 // plain host name suffix (labels of letters/digits/hyphens).
@@ -99,9 +157,12 @@ func (s *Server) unlockRouteTemplates() map[string][]string {
 	if json.Unmarshal([]byte(raw), &m) != nil {
 		return out
 	}
+	customs := s.unlockCustomServiceNames()
 	for svc, codes := range m {
 		if _, known := builtinRouteTemplates[svc]; !known {
-			continue
+			if _, isCustom := customs[svc]; !isCustom {
+				continue
+			}
 		}
 		var clean []string
 		seen := map[string]bool{}
@@ -132,7 +193,7 @@ func validateUnlockMaintained(key, raw string) (string, error) {
 		}
 		out := map[string][]string{}
 		for svc, list := range m {
-			if model.UnlockServiceNames[svc] == "" || svc == "custom" {
+			if svc == "custom" || (model.UnlockServiceNames[svc] == "" && !validServiceKey(svc)) {
 				return "", fmt.Errorf("未知服务 %q", svc)
 			}
 			clean, err := cleanUnlockDomains(list)
@@ -150,7 +211,7 @@ func validateUnlockMaintained(key, raw string) (string, error) {
 		}
 		out := map[string][]string{}
 		for svc, codes := range m {
-			if _, known := builtinRouteTemplates[svc]; !known {
+			if _, known := builtinRouteTemplates[svc]; !known && !validServiceKey(svc) {
 				return "", fmt.Errorf("未知服务 %q", svc)
 			}
 			var clean []string
@@ -166,6 +227,24 @@ func validateUnlockMaintained(key, raw string) (string, error) {
 				}
 			}
 			out[svc] = clean
+		}
+		b, err := json.Marshal(out)
+		return string(b), err
+	case "unlock_service_names":
+		var m map[string]string
+		if err := json.Unmarshal([]byte(raw), &m); err != nil {
+			return "", fmt.Errorf("自定义平台配置不是合法 JSON")
+		}
+		out := map[string]string{}
+		for k, name := range m {
+			name = strings.TrimSpace(name)
+			if !validServiceKey(k) {
+				return "", fmt.Errorf("平台标识 %q 不合法（小写字母/数字/-/_，且不能与内置平台重名）", k)
+			}
+			if name == "" || len(name) > 40 {
+				return "", fmt.Errorf("平台 %q 的名称不合法", k)
+			}
+			out[k] = name
 		}
 		b, err := json.Marshal(out)
 		return string(b), err

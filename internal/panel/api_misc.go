@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -139,7 +140,7 @@ var editableSettings = map[string]bool{
 	"portal_email_register": true, "register_email_domains": true, "register_trial_plan": true, "register_ip_daily": true,
 	"register_password": true, "user_nodes_mode": true, "panel_member_login": true, "portal_public_url": true, "sso_user_login": true,
 	"remind_expire_days": true, "remind_usage_pct": true, "tg_daily_report": true, "tg_daily_report_hour": true,
-	"unlock_custom_domains": true, "unlock_service_domains": true, "unlock_route_templates": true, "sub_enabled": true, "sub_base_url": true, "sub_title": true, "sub_support_url": true, "sub_show_info": true, "sub_announce": true,
+	"unlock_custom_domains": true, "unlock_service_domains": true, "unlock_route_templates": true, "unlock_service_names": true, "sub_enabled": true, "sub_base_url": true, "sub_title": true, "sub_support_url": true, "sub_show_info": true, "sub_announce": true,
 	"sub_routing_enabled": true, "sub_routing_rules": true, "sub_show_bot": true, "portal_enabled": true, "sub_show_rate": true, "traffic_spike_factor": true, "traffic_spike_min_gb": true, "traffic_spike_new_pct": true, "abuse_churn_ips_24h": true, "abuse_geo_countries": true, "abuse_sub_ips_24h": true, "abuse_sub_uas_24h": true, "abuse_p2p_dst_1h": true, "abuse_p2p_hours_24h": true, "resource_alert_enabled": true, "resource_alert_cpu": true, "resource_alert_mem": true, "resource_alert_disk": true, "resource_alert_minutes": true, "login_allowlist": true, "login_ban_failures": true,
 	"inbound_probe": true, "audit_changes": true, "sub_host_strict": true,
 	"tpl_traffic_warn": true, "tpl_expire_warn": true, "tpl_user_limited": true, "tpl_user_expired": true, "tpl_user_active": true,
@@ -217,8 +218,25 @@ func (s *Server) getSettings(c *gin.Context) {
 	out["unlock_backends"] = unlockBackends
 	{
 		effDomains := map[string][]string{}
-		for _, svc := range model.UnlockServiceKeys {
+		for _, svc := range s.unlockServiceKeys() {
 			effDomains[svc] = s.unlockDomainsFor(svc, nil)
+		}
+		type customSvc struct {
+			Key  string `json:"key"`
+			Name string `json:"name"`
+		}
+		var customs []customSvc
+		names := s.unlockCustomServiceNames()
+		keys := make([]string, 0, len(names))
+		for k := range names {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			customs = append(customs, customSvc{Key: k, Name: names[k]})
+		}
+		if b, err := json.Marshal(customs); err == nil {
+			out["unlock_services_custom"] = string(b)
 		}
 		if b, err := json.Marshal(effDomains); err == nil {
 			out["unlock_domains_effective"] = string(b)
@@ -280,7 +298,7 @@ func (s *Server) putSettings(c *gin.Context) {
 			return
 		}
 	}
-	for _, k := range []string{"unlock_service_domains", "unlock_route_templates"} {
+	for _, k := range []string{"unlock_service_domains", "unlock_route_templates", "unlock_service_names"} {
 		if v, ok := req[k]; ok {
 			normalized, err := validateUnlockMaintained(k, v)
 			if err != nil {
