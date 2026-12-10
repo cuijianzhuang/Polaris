@@ -70,9 +70,9 @@ var UnlockDomains = map[string][]string{
 	"disney":   {"disneyplus.com", "bamgrid.com", "dssott.com", "disney-plus.net"},
 	"youtube":  {"youtube.com", "googlevideo.com", "ytimg.com", "ggpht.com", "youtubei.googleapis.com"},
 	"tiktok":   {"tiktok.com", "tiktokcdn.com", "tiktokcdn-us.com", "byteoversea.com", "ibytedtos.com", "musical.ly"},
-	"chatgpt":  {"chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com", "auth.openai.com"},
+	"chatgpt":  {"chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com", "auth.openai.com", "sora.com", "chat.com", "ai.com", "livekit.cloud"},
 	"bilibili": {"bilibili.com", "bilivideo.com", "hdslb.com", "bilibili.tv", "b23.tv"},
-	"hbo":      {"max.com", "hbomax.com", "hbo.com", "hbogo.com", "hboasia.com"},
+	"hbo":      {"max.com", "hbomax.com", "hbo.com", "hbogo.com", "hboasia.com", "hbomaxcdn.com", "discomax.com", "maxgo.com", "hbonow.com", "cinemax.com"},
 }
 
 // UnlockServiceKeys is the routable service list for DNS unlock: the

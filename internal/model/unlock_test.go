@@ -31,3 +31,20 @@ func TestUnlockDomainMatch(t *testing.T) {
 		}
 	}
 }
+
+func TestUnlockDomainsNFAdditions(t *testing.T) {
+	for _, d := range []string{"sora.com", "chat.com", "ai.com", "livekit.cloud"} {
+		if !UnlockDomainMatch(UnlockDomains["chatgpt"], d) {
+			t.Fatalf("chatgpt missing %s", d)
+		}
+	}
+	for _, d := range []string{"hbomaxcdn.com", "discomax.com", "maxgo.com", "hbonow.com", "cinemax.com"} {
+		if !UnlockDomainMatch(UnlockDomains["hbo"], d) {
+			t.Fatalf("hbo missing %s", d)
+		}
+	}
+	// Suffix matching still applies to the additions.
+	if !UnlockDomainMatch(UnlockDomains["chatgpt"], "api.openai.com") {
+		t.Fatal("suffix match regressed")
+	}
+}

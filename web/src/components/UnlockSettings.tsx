@@ -37,9 +37,30 @@ function slugify(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32)
 }
 
+// One-click platform presets. Domain lists follow the public NF
+// (nfdns.top) collection, tightened: platform-owned domains, API
+// hosts and named CDN hosts only — no whole-CDN suffixes
+// (cloudfront.net / akamaized.net), no ad/analytics domains, no
+// shared-infrastructure domains (digicert.com, challenges.cloudflare.com).
 const PRESETS: { label: string; name: string; key: string; domains: string; regions: string }[] = [
-  { label: 'DMM', name: 'DMM', key: 'dmm', domains: 'dmm.com\ndmm.co.jp', regions: 'JP' },
-  { label: 'Hulu', name: 'Hulu', key: 'hulu', domains: 'hulu.com\nhulu.jp', regions: 'US, JP' },
+  { label: 'DMM', name: 'DMM', key: 'dmm', domains: 'dmm.com\ndmm.co.jp\ndmm-extension.com\ndmmapis.com\nvideomarket.jp\np-smith.com\nvmdash-cenc.akamaized.net\nimg.vm-movie.jp', regions: 'JP' },
+  { label: 'Hulu', name: 'Hulu', key: 'hulu', domains: 'hulu.com\nhulu.jp\nhappyon.jp\nhjholdings.jp\nhuluim.com\nhulustream.com\nhuluad.com', regions: 'US, JP' },
+  { label: 'Prime Video', name: 'Prime Video', key: 'primevideo', domains: 'primevideo.com\natv-ps.amazon.com\natv-ext.amazon.com\natv-ps-fe.amazon.com\natv-ps-fe.amazon.co.jp\natv-ext-fe.amazon.com\natv-ps-eu.amazon.com\natv-ext-eu.amazon.com\naiv-cdn.net\naiv-delivery.net\npv-cdn.net\nmedia-amazon.com\nfls-na.amazon.com\nd25xi40x97liuc.cloudfront.net\nd27xxe7juh1us6.cloudfront.net\nd1v5ir2lpwr8os.cloudfront.net\nd22qjgkvxw22r6.cloudfront.net\ndmqdd6hw24ucf.cloudfront.net', regions: 'US, JP' },
+  { label: 'DAZN', name: 'DAZN', key: 'dazn', domains: 'dazn.com\ndazn-api.com\ndazndn.com\nindazn.com\nd151l6v8er5bdm.cloudfront.net\nd1sgwhnao7452x.cloudfront.net\ndcalivedazn.akamaized.net\ndcblivedazn.akamaized.net', regions: 'JP, DE' },
+  { label: 'Claude', name: 'Claude', key: 'claude', domains: 'anthropic.com\nclaude.ai\nclaude.com\nclau.de\nclaudeusercontent.com', regions: 'US' },
+  { label: 'Gemini', name: 'Gemini', key: 'gemini', domains: 'gemini.google.com\ngemini.google\nproactivebackend-pa.googleapis.com\nrobinfrontend-pa.googleapis.com\naisandbox-pa.googleapis.com\nsignaler-pa.clients6.google.com\ngeminiweb-pa.clients.google.com\ngeminiweb-pa.clients6.google.com\nwebchannel-alkalimakersuite-pa.clients6.google.com', regions: 'US' },
+  { label: 'Grok', name: 'Grok', key: 'grok', domains: 'grok.com', regions: 'US' },
+  { label: 'Abema', name: 'Abema', key: 'abema', domains: 'abema.io\nabema.tv\nabema-tv.com\nds-linear-abematv.akamaized.net\nlinear-abematv.akamaized.net\nds-vod-abematv.akamaized.net\nvod-abematv.akamaized.net\nvod-playout-abematv.akamaized.net\nhayabusa.io\nhayabusa.media', regions: 'JP' },
+  { label: 'NicoNico', name: 'NicoNico', key: 'niconico', domains: 'nicovideo.jp\nnimg.jp\nsocdm.com\ndmc.nico', regions: 'JP' },
+  { label: 'U-NEXT', name: 'U-NEXT', key: 'unext', domains: 'unext.jp\nnxtv.jp', regions: 'JP' },
+  { label: 'TVer', name: 'TVer', key: 'tver', domains: 'tver.jp\nedge.api.brightcove.com\nplayers.brightcove.net', regions: 'JP' },
+  { label: 'Viu', name: 'Viu', key: 'viu', domains: 'viu.com\nviu.tv\nviu.now.com\nd1k2us671qcoau.cloudfront.net\nd2anahhhmp1ffz.cloudfront.net\ndfp6rglgjqszk.cloudfront.net\nd3o7oi00quuwqu.cloudfront.net', regions: 'HK, SG' },
+  { label: '动画疯', name: '动画疯', key: 'bahamut', domains: 'gamer.com.tw\nbahamut.com.tw\nbahamut.akamaized.net\ngamer-cds.cdn.hinet.net\nviblast.com', regions: 'TW' },
+  { label: 'KKTV', name: 'KKTV', key: 'kktv', domains: 'kktv.com.tw\nkktv.me\nkk.stream', regions: 'TW' },
+  { label: 'MyTVSuper', name: 'MyTVSuper', key: 'mytvsuper', domains: 'mytvsuper.com\ntvb.com\ntvbanywhere.com', regions: 'HK' },
+  { label: 'Paramount+', name: 'Paramount+', key: 'paramount', domains: 'paramountplus.com\ncbsaavideo.com\ncbsivideo.com\npplusstatic.com\nlink.theplatform.com', regions: 'US' },
+  { label: 'Peacock', name: 'Peacock', key: 'peacock', domains: 'peacocktv.com\npeacock.com', regions: 'US' },
+  { label: 'Discovery+', name: 'Discovery+', key: 'discoveryplus', domains: 'discoveryplus.com\ndiscovery.com\ndisco-api.com\ndiscovery.uplynk.com\nx-default-stgec.uplynk.com\ncontent-ause1-ur-discovery1.uplynk.com', regions: 'US, GB' },
 ]
 
 export function UnlockSettings() {
