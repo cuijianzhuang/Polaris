@@ -356,7 +356,7 @@ func (s *Server) clientNode(m *model.Inbound, node *store.Node, u *store.User) s
 	switch m.Security.Type {
 	case model.SecTLS:
 		n.TLS = model.ClientTLS{Type: model.SecTLS, ServerName: orDefault(m.Security.ServerName, node.Domain), ALPN: m.Security.ALPN,
-			Fingerprint: m.Security.Fingerprint, Insecure: s.tlsInsecure(m.Security.CertificateID)}
+			Fingerprint: m.Security.Fingerprint, Insecure: s.tlsInsecure(m.Security.CertificateID), ECHConfigList: m.Security.ECHConfigList}
 	case model.SecReality:
 		n.TLS = model.ClientTLS{Type: model.SecReality, ServerName: first(m.Security.RealityServerNames),
 			PublicKey: m.Security.RealityPublicKey, ShortID: first(m.Security.RealityShortIDs), Fingerprint: orDefault(m.Security.Fingerprint, "chrome"),

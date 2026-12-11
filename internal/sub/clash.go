@@ -181,6 +181,9 @@ func ClashProxy(n Node) map[string]any {
 		if n.TLS.Type == model.SecReality {
 			p["reality-opts"] = map[string]any{"public-key": n.TLS.PublicKey, "short-id": n.TLS.ShortID}
 		}
+		if tlsOn && n.TLS.ECHConfigList != "" {
+			p["ech-opts"] = map[string]any{"enable": true, "config": n.TLS.ECHConfigList}
+		}
 		switch n.Transport.Type {
 		case "", model.TransTCP:
 			if n.Transport.HeaderType == "http" {

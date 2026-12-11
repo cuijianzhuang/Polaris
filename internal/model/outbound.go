@@ -113,6 +113,8 @@ type ClientTLS struct {
 	// Mldsa65Verify is the REALITY server's ML-DSA-65 public key: the
 	// client then checks the server's post-quantum signature.
 	Mldsa65Verify string `json:"mldsa65Verify,omitempty"`
+	// ECHConfigList enables ECH toward the server (base64 config list).
+	ECHConfigList string `json:"echConfigList,omitempty"`
 }
 
 // ParseSettings decodes Settings into the typed view.

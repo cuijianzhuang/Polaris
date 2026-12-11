@@ -358,6 +358,7 @@ func (s *Server) Router() http.Handler {
 	p.GET("/tools/shodan", s.shodanInfo)
 	p.POST("/tools/vlessenc", s.genVLESSEnc)
 	p.POST("/tools/mldsa65", s.genMLDSA65)
+	p.POST("/tools/ech", s.genECH)
 	p.POST("/nodes/:id/upgrade-agent", s.upgradeAgentAPI)
 	p.POST("/nodes/:id/reboot", s.rebootNode)
 	p.GET("/nodes/:id/users", s.nodeUsersAPI)

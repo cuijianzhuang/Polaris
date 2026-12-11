@@ -68,6 +68,28 @@ function LimitRow({ label, v, set }: { label: string; v?: LimitFallback; set: (v
   )
 }
 
+export function ECHField({ s, setS, available }: { s: SecuritySpec; setS: (x: Partial<SecuritySpec>) => void; available: boolean }) {
+  const { busy, run } = useAction()
+  return (
+    <Field label={t('ECH（加密 ClientHello）')} hint={available
+      ? t('客户端用 ECH 加密真实 SNI，外层只见公开名（即上面的 SNI/证书域名）。密钥对可现在生成，也可留空、保存时按 SNI 自动生成；配置清单会随订阅自动下发，也可另行发布到该域名的 DNS HTTPS 记录供第三方客户端使用')
+      : t('当前内核不支持 ECH（需要 Xray 25.9.11+、sing-box 1.12+ 或 mihomo 1.19.34+）')}>
+      <div className="row" style={{ gap: 8 }}>
+        <label className="chk"><input type="checkbox" checked={!!s.ech} disabled={!available && !s.ech} onChange={(e) => setS({ ech: e.target.checked || undefined })} />{t('启用 ECH')}</label>
+        {s.ech && (
+          <GlassButton size="sm" disabled={busy || !available || !s.serverName} onClick={() => run(async () => {
+            const r = await post<{ configList: string; serverKeys: string }>('/tools/ech', { publicName: s.serverName })
+            setS({ echConfigList: r.configList, echServerKeys: r.serverKeys })
+          }, t('已生成，保存后生效'))}>{s.echConfigList ? t('重新生成') : t('生成密钥对')}</GlassButton>
+        )}
+        {s.ech && s.echConfigList && <GlassButton size="sm" danger onClick={() => setS({ echConfigList: undefined, echServerKeys: undefined })}>{t('清除密钥')}</GlassButton>}
+      </div>
+      {s.ech && !s.serverName && <div className="hint">{t('先填写 SNI / 证书域名，它同时是 ECH 的公开名')}</div>}
+      {s.ech && s.echConfigList && <textarea className="input mono" readOnly style={{ minHeight: 56, marginTop: 8, fontSize: 12 }} value={s.echConfigList} aria-label="ech config list" />}
+    </Field>
+  )
+}
+
 export function RealityAdvanced({ s, setS, mldsa }: { s: SecuritySpec; setS: (x: Partial<SecuritySpec>) => void; mldsa: boolean }) {
   const { busy, run } = useAction()
   return (

@@ -103,7 +103,7 @@ func (a *Adapter) Capabilities(v string) model.CapSet {
 		features = append(features, model.FeatureOutboundIP)
 	}
 	if core.VersionAtLeast(v, "25.9.11") {
-		features = append(features, model.FeatureVLESSEncryption, model.FeatureRealityMLDSA65)
+		features = append(features, model.FeatureVLESSEncryption, model.FeatureRealityMLDSA65, model.FeatureTLSECH)
 	}
 	if core.VersionAtLeast(v, model.XrayPQRealityVersion) {
 		features = append(features, model.FeatureRealityPQOnly)
@@ -508,6 +508,9 @@ func renderStream(t model.TransportSpec, sec model.SecuritySpec, server, legacyK
 			tls["alpn"] = sec.ALPN
 		}
 		if server {
+			if sec.ECHServerKeys != "" {
+				tls["echServerKeys"] = sec.ECHServerKeys
+			}
 			if sec.CertPEM == "" || sec.KeyPEM == "" {
 				return nil, fmt.Errorf("tls requires a certificate")
 			}
@@ -516,6 +519,9 @@ func renderStream(t model.TransportSpec, sec model.SecuritySpec, server, legacyK
 				"key":         core.PEMLines(sec.KeyPEM),
 			}}
 		} else {
+			if sec.ECHConfigList != "" {
+				tls["echConfigList"] = sec.ECHConfigList
+			}
 			if sec.Fingerprint != "" {
 				tls["fingerprint"] = sec.Fingerprint
 			}
@@ -737,7 +743,7 @@ func renderOutbounds(obs []model.Outbound, legacyKCP bool) (outs []map[string]an
 
 func clientSec(c model.ClientTLS) model.SecuritySpec {
 	s := model.SecuritySpec{Type: c.Type, ServerName: c.ServerName, ALPN: c.ALPN, Fingerprint: c.Fingerprint, Insecure: c.Insecure,
-		RealityPublicKey: c.PublicKey, RealitySpiderX: c.SpiderX, RealityMldsa65Verify: c.Mldsa65Verify}
+		RealityPublicKey: c.PublicKey, RealitySpiderX: c.SpiderX, RealityMldsa65Verify: c.Mldsa65Verify, ECHConfigList: c.ECHConfigList}
 	if c.ShortID != "" {
 		s.RealityShortIDs = []string{c.ShortID}
 	}

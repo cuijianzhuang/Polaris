@@ -155,6 +155,22 @@ func (s *Server) genVLESSEnc(c *gin.Context) {
 }
 
 // genMLDSA65 is POST /tools/mldsa65: a REALITY post-quantum signing seed.
+// genECH is POST /tools/ech {publicName} → a fresh ECH pair in every
+// form the cores take (the two base64 buffers; PEM forms derive from
+// them at render time).
+func (s *Server) genECH(c *gin.Context) {
+	var req struct {
+		PublicName string `json:"publicName"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	cl, sk, err := pki.ECHKeyPair(req.PublicName)
+	if err != nil {
+		badRequest(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"configList": cl, "serverKeys": sk})
+}
+
 func (s *Server) genMLDSA65(c *gin.Context) {
 	seed, verify, err := pki.MLDSA65Pair()
 	if err != nil {

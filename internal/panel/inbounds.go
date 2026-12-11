@@ -61,6 +61,7 @@ func (s *Server) sealInbound(in *store.Inbound) {
 	in.Protocol.V.ServerKey = s.st.Box.Seal(in.Protocol.V.ServerKey)
 	in.Protocol.V.Decryption = s.st.Box.Seal(in.Protocol.V.Decryption)
 	in.Security.V.RealityMldsa65Seed = s.st.Box.Seal(in.Security.V.RealityMldsa65Seed)
+	in.Security.V.ECHServerKeys = s.st.Box.Seal(in.Security.V.ECHServerKeys)
 	// Never persist resolved PEM inside the inbound row.
 	in.Security.V.CertPEM, in.Security.V.KeyPEM = "", ""
 }
@@ -99,6 +100,20 @@ func (s *Server) prepareInbound(m *model.Inbound) error {
 			}
 			m.Security.RealityServerNames = []string{host}
 		}
+	}
+	if m.Security.Type == model.SecTLS && m.Security.ECH && m.Security.ECHServerKeys == "" {
+		// ECH key material is generated under the TLS server name (the
+		// public name clients see as the outer SNI). The form can also
+		// pre-generate a pair via /tools/ech; this is the fallback so
+		// an ECH inbound never renders without keys.
+		if m.Security.ServerName == "" {
+			return fmt.Errorf("ECH 需要先填写 TLS 服务器名称（SNI）：它同时是 ECH 的公开名")
+		}
+		cl, sk, err := pki.ECHKeyPair(m.Security.ServerName)
+		if err != nil {
+			return err
+		}
+		m.Security.ECHConfigList, m.Security.ECHServerKeys = cl, sk
 	}
 	if m.Protocol.Type == model.ProtoTUIC && m.Security.Type == model.SecTLS && len(m.Security.ALPN) == 0 {
 		m.Security.ALPN = []string{"h3"} // clients offer h3; a server without ALPN rejects the handshake

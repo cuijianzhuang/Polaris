@@ -179,6 +179,13 @@ type SecuritySpec struct {
 	RealitySpiderX       string         `json:"realitySpiderX,omitempty"`       // client crawler path
 	RealityMldsa65Seed   string         `json:"realityMldsa65Seed,omitempty"`   // ML-DSA-65 signing seed (sealed)
 	RealityMldsa65Verify string         `json:"realityMldsa65Verify,omitempty"` // its public key, for clients
+	// ECH (Encrypted Client Hello) for TLS security: ECH turns it on;
+	// prepareInbound generates the pair under the TLS server name as
+	// public name. ECHConfigList is public (clients + DNS record);
+	// ECHServerKeys is the private half (sealed at rest).
+	ECH           bool   `json:"ech,omitempty"`
+	ECHConfigList string `json:"echConfigList,omitempty"`
+	ECHServerKeys string `json:"echServerKeys,omitempty"`
 }
 
 // LimitFallback rate-limits what REALITY forwards to its target once the
