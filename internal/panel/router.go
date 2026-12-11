@@ -170,6 +170,8 @@ func (s *Server) Router() http.Handler {
 		r.POST(portalPath+"/shares/:id/toggle", s.portalGate(decoy, s.portalShareToggle))
 		r.POST(portalPath+"/shares/:id/reset-credentials", s.portalGate(decoy, s.portalShareResetCredentials))
 		r.POST(portalPath+"/shares/:id/revoke", s.portalGate(decoy, s.portalShareRevoke))
+		r.GET(portalPath+"/game", s.portalGate(decoy, s.portalGame))
+		r.POST(portalPath+"/game/reset-token", s.portalGate(decoy, s.portalGameResetToken))
 		r.GET(portalPath+"/tickets", s.portalGate(decoy, s.portalTickets))
 		r.GET(portalPath+"/assistant", s.portalGate(decoy, s.aiPortalPage))
 		r.POST(portalPath+"/assistant/chat", s.portalGate(decoy, s.aiPortalChat))

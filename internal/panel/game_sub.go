@@ -107,25 +107,25 @@ func (s *Server) gameConfigFor(u *store.User) (nodes []sub.Node, services []mode
 	return nodes, services, ""
 }
 
-// gameSubNodes expands every reachable game node for u into a client
-// node carrying u's game credential, plus the directory services the
-// config's rules must cover: the intersection of the entitlement's
-// services with what the reachable nodes serve (empty on either side
-// = unrestricted, D3). A node is reachable when its game role is on,
-// its game inbound is an enabled Hysteria2 inbound of that node, and
-// the coverage check passes — the same conditions under which spec
-// delivery would push u's shadow identity to it.
-func (s *Server) gameSubNodes(u *store.User) ([]sub.Node, []model.GameService, error) {
+// gameReach is one game node u could be served by: its role row, the
+// node itself and the Hysteria2 inbound carrying the game traffic.
+type gameReach struct {
+	role store.NodeGame
+	node store.Node
+	in   store.Inbound
+}
+
+// gameReachableNodes lists every game node reachable for u. A node is
+// reachable when its game role is on, its game inbound is an enabled
+// Hysteria2 inbound of that node, and the coverage check passes — the
+// same conditions under which spec delivery would push u's shadow
+// identity to it.
+func (s *Server) gameReachableNodes(u *store.User) ([]gameReach, error) {
 	var rows []store.NodeGame
 	if err := s.st.DB.Where("enabled = ? AND disabled = ?", true, false).Find(&rows).Error; err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	shadow := *u
-	shadow.Password = gameCredential(s.cfg.SecretKey, u.ID, u.GameCredentialVersion)
-	catalog := s.gameCatalog()
-	covered := map[string]bool{}
-	var nodes []sub.Node
-	usedNames := map[string]int{}
+	var out []gameReach
 	for i := range rows {
 		ng := &rows[i]
 		if ng.InboundID == "" || !gameCovers(u.GameServices.V, ng.Services.V) {
@@ -142,6 +142,30 @@ func (s *Server) gameSubNodes(u *store.User) ([]sub.Node, []model.GameService, e
 		if !in.Enabled || in.Protocol.V.Type != model.ProtoHysteria2 {
 			continue
 		}
+		out = append(out, gameReach{role: *ng, node: node, in: in})
+	}
+	return out, nil
+}
+
+// gameSubNodes expands every reachable game node for u into a client
+// node carrying u's game credential, plus the directory services the
+// config's rules must cover: the intersection of the entitlement's
+// services with what the reachable nodes serve (empty on either side
+// = unrestricted, D3).
+func (s *Server) gameSubNodes(u *store.User) ([]sub.Node, []model.GameService, error) {
+	reach, err := s.gameReachableNodes(u)
+	if err != nil {
+		return nil, nil, err
+	}
+	shadow := *u
+	shadow.Password = gameCredential(s.cfg.SecretKey, u.ID, u.GameCredentialVersion)
+	catalog := s.gameCatalog()
+	covered := map[string]bool{}
+	var nodes []sub.Node
+	usedNames := map[string]int{}
+	for i := range reach {
+		r := &reach[i]
+		node, in := r.node, r.in
 		m := s.toModelInbound(&in)
 		n := s.clientNode(&m, &node, &shadow)
 		n.Name = orDefault(node.Name, node.ID)
@@ -151,7 +175,7 @@ func (s *Server) gameSubNodes(u *store.User) ([]sub.Node, []model.GameService, e
 		usedNames[n.Name]++
 		n.Region = node.Region
 		nodes = append(nodes, n)
-		for _, key := range coveredServiceKeys(u.GameServices.V, ng.Services.V, catalog) {
+		for _, key := range coveredServiceKeys(u.GameServices.V, r.role.Services.V, catalog) {
 			covered[key] = true
 		}
 	}

@@ -1,0 +1,41 @@
+<section class="p-service-page">
+<div class="p-heading"><div><h1>游戏加速</h1><p class="mute">一份独立的游戏加速配置：只有游戏流量（游戏进程、游戏域名与服务器地址段）经加速节点出网，其余流量从你的本地网络直连。它与普通订阅是两份独立配置、两个独立令牌，互不影响。</p></div><a class="btn alt" href="/u#account">个人中心</a></div>
+{{if .ReadOnly}}
+<section class="card"><h2>当前账号未开通游戏加速</h2><p>游戏加速是套餐里的一项独立权益（按流量或按时长计费），你的账号目前没有这项权益，所以还没有可用的游戏配置。</p><p class="mute">开通方式：购买包含游戏权益的套餐，或联系管理员为你的账号直授游戏权益。开通后回到本页即可下载配置、扫码导入。</p></section>
+{{else}}
+<section class="card"><h2>我的游戏权益</h2><dl class="p-definition">
+<div><dt>计费模式</dt><dd>{{.ModeText}}</dd></div>
+<div><dt>来源</dt><dd>{{.SourceText}}</dd></div>
+<div><dt>状态</dt><dd>{{.StatusText}}</dd></div>
+<div><dt>总额度</dt><dd>{{.QuotaText}}</dd></div>
+<div><dt>已用</dt><dd>{{.UsedText}}</dd></div>
+<div><dt>剩余</dt><dd>{{.RemainingText}}</dd></div>
+<div><dt>游戏到期</dt><dd>{{.ExpireText}}</dd></div>
+<div><dt>设备数</dt><dd>{{.DevicesText}}</dd></div>
+<div><dt>可用区服</dt><dd>{{.ServicesText}}</dd></div>
+</dl>
+<p class="mute">用量计量功能尚未开放：已用与剩余暂未统计（显示初始值），额度封顶将在计量上线后生效。{{if .TimeMode}}计时套餐尚未开放：计时计量上线前，计时权益暂时生成不出可用配置。计时口径是「连接时长」而不是「游玩时长」——连着加速节点挂机、忘关客户端同样计时。{{end}}</p>
+</section>
+<section class="card"><h2>游戏配置</h2>
+{{if .Reason}}<p class="err">当前配置暂不可用：{{.Reason}}。用下方链接导入后，客户端里显示的也是这条原因；问题解决后重新导入即可。</p>{{end}}
+<dl class="p-definition"><div><dt>配置链接</dt><dd><code>{{.ConfigURL}}</code></dd></div></dl>
+<div class="p-inline-actions"><a class="btn pri" href="{{.ConfigURL}}">下载配置</a><a class="btn alt" href="{{.ImportURL}}">一键导入 sing-box</a></div>
+<p class="mute">扫码导入（手机客户端）：</p>
+{{if .QR}}<img src="{{.QR}}" alt="游戏配置二维码" width="200" height="200">{{end}}
+<p class="mute">配置适用于支持 TUN 模式的 sing-box 客户端（Windows 推荐 GUI.for.SingBox，需以管理员权限运行；sing-box 版本 ≥ 1.11）。只有开启 TUN 模式时按进程分流才生效；玩游戏时启用这份配置，日常上网请切回普通订阅配置，不要同时启用两份 TUN 配置。使用异地出口登录游戏可能触发游戏厂商的风控（异地验证、延迟限制等），节点质量与账号风险请自行评估。</p>
+</section>
+<section class="card"><h2>重置游戏令牌</h2>
+<p>重置后配置链接立即更换，<b>已导入的游戏配置会失效</b>，需要在每台设备上重新导入新配置。普通订阅的链接与凭据<b>不受影响</b>；反过来，重置普通订阅凭据时游戏配置也会一并失效。</p>
+<button class="btn alt p-danger" id="g-reset" type="button">重置游戏令牌</button>
+</section>
+{{end}}
+<section class="card"><h2>{{if .ReadOnly}}可用游戏节点（开通后可用）{{else}}可用游戏节点{{end}}</h2>{{range .Nodes}}<article class="p-forward-row"><div><b>{{.Name}}</b><p class="mute">{{.Region}} · {{.Line}} · 区服：{{.Services}}{{if .Latency}} · 探测延迟 {{.Latency}}{{end}}</p></div></article>{{else}}<p class="mute p-empty">暂无可用的游戏节点，请联系管理员。</p>{{end}}</section>
+<p class="err" id="err" role="alert" hidden></p>
+</section>
+{{if not .ReadOnly}}
+<script>
+function serr(m){var e=document.getElementById('err');if(e){e.textContent=m;e.hidden=!m}else if(m){alert(m)}}
+var gb=document.getElementById('g-reset');if(gb)gb.addEventListener('click',function(){if(!confirm('重置游戏令牌？已导入的游戏配置会立即失效，需要在每台设备上重新导入。普通订阅不受影响。'))return;gb.disabled=true;serr('');
+fetch('/u/game/reset-token',{method:'POST',headers:{'Content-Type':'application/json','X-Polaris-Portal':'1'},body:'{}',credentials:'same-origin'}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.statusText);return j})}).then(function(){location.reload()}).catch(function(e){gb.disabled=false;serr(e.message)})});
+</script>
+{{end}}

@@ -6,6 +6,7 @@
 <symbol id="pi-server" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 15a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM7.5 7h.01M7.5 17h.01"/></symbol>
 <symbol id="pi-forward" viewBox="0 0 24 24"><path d="M4 7h11.5M13 4l3.5 3L13 10M20 17H8.5M11 14l-3.5 3L11 20"/></symbol>
 <symbol id="pi-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="m8.6 10.6 6.8-3.2M8.6 13.4l6.8 3.2"/></symbol>
+<symbol id="pi-game" viewBox="0 0 24 24"><path d="M7 8h10a5 5 0 0 1 5 5.2c0 2.8-2.9 4.4-5.2 2.7L15 14.5H9l-1.8 1.4C4.9 17.6 2 16 2 13.2A5 5 0 0 1 7 8Z"/><path d="M8 10.5v4M6 12.5h4"/><circle cx="16.2" cy="11.2" r=".4"/><circle cx="18.2" cy="13.8" r=".4"/></symbol>
 <symbol id="pi-cart" viewBox="0 0 24 24"><path d="M2 3h3l3 13h11l3-10H6"/><circle cx="9" cy="21" r="1"/><circle cx="19" cy="21" r="1"/></symbol>
 <symbol id="pi-file" viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></symbol>
 <symbol id="pi-help" viewBox="0 0 24 24"><path d="M4 18H2v-7a10 10 0 0 1 20 0v7h-4v-7h4M2 11h4v7H2m18 0v3h-6"/></symbol>
@@ -33,6 +34,7 @@
 {{if .PortalMyNodesURL}}<a href="{{.PortalMyNodesURL}}"{{if eq .PortalActive "mynodes"}} aria-current="page"{{end}}><svg><use href="#pi-server"/></svg>我的节点</a>{{end}}
 {{if .PortalForwardsURL}}<a href="{{.PortalForwardsURL}}"{{if eq .PortalActive "forwards"}} aria-current="page"{{end}}><svg><use href="#pi-forward"/></svg>我的转发</a>{{end}}
 {{if .PortalSharesURL}}<a href="{{.PortalSharesURL}}"{{if eq .PortalActive "shares"}} aria-current="page"{{end}}><svg><use href="#pi-share"/></svg>分享订阅</a>{{end}}
+{{if .PortalGameURL}}<a href="{{.PortalGameURL}}"{{if eq .PortalActive "game"}} aria-current="page"{{end}}><svg><use href="#pi-game"/></svg>游戏加速</a>{{end}}
 {{if .PortalShopURL}}<a href="{{.PortalShopURL}}"{{if eq .PortalActive "shop"}} aria-current="page"{{end}}><svg><use href="#pi-cart"/></svg>购买套餐</a>{{end}}
 <a href="/u#orders" data-view-link="orders"{{if eq .PortalActive "orders"}} aria-current="page"{{end}}><svg><use href="#pi-file"/></svg>{{t .Lang "orders"}}</a>
 {{if .PortalTicketsURL}}<a href="{{.PortalTicketsURL}}"{{if eq .PortalActive "tickets"}} aria-current="page"{{end}}><svg><use href="#pi-help"/></svg>我的工单</a>{{end}}
