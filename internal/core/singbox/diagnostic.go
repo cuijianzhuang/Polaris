@@ -269,7 +269,7 @@ func diagnosticServer(stable []byte, in model.Inbound, user model.User) ([]byte,
 
 func diagnosticClient(in model.Inbound, req model.RelayBusinessRequest, user model.User, tcpLocal, udpLocal int, tcpHost string, tcpPort int, udpHost string, udpPort int) ([]byte, error) {
 	sec := in.Security
-	clientTLS := &model.ClientTLS{Type: sec.Type, ServerName: sec.ServerName, ALPN: sec.ALPN}
+	clientTLS := &model.ClientTLS{Type: sec.Type, ServerName: sec.ServerName, ALPN: sec.ALPN, ECHConfigList: sec.ECHConfigList}
 	if sec.Type == model.SecReality {
 		if sec.RealityPublicKey == "" || len(sec.RealityServerNames) == 0 || len(sec.RealityShortIDs) == 0 {
 			return nil, fmt.Errorf("incomplete REALITY configuration")

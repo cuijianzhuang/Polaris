@@ -167,6 +167,7 @@ func streamQuery(n Node) url.Values {
 		q.Set("security", "tls")
 		setNE(q, "sni", n.TLS.ServerName)
 		setNE(q, "fp", n.TLS.Fingerprint)
+		setNE(q, "ech", n.TLS.ECHConfigList)
 		if len(n.TLS.ALPN) > 0 {
 			q.Set("alpn", strings.Join(n.TLS.ALPN, ","))
 		}

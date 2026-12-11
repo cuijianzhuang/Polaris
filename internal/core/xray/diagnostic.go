@@ -184,7 +184,7 @@ func diagnosticPort() (int, error) {
 
 func (a *Adapter) diagnosticClient(in *model.Inbound, req model.RelayBusinessRequest, user model.User, tcpLocal, udpLocal int, tcpHost string, tcpPort int, udpHost string, udpPort int) ([]byte, error) {
 	t := in.Transport
-	sec := &model.ClientTLS{Type: in.Security.Type, ServerName: in.Security.ServerName, ALPN: in.Security.ALPN}
+	sec := &model.ClientTLS{Type: in.Security.Type, ServerName: in.Security.ServerName, ALPN: in.Security.ALPN, ECHConfigList: in.Security.ECHConfigList}
 	if sec.Type == model.SecReality {
 		if len(in.Security.RealityServerNames) == 0 || len(in.Security.RealityShortIDs) == 0 {
 			return nil, fmt.Errorf("REALITY settings incomplete")

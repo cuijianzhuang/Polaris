@@ -83,6 +83,11 @@ func (c CapSet) SupportsInbound(in *Inbound) error {
 			return err
 		}
 	}
+	if in.Security.ECH || in.Security.ECHServerKeys != "" {
+		if err := need(FeatureTLSECH, "TLS ECH"); err != nil {
+			return err
+		}
+	}
 	if in.Transport.HeaderType == "http" && (in.Transport.Type == TransTCP || in.Transport.Type == "") {
 		if err := need(FeatureTCPHTTPHeader, "TCP HTTP header camouflage"); err != nil {
 			return err
@@ -147,9 +152,12 @@ func (b *CapBuilder) Combos() []Combo { return b.combos }
 const (
 	FeatureOutboundIP      = "outbound-ip"
 	FeatureVLESSEncryption = "vless-encryption"
-	FeatureRealityMLDSA65  = "reality-mldsa65"
-	FeatureProxyProtocol   = "proxy-protocol"
-	FeatureTCPHTTPHeader   = "tcp-http-header"
+	// FeatureTLSECH means the core can terminate and originate TLS
+	// with Encrypted Client Hello (server keys + client config list).
+	FeatureTLSECH         = "tls-ech"
+	FeatureRealityMLDSA65 = "reality-mldsa65"
+	FeatureProxyProtocol  = "proxy-protocol"
+	FeatureTCPHTTPHeader  = "tcp-http-header"
 	// FeatureRealityPQOnly means the core's REALITY server only accepts
 	// clients offering an X25519MLKEM768 key share (sing-box / mihomo
 	// clients cannot connect).

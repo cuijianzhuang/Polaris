@@ -4,7 +4,7 @@ import type { CapSet, Certificate, CoreType, Protocol, ProtocolSpec, Security, S
 import { coreLabel, protoLabel, secLabel, transLabel } from '../format'
 import { Field, Switch, TagInput, fromLines } from './ui'
 import { useState } from 'react'
-import { RealityAdvanced, RealityScanner, SniffExtras, TestSeed, VlessEncryption, hasFeature } from './XrayExtras'
+import { ECHField, RealityAdvanced, RealityScanner, SniffExtras, TestSeed, VlessEncryption, hasFeature } from './XrayExtras'
 import { t } from '../i18n'
 import SnellOwner from './SnellOwner'
 import {GlassButton, GlassFieldInput, GlassSelectField} from './glass'
@@ -231,6 +231,9 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
             </Field>
           )}
         </div>
+      )}
+      {s.type === 'tls' && (
+        <ECHField s={s} setS={setS} available={hasFeature(caps, 'tls-ech')} />
       )}
       {s.type === 'reality' && (
         <>

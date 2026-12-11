@@ -23,6 +23,7 @@ import (
 
 	"github.com/cuijianzhuang/polaris/internal/core"
 	"github.com/cuijianzhuang/polaris/internal/model"
+	"github.com/cuijianzhuang/polaris/internal/pki"
 )
 
 func init() {
@@ -124,7 +125,7 @@ func (a *Adapter) Capabilities(v string) model.CapSet {
 	// Polaris only supports sing-box >= 1.11, so PROXY protocol must never be
 	// advertised or emitted here. Xray remains the only PROXY-capable core.
 	if core.VersionAtLeast(v, "1.12.0") {
-		features = append(features, model.FeatureOutboundIP)
+		features = append(features, model.FeatureOutboundIP, model.FeatureTLSECH)
 	}
 	return model.CapSet{
 		Features: features,
@@ -484,6 +485,13 @@ func renderServerTLS(sec model.SecuritySpec) (map[string]any, error) {
 		if len(sec.ALPN) > 0 {
 			t["alpn"] = sec.ALPN
 		}
+		if sec.ECHServerKeys != "" {
+			keyPEM, err := pki.ECHKeysPEM(sec.ECHServerKeys)
+			if err != nil {
+				return nil, err
+			}
+			t["ech"] = map[string]any{"enabled": true, "key": core.PEMLines(keyPEM)}
+		}
 		return t, nil
 	case model.SecReality:
 		host, port, err := splitHostPort(sec.RealityDest, 443)
@@ -531,6 +539,11 @@ func renderClientTLS(c *model.ClientTLS) map[string]any {
 	}
 	if c.Type == model.SecReality {
 		t["reality"] = map[string]any{"enabled": true, "public_key": c.PublicKey, "short_id": c.ShortID}
+	}
+	if c.ECHConfigList != "" {
+		if cfgPEM, err := pki.ECHConfigPEM(c.ECHConfigList); err == nil {
+			t["ech"] = map[string]any{"enabled": true, "config": core.PEMLines(cfgPEM)}
+		}
 	}
 	return t
 }

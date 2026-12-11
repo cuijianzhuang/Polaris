@@ -26,6 +26,7 @@ import (
 
 	"github.com/cuijianzhuang/polaris/internal/core"
 	"github.com/cuijianzhuang/polaris/internal/model"
+	"github.com/cuijianzhuang/polaris/internal/pki"
 	"github.com/cuijianzhuang/polaris/internal/sub"
 )
 
@@ -84,8 +85,14 @@ func (a *Adapter) Capabilities(v string) model.CapSet {
 	b.Add([]model.Protocol{model.ProtoShadowsocks, model.ProtoSOCKS, model.ProtoHTTP}, []model.Transport{model.TransTCP}, []model.Security{model.SecNone})
 	b.Add([]model.Protocol{model.ProtoHysteria2, model.ProtoTUIC}, []model.Transport{model.TransQUIC}, []model.Security{model.SecTLS})
 	b.Add([]model.Protocol{model.ProtoAnyTLS}, []model.Transport{model.TransTCP}, []model.Security{model.SecTLS})
+	var features []string
+	if core.VersionAtLeast(v, "1.19.34") {
+		// The vless listener gained decryption (VLESS encryption) and
+		// ech-key by this release (verified against its source).
+		features = append(features, model.FeatureVLESSEncryption, model.FeatureTLSECH)
+	}
 	return model.CapSet{
-		Core: model.CoreMihomo, Version: v, Combos: b.Combos(), Flows: []string{"xtls-rprx-vision"},
+		Core: model.CoreMihomo, Version: v, Combos: b.Combos(), Flows: []string{"xtls-rprx-vision"}, Features: features,
 		Outbounds: []model.OutboundType{model.OutDirect, model.OutBlock, model.OutSOCKS, model.OutHTTP, model.OutShadowsocks,
 			model.OutVLESS, model.OutVMess, model.OutTrojan, model.OutHysteria2, model.OutWireGuard, model.OutURLTest, model.OutSelector, model.OutBalancer},
 		Balancers: []string{model.LBLeastPing, model.LBRoundRobin, model.LBFallback, model.LBRandom},
@@ -182,6 +189,9 @@ func renderListener(in model.Inbound) (map[string]any, error) {
 			users = append(users, x)
 		}
 		l["users"] = nonNil(users)
+		if in.Protocol.Decryption != "" {
+			l["decryption"] = in.Protocol.Decryption
+		}
 	case model.ProtoVMess:
 		l["type"] = "vmess"
 		var users []any
@@ -264,6 +274,13 @@ func renderListener(in model.Inbound) (map[string]any, error) {
 			return nil, fmt.Errorf("tls requires a certificate")
 		}
 		l["certificate"], l["private-key"] = in.Security.CertPEM, in.Security.KeyPEM
+		if in.Security.ECHServerKeys != "" {
+			keyPEM, err := pki.ECHKeysPEM(in.Security.ECHServerKeys)
+			if err != nil {
+				return nil, err
+			}
+			l["ech-key"] = keyPEM
+		}
 	case model.SecReality:
 		l["reality-config"] = map[string]any{"dest": in.Security.RealityDest, "private-key": in.Security.RealityPrivateKey,
 			"short-id": in.Security.RealityShortIDs, "server-names": in.Security.RealityServerNames}

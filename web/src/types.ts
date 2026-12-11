@@ -20,6 +20,7 @@ export interface SecuritySpec {
   realityDest?: string; realityServerNames?: string[]; realityPrivateKey?: string; realityPublicKey?: string; realityShortIds?: string[]
   realityMaxTimeDiff?: number; realityMinClientVer?: string; realityMaxClientVer?: string; realitySpiderX?: string
   realityMldsa65Seed?: string; realityMldsa65Verify?: string
+  ech?: boolean; echConfigList?: string; echServerKeys?: string
   realityLimitUpload?: LimitFallback; realityLimitDownload?: LimitFallback
 }
 export interface LimitFallback { afterBytes?: number; bytesPerSec?: number; burstBytesPerSec?: number }

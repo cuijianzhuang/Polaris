@@ -181,7 +181,7 @@ func applyStreamQuery(n *Node, q url.Values) {
 	switch q.Get("security") {
 	case "tls", "xtls":
 		n.TLS = model.ClientTLS{Type: model.SecTLS, ServerName: q.Get("sni"), Fingerprint: q.Get("fp"),
-			Insecure: q.Get("allowInsecure") == "1" || q.Get("insecure") == "1"}
+			Insecure: q.Get("allowInsecure") == "1" || q.Get("insecure") == "1", ECHConfigList: q.Get("ech")}
 		if a := q.Get("alpn"); a != "" {
 			n.TLS.ALPN = strings.Split(a, ",")
 		}

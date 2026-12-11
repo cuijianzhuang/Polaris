@@ -3,7 +3,9 @@ package sub
 import (
 	"encoding/json"
 
+	"github.com/cuijianzhuang/polaris/internal/core"
 	"github.com/cuijianzhuang/polaris/internal/model"
+	"github.com/cuijianzhuang/polaris/internal/pki"
 )
 
 func init() { Register(singboxRenderer{}) }
@@ -210,6 +212,11 @@ func SingboxOutbound(n Node) map[string]any {
 		}
 		if n.TLS.Type == model.SecReality {
 			t["reality"] = map[string]any{"enabled": true, "public_key": n.TLS.PublicKey, "short_id": n.TLS.ShortID}
+		}
+		if n.TLS.ECHConfigList != "" {
+			if cfgPEM, err := pki.ECHConfigPEM(n.TLS.ECHConfigList); err == nil {
+				t["ech"] = map[string]any{"enabled": true, "config": core.PEMLines(cfgPEM)}
+			}
 		}
 		o["tls"] = t
 	}
