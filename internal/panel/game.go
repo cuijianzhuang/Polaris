@@ -4,16 +4,19 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"github.com/cuijianzhuang/polaris/internal/model"
 	"github.com/cuijianzhuang/polaris/internal/pki"
 	"github.com/cuijianzhuang/polaris/internal/store"
 )
@@ -254,6 +257,274 @@ func (s *Server) resetUserGameToken(c *gin.Context) {
 	}
 	s.auditCtx(c, "user.reset_game_token", u.Username, "")
 	c.JSON(http.StatusOK, gin.H{"gameToken": u.GameToken})
+}
+
+// --- batch 2: node role, spec delivery, service catalogue ---
+
+// nodeGameRow reads a node's game role (nil when it has none).
+func (s *Server) nodeGameRow(nodeID string) *store.NodeGame {
+	var row store.NodeGame
+	if err := s.st.DB.First(&row, "node_id = ?", nodeID).Error; err != nil {
+		return nil
+	}
+	return &row
+}
+
+// gameCatalog returns the effective game / region directory: the
+// built-in catalogue (model.GameServices) extended and overridden by
+// the admin-maintained game_custom_services setting (same JSON shape,
+// keyed replace). Entries failing validation are skipped on read —
+// the settings write path (batch 6) validates strictly, this is the
+// defensive side.
+func (s *Server) gameCatalog() []model.GameService {
+	out := slices.Clone(model.GameServices)
+	raw := strings.TrimSpace(s.st.GetSetting("game_custom_services", ""))
+	if raw == "" {
+		return out
+	}
+	var custom []model.GameService
+	if err := json.Unmarshal([]byte(raw), &custom); err != nil {
+		s.log.Warn("game_custom_services setting is not valid JSON, ignoring", "err", err)
+		return out
+	}
+	for _, svc := range custom {
+		if err := model.ValidateGameService(svc); err != nil {
+			s.log.Warn("skipping invalid custom game service", "key", svc.Key, "err", err)
+			continue
+		}
+		replaced := false
+		for i := range out {
+			if out[i].Key == svc.Key {
+				out[i] = svc
+				replaced = true
+				break
+			}
+		}
+		if !replaced {
+			out = append(out, svc)
+		}
+	}
+	return out
+}
+
+// gameServiceByKey resolves a service key against the effective
+// catalogue (built-ins + custom).
+func (s *Server) gameServiceByKey(key string) (model.GameService, bool) {
+	for _, svc := range s.gameCatalog() {
+		if svc.Key == key {
+			return svc, true
+		}
+	}
+	return model.GameService{}, false
+}
+
+// gameCovers reports whether a node serving nodeServices can carry a
+// user entitled to userServices. An empty list on either side means
+// "unrestricted" (D3): the entitlement covers every service, the node
+// serves the whole catalogue.
+func gameCovers(userServices, nodeServices []string) bool {
+	if len(userServices) == 0 || len(nodeServices) == 0 {
+		return true
+	}
+	for _, k := range userServices {
+		if contains(nodeServices, k) {
+			return true
+		}
+	}
+	return false
+}
+
+// gameUserServed is the entitlement side of D3's served judgment for
+// the modes this batch delivers: traffic mode only. Time-mode users
+// are never served yet — game-time-v1 is neither registered nor
+// advertised until batch 4 lands session metering, and the panel is
+// fail-closed rather than trusting that nobody sells a time plan
+// early (D6). The account gate mirrors inboundUsers (not disabled /
+// expired / banned, not a service account); the game side then judges
+// the entitlement on its own terms via gameExhausted — an account that
+// is "limited" on its main traffic keeps its game service, the pools
+// are independent (D4).
+func gameUserServed(u *store.User, now time.Time) bool {
+	if u.GameBillingMode != "traffic" {
+		return false
+	}
+	if u.Status != "active" && u.Status != "limited" {
+		return false
+	}
+	if u.BannedUntil != nil && u.BannedUntil.After(now) {
+		return false
+	}
+	if u.ExpireAt != nil && now.After(*u.ExpireAt) {
+		return false // entitlement expiry takes the earlier of the two (D3)
+	}
+	return !gameExhausted(u, now)
+}
+
+// gameSpecUsers assembles the game inbound's user set for one node
+// (D3): shadow identities "<user>#game" with the derived credential,
+// for every traffic-mode user whose entitlement is live and whose
+// services the node covers. It returns at most one entry (a node has
+// at most one game inbound in v1), keyed by inbound id; no entry means
+// the inbound keeps its ordinary grant-based user set. The game
+// inbound never carries share shadows — BuildSpec substitutes this set
+// for the inbound's whole list.
+func (s *Server) gameSpecUsers(node *store.Node, ins []store.Inbound) (map[string][]store.User, error) {
+	out := map[string][]store.User{}
+	if !s.gameAccelEnabled() {
+		return out, nil
+	}
+	ng := s.nodeGameRow(node.ID)
+	if ng == nil || !ng.Enabled || ng.Disabled || ng.InboundID == "" {
+		return out, nil
+	}
+	var in *store.Inbound
+	for i := range ins {
+		if ins[i].ID == ng.InboundID {
+			in = &ins[i]
+			break
+		}
+	}
+	if in == nil || !in.Enabled || in.Protocol.V.Type != model.ProtoHysteria2 {
+		return out, nil // stale role row: serve nobody rather than guess
+	}
+	var candidates []store.User
+	if err := s.st.DB.Where("game_billing_mode <> '' AND is_service = ?", false).Find(&candidates).Error; err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	for i := range candidates {
+		u := &candidates[i]
+		if !gameUserServed(u, now) || !gameCovers(u.GameServices.V, ng.Services.V) {
+			continue
+		}
+		shadow := *u
+		shadow.ID = shareIdentity(u.ID, "game")
+		shadow.Password = gameCredential(s.cfg.SecretKey, u.ID, u.GameCredentialVersion)
+		out[ng.InboundID] = append(out[ng.InboundID], shadow)
+	}
+	return out, nil
+}
+
+// --- node game role API (GET/PUT /nodes/:id/game) ---
+
+type gameServiceOption struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+}
+
+type nodeGameView struct {
+	NodeID    string              `json:"nodeId"`
+	Enabled   bool                `json:"enabled"`
+	LineType  string              `json:"lineType"`
+	InboundID string              `json:"inboundId"`
+	Services  []string            `json:"services"`
+	Disabled  bool                `json:"disabled"`
+	Region    string              `json:"region"`
+	Flag      string              `json:"flag"`
+	Catalog   []gameServiceOption `json:"catalog"`
+}
+
+func (s *Server) gameViewFor(node *store.Node) nodeGameView {
+	v := nodeGameView{NodeID: node.ID, Services: []string{}, Region: node.Region, Flag: node.Flag, Catalog: []gameServiceOption{}}
+	if row := s.nodeGameRow(node.ID); row != nil {
+		v.Enabled, v.LineType, v.InboundID, v.Disabled = row.Enabled, row.LineType, row.InboundID, row.Disabled
+		if row.Services.V != nil {
+			v.Services = row.Services.V
+		}
+	}
+	for _, svc := range s.gameCatalog() {
+		v.Catalog = append(v.Catalog, gameServiceOption{Key: svc.Key, Name: svc.Name})
+	}
+	return v
+}
+
+func (s *Server) getNodeGame(c *gin.Context) {
+	var node store.Node
+	if err := s.st.DB.First(&node, "id = ?", c.Param("id")).Error; err != nil {
+		dbError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, s.gameViewFor(&node))
+}
+
+type gameRoleReq struct {
+	Enabled   *bool     `json:"enabled"`
+	LineType  *string   `json:"lineType"`
+	InboundID *string   `json:"inboundId"`
+	Services  *[]string `json:"services"`
+	Disabled  *bool     `json:"disabled"`
+}
+
+var gameLineTypes = []string{"iplc", "iepl", "ix", "bgp"}
+
+// putNodeGame saves a node's game role (D1). Marking a node as a game
+// node is validated up front — the node must be online and InboundID
+// must point at one of its own enabled Hysteria2 inbounds — and fails
+// loudly rather than silently degrading at spec time.
+func (s *Server) putNodeGame(c *gin.Context) {
+	nodeID := c.Param("id")
+	var node store.Node
+	if err := s.st.DB.First(&node, "id = ?", nodeID).Error; err != nil {
+		dbError(c, err)
+		return
+	}
+	var req gameRoleReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, err)
+		return
+	}
+	next := store.NodeGame{NodeID: nodeID}
+	if row := s.nodeGameRow(nodeID); row != nil {
+		next = *row
+	}
+	if req.Enabled != nil {
+		next.Enabled = *req.Enabled
+	}
+	if req.LineType != nil {
+		next.LineType = *req.LineType
+	}
+	if req.InboundID != nil {
+		next.InboundID = *req.InboundID
+	}
+	if req.Services != nil {
+		next.Services = store.NewJSON(slices.Clone(*req.Services))
+	}
+	if req.Disabled != nil {
+		next.Disabled = *req.Disabled
+	}
+	if next.LineType != "" && !contains(gameLineTypes, next.LineType) {
+		badRequest(c, fmt.Errorf("未知线路类型 %q", next.LineType))
+		return
+	}
+	for _, k := range next.Services.V {
+		if _, ok := s.gameServiceByKey(k); !ok {
+			badRequest(c, fmt.Errorf("未知游戏 / 区服键 %q", k))
+			return
+		}
+	}
+	if next.Enabled {
+		if node.Status != "online" {
+			badRequest(c, fmt.Errorf("节点不在线，不能标记为游戏节点"))
+			return
+		}
+		var in store.Inbound
+		if err := s.st.DB.First(&in, "id = ? AND node_id = ?", next.InboundID, nodeID).Error; err != nil {
+			badRequest(c, fmt.Errorf("游戏入站不存在或不属于该节点"))
+			return
+		}
+		if !in.Enabled || in.Protocol.V.Type != model.ProtoHysteria2 {
+			badRequest(c, fmt.Errorf("游戏入站必须是已启用的 Hysteria2 入站"))
+			return
+		}
+	}
+	if err := s.st.DB.Save(&next).Error; err != nil {
+		dbError(c, err)
+		return
+	}
+	s.MarkDirty("game role updated", nodeID)
+	s.auditCtx(c, "game.update", node.Name, fmt.Sprintf("enabled=%v line=%s inbound=%s services=%v disabled=%v",
+		next.Enabled, next.LineType, next.InboundID, next.Services.V, next.Disabled))
+	c.JSON(http.StatusOK, s.gameViewFor(&node))
 }
 
 // resetUserGameUsage is POST /users/:id/reset-game-usage: the admin
