@@ -24,6 +24,7 @@ var AgentFeatures = []string{
 	RelayBusinessFeature,
 	SingboxRelayBusinessFeature,
 	ExtendedRelayBusinessFeature,
+	GameTimeFeature,
 }
 
 // IsAgentFeature reports whether name is a known agent feature flag.

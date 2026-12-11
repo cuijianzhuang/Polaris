@@ -201,6 +201,10 @@ message OnlineIPs {
 message UserIPs {
   string user_id = 1;
   repeated string ips = 2;
+  // connections is the user's live connection count behind those IPs
+  // (game session calibration, design game-acceleration D6). 0 from
+  // older agents, and from cores that cannot count connections.
+  int32 connections = 3;
 }
 
 message PanelMessage {
@@ -247,6 +251,36 @@ message TrafficBatch {
   // epoch is chosen when the agent starts its traffic queue (a reinstall
   // starts a new one).
   string epoch = 5;
+  // Game-acceleration session metering (design game-acceleration D6):
+  // rides this queue so session deltas inherit its persistence and the
+  // panel's batch-level deduplication. Absent from older agents.
+  repeated GameSessionDelta game_sessions = 6;
+}
+
+// GameSessionDelta is the metering state of one game session: a
+// "<user>#game" identity's continuous connected interval on the
+// reporting node (design game-acceleration D6). Seconds is the
+// session's cumulative connection-weighted seconds accrued up to
+// collected_at, measured on the agent's monotonic clock — a running
+// total, not an increment, so a delta lost in transit heals with the
+// next one. Seq numbers the session's deltas from 1; the panel
+// applies only strictly increasing seqs, so replays and late arrivals
+// change nothing.
+message GameSessionDelta {
+  string session_id = 1;
+  string identity = 2;
+  int64 seconds = 3;
+  // conns is the connection count at collection time, peak_conns the
+  // highest count observed during the session (the weighting audit
+  // trail).
+  int32 conns = 4;
+  int32 peak_conns = 5;
+  // closed ends the session: the identity's connection count reached
+  // zero on the agent. Sessions the panel stops hearing about are
+  // closed panel-side as agent_lost instead.
+  bool closed = 6;
+  int64 collected_at = 7; // unix seconds, agent wall clock
+  uint64 seq = 8;
 }
 
 message UserTraffic {

@@ -301,7 +301,7 @@ func TestGameSubscriptionEndpoint(t *testing.T) {
 	}
 
 	reasons := map[string]string{
-		"gametok-time-00000000003": "计时套餐尚未开放",
+		"gametok-time-00000000003": "暂无可用的游戏节点", // batch 4: time users are served only on game-time-v1 nodes; this fixture's node advertises none
 		"gametok-none-00000000005": "未开通游戏加速",
 		"gametok-capped-00000004":  "游戏流量已用完",
 		"gametok-gamexp-00000006":  "游戏权益已到期",

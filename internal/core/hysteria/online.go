@@ -43,11 +43,45 @@ func (a *Adapter) noteClient(user, addr string) {
 	a.clients[user] = list
 }
 
-// OnlineIPs lists the source IPs of connected clients. The stats API says how
-// many connections each user has but not from where, so the addresses seen at
-// authentication fill that in: the newest N of them for a user with N
-// connections (a closed connection is not announced, the count is).
-func (a *Adapter) OnlineIPs(ctx context.Context) (map[string][]string, error) {
+// noteAuthEvent records one successful authentication (game session
+// metering, D6). The auth callback is the only place that sees every
+// connection being established, including ones that live and die
+// between two /online polls.
+func (a *Adapter) noteAuthEvent(user string) {
+	if user == "" {
+		return
+	}
+	a.cmu.Lock()
+	defer a.cmu.Unlock()
+	if a.authEvents == nil {
+		a.authEvents = map[string]int{}
+	}
+	a.authEvents[user]++
+}
+
+// DrainGameAuthEvents implements core.GameSessionSource.
+func (a *Adapter) DrainGameAuthEvents() map[string]int {
+	a.cmu.Lock()
+	defer a.cmu.Unlock()
+	if len(a.authEvents) == 0 {
+		return nil
+	}
+	out := a.authEvents
+	a.authEvents = nil
+	return out
+}
+
+// GameOnlineCounts implements core.GameSessionSource: the live
+// connection count per user, summed across instances.
+func (a *Adapter) GameOnlineCounts(ctx context.Context) (map[string]int, error) {
+	return a.onlineCounts(ctx)
+}
+
+// onlineCounts fetches the per-user connection counts from every
+// instance's stats endpoint. One answering instance is enough; an
+// error is returned only when every instance failed (and at least
+// one exists to fail).
+func (a *Adapter) onlineCounts(ctx context.Context) (map[string]int, error) {
 	a.mu.RLock()
 	var apis []string
 	for _, in := range a.insts {
@@ -70,6 +104,18 @@ func (a *Adapter) OnlineIPs(ctx context.Context) (map[string][]string, error) {
 	}
 	if !ok && lastErr != nil {
 		return nil, lastErr
+	}
+	return counts, nil
+}
+
+// OnlineIPs lists the source IPs of connected clients. The stats API says how
+// many connections each user has but not from where, so the addresses seen at
+// authentication fill that in: the newest N of them for a user with N
+// connections (a closed connection is not announced, the count is).
+func (a *Adapter) OnlineIPs(ctx context.Context) (map[string][]string, error) {
+	counts, err := a.onlineCounts(ctx)
+	if err != nil {
+		return nil, err
 	}
 	out := map[string][]string{}
 	a.cmu.Lock()

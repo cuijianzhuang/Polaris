@@ -105,7 +105,8 @@ func TestPortalGameVisibility(t *testing.T) {
 
 // The entitled views: traffic renders quota in bytes with a live
 // config (link, QR, import link, reachable node), time renders its
-// quota in hours and says plainly that time plans are not open yet.
+// quota in hours with the normal remaining-time display (batch 4:
+// session metering is live, the "not open yet" copy is gone).
 func TestPortalGameEntitledPages(t *testing.T) {
 	s, base, alice, _, carol := portalGameFixture(t)
 	enableGameRole(t, s, "pubg-krjp")
@@ -141,10 +142,13 @@ func TestPortalGameEntitledPages(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("carol: %d", code)
 	}
-	for _, want := range []string{"计时套餐", "100 小时", "计时套餐尚未开放", "连接时长"} {
+	for _, want := range []string{"计时套餐", "100 小时", "计时计量已开放", "连接时长"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("carol page missing %q", want)
 		}
+	}
+	if strings.Contains(body, "尚未开放") {
+		t.Fatal("carol page still carries a not-open-yet note")
 	}
 }
 
