@@ -129,10 +129,24 @@ func (s *Server) ingestTraffic(nodeID string, batches []*polarisv1.TrafficBatch,
 		}
 		return ds
 	}
+	// Session deltas are accepted only for identities this node is
+	// known to serve (the same anti-spoofing gate as traffic deltas):
+	// a node must not be able to mint billable sessions for users it
+	// never carried.
+	appendSessions := func(b *polarisv1.TrafficBatch, out []*polarisv1.GameSessionDelta) []*polarisv1.GameSessionDelta {
+		for _, sd := range b.GameSessions {
+			if sd != nil && allowed[sd.Identity] {
+				out = append(out, sd)
+			}
+		}
+		return out
+	}
 	now := time.Now().UTC()
+	var exhaustedUsers []string
 	err = s.st.DB.Transaction(func(tx *gorm.DB) error {
 		dup = 0
 		var all []model.TrafficDelta
+		var sessionDeltas []*polarisv1.GameSessionDelta
 		for epoch, bs := range byEpoch {
 			sort.Slice(bs, func(i, j int) bool { return bs[i].Seq < bs[j].Seq })
 			var cur store.TrafficCursor
@@ -151,6 +165,7 @@ func (s *Server) ingestTraffic(nodeID string, batches []*polarisv1.TrafficBatch,
 				}
 				last = seq
 				all = append(all, deltas(b)...)
+				sessionDeltas = appendSessions(b, sessionDeltas)
 			}
 			if last == cur.LastSeq && found {
 				continue
@@ -186,11 +201,28 @@ func (s *Server) ingestTraffic(nodeID string, batches []*polarisv1.TrafficBatch,
 				continue
 			}
 			all = append(all, deltas(b)...)
+			sessionDeltas = appendSessions(b, sessionDeltas)
 		}
-		return addInbox(tx, nodeID, all)
+		if err := addInbox(tx, nodeID, all); err != nil {
+			return err
+		}
+		// Game session deltas fold in the same transaction (D6):
+		// the batch cursor above already guarantees exactly-once.
+		exhausted, err := s.foldGameSessions(tx, nodeID, sessionDeltas, now)
+		if err != nil {
+			return err
+		}
+		exhaustedUsers = exhausted
+		return nil
 	})
 	if err != nil {
 		return nil, 0, err
+	}
+	// A user whose time pool this fold exhausted loses the identity
+	// on every node serving them, so new sessions are refused (plan
+	// A: connections already up end on their own).
+	for _, uid := range exhaustedUsers {
+		s.MarkDirty("game time exhausted", s.nodesForUsers(uid)...)
 	}
 	for _, b := range batches {
 		accepted = append(accepted, b.BatchId)

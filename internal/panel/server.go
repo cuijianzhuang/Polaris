@@ -534,6 +534,7 @@ func (s *Server) startJobs() func() {
 	add("0 7 * * * *", "portal-sessions", s.prunePortalSessions)
 	add(jobCronSpec(s.cfg.Jobs.USDT, 0), "usdt", s.pollUSDT)
 	add("5 * * * * *", "plugins", s.checkPlugins)
+	add("15 * * * * *", "game-sessions", s.closeStaleGameSessions) // closes sessions silent for two report periods as agent_lost (D6)
 	add("0 5 * * * *", "reset", s.resetTrafficCycles)
 	add("0 17 3 * * *", "cleanup", s.cleanup)
 	add("0 */10 * * * *", "usage-stats", s.reportUsageStats) // one anonymous usage ping every 10 minutes; no-op when telemetry is off

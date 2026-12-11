@@ -125,6 +125,7 @@ type Agent struct {
 	lim    *limiter       // per-user speed limits (cores detour limited users here)
 	mux    *muxManager    // SNI mux listeners (spec.Muxes), agent-internal
 	unlock *unlockManager // DNS-unlock backend (spec.Unlock), agent-internal
+	game   *gameSessions  // game-acceleration session bookkeeping (D6); nil in tests that build Agent literals
 
 	updateMu  sync.Mutex // only one staged binary/upgrade journal at a time
 	restartMu sync.Mutex
@@ -155,6 +156,7 @@ func New(cfg Config, log *slog.Logger) (*Agent, error) {
 		return nil, fmt.Errorf("not enrolled (run with --token first): %w", err)
 	}
 	a.id = id
+	a.game = newGameSessions(id.NodeID)
 	a.client = polarisv1connect.NewAgentServiceClient(httpClient(id.tlsConfig()), cfg.PanelURL, connect.WithGRPC())
 	a.fw = newFirewall(cfg.DataDir)
 	a.sh = newShaper(cfg.DataDir)
@@ -345,6 +347,13 @@ func (a *Agent) featureSet() []string {
 			}
 		case model.ManagedTunnelFeature, model.RemoteTunnelFeature, model.RelayBusinessFeature, model.SingboxRelayBusinessFeature, model.ExtendedRelayBusinessFeature:
 			if !parentBound {
+				continue
+			}
+		case model.GameTimeFeature:
+			// Advertised only when the metering code can actually
+			// run: session bookkeeping feeds on the hysteria core's
+			// auth callbacks and /online counts (design §3).
+			if !gameTimeSupported() {
 				continue
 			}
 		}
@@ -695,13 +704,19 @@ func (a *Agent) collectFrom(ctx context.Context, ms ...*managed) {
 		}
 	}
 	merged = kept
-	if len(merged) == 0 {
+	// Game session deltas ride the same batch: a batch is queued when
+	// either side has something to say, so session metering keeps
+	// flowing on nodes whose game inbounds carry no counted traffic
+	// deltas this round.
+	sessionDeltas := a.game.deltas(time.Now())
+	if len(merged) == 0 && len(sessionDeltas) == 0 {
 		return
 	}
 	b := &polarisv1.TrafficBatch{BatchId: store.NewID(), CollectedAt: time.Now().Unix()}
 	for _, d := range merged {
 		b.Users = append(b.Users, &polarisv1.UserTraffic{UserId: d.UserID, Up: d.Up, Down: d.Down})
 	}
+	b.GameSessions = sessionDeltas
 	a.queueMu.Lock()
 	if a.epoch == "" { // loadQueue not run (tests); start an epoch now
 		a.epoch, a.nextSeq = store.NewID(), 1
@@ -803,6 +818,37 @@ func (a *Agent) onlineIPsLoop(ctx context.Context) {
 }
 
 func (a *Agent) sendOnlineIPs(ctx context.Context) {
+	// Game session observation runs on this loop's cadence and must
+	// not be skipped when nobody has online IPs to report: auth
+	// events are drained (and would otherwise pile up in the core)
+	// and calibrations close sessions even on an otherwise quiet
+	// node.
+	var events, counts map[string]int
+	countsOK := false
+	for _, m := range a.coreSnapshot() {
+		src, ok := m.adapter.(core.GameSessionSource)
+		if !ok {
+			continue
+		}
+		for u, n := range src.DrainGameAuthEvents() {
+			if events == nil {
+				events = map[string]int{}
+			}
+			events[u] += n
+		}
+		if c, err := src.GameOnlineCounts(ctx); err == nil {
+			countsOK = true
+			for u, n := range c {
+				if counts == nil {
+					counts = map[string]int{}
+				}
+				counts[u] += n
+			}
+		}
+	}
+	if a.game != nil && (events != nil || countsOK) {
+		a.game.observe(events, counts, countsOK, time.Now())
+	}
 	merged := map[string]map[string]bool{}
 	for _, m := range a.coreSnapshot() {
 		ips, err := m.adapter.OnlineIPs(ctx)
@@ -826,7 +872,7 @@ func (a *Agent) sendOnlineIPs(ctx context.Context) {
 	}
 	msg := &polarisv1.OnlineIPs{}
 	for u, set := range merged {
-		x := &polarisv1.UserIPs{UserId: u}
+		x := &polarisv1.UserIPs{UserId: u, Connections: int32(counts[u])}
 		for ip := range set {
 			x.Ips = append(x.Ips, ip)
 		}

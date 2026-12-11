@@ -214,6 +214,14 @@ func (a *agentService) GetSpec(ctx context.Context, req *connect.Request[polaris
 	if err := a.s.st.DB.Model(&store.Node{}).Where("id = ?", n.ID).Update("agent_features", store.NewJSON(features)).Error; err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	// A changed advertised set changes what the node may serve —
+	// most sharply game-time-v1, which gates whether time-billed
+	// game users are pushed at all (D6, fail-closed both ways).
+	// Republish so the grant/revoke lands now instead of waiting for
+	// an unrelated change.
+	if !sameStringSet(n.AgentFeatures.V, features) {
+		a.s.MarkDirty("agent features changed", n.ID)
+	}
 	var spec struct {
 		Websites    []model.WebsiteSpec      `json:"websites"`
 		AccessRules []json.RawMessage        `json:"accessRules"`

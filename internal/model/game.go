@@ -7,6 +7,16 @@ import (
 	"strings"
 )
 
+// GameTimeFeature advertises that an agent meters game sessions
+// (design game-acceleration §3 / D6): hysteria2 auth-callback session
+// bookkeeping plus /online connection-count calibration, reported as
+// GameSessionDeltas on the traffic queue. Registered only in batch 4,
+// together with the metering code itself; the agent's featureSet
+// gates it on the hysteria core being compiled in, and the panel is
+// fail-closed — a node that has not advertised it never receives
+// time-billed game users.
+const GameTimeFeature = "game-time-v1"
+
 // Game acceleration service directory (design docs/design/game-acceleration.md
 // D2): the built-in catalogue of games / regions a game node can serve.
 // The directory is client-config material only — process names, domain

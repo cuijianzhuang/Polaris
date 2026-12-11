@@ -85,14 +85,12 @@ func (s *Server) gameConfigFor(u *store.User) (nodes []sub.Node, services []mode
 		return nil, nil, "账号已到期，请联系管理员续期"
 	case u.BannedUntil != nil && u.BannedUntil.After(now):
 		return nil, nil, "设备数超限，暂时封禁中"
-	case u.GameBillingMode == "time":
-		// Fail-closed, same as spec delivery (D6): time plans are not
-		// sold or served until batch 4's session metering lands.
-		return nil, nil, "计时套餐尚未开放，敬请期待"
-	case u.GameBillingMode != "traffic":
+	case u.GameBillingMode != "traffic" && u.GameBillingMode != "time":
 		return nil, nil, "游戏权益异常，请联系管理员"
 	case u.GameExpireAt != nil && now.After(*u.GameExpireAt):
 		return nil, nil, "游戏权益已到期，请联系管理员续期"
+	case gameExhausted(u, now) && u.GameBillingMode == "time":
+		return nil, nil, "游戏时长已用完，请联系管理员"
 	case gameExhausted(u, now):
 		return nil, nil, "游戏流量已用完，请联系管理员"
 	}
@@ -119,7 +117,10 @@ type gameReach struct {
 // reachable when its game role is on, its game inbound is an enabled
 // Hysteria2 inbound of that node, and the coverage check passes — the
 // same conditions under which spec delivery would push u's shadow
-// identity to it.
+// identity to it. For time-mode users the node must additionally have
+// advertised game-time-v1: fail-closed, exactly as in spec delivery
+// (D6) — a config pointing at a node that cannot meter sessions
+// would hand out unbillable time.
 func (s *Server) gameReachableNodes(u *store.User) ([]gameReach, error) {
 	var rows []store.NodeGame
 	if err := s.st.DB.Where("enabled = ? AND disabled = ?", true, false).Find(&rows).Error; err != nil {
@@ -133,6 +134,9 @@ func (s *Server) gameReachableNodes(u *store.User) ([]gameReach, error) {
 		}
 		var node store.Node
 		if err := s.st.DB.First(&node, "id = ?", ng.NodeID).Error; err != nil {
+			continue
+		}
+		if u.GameBillingMode == "time" && !contains(node.AgentFeatures.V, model.GameTimeFeature) {
 			continue
 		}
 		var in store.Inbound

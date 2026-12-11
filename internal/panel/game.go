@@ -334,18 +334,24 @@ func gameCovers(userServices, nodeServices []string) bool {
 	return false
 }
 
-// gameUserServed is the entitlement side of D3's served judgment for
-// the modes this batch delivers: traffic mode only. Time-mode users
-// are never served yet — game-time-v1 is neither registered nor
-// advertised until batch 4 lands session metering, and the panel is
-// fail-closed rather than trusting that nobody sells a time plan
-// early (D6). The account gate mirrors inboundUsers (not disabled /
-// expired / banned, not a service account); the game side then judges
-// the entitlement on its own terms via gameExhausted — an account that
-// is "limited" on its main traffic keeps its game service, the pools
-// are independent (D4).
-func gameUserServed(u *store.User, now time.Time) bool {
-	if u.GameBillingMode != "traffic" {
+// gameUserServed is the entitlement side of D3's served judgment.
+// Traffic mode is served on any game node. Time mode is served only
+// on a node whose agent has advertised game-time-v1 (batch 4): the
+// panel is fail-closed — without session metering on the node, a
+// time user's connections could never be billed, so the identity is
+// never pushed there (D6). The account gate mirrors inboundUsers (not
+// disabled / expired / banned, not a service account); the game side
+// then judges the entitlement on its own terms via gameExhausted — an
+// account that is "limited" on its main traffic keeps its game
+// service, the pools are independent (D4).
+func gameUserServed(u *store.User, node *store.Node, now time.Time) bool {
+	switch u.GameBillingMode {
+	case "traffic":
+	case "time":
+		if node == nil || !contains(node.AgentFeatures.V, model.GameTimeFeature) {
+			return false
+		}
+	default:
 		return false
 	}
 	if u.Status != "active" && u.Status != "limited" {
@@ -394,7 +400,7 @@ func (s *Server) gameSpecUsers(node *store.Node, ins []store.Inbound) (map[strin
 	now := time.Now().UTC()
 	for i := range candidates {
 		u := &candidates[i]
-		if !gameUserServed(u, now) || !gameCovers(u.GameServices.V, ng.Services.V) {
+		if !gameUserServed(u, node, now) || !gameCovers(u.GameServices.V, ng.Services.V) {
 			continue
 		}
 		shadow := *u

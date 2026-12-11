@@ -52,6 +52,9 @@ type Adapter struct {
 
 	cmu     sync.Mutex
 	clients map[string][]client // user id -> where its connections authenticated from
+	// authEvents counts successful authentications per user since the
+	// last drain (game session metering, D6): the session-open signal.
+	authEvents map[string]int
 }
 
 func New(o core.Options) *Adapter {
@@ -235,6 +238,7 @@ func (a *Adapter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	a.mu.RUnlock()
 	if ok {
 		a.noteClient(id, req.Addr)
+		a.noteAuthEvent(id)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"ok": ok, "id": id})
