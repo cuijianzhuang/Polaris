@@ -41,3 +41,11 @@ func (s *Server) registerUnlockRoutes(p *gin.RouterGroup) {
 	p.GET("/nodes/:id/unlock", s.getNodeUnlock)
 	p.PUT("/nodes/:id/unlock", s.putNodeUnlock)
 }
+
+// registerGameRoutes registers the game-acceleration node role
+// endpoints (design docs/design/game-acceleration.md D1). The admin
+// page card that consumes them lands in batch 6.
+func (s *Server) registerGameRoutes(p *gin.RouterGroup) {
+	p.GET("/nodes/:id/game", s.getNodeGame)
+	p.PUT("/nodes/:id/game", s.putNodeGame)
+}

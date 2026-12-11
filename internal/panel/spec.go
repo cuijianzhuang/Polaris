@@ -207,6 +207,14 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Game acceleration (design game-acceleration D3): the game
+	// inbound's user set is assembled separately — shadow identities
+	// of entitled users, never the grant-based list (and never share
+	// shadows). At most one inbound per node is substituted.
+	gameUsers, err := s.gameSpecUsers(&node, ins)
+	if err != nil {
+		return nil, err
+	}
 	certCache := map[string]*store.Certificate{}
 	var tunnelInbounds []string
 	if err := s.st.DB.Table("endpoints").Joins("JOIN cdn_profiles ON cdn_profiles.id = endpoints.cdn_profile_id JOIN inbounds ON inbounds.id = endpoints.inbound_id").Where("inbounds.node_id = ? AND cdn_profiles.origin_mode = ?", node.ID, "tunnel").Distinct().Pluck("endpoints.inbound_id", &tunnelInbounds).Error; err != nil {
@@ -261,7 +269,11 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 				m.Transport.TrustedForwardedFor = []string{"CF-Connecting-IP"}
 			}
 		}
-		for _, u := range users[m.ID] {
+		inUsers := users[m.ID]
+		if gs, isGame := gameUsers[m.ID]; isGame {
+			inUsers = gs // game inbound: shadow identities only (D3)
+		}
+		for _, u := range inUsers {
 			if capped[u.ID] {
 				continue // per-node cap reached
 			}
