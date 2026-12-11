@@ -317,11 +317,49 @@ type User struct {
 	// FwdLastResetAt is the last independent forwarding reset; only used
 	// while FwdResetDay > 0.
 	FwdLastResetAt *time.Time `json:"-"`
-	GroupIDs       []string   `gorm:"-" json:"groupIds"`
-	NodeIDs        []string   `gorm:"-" json:"nodeIds"`    // direct node bindings
-	InboundIDs     []string   `gorm:"-" json:"inboundIds"` // direct inbound bindings
-	CreatedAt      time.Time  `json:"createdAt"`
-	UpdatedAt      time.Time  `json:"updatedAt"`
+	// Game acceleration entitlement (a copy of the plan's, or a direct
+	// grant) and its runtime counters. The game quota is a pool of its
+	// own: exhausting it never touches the account's traffic or status.
+	GameEntitlement
+	GameUsed        int64 `json:"game_used"`
+	GameTimeUsedSec int64 `json:"game_time_used_sec"`
+	// GameCapped records that the traffic quota was reached (the game
+	// identity is then withheld, batch 2/5).
+	GameCapped bool `json:"game_capped"`
+	// GameSource says who owns the entitlement above: "" = none,
+	// "plan" = written by a plan application, "grant" = granted
+	// directly by an admin.
+	GameSource string `gorm:"size:8" json:"game_source"`
+	// GameResetDay is the game quota's own monthly reset day:
+	// 0 = it resets with the account cycle, 1–28 = independently.
+	GameResetDay int `json:"game_reset_day"`
+	// GameExpireAt is the game entitlement's own expiry: nil = it
+	// follows the account expiry; when set, the earlier of the two
+	// stops game service.
+	GameExpireAt *time.Time `gorm:"index" json:"game_expire_at"`
+	// GameLastResetAt is the last periodic game reset.
+	GameLastResetAt *time.Time `json:"game_last_reset_at"`
+	// GameToken fetches the game client config (batch 2/3); it is a
+	// separate credential from SubToken so the two can leak and be
+	// reset independently. A plain index, not unique: rows created
+	// before the feature carry "" until a token is generated, and a
+	// unique index would reject them all on migration.
+	GameToken string `gorm:"size:64;index" json:"-"`
+	// GameCredentialVersion versions the derived game credential
+	// (design D3): resetting the game token or the main credentials
+	// bumps it, which rotates the derived Hysteria2 password and
+	// revokes every previously downloaded game config.
+	GameCredentialVersion int64 `json:"game_credential_version"`
+	// GameExhaustedAt is the panel-stamped moment the game quota ran
+	// out (traffic capped or time used up), shared by every node so
+	// they all judge exhaustion from the same instant; recovery
+	// (renewal / reset / grant) clears it.
+	GameExhaustedAt *time.Time `json:"game_exhausted_at"`
+	GroupIDs        []string   `gorm:"-" json:"groupIds"`
+	NodeIDs         []string   `gorm:"-" json:"nodeIds"`    // direct node bindings
+	InboundIDs      []string   `gorm:"-" json:"inboundIds"` // direct inbound bindings
+	CreatedAt       time.Time  `json:"createdAt"`
+	UpdatedAt       time.Time  `json:"updatedAt"`
 }
 
 // Used returns total used bytes.
@@ -412,6 +450,7 @@ type Group struct {
 	// Empty = subscriptions render exactly as before view groups existed.
 	ViewGroups JSON[[]string] `json:"viewGroups"`
 	ForwardEntitlement
+	GameEntitlement
 	NodeIDs    []string  `gorm:"-" json:"nodeIds"`
 	InboundIDs []string  `gorm:"-" json:"inboundIds"`
 	UserCount  int64     `gorm:"-" json:"userCount"`
@@ -1178,7 +1217,7 @@ func AllModels() []any {
 		&TrafficDaily{}, &TagTrafficDaily{}, &NodeMetric{}, &NodeResourceAlert{}, &AdminSession{}, &PortalSession{}, &PortalSessionEpoch{}, &LoginBan{}, &InboundHealth{}, &SSOProvider{}, &SSOBinding{}, &UserSSOBinding{}, &GroupNode{}, &NodeTrafficDaily{}, &NodeNetBoot{}, &NodeCost{},
 		&DNSConfig{}, &RuleSet{}, &APIToken{}, &IdempotencyKey{}, &Webhook{}, &WebhookDelivery{}, &Plugin{},
 		&Order{}, &RedeemCode{}, &TrafficPack{}, &PlanNodeRate{}, &UserNotice{},
-		&ClusterOperation{}, &ClusterDelivery{}, &OperationalStatus{}, &NotificationState{}, &RelayBusinessStatus{}, &PaymentReceipt{}, &ShopBuyerLock{}, &RefundJob{}, &USDTReservation{}, &TrafficInbox{}, &TrafficCursor{}, &TrafficBatchSeen{}, &ClusterLease{}, &ClusterSecret{}, &AgentPresence{}, &BusPayload{}, &EphemeralKV{}, &ClusterMember{}, &Coupon{}, &CouponUse{}, &Ticket{}, &TicketMessage{}, &NodeProvider{}, &ProbeTarget{}, &NodeLatency{}, &NodeRouteTrace{}, &NodeRouteLine{}, &NodeRouteSchedule{}, &NodeRouteScheduleState{}, &NodeMediaCheck{}, &NodeUnlock{}, &UnlockClient{}, &UnlockTrafficDay{}, &UpgradeRollout{}, &NodeExternalMetric{}, &CDNIPReport{},
+		&ClusterOperation{}, &ClusterDelivery{}, &OperationalStatus{}, &NotificationState{}, &RelayBusinessStatus{}, &PaymentReceipt{}, &ShopBuyerLock{}, &RefundJob{}, &USDTReservation{}, &TrafficInbox{}, &TrafficCursor{}, &TrafficBatchSeen{}, &ClusterLease{}, &ClusterSecret{}, &AgentPresence{}, &BusPayload{}, &EphemeralKV{}, &ClusterMember{}, &Coupon{}, &CouponUse{}, &Ticket{}, &TicketMessage{}, &NodeProvider{}, &ProbeTarget{}, &NodeLatency{}, &NodeRouteTrace{}, &NodeRouteLine{}, &NodeRouteSchedule{}, &NodeRouteScheduleState{}, &NodeMediaCheck{}, &NodeUnlock{}, &UnlockClient{}, &UnlockTrafficDay{}, &NodeGame{}, &GameTrafficDay{}, &UpgradeRollout{}, &NodeExternalMetric{}, &CDNIPReport{},
 		&RemotePanel{}, &HAJoinToken{}, &HAPeer{},
 	}
 }

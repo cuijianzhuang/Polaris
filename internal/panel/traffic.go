@@ -847,9 +847,18 @@ func (s *Server) resetTrafficCycles() {
 				// branch below, so the two never clear it twice.
 				upd["fwd_used"], upd["fwd_capped"] = 0, false
 			}
+			if u.GameResetDay == 0 {
+				// The game quota follows the account cycle on the same
+				// terms (D4: both pools clear at the periodic reset);
+				// its own reset day belongs to the branch below.
+				upd["game_used"], upd["game_time_used_sec"], upd["game_capped"], upd["game_exhausted_at"], upd["game_last_reset_at"] = 0, 0, false, nil, resetAt
+			}
 			s.st.DB.Model(&store.User{}).Where("id = ?", u.ID).Updates(upd)
 			if u.FwdResetDay == 0 && u.FwdCapped {
 				cappedNodes = append(cappedNodes, s.userForwardNodes(u.ID)...) // their forwards come back
+			}
+			if u.GameResetDay == 0 && u.GameCapped {
+				cappedNodes = append(cappedNodes, s.nodesForUsers(u.ID)...) // game service resumes
 			}
 			capped, _ := s.nodeAccess(u.ID)
 			s.resetNodeUsage(u.ID)
@@ -886,6 +895,30 @@ func (s *Server) resetTrafficCycles() {
 			cappedNodes = append(cappedNodes, s.userForwardNodes(u.ID)...) // their forwards come back
 		}
 		s.audit("system", "user.reset_forward_traffic", u.Username, fmt.Sprintf("每月 %d 日", u.FwdResetDay), "")
+	}
+	// Game quotas with their own reset day (GameResetDay > 0) cycle
+	// independently of the account, on the same terms as forwarding's
+	// above: both game pools clear, the account's counters never do.
+	var gus []store.User
+	s.st.DB.Where("game_reset_day > 0").Find(&gus)
+	for _, u := range gus {
+		last := u.CreatedAt
+		if u.GameLastResetAt != nil {
+			last = *u.GameLastResetAt
+		}
+		boundary := monthlyBoundary(now, u.GameResetDay, 0)
+		if now.Before(boundary) {
+			boundary = monthlyBoundary(now, u.GameResetDay, -1)
+		}
+		if !last.Before(boundary) {
+			continue
+		}
+		s.st.DB.Model(&store.User{}).Where("id = ?", u.ID).Updates(map[string]any{
+			"game_used": 0, "game_time_used_sec": 0, "game_capped": false, "game_exhausted_at": nil, "game_last_reset_at": now})
+		if u.GameCapped {
+			cappedNodes = append(cappedNodes, s.nodesForUsers(u.ID)...) // game service resumes
+		}
+		s.audit("system", "user.reset_game_usage", u.Username, fmt.Sprintf("每月 %d 日", u.GameResetDay), "")
 	}
 	if len(cappedNodes) > 0 {
 		s.MarkDirty("node quota reset", cappedNodes...)
