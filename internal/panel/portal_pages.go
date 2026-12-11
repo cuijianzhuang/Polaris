@@ -32,6 +32,9 @@ func (s *Server) renderPortalSection(c *gin.Context, status int, active, title s
 	if s.shareCreationOpen() {
 		nav.SharesURL = portalPath + "/shares"
 	}
+	if user != nil && s.portalGameVisible(user) {
+		nav.GameURL = portalPath + "/game"
+	}
 	page, err := sub.RenderPortalSection(nav, tpl, data)
 	if err != nil {
 		serverError(c, err)
