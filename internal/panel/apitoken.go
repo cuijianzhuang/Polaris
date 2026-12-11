@@ -83,6 +83,8 @@ var tokenRoutes = map[string]string{
 	"PUT /users/:id/traffic":              ScopeUsersWrite,
 	"POST /users/:id/reset-traffic":       ScopeUsersWrite,
 	"POST /users/:id/reset-token":         ScopeUsersWrite,
+	"POST /users/:id/reset-game-token":    ScopeUsersWrite,
+	"POST /users/:id/reset-game-usage":    ScopeUsersWrite,
 	"POST /users/:id/renew":               ScopeUsersRenew,
 	"POST /users/:id/add-traffic":         ScopeTrafficAdd,
 	"POST /users/:id/plan":                ScopeUsersPlan,

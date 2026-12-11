@@ -47,7 +47,10 @@ func TestNewIndexesUsed(t *testing.T) {
 		}
 		users = append(users, u)
 	}
-	if err := s.DB.CreateInBatches(users, 500).Error; err != nil {
+	// Batch 200, not 500: the users row keeps growing (game-acceleration
+	// columns were the latest), and 500 rows × the full column count
+	// exceeds SQLite's bound-variable limit.
+	if err := s.DB.CreateInBatches(users, 200).Error; err != nil {
 		t.Fatal(err)
 	}
 

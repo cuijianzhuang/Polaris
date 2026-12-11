@@ -104,11 +104,43 @@ func applyPlan(tx *gorm.DB, u *store.User, p *store.Group, renew bool, now time.
 	if p.FwdMax > 0 {
 		fwdSource = "plan"
 	}
+	// A plan application owns the whole game entitlement too, with its
+	// expiry written from the plan's validity (nil = follow the account
+	// expiry, the FwdExpireAt semantics). Its reset judgment is NOT the
+	// account's above: the game quota has its own lifecycle (D4), so a
+	// renewal restarts it only when the game entitlement itself ran out.
+	prevGameSource, prevGameEnt := u.GameSource, u.GameEntitlement
+	gameSource := ""
+	var gameExp *time.Time
+	if p.GameBillingMode != "" {
+		gameSource = "plan"
+		gameExp = exp
+	}
+	gameReset := gameResetOnApply(u, renew, now)
 	upd := map[string]any{"plan_id": p.ID, "traffic_limit": limit, "extra_traffic": extra, "expire_at": exp, "expire_after_days": 0,
 		"reset_policy": orDefault(p.ResetPolicy, "none"), "reset_day": p.ResetDay, "device_limit": p.DeviceLimit, "ip_limit": p.IPLimit,
 		"speed_up_mbps": 0, "speed_down_mbps": 0, "warned_expire": nil,
 		"fwd_max": p.FwdMax, "fwd_port_lo": p.FwdPortLo, "fwd_port_hi": p.FwdPortHi, "fwd_traffic": p.FwdTraffic, "fwd_rate": p.FwdRate, "fwd_speed_mbps": p.FwdSpeedMbps,
-		"fwd_source": fwdSource, "fwd_expire_at": nil, "fwd_reset_day": 0}
+		"fwd_source": fwdSource, "fwd_expire_at": nil, "fwd_reset_day": 0,
+		"game_billing_mode": p.GameBillingMode, "game_devices": p.GameDevices, "game_services": p.GameServices,
+		"game_traffic": p.GameTraffic, "game_time_limit_sec": p.GameTimeLimitSec, "game_unlimited": p.GameUnlimited,
+		"game_source": gameSource, "game_expire_at": gameExp, "game_reset_day": 0}
+	if gameReset {
+		for k, v := range gameUsageCleared(now) {
+			upd[k] = v
+		}
+	} else {
+		// The new terms may outgrow the usage (a quota raised in
+		// place): stale exhaustion markers lift, the counters stay.
+		// The probe clears the old capped marker first — it is itself
+		// an exhaustion input and would pin the judgment forever.
+		probe := *u
+		probe.GameEntitlement, probe.GameExpireAt = p.GameEntitlement, gameExp
+		probe.GameCapped = false
+		if !gameExhausted(&probe, now) {
+			upd["game_capped"], upd["game_exhausted_at"] = false, nil
+		}
+	}
 	if reset {
 		upd["used_up"], upd["used_down"], upd["last_reset_at"], upd["warned_usage"] = 0, 0, now, false
 		upd["fwd_used"], upd["fwd_capped"], upd["fwd_last_reset_at"] = 0, false, now
@@ -131,11 +163,27 @@ func applyPlan(tx *gorm.DB, u *store.User, p *store.Group, renew bool, now time.
 			return "", err
 		}
 	}
+	if prevGameSource == "grant" && prevGameEnt.HasGame() {
+		// Same rule for the game entitlement: a direct grant replaced
+		// by a plan application is audited, never silent.
+		if err := tx.Create(&store.AuditLog{Admin: "system", Action: "game.grant_overwritten_by_plan", Target: u.Username,
+			Detail: fmt.Sprintf("直授游戏权益被套餐「%s」覆盖（原直授：%s 模式，流量 %d 字节，时长 %d 秒，不限量 %v）",
+				p.Name, prevGameEnt.GameBillingMode, prevGameEnt.GameTraffic, prevGameEnt.GameTimeLimitSec, prevGameEnt.GameUnlimited)}).Error; err != nil {
+			return "", err
+		}
+	}
 	u.PlanID, u.TrafficLimit, u.ExtraTraffic, u.ExpireAt, u.ExpireAfterDays = p.ID, limit, extra, exp, 0
 	u.ResetPolicy, u.ResetDay, u.DeviceLimit, u.IPLimit = orDefault(p.ResetPolicy, "none"), p.ResetDay, p.DeviceLimit, p.IPLimit
 	u.SpeedUpMbps, u.SpeedDownMbps = 0, 0
 	u.ForwardEntitlement = p.ForwardEntitlement
 	u.FwdSource, u.FwdExpireAt, u.FwdResetDay = fwdSource, nil, 0
+	u.GameEntitlement = p.GameEntitlement
+	u.GameSource, u.GameExpireAt, u.GameResetDay = gameSource, gameExp, 0
+	if gameReset {
+		clearGameUsage(u, now)
+	} else if _, lifted := upd["game_capped"]; lifted {
+		u.GameCapped, u.GameExhaustedAt = false, nil
+	}
 	if reset {
 		u.UsedUp, u.UsedDown, u.LastResetAt = 0, 0, &now
 		u.FwdUsed, u.FwdCapped, u.FwdLastResetAt = 0, false, &now
@@ -216,6 +264,7 @@ type planReq struct {
 	// (nil = unchanged).
 	ViewGroups *[]string `json:"viewGroups"`
 	store.ForwardEntitlement
+	store.GameEntitlement
 }
 
 func (s *Server) savePlan(c *gin.Context, g *store.Group, create bool) {
@@ -242,6 +291,10 @@ func (s *Server) savePlan(c *gin.Context, g *store.Group, create bool) {
 		return
 	}
 	if err := validFwdEntitlement(&req.ForwardEntitlement); err != nil {
+		badRequest(c, err)
+		return
+	}
+	if err := validGameEntitlement(&req.GameEntitlement); err != nil {
 		badRequest(c, err)
 		return
 	}
@@ -293,6 +346,7 @@ func (s *Server) savePlan(c *gin.Context, g *store.Group, create bool) {
 	g.NodeLimit = req.NodeLimit
 	g.Sale, g.PriceStars = req.Sale, req.PriceStars
 	g.ForwardEntitlement = req.ForwardEntitlement
+	g.GameEntitlement = req.GameEntitlement
 	g.PriceCNY, g.PriceUSDT = math.Round(req.PriceCNY*100)/100, math.Round(req.PriceUSDT*100)/100
 	s.saveGroup(c, g, &req.groupReq, create)
 }

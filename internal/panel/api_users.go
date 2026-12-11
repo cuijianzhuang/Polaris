@@ -47,6 +47,9 @@ type userReq struct {
 	// Fwd is the direct-grant forwarding quota group (user-relay-quota
 	// D2): nil = leave the forwarding quota untouched.
 	Fwd *userFwdReq `json:"fwd"`
+	// Game is the direct-grant game entitlement group (game-acceleration
+	// D4): nil = leave the game entitlement untouched.
+	Game *userGameReq `json:"game"`
 }
 
 // fillMethodCounts fills the passkey / SSO binding counts of the
@@ -269,7 +272,7 @@ func newUser(req *userReq) store.User {
 	u := store.User{
 		ID: store.NewID(), Username: req.Username, UUID: req.UUID, Password: req.Password, SSSeed: pki.Token(24),
 		TrafficLimit: req.TrafficLimit, ExpireAt: req.ExpireAt, ExpireAfterDays: req.ExpireAfterDays, IPLimit: req.IPLimit, Status: "active",
-		SubToken: pki.Token(32), ResetPolicy: orDefault(req.ResetPolicy, "none"), ResetDay: req.ResetDay,
+		SubToken: pki.Token(32), GameToken: pki.Token(32), ResetPolicy: orDefault(req.ResetPolicy, "none"), ResetDay: req.ResetDay,
 		RenewDays: max(req.RenewDays, 0), RenewMax: max(req.RenewMax, 0), DeviceLimit: max(req.DeviceLimit, 0),
 		SpeedUpMbps: max(req.SpeedUpMbps, 0), SpeedDownMbps: max(req.SpeedDownMbps, 0),
 		Remark: req.Remark, OnlineIPs: store.NewJSON([]string{}),
@@ -674,6 +677,15 @@ func (s *Server) updateUser(c *gin.Context) {
 		}
 		fwdAudit = detail
 	}
+	gameAudit := ""
+	if req.Game != nil {
+		detail, err := applyGameGrant(&u, req.Game)
+		if err != nil {
+			badRequest(c, err)
+			return
+		}
+		gameAudit = detail
+	}
 	before := s.nodesForUsers(u.ID)
 	if req.TrafficLimit != u.TrafficLimit {
 		u.ExtraTraffic = 0 // the admin set the quota outright
@@ -747,6 +759,14 @@ func (s *Server) updateUser(c *gin.Context) {
 				return err
 			}
 		}
+		if req.Game != nil {
+			// Same rule as the forwarding grant above. The exhaustion
+			// markers ride along: applyGameGrant may have lifted them.
+			if err := tx.Model(&u).Select("game_billing_mode", "game_devices", "game_services", "game_traffic", "game_time_limit_sec", "game_unlimited",
+				"game_source", "game_reset_day", "game_expire_at", "game_capped", "game_exhausted_at").Updates(&u).Error; err != nil {
+				return err
+			}
+		}
 		if loginPwChanged {
 			// A set/cleared sign-in password ends every session on both
 			// faces, like a self-service change (design D3).
@@ -815,6 +835,9 @@ func (s *Server) updateUser(c *gin.Context) {
 	s.auditCtx(c, "user.update", u.Username, "")
 	if fwdAudit != "" {
 		s.auditCtx(c, "forward.grant_update", u.Username, fwdAudit)
+	}
+	if gameAudit != "" {
+		s.auditCtx(c, "game.grant_update", u.Username, gameAudit)
 	}
 	s.wakeBusinessEvents()
 	c.JSON(http.StatusOK, u)
@@ -911,12 +934,19 @@ func (s *Server) resetUserToken(c *gin.Context) {
 // rotateUserCredentials gives u a new subscription token and new protocol
 // credentials (UUID, password, Shadowsocks seed), then pushes the change to
 // its nodes. A leaked link is useless afterwards, and so are the nodes
-// already imported from it: they still carry the old credentials.
+// already imported from it: they still carry the old credentials. The
+// game credential version rides along (game-acceleration D3): the game
+// password is derived from the main credentials' generation, so rotating
+// them revokes downloaded game configs too — the game token itself, a
+// separate download credential, does not change.
 func (s *Server) rotateUserCredentials(u *store.User) error {
 	u.SubToken, u.UUID, u.Password, u.SSSeed = pki.Token(32), pki.UUID(), pki.Password(20), pki.Token(24)
 	err := s.st.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&store.User{}).Where("id = ?", u.ID).Updates(map[string]any{
 			"sub_token": u.SubToken, "uuid": u.UUID, "password": u.Password, "ss_seed": u.SSSeed}).Error; err != nil {
+			return err
+		}
+		if err := rotateGameCredential(tx, u); err != nil {
 			return err
 		}
 		return s.queueUserEvent(tx, "user.token_reset", u, nil)

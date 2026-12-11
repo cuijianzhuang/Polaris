@@ -49,7 +49,7 @@ var kindTypes = map[string]string{
 
 // EventTypes lists every type a webhook can subscribe to.
 var EventTypes = []string{
-	"user.created", "user.registered", "user.updated", "user.deleted", "user.renewed", "user.traffic_added", "user.traffic_reset", "user.token_reset",
+	"user.created", "user.registered", "user.updated", "user.deleted", "user.renewed", "user.traffic_added", "user.traffic_reset", "user.token_reset", "user.game_token_reset", "user.game_usage_reset",
 	"user.bulk", "user.expired", "user.traffic_exceeded", "user.reactivated", "user.traffic_warn", "user.expire_warn",
 	"user.ip_limit", "user.traffic_spike", "user.plan_changed", "order.paid", "order.failed",
 	"user.ip_churn", "user.ip_multi_country", "user.sub_leak", "user.device_limit", "user.multi_account", "user.p2p_shape", "admin.sub_enum",
@@ -315,7 +315,7 @@ func (s *Server) eventText(typ string, data map[string]any) string {
 		who, _ = u["username"].(string)
 	}
 	label := map[string]string{"user.created": "新建用户", "user.updated": "修改用户", "user.deleted": "删除用户",
-		"user.traffic_added": "增加流量", "user.traffic_reset": "重置流量", "user.token_reset": "重置订阅链接",
+		"user.traffic_added": "增加流量", "user.traffic_reset": "重置流量", "user.token_reset": "重置订阅链接", "user.game_token_reset": "重置游戏令牌", "user.game_usage_reset": "清零游戏用量",
 		"user.bulk": "批量操作用户", "webhook.test": "测试消息：Webhook 配置正常"}[typ]
 	if label == "" {
 		label = typ
