@@ -21,9 +21,12 @@ import (
 // reason placeholder config in the same style as the subscription's
 // reasonNode, so the client shows why instead of an empty list.
 //
-// Device counting (D7's HWID path with the GameDevices cap) lands
-// with the metering batch (batch 5); this batch's endpoint performs
-// no device check.
+// Device counting follows D7's HWID path with the GameDevices cap
+// (batch 5): a served fetch registers the device in the game scope
+// of the shared device table (see checkGameDevice); over the cap the
+// endpoint answers with the device-limit reason placeholder instead
+// of nodes. Requests without an HWID are served, exactly as on the
+// subscription path — the client cannot be told apart.
 
 // gameSubscription serves /sub/game/:token.
 func (s *Server) gameSubscription(c *gin.Context) {
@@ -52,6 +55,9 @@ func (s *Server) gameSubscription(c *gin.Context) {
 		return
 	}
 	nodes, services, reason := s.gameConfigFor(&u)
+	if reason == "" && !s.checkGameDevice(&u, c.Request) {
+		reason = fmt.Sprintf("设备数已达上限（%d 台），请在用户中心移除旧设备", gameDeviceLimit(&u))
+	}
 	if reason != "" {
 		nodes, services = []sub.Node{reasonNode(reason)}, nil
 	}

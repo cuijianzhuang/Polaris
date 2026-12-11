@@ -46,6 +46,17 @@ func mainIdentity(id string) string {
 	return id
 }
 
+// gameIdentity splits a game shadow identity "<user>#game" (design
+// game-acceleration D3) into its owning user. The traffic fold tests
+// it before the share path: a "#game" suffix marks a game shadow,
+// never a share, and mainIdentity alone cannot tell the two apart —
+// testing in the wrong order would book game bytes onto the main
+// account (or a share's) instead of the game ledger.
+func gameIdentity(id string) (string, bool) {
+	main, suffix, ok := strings.Cut(id, "#")
+	return main, ok && suffix == "game"
+}
+
 // shareServed reports whether a share currently delivers nodes and is
 // pushed to cores: enabled, not expired, not over its own limit. The main
 // account's state is checked separately by the callers (a stopped main
