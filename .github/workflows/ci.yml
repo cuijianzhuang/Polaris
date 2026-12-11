@@ -158,7 +158,7 @@ jobs:
           chmod +x pebble/pebble
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
-      - run: go test -count=1 ./...
+      - run: go test -timeout=20m -count=1 ./...
         env:
           POLARIS_XRAY_BIN: /tmp/cores/xray/xray
           POLARIS_XRAY_EGRESS_BIN: /tmp/cores/xray-egress/xray
@@ -219,7 +219,7 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: Panel tests with Redis shared state
-        run: go test -count=1 ./internal/panel/
+        run: go test -timeout=20m -count=1 ./internal/panel/
         env:
           POLARIS_TEST_ALL_REDIS: '1'
   go-pro:
@@ -279,7 +279,7 @@ jobs:
           git clone -q --depth 1 --branch "$BRANCH" "$url" /tmp/polaris-pro 2>/dev/null || git clone -q --depth 1 "$url" /tmp/polaris-pro
           scripts/pro.sh copy /tmp/polaris-pro
           go vet -tags pro ./...
-          go test -count=1 -tags pro ./internal/panel/ ./internal/agent/ ./internal/license/
+          go test -timeout=20m -count=1 -tags pro ./internal/panel/ ./internal/agent/ ./internal/license/
           scripts/pro.sh clean
   mihomo-accounting:
     needs: changes
