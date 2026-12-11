@@ -39,10 +39,9 @@ func RenderGameSingbox(nodes []Node, services []model.GameService) ([]byte, erro
 	if len(tags) == 0 {
 		return nil, fmt.Errorf("no renderable game nodes")
 	}
-	outbounds := make([]any, 0, len(outs)+2)
-	outbounds = append(outbounds, map[string]any{
+	outbounds := []any{map[string]any{
 		"type": "selector", "tag": GameSelectorTag, "outbounds": tags, "default": tags[0],
-	})
+	}}
 	outbounds = append(outbounds, outs...)
 	outbounds = append(outbounds, map[string]any{"type": "direct", "tag": "direct"})
 

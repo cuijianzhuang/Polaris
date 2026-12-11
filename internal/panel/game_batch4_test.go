@@ -217,8 +217,10 @@ func TestGameSessionAgentLostSweep(t *testing.T) {
 	if u := gameUserRow(t, s, "u-time"); u.GameTimeUsedSec != 60 {
 		t.Fatalf("used %d, want 60", u.GameTimeUsedSec)
 	}
-	// Silence for well over two report periods.
-	stale := time.Now().UTC().Add(-3 * time.Minute)
+	// Silence for well over two report periods. Truncated to
+	// microseconds: PostgreSQL timestamptz cannot store the nanosecond
+	// tail, and the sweep derives ended_at from the stored value.
+	stale := time.Now().UTC().Add(-3 * time.Minute).Truncate(time.Microsecond)
 	if err := s.st.DB.Model(&store.GameSession{}).Where("session_id = ?", "sOld").
 		Update("last_seen_at", stale).Error; err != nil {
 		t.Fatal(err)
