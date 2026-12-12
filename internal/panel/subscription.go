@@ -114,7 +114,7 @@ func (s *Server) serveUserSubscription(c *gin.Context, u *store.User, sh *store.
 			s.log.Warn("view group pipeline failed, serving unprocessed nodes", "err", err)
 		}
 	}
-	if len(nodes) == 0 && c.Query("raw") != "1" && sub.DetectFormat(c.Query("format"), c.GetHeader("User-Agent")) != "html" {
+	if len(nodes) == 0 && c.Query("raw") != "1" && sub.DetectFormat(c.Query("format"), c.GetHeader("User-Agent"), c.GetHeader("Accept")) != "html" {
 		// Tell the user why instead of handing clients an empty list.
 		reason := s.emptyReason(u)
 		if sh != nil && s.servedUser(u) && !shareServed(sh, time.Now().UTC()) {
