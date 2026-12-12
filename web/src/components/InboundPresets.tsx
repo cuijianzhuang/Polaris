@@ -1,0 +1,52 @@
+// S+ preset picker for the inbound editor: one click fills the draft
+// with a top-tier protocol combination for the selected core. Key
+// material that lives in the draft (VLESS Encryption, ML-DSA-65) is
+// generated through the /tools endpoints first; everything else
+// (REALITY keys, ECH keys) follows the normal save-time generation.
+import { post } from '../api'
+import type { CapSet } from '../types'
+import { presetsFor, type InboundPreset } from '../inboundPresets'
+import type { InboundDraft } from './InboundFields'
+import { Field, useAction } from './ui'
+import { t } from '../i18n'
+
+export default function InboundPresetBar({ draft, caps, apply }: {
+  draft: InboundDraft
+  caps: CapSet[]
+  apply: (patch: Partial<InboundDraft>) => void
+}) {
+  const { busy, run } = useAction()
+  const presets = presetsFor(draft.core, caps)
+  if (!presets.length) return null
+  const pick = (p: InboundPreset) => run(async () => {
+    const protocol = { ...p.protocol }
+    const security = { ...p.security }
+    if (p.encAuth) {
+      const r = await post<{ decryption: string; encryption: string }>('/tools/vlessenc', { auth: p.encAuth })
+      protocol.decryption = r.decryption
+      protocol.encryption = r.encryption
+    }
+    if (p.mldsa65) {
+      const r = await post<{ seed: string; verify: string }>('/tools/mldsa65', {})
+      security.realityMldsa65Seed = r.seed
+      security.realityMldsa65Verify = r.verify
+    }
+    // Keep a TLS SNI / certificate the user already picked.
+    if (security.type === 'tls') {
+      if (draft.security.serverName && !security.serverName) security.serverName = draft.security.serverName
+      if (draft.security.certificateId && !security.certificateId) security.certificateId = draft.security.certificateId
+    }
+    apply({ protocol, transport: { ...p.transport }, security })
+  }, t('已应用预设：{name}', { name: p.name }))
+  return (
+    <Field label={t('S+ 预设')} hint={t('一键填入该内核的最强协议组合；密钥在保存时自动生成，填入后仍可逐项调整。')}>
+      <div className="seg" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(210px,1fr))' }}>
+        {presets.map((p) => (
+          <button key={p.id} type="button" className="opt" disabled={busy} onClick={() => pick(p)}>
+            {p.name}<small>{t(p.desc)}</small>
+          </button>
+        ))}
+      </div>
+    </Field>
+  )
+}

@@ -390,6 +390,21 @@ const m: Record<string, string> = {
   '暂无成员（在入站编辑里加入）': 'No members yet (join from the inbound editor)',
   '不回落': 'No fallback',
   '删除复用组「{name}」？': 'Delete mux group “{name}”?',
+  'S+ 预设': 'S+ presets',
+  '一键填入该内核的最强协议组合；密钥在保存时自动生成，填入后仍可逐项调整。': 'Fill in this core\'s strongest protocol combination in one click; keys are generated on save, and every field stays editable afterwards.',
+  '已应用预设：{name}': 'Preset applied: {name}',
+  '后量子组合：ML-KEM-768 认证的 VLESS Encryption + REALITY 的 ML-DSA-65 签名；目标站证书链需 ≥ 约 3.5 KB': 'Post-quantum combo: VLESS Encryption with ML-KEM-768 authentication + REALITY\'s ML-DSA-65 signature; the target site\'s certificate chain must be at least ~3.5 KB',
+  'VLESS Encryption（X25519 认证）+ REALITY + xtls-rprx-vision 流控': 'VLESS Encryption (X25519 authentication) + REALITY + xtls-rprx-vision flow control',
+  'VLESS Encryption（X25519 认证）+ XHTTP 传输 + REALITY': 'VLESS Encryption (X25519 authentication) + XHTTP transport + REALITY',
+  'VLESS Encryption（X25519 认证）+ XHTTP + TLS；ECH 加密真实 SNI，密钥保存时按 SNI 自动生成': 'VLESS Encryption (X25519 authentication) + XHTTP + TLS; ECH encrypts the real SNI, keys auto-generate from the SNI on save',
+  'VLESS Encryption（X25519 认证）+ XHTTP over QUIC（ALPN h3）；该端口实际为 UDP 监听': 'VLESS Encryption (X25519 authentication) + XHTTP over QUIC (ALPN h3); the port actually listens on UDP',
+  'AnyTLS + TLS 1.3；X25519MLKEM768 由新版内核在握手时默认协商，无需设置': 'AnyTLS + TLS 1.3; X25519MLKEM768 is negotiated by default in the handshake on newer cores, nothing to configure',
+  'AnyTLS + TLS；ECH 加密真实 SNI，密钥保存时按 SNI 自动生成': 'AnyTLS + TLS; ECH encrypts the real SNI, keys auto-generate from the SNI on save',
+  'NaiveProxy 监听走 HTTP/2；H3 只有客户端 Cronet 支持，sing-box 监听器不支持，故不提供': 'The NaiveProxy listener runs over HTTP/2; H3 is only supported by the client-side Cronet, the sing-box listener cannot serve it, so it is not offered',
+  'mihomo 的 VLESS Encryption（X25519 认证）+ REALITY': 'mihomo\'s VLESS Encryption (X25519 authentication) + REALITY',
+  'mihomo 的 VLESS Encryption（X25519 认证）+ XHTTP + REALITY': 'mihomo\'s VLESS Encryption (X25519 authentication) + XHTTP + REALITY',
+  'mihomo 的 VLESS Encryption（X25519 认证）+ XHTTP + TLS；ECH 加密真实 SNI，密钥保存时按 SNI 自动生成': 'mihomo\'s VLESS Encryption (X25519 authentication) + XHTTP + TLS; ECH encrypts the real SNI, keys auto-generate from the SNI on save',
+  'mihomo 的 AnyTLS + TLS；ECH 加密真实 SNI，密钥保存时按 SNI 自动生成': 'mihomo\'s AnyTLS + TLS; ECH encrypts the real SNI, keys auto-generate from the SNI on save',
 }
 
 export default m

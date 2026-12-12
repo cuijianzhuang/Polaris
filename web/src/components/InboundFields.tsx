@@ -5,6 +5,7 @@ import { coreLabel, protoLabel, secLabel, transLabel } from '../format'
 import { Field, Switch, TagInput, fromLines } from './ui'
 import { useState } from 'react'
 import { ECHField, RealityAdvanced, RealityScanner, SniffExtras, TestSeed, VlessEncryption, hasFeature } from './XrayExtras'
+import InboundPresetBar from './InboundPresets'
 import { t } from '../i18n'
 import SnellOwner from './SnellOwner'
 import {GlassButton, GlassFieldInput, GlassSelectField} from './glass'
@@ -48,7 +49,7 @@ export function normalizeDraft(d: InboundDraft, caps: CapSet[]): InboundDraft {
   return { ...d, protocol, transport: { ...d.transport, type: t }, security: { ...d.security, type: s } }
 }
 
-export default function InboundFields({ draft, onChange, caps, allCaps, coreChoices, certs, showFlowHint = true, nodeId, hideSnellOwner = false }: {
+export default function InboundFields({ draft, onChange, caps, allCaps, coreChoices, certs, showFlowHint = true, nodeId, hideSnellOwner = false, showPresets = false }: {
   draft: InboundDraft
   onChange: (d: InboundDraft) => void
   caps: CapSet[] // capabilities of the selected core (or all cores for "auto")
@@ -58,6 +59,7 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
   showFlowHint?: boolean
   nodeId?: string // for the REALITY scanner (probes from the node)
   hideSnellOwner?: boolean // member editor: the owner picker reads /users, which members cannot see (and the server strips snellUserId for them anyway)
+  showPresets?: boolean // admin inbound editor: the S+ one-click preset row
 }) {
   const [scanning, setScanning] = useState(false)
   const isXray = caps.some((c) => c.core === 'xray') // newer options are Xray-only
@@ -95,6 +97,7 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
           </div>
         </Field>
       )}
+      {showPresets && <InboundPresetBar draft={draft} caps={caps} apply={set} />}
       <Field label={t('协议')} hint={t('不受当前内核支持的协议置灰；切换内核即可使用。')}>
         <div className="seg c3">
           {PROTOCOLS.map((x) => {
