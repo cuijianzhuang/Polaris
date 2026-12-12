@@ -1611,6 +1611,16 @@ type UserDevice struct {
 	IP        string    `gorm:"size:64" json:"ip"`
 	FirstSeen time.Time `json:"firstSeen"`
 	LastSeen  time.Time `json:"lastSeen"`
+	// SubLastSeen / GameLastSeen stamp the most recent fetch in each
+	// scope: the ordinary subscription and the game config (design
+	// game-acceleration D7). One row serves both scopes — the unique
+	// (user, hwid) index forbids a row per scope — but the device
+	// limits count per scope: a row is a subscription device when
+	// SubLastSeen is set, a game device when GameLastSeen is set.
+	// Rows predating scoped counting have neither stamp and count as
+	// subscription devices, which is all they ever fetched.
+	SubLastSeen  *time.Time `json:"subLastSeen"`
+	GameLastSeen *time.Time `json:"gameLastSeen"`
 }
 
 // TagTraffic accumulates the bytes an inbound or outbound of a node carried

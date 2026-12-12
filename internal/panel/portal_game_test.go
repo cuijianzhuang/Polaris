@@ -117,7 +117,7 @@ func TestPortalGameEntitledPages(t *testing.T) {
 		t.Fatalf("alice: %d", code)
 	}
 	for _, want := range []string{
-		"流量套餐", "200.00 GB", "计量功能尚未开放",
+		"流量套餐", "200.00 GB", "流量计量已开放",
 		"/sub/game/" + alice.GameToken, "data:image/png;base64,",
 		"sing-box://import-remote-profile",
 		"tokyo", "IPLC 专线", "PUBG · KR/JP 服",

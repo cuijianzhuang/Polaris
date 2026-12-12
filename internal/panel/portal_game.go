@@ -56,6 +56,7 @@ type portalGameView struct {
 	QuotaText, UsedText, RemainingText    string
 	ExpireText, DevicesText, ServicesText string
 	TimeMode                              bool
+	TrafficMode                           bool
 	ConfigURL                             string
 	ImportURL                             template.URL
 	QR                                    template.URL
@@ -83,6 +84,7 @@ func (s *Server) portalGame(c *gin.Context) {
 	switch u.GameBillingMode {
 	case "traffic":
 		data.ModeText = "流量套餐（按流量计费）"
+		data.TrafficMode = true
 		data.UsedText = bytesText(u.GameUsed)
 		if u.GameUnlimited {
 			data.QuotaText, data.RemainingText = "不限量", "不限量"

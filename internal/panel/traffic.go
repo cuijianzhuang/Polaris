@@ -288,7 +288,33 @@ func (s *Server) settle() (enforced bool, err error) {
 	if err != nil {
 		return false, fmt.Errorf("load forward owners: %w", err)
 	}
-	fwdAdd := map[string]int64{} // user -> forwarded bytes charged
+	// Game shadow identities in this round and their owners' billing
+	// modes: the fold's #game branch books traffic-mode pools only. A
+	// time-mode shadow's bytes are billed by its sessions (D6) — they
+	// must simply never reach the main ledger.
+	gameModes := map[string]string{}
+	{
+		var ids []string
+		for _, users := range data {
+			for uid := range users {
+				if owner, ok := gameIdentity(uid); ok {
+					ids = append(ids, owner)
+				}
+			}
+		}
+		if len(ids) > 0 {
+			var us []store.User
+			if err := s.st.DB.Select("id", "game_billing_mode").Where("id IN ?", ids).Find(&us).Error; err != nil {
+				return false, fmt.Errorf("load game billing modes: %w", err)
+			}
+			for _, u := range us {
+				gameModes[u.ID] = u.GameBillingMode
+			}
+		}
+	}
+	fwdAdd := map[string]int64{}  // user -> forwarded bytes charged
+	gameAdd := map[string]int64{} // user -> game bytes charged this round (up+down: one pool)
+	var gameCapped []Event        // game over-quota events, notified after commit
 	err = s.st.DB.Transaction(func(tx *gorm.DB) error {
 		if err := takeInbox(tx, data); err != nil {
 			return err
@@ -300,6 +326,7 @@ func (s *Server) settle() (enforced bool, err error) {
 			tagDays  []store.TagTrafficDaily
 			hourlies []store.TrafficHourly
 			dailies  []store.TrafficDaily
+			gameDays []store.GameTrafficDay
 		)
 		for _, nodeID := range sortedKeys(data) {
 			users := data[nodeID]
@@ -318,6 +345,30 @@ func (s *Server) settle() (enforced bool, err error) {
 						// A self-service forward: its own allowance, node rate x plan rate.
 						fwdAdd[o.user] += int64(math.Round(float64(v[0]+v[1]) * rate * o.rate))
 					}
+					continue
+				}
+				if owner, isGame := gameIdentity(uid); isGame {
+					// Game shadow identity (design game-acceleration
+					// D5): tested before the share suffix path below —
+					// the bytes belong to the game ledger only, never
+					// to used_up / used_down or the traffic charts.
+					// Only traffic-mode pools fold here; any other
+					// mode's shadow is skipped, not stripped into the
+					// main account.
+					if gameModes[owner] != "traffic" {
+						continue
+					}
+					rate := rate
+					if r := prates[userPlan[owner]][nodeID]; r > 0 {
+						rate = r
+					}
+					up := int64(math.Round(float64(v[0]) * rate))
+					down := int64(math.Round(float64(v[1]) * rate))
+					if up == 0 && down == 0 {
+						continue
+					}
+					gameAdd[owner] += up + down
+					gameDays = append(gameDays, store.GameTrafficDay{UserID: owner, Day: day, NodeID: nodeID, Up: up, Down: down})
 					continue
 				}
 				// Share traffic arrives under the composite identity
@@ -405,6 +456,58 @@ func (s *Server) settle() (enforced bool, err error) {
 		}); err != nil {
 			return err
 		}
+		// The game ledger (D5): per-day rows first (table-qualified
+		// conflict columns, the #513/#560 lesson), then the pool itself.
+		gameDays = mergeGameDays(gameDays)
+		if err := upsertAll(tx, gameDays, clause.OnConflict{
+			Columns: []clause.Column{{Name: "user_id"}, {Name: "day"}, {Name: "node_id"}},
+			DoUpdates: clause.Assignments(map[string]any{
+				"up": gorm.Expr("game_traffic_days.up + excluded.up"), "down": gorm.Expr("game_traffic_days.down + excluded.down"),
+			}),
+		}); err != nil {
+			return err
+		}
+		if len(gameAdd) > 0 {
+			charged := make(map[string][]int64, len(gameAdd))
+			for uid, b := range gameAdd {
+				charged[uid] = []int64{b}
+			}
+			if err := addToUsers(tx, charged, []string{"game_used"}, nil); err != nil {
+				return err
+			}
+			// Over-quota judgment (D5): a user whose pool this fold
+			// filled is capped inside this same transaction — the
+			// marker, the shared exhaustion stamp and the queued
+			// event — so the next spec round drops the shadow
+			// identity and refuses new connections. Plan A: stop is
+			// the only over-quota action; connections already up are
+			// never cut, they end on their own.
+			var us []store.User
+			if err := tx.Where("id IN ?", sortedKeys(gameAdd)).Find(&us).Error; err != nil {
+				return err
+			}
+			for i := range us {
+				u := &us[i] // game_used as just written by addToUsers above
+				if u.GameBillingMode != "traffic" || u.GameUnlimited || u.GameTraffic <= 0 || u.GameCapped || u.GameUsed < u.GameTraffic {
+					continue
+				}
+				res := tx.Model(&store.User{}).Where("id = ? AND game_capped = ?", u.ID, false).
+					Updates(map[string]any{"game_capped": true, "game_exhausted_at": now})
+				if res.Error != nil {
+					return res.Error
+				}
+				if res.RowsAffected == 0 {
+					continue
+				}
+				u.GameCapped, u.GameExhaustedAt = true, &now
+				e := Event{Kind: "user_game_capped", UserID: u.ID, Data: map[string]any{"user": userBrief(u)},
+					Text: "⛔ 用户 " + u.Username + " 的游戏流量已用尽，游戏加速已暂停"}
+				if err := s.queueBusinessEvent(tx, e); err != nil {
+					return err
+				}
+				gameCapped = append(gameCapped, e)
+			}
+		}
 		used := make(map[string][]int64, len(perUser))
 		for uid, v := range perUser {
 			used[uid] = []int64{v[0], v[1]}
@@ -448,6 +551,14 @@ func (s *Server) settle() (enforced bool, err error) {
 	}
 	if len(quotaNodes) > 0 {
 		s.MarkDirty("node quota reached", quotaNodes...)
+	}
+	if len(gameCapped) > 0 {
+		ids := make([]string, 0, len(gameCapped))
+		for _, e := range gameCapped {
+			ids = append(ids, e.UserID)
+			s.notifyCommitted(e)
+		}
+		s.MarkDirty("game traffic exhausted", s.nodesForUsers(ids...)...)
 	}
 	if len(fwdAdd) > 0 {
 		s.capForwards(fwdAdd)
@@ -515,6 +626,31 @@ func mergeDaily(rows []store.TrafficDaily) []store.TrafficDaily {
 	out := rows[:0]
 	for _, r := range rows {
 		k := key{r.UserID, r.NodeID, r.Day}
+		if i, ok := pos[k]; ok {
+			out[i].Up += r.Up
+			out[i].Down += r.Down
+			continue
+		}
+		pos[k] = len(out)
+		out = append(out, r)
+	}
+	return out
+}
+
+// mergeGameDays folds rows sharing the (user, day, node) conflict key
+// into one, summing the counters — the same guard as mergeDaily: a
+// multi-row upsert must never see a key twice (SQLSTATE 21000).
+func mergeGameDays(rows []store.GameTrafficDay) []store.GameTrafficDay {
+	if len(rows) < 2 {
+		return rows
+	}
+	type key struct {
+		user, day, node string
+	}
+	pos := make(map[key]int, len(rows))
+	out := rows[:0]
+	for _, r := range rows {
+		k := key{r.UserID, r.Day, r.NodeID}
 		if i, ok := pos[k]; ok {
 			out[i].Up += r.Up
 			out[i].Down += r.Down
