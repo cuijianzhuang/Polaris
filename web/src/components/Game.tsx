@@ -12,8 +12,11 @@ import { Field, Switch, useLoad } from './ui'
 
 // effectiveCatalog merges the custom directory over the built-ins by
 // key, the same rule the server applies when rendering game configs.
+// Built-ins the admin deleted (the removed tombstones) drop out; a
+// custom entry with the same key still applies on top.
 export function effectiveCatalog(cat: GameCatalog): GameServiceEntry[] {
-  const out = [...cat.builtin]
+  const removed = new Set(cat.removed ?? [])
+  const out = cat.builtin.filter((svc) => !removed.has(svc.key))
   for (const svc of cat.custom) {
     const i = out.findIndex((x) => x.key === svc.key)
     if (i >= 0) out[i] = svc

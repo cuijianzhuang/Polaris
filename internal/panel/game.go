@@ -295,8 +295,35 @@ func (s *Server) nodeGameRow(nodeID string) *store.NodeGame {
 // keyed replace). Entries failing validation are skipped on read —
 // the settings write path (batch 6) validates strictly, this is the
 // defensive side.
+// removedBuiltinKeys reads the game_removed_builtins setting: the
+// built-in keys the admin deleted from the settings page. A custom
+// entry with the same key still applies — the tombstone only ever
+// removes the built-in itself.
+func (s *Server) removedBuiltinKeys() map[string]bool {
+	out := map[string]bool{}
+	raw := strings.TrimSpace(s.st.GetSetting("game_removed_builtins", ""))
+	if raw == "" {
+		return out
+	}
+	var keys []string
+	if err := json.Unmarshal([]byte(raw), &keys); err != nil {
+		s.log.Warn("game_removed_builtins setting is not valid JSON, ignoring", "err", err)
+		return out
+	}
+	for _, k := range keys {
+		out[k] = true
+	}
+	return out
+}
+
 func (s *Server) gameCatalog() []model.GameService {
-	out := slices.Clone(model.GameServices)
+	removed := s.removedBuiltinKeys()
+	out := []model.GameService{}
+	for _, svc := range model.GameServices {
+		if !removed[svc.Key] {
+			out = append(out, svc)
+		}
+	}
 	raw := strings.TrimSpace(s.st.GetSetting("game_custom_services", ""))
 	if raw == "" {
 		return out
@@ -593,6 +620,41 @@ func validateGameCustomServices(raw string) (string, error) {
 	return string(b), err
 }
 
+// validateGameRemovedBuiltins normalizes the game_removed_builtins
+// setting: a JSON array of built-in keys, deduplicated. Unknown keys
+// are rejected — a tombstone for a key that is not (or no longer) a
+// built-in would silently do nothing and confuse the editor.
+func validateGameRemovedBuiltins(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	var keys []string
+	if err := json.Unmarshal([]byte(raw), &keys); err != nil {
+		return "", fmt.Errorf("已删除内置目录不是合法 JSON 数组")
+	}
+	builtin := map[string]bool{}
+	for _, svc := range model.GameServices {
+		builtin[svc.Key] = true
+	}
+	seen := map[string]bool{}
+	out := []string{}
+	for _, k := range keys {
+		if !builtin[k] {
+			return "", fmt.Errorf("游戏键 %q 不是内置条目，不能删除", k)
+		}
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, k)
+		}
+	}
+	if len(out) == 0 {
+		return "", nil
+	}
+	b, err := json.Marshal(out)
+	return string(b), err
+}
+
 // customGameServices reads the stored custom directory in its saved
 // form (invalid entries skipped, matching gameCatalog's read path).
 func (s *Server) customGameServices() []model.GameService {
@@ -618,7 +680,12 @@ func (s *Server) customGameServices() []model.GameService {
 // custom entries, for the settings editor and the service pickers in
 // the plan / user / node forms.
 func (s *Server) getGameCatalog(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"builtin": model.GameServices, "custom": s.customGameServices()})
+	removed := []string{}
+	for k := range s.removedBuiltinKeys() {
+		removed = append(removed, k)
+	}
+	slices.Sort(removed)
+	c.JSON(http.StatusOK, gin.H{"builtin": model.GameServices, "custom": s.customGameServices(), "removed": removed})
 }
 
 type gameTrafficDayView struct {
