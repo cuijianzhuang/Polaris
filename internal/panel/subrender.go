@@ -205,7 +205,7 @@ func (s *Server) templateContent(format string, ids map[string]string, scheme bo
 // serveNodes writes a subscription response in the requested format.
 func (s *Server) serveNodes(c *gin.Context, nodes []sub.Node, info sub.Info, templates map[string]string, cc converterConfig, ro renderOpts, callback string, u *store.User) {
 	info.Title = s.subTitle(info.Title)
-	format := sub.DetectFormat(c.Query("format"), c.GetHeader("User-Agent"))
+	format := sub.DetectFormat(c.Query("format"), c.GetHeader("User-Agent"), c.GetHeader("Accept"))
 	raw := c.Query("raw") == "1" // callback from the external converter: always built-in links
 	if raw {
 		format = "links"

@@ -125,12 +125,28 @@ func TestDetect(t *testing.T) {
 		"":                        "links",
 	}
 	for ua, want := range cases {
-		if got := DetectFormat("", ua); got != want {
+		if got := DetectFormat("", ua, "text/html,application/xhtml+xml"); got != want {
 			t.Errorf("%q: got %s want %s", ua, got, want)
 		}
 	}
-	if DetectFormat("clash", "v2rayNG") != "clash" {
+	if DetectFormat("clash", "v2rayNG", "") != "clash" {
 		t.Error("query must win")
+	}
+}
+
+// TestDetectBrowserUAClients pins the Netch case: it fetches subscriptions
+// under a browser UA but with Accept: */*, and must get links, not the
+// info page.
+func TestDetectBrowserUAClients(t *testing.T) {
+	const netchUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.61 Safari/537.36 Edg/94.0.992.31"
+	if got := DetectFormat("", netchUA, "*/*"); got != "links" {
+		t.Errorf("netch-style fetch: got %s want links", got)
+	}
+	if got := DetectFormat("", netchUA, ""); got != "links" {
+		t.Errorf("browser UA without Accept: got %s want links", got)
+	}
+	if got := DetectFormat("", netchUA, "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"); got != "html" {
+		t.Errorf("real browser navigation: got %s want html", got)
 	}
 }
 

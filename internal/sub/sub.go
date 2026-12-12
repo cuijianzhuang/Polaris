@@ -370,8 +370,12 @@ func Formats() []string {
 }
 
 // DetectFormat picks a format from ?format= or the User-Agent. "html" means a
-// browser and should get the info page.
-func DetectFormat(query, ua string) string {
+// browser and should get the info page. A Mozilla UA alone is not proof of a
+// browser: some clients fetch subscriptions under a browser UA (Netch sends
+// a Chrome/Edge string) but with a non-browser Accept header, and handing
+// them the info page leaves them with zero nodes. Only a navigation-style
+// Accept (text/html) earns the page.
+func DetectFormat(query, ua, accept string) string {
 	if query != "" {
 		return strings.ToLower(query)
 	}
@@ -389,7 +393,7 @@ func DetectFormat(query, ua string) string {
 		return "quanx"
 	case containsAny(u, "v2ray", "shadowrocket", "nekobox", "nekoray", "streisand", "karing"):
 		return "links"
-	case strings.HasPrefix(u, "mozilla/"):
+	case strings.HasPrefix(u, "mozilla/") && strings.Contains(strings.ToLower(accept), "text/html"):
 		return "html"
 	}
 	return "links"
