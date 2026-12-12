@@ -335,6 +335,7 @@ func (s *Server) Router() http.Handler {
 	s.registerMediaRoutes(p)
 	s.registerUnlockRoutes(p)
 	s.registerGameRoutes(p)
+	s.registerLineAccessRoutes(p)
 	p.GET("/nodes/:id/probe-policy", s.getNodeProbePolicy)
 	p.PUT("/nodes/:id/probe-policy", s.putNodeProbePolicy)
 	p.GET("/nodes/:id/provider", s.getNodeProvider)
