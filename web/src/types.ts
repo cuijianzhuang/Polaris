@@ -202,6 +202,7 @@ export interface SubTemplate { revision?: number; id: string; format: string; na
 export interface DNSProvider { id: string; name: string; kind: 'cloudflare' | 'webhook'; endpoint: string; hasToken: boolean }
 export interface DomainBinding {
   id: string; nodeId: string; providerId: string; domain: string; family: 'ipv4' | 'ipv6' | 'dual'; proxied: boolean; ttl: number
+  manualIPv4?: string; manualIPv6?: string
   current: string; status: string; lastError: string; syncedAt?: string
 }
 export interface Operator {

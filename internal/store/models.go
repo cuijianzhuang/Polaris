@@ -1106,11 +1106,17 @@ type DNSProvider struct {
 
 // DomainBinding points a DNS name at a node's IP and keeps it updated (DDNS).
 type DomainBinding struct {
-	ID         string     `gorm:"primaryKey;size:32" json:"id"`
-	NodeID     string     `gorm:"size:32;index" json:"nodeId"`
-	ProviderID string     `gorm:"size:32;index" json:"providerId"`
-	Domain     string     `gorm:"size:255;uniqueIndex" json:"domain"`
-	Family     string     `gorm:"size:8" json:"family"` // ipv4 / ipv6 / dual
+	ID         string `gorm:"primaryKey;size:32" json:"id"`
+	NodeID     string `gorm:"size:32;index" json:"nodeId"`
+	ProviderID string `gorm:"size:32;index" json:"providerId"`
+	Domain     string `gorm:"size:255;uniqueIndex" json:"domain"`
+	Family     string `gorm:"size:8" json:"family"` // ipv4 / ipv6 / dual
+	// ManualIPv4 / ManualIPv6 pin the binding to fixed addresses
+	// (a dedicated line's entry IP): a non-empty stack wins over the
+	// node's observed public IP and is never rewritten by DDNS
+	// follow. Both empty is the classic follow-the-node mode.
+	ManualIPv4 string     `gorm:"size:64" json:"manualIPv4"`
+	ManualIPv6 string     `gorm:"size:64" json:"manualIPv6"`
 	Proxied    bool       `json:"proxied"`
 	TTL        int        `json:"ttl"`
 	Current    string     `gorm:"size:200" json:"current"` // last value written
