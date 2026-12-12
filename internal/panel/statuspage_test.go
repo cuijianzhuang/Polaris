@@ -491,17 +491,27 @@ func TestStatusServiceRateLimit(t *testing.T) {
 	if err := s.st.SetSetting("status_page", "true"); err != nil {
 		t.Fatal(err)
 	}
-	// The shared limiter is a token bucket with a fixed burst of 10; a
-	// near-zero refill makes the 11th rapid request the first refusal.
-	s.statusLimit = &sharedLimiter{s: s.shared, name: "status", perMinute: 1}
+	// Both limiter backends refuse once 10 rapid requests are spent
+	// (memory: token bucket with burst 10; Redis: fixed per-minute
+	// window with a floor of 10), but their exact refusal point
+	// differs: the Redis window rolls over at the minute boundary and
+	// its counters are shared across the whole suite, so assert the
+	// shape — a private bucket name, the first 10 pass, and a 429
+	// must arrive shortly after — instead of an exact 11th request.
+	s.statusLimit = &sharedLimiter{s: s.shared, name: "status-ratelimit-test", perMinute: 1}
 	for i := 0; i < 10; i++ {
 		if code, _, _ := getRaw(t, srv.URL+"/status/service"); code != http.StatusOK {
 			t.Fatalf("request %d: %d, want 200", i+1, code)
 		}
 	}
-	if code, _, _ := getRaw(t, srv.URL+"/status/service"); code != http.StatusTooManyRequests {
-		t.Fatalf("request 11: %d, want 429", code)
+	for i := 11; i <= 25; i++ {
+		if code, _, _ := getRaw(t, srv.URL+"/status/service"); code == http.StatusTooManyRequests {
+			return
+		} else if code != http.StatusOK {
+			t.Fatalf("request %d: %d, want 200 or 429", i, code)
+		}
 	}
+	t.Fatal("no 429 within 25 requests: endpoint is not rate limited")
 }
 
 // TestStatusServiceIncludesLegacyNullOwner pins the production bug where
