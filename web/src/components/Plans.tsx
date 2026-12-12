@@ -5,6 +5,7 @@ import { useNodes } from '../App'
 import { ProTag, useFeature } from './License'
 import { Field, Modal, Switch, useAction, useConfirm, useLoad } from './ui'
 import { ViewGroupPicker } from './ViewGroups'
+import { GameEntitlementFields, gameDuration, gameModeLabel, type GameForm } from './Game'
 import { bytes, GB } from '../format'
 import type { Group, Node, User } from '../types'
 import { t } from '../i18n'
@@ -24,6 +25,10 @@ export function planSummary(p: Group) {
     p.nodeLimit ? t('自有节点 {n} 台', { n: p.nodeLimit }) : '',
     p.speedUpMbps || p.speedDownMbps ? `↑${p.speedUpMbps || '∞'} ↓${p.speedDownMbps || '∞'} Mbps` : '',
     p.fwdMax ? t('{n} 条转发', { n: p.fwdMax }) : '',
+    p.game_billing_mode ? t('游戏{mode} {quota}', {
+      mode: gameModeLabel(p.game_billing_mode),
+      quota: p.game_unlimited ? t('不限量') : p.game_billing_mode === 'time' ? gameDuration(p.game_time_limit_sec) : bytes(p.game_traffic),
+    }) : '',
   ].filter(Boolean).join(' · ')
 }
 
@@ -37,10 +42,11 @@ type Edit = {
   sale: boolean; priceStars: string; priceCny: string; priceUsdt: string
   nodeRates: Record<string, string>
   fwdMax: string; fwdPortLo: string; fwdPortHi: string; fwdGB: string; fwdRate: string; fwdSpeed: string
+  game: GameForm
   viewGroups: string[]
 }
 
-const blank: Edit = { name: '', price: '', sort: 0, level: 1, nodeIds: [], limitGB: '', days: '30', resetPolicy: 'none', resetDay: '1', deviceLimit: '0', ipLimit: '0', nodeLimit: '0', speedUp: '', speedDown: '', fallbackId: '', sale: false, priceStars: '', priceCny: '', priceUsdt: '', nodeRates: {}, fwdMax: '', fwdPortLo: '', fwdPortHi: '', fwdGB: '', fwdRate: '', fwdSpeed: '', viewGroups: [] }
+const blank: Edit = { name: '', price: '', sort: 0, level: 1, nodeIds: [], limitGB: '', days: '30', resetPolicy: 'none', resetDay: '1', deviceLimit: '0', ipLimit: '0', nodeLimit: '0', speedUp: '', speedDown: '', fallbackId: '', sale: false, priceStars: '', priceCny: '', priceUsdt: '', nodeRates: {}, fwdMax: '', fwdPortLo: '', fwdPortHi: '', fwdGB: '', fwdRate: '', fwdSpeed: '', game: { mode: '', devices: '0', trafficGB: '', timeHours: '', unlimited: false, services: [] }, viewGroups: [] }
 
 function toEdit(p: Group): Edit {
   return {
@@ -52,6 +58,12 @@ function toEdit(p: Group): Edit {
     nodeRates: Object.fromEntries(Object.entries(p.nodeRates ?? {}).map(([k, v]) => [k, String(v)])),
     fwdMax: p.fwdMax ? String(p.fwdMax) : '', fwdPortLo: p.fwdPortLo ? String(p.fwdPortLo) : '', fwdPortHi: p.fwdPortHi ? String(p.fwdPortHi) : '',
     fwdGB: p.fwdTraffic ? String(+(p.fwdTraffic / GB).toFixed(2)) : '', fwdRate: p.fwdRate ? String(p.fwdRate) : '', fwdSpeed: p.fwdSpeedMbps ? String(p.fwdSpeedMbps) : '',
+    game: {
+      mode: p.game_billing_mode ?? '', devices: String(p.game_devices ?? 0),
+      trafficGB: p.game_traffic ? String(+(p.game_traffic / GB).toFixed(2)) : '',
+      timeHours: p.game_time_limit_sec ? String(+(p.game_time_limit_sec / 3600).toFixed(2)) : '',
+      unlimited: !!p.game_unlimited, services: [...(p.game_services ?? [])],
+    },
     viewGroups: [...(p.viewGroups ?? [])],
   }
 }
@@ -80,6 +92,9 @@ function planBody(e: Edit) {
     nodeRates: Object.fromEntries(Object.entries(e.nodeRates).map(([k, v]) => [k, Number(v) || 0]).filter(([, v]) => (v as number) > 0)),
     fwdMax: Math.round(Number(e.fwdMax) || 0), fwdPortLo: Math.round(Number(e.fwdPortLo) || 0), fwdPortHi: Math.round(Number(e.fwdPortHi) || 0),
     fwdTraffic: Math.round(Number(e.fwdGB || 0) * GB), fwdRate: Number(e.fwdRate) || 0, fwdSpeedMbps: Math.round(Number(e.fwdSpeed) || 0),
+    game_billing_mode: e.game.mode, game_devices: Math.round(Number(e.game.devices) || 0), game_services: e.game.services,
+    game_traffic: Math.round(Number(e.game.trafficGB || 0) * GB), game_time_limit_sec: Math.round(Number(e.game.timeHours || 0) * 3600),
+    game_unlimited: e.game.unlimited,
     viewGroups: e.viewGroups,
   }
 }
@@ -227,6 +242,9 @@ export function PlansPanel({ onChanged }: { onChanged?: () => void }) {
             <Field label={t('每条限速 (Mbps)')} htmlFor="p-fwd-speed" hint={t('上下行各自限速；留空为不限')}><GlassFieldInput inputClassName="mono" id="p-fwd-speed" inputMode="numeric" disabled={!addonsOK} value={edit.fwdSpeed} onChange={(e) => set('fwdSpeed', e.target.value)} /></Field>
           </div>
         </Field>
+        <Field label={t('游戏加速')} hint={t('在游戏节点上给套餐用户开一条 Hysteria2 游戏专线（用户中心单独出配置）；游戏额度独立计量，用完只停游戏。独享线路用套餐等级 + 节点等级圈定即可，不另设分组。')}>
+          <GameEntitlementFields f={edit.game} prefix="p" set={(k, v) => set('game', { ...edit.game, [k]: v })} />
+        </Field>
         <ViewGroupPicker value={edit.viewGroups} onChange={(v) => set('viewGroups', v)} />
         {edit.id && <div className="sub">{t('修改后：已开通的用户立即按新的节点和限速生效；流量、到期时间在下次开通或续费时更新。')}</div>}
       </Modal>
@@ -323,6 +341,7 @@ export function UserPlanModal({ ids, current, onClose, onDone }: { ids: string[]
       </Field>
       {p && <div className="note">{planSummary(p)}</div>}
       {one.data?.fwdSource === 'grant' && <div className="note bad">{t('该用户有管理员直授的中转额度，开通套餐后将被套餐的转发条款整组覆盖（会留下审计记录）。')}</div>}
+      {one.data?.game_source === 'grant' && <div className="note bad">{t('该用户有管理员直授的游戏权益，开通套餐后将被套餐的游戏条款整组覆盖（会留下审计记录）。')}</div>}
       <Field label={t('方式')}>
         <div className="seg">
           <button type="button" className={'opt' + (mode === 'renew' ? ' on' : '')} onClick={() => setMode('renew')}>{t('续费 / 开通')}<small>{t('已是这个套餐则顺延到期时间、保留已用流量；否则从今天开始')}</small></button>

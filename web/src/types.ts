@@ -83,6 +83,19 @@ export interface MuxGroup {
   enabled: boolean; memberCount: number
 }
 export interface NodeQuota { userId: string; nodeId: string; nodeName: string; extra: number; extraUsed: number; limit: number; used: number }
+// Game acceleration (design docs/design/game-acceleration.md).
+export interface GameServiceEntry { key: string; name: string; processNames: string[]; domainSuffixes: string[]; ipCidrs?: string[] }
+export interface GameCatalog { builtin: GameServiceEntry[]; custom: GameServiceEntry[] }
+export interface NodeGameView {
+  nodeId: string; enabled: boolean; lineType: string; inboundId: string; services: string[]; disabled: boolean
+  region: string; flag: string; catalog: { key: string; name: string }[]
+}
+export interface GameUsageDay { userId: string; day: string; nodeId: string; nodeName: string; up: number; down: number }
+export interface GameSessionRow {
+  id: string; sessionId: string; nodeId: string; nodeName: string; startedAt: string; lastSeenAt: string; endedAt?: string | null
+  reportedSec: number; creditedSec: number; billedMin: number; peakConns: number; state: string; closeReason?: string
+}
+export interface GameUsage { trafficDays: GameUsageDay[]; sessions: GameSessionRow[]; openSessions: number }
 export interface OnlineNodeRef { id: string; name: string }
 export interface OnlineNode extends OnlineNodeRef { seen: string; relayTargets?: OnlineNodeRef[] }
 export interface OnlineDevice { ip: string; nodes: string[]; seen: string; model?: string; os?: string; excluded?: 'trusted' | 'cdn' | 'node'; geo?: string; network?: string; geoState?: string; relayNodes?: OnlineNodeRef[] }
@@ -105,6 +118,21 @@ export interface User {
   fwdSource?: string // '' none / 'plan' / 'grant'
   fwdResetDay?: number // 0 = follows the account cycle
   fwdExpireAt?: string | null // null = follows the account expiry
+  // Game acceleration entitlement and counters (snake_case: the game
+  // entitlement is an embedded struct shared with plans).
+  game_billing_mode?: string // '' none / 'time' / 'traffic'
+  game_devices?: number
+  game_services?: string[]
+  game_traffic?: number // bytes per period (traffic mode)
+  game_time_limit_sec?: number // seconds per period (time mode)
+  game_unlimited?: boolean
+  game_used?: number
+  game_time_used_sec?: number
+  game_capped?: boolean
+  game_source?: string // '' none / 'plan' / 'grant'
+  game_reset_day?: number // 0 = follows the account cycle
+  game_expire_at?: string | null // null = follows the account expiry
+  game_exhausted_at?: string | null
 }
 export interface UserDevice { id: string; hwid: string; os: string; model: string; userAgent: string; ip: string; firstSeen: string; lastSeen: string }
 export interface Group {
@@ -113,6 +141,9 @@ export interface Group {
   plan?: boolean; trafficLimit?: number; days?: number; resetPolicy?: string; resetDay?: number; deviceLimit?: number; ipLimit?: number; nodeLimit?: number
   // Self-service port forwarding (professional edition).
   fwdMax?: number; fwdPortLo?: number; fwdPortHi?: number; fwdTraffic?: number; fwdRate?: number; fwdSpeedMbps?: number
+  // Game acceleration entitlement (snake_case, as on the user).
+  game_billing_mode?: string; game_devices?: number; game_services?: string[]
+  game_traffic?: number; game_time_limit_sec?: number; game_unlimited?: boolean
   price?: string; fallbackId?: string; fallbackName?: string; sort?: number
   sale?: boolean; priceStars?: number; priceCny?: number; priceUsdt?: number
   nodeRates?: Record<string, number>

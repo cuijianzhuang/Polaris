@@ -12,6 +12,7 @@ import type { Group, Inbound, NodeQuota, User, UserDevice } from '../../types'
 import { TrafficEdit } from '../../components/UserTools'
 import { t, tr } from '../../i18n'
 import { planSummary, UserPlanModal } from '../../components/Plans'
+import { GameEntitlementFields, GameUsageDetails, gameDuration, type GameForm } from '../../components/Game'
 import { toggle } from './shared'
 import { GlassFieldInput, GlassSelectField } from '../../components/glass'
 
@@ -139,6 +140,13 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
   const fwdPlanManaged = user?.fwdSource === 'plan'
   const [fwdConvert, setFwdConvert] = useState(false)
   const fwdRO = fwdPlanManaged && !fwdConvert
+  // Same for the game entitlement (game-acceleration D4): plan-managed
+  // is read-only until converted into a direct grant.
+  const initGameGB = user?.game_traffic ? String(+(user.game_traffic / GB).toFixed(2)) : ''
+  const initGameHours = user?.game_time_limit_sec ? String(+(user.game_time_limit_sec / 3600).toFixed(2)) : ''
+  const gamePlanManaged = user?.game_source === 'plan'
+  const [gameConvert, setGameConvert] = useState(false)
+  const gameRO = gamePlanManaged && !gameConvert
   const confirm = useConfirm()
   const [f, setF] = useState({
     username: user?.username ?? '', limitGB: initLimitGB,
@@ -151,6 +159,10 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
     fwdMax: user?.fwdMax ? String(user.fwdMax) : '', fwdPortLo: user?.fwdPortLo ? String(user.fwdPortLo) : '', fwdPortHi: user?.fwdPortHi ? String(user.fwdPortHi) : '',
     fwdGB: initFwdGB, fwdRate: user?.fwdRate ? String(user.fwdRate) : '', fwdSpeed: user?.fwdSpeedMbps ? String(user.fwdSpeedMbps) : '',
     fwdResetDay: String(user?.fwdResetDay ?? 0), fwdExpire: user?.fwdExpireAt ? date(user.fwdExpireAt) : '',
+    gameMode: user?.game_billing_mode ?? '', gameDevices: String(user?.game_devices ?? 0),
+    gameGB: initGameGB, gameHours: initGameHours, gameUnlimited: !!user?.game_unlimited,
+    gameServices: user?.game_services ?? [] as string[],
+    gameResetDay: String(user?.game_reset_day ?? 0), gameExpire: user?.game_expire_at ? date(user.game_expire_at) : '',
     loginPw: '', clearLoginPw: false,
     deviceLimit: String(user?.deviceLimit ?? 0),
     speedUp: user?.speedUpMbps ? String(user.speedUpMbps) : '', speedDown: user?.speedDownMbps ? String(user.speedDownMbps) : '',
@@ -171,6 +183,17 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
     })
   }
   const set = (k: string, v: unknown) => setF((x) => ({ ...x, [k]: v }))
+  const setGame = (k: keyof GameForm, v: string | boolean | string[]) => set(
+    { mode: 'gameMode', devices: 'gameDevices', trafficGB: 'gameGB', timeHours: 'gameHours', unlimited: 'gameUnlimited', services: 'gameServices' }[k], v)
+  // The game grant group goes out only when the admin actually changed
+  // it (or converted it): an untouched group would still be applied by
+  // the server and leave an audit entry on every unrelated save.
+  const gameDirty = !!user && (gameConvert || JSON.stringify({
+    m: f.gameMode, d: f.gameDevices, gb: f.gameGB, h: f.gameHours, u: f.gameUnlimited, s: f.gameServices, r: f.gameResetDay, e: f.gameExpire,
+  }) !== JSON.stringify({
+    m: user.game_billing_mode ?? '', d: String(user.game_devices ?? 0), gb: initGameGB, h: initGameHours, u: !!user.game_unlimited,
+    s: user.game_services ?? [], r: String(user.game_reset_day ?? 0), e: user.game_expire_at ? date(user.game_expire_at) : '',
+  }))
   const { busy, run } = useAction()
   const save = () => run(async () => {
     const body = {
@@ -198,6 +221,18 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
           resetDay: Number(f.fwdResetDay) || 0,
           expireAt: f.fwdExpire ? new Date(f.fwdExpire + 'T23:59:59').toISOString() : null,
           convert: fwdConvert,
+        },
+      } : {}),
+      ...(user && !gameRO && gameDirty ? {
+        game: {
+          billingMode: f.gameMode, devices: Number(f.gameDevices) || 0, services: f.gameServices,
+          // Same exactness rule as the traffic quota: untouched means
+          // the stored value, not a unit round-trip.
+          traffic: f.gameGB === initGameGB ? (user.game_traffic ?? 0) : Math.round(Number(f.gameGB || 0) * GB),
+          timeLimitSec: f.gameHours === initGameHours ? (user.game_time_limit_sec ?? 0) : Math.round(Number(f.gameHours || 0) * 3600),
+          unlimited: f.gameUnlimited, resetDay: Number(f.gameResetDay) || 0,
+          expireAt: f.gameExpire ? new Date(f.gameExpire + 'T23:59:59').toISOString() : null,
+          convert: gameConvert,
         },
       } : {}),
     }
@@ -343,11 +378,60 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
           </div>
         </Section>
       )}
-      <Section step={5 + sp} title={t('节点授权')}>
+      {user && (
+        <Section step={5 + sp} title={t('游戏加速')} summary={[
+          gamePlanManaged ? t('套餐 · {name}', { name: plans.find((p) => p.id === user.planId)?.name ?? user.planId }) : user.game_source === 'grant' ? t('管理员直授') : user.game_billing_mode ? t('来源未知') : t('未开通'),
+          user.game_billing_mode === 'traffic' ? t('流量 {used} / {total}', { used: bytes(user.game_used ?? 0), total: user.game_unlimited ? t('不限量') : bytes(user.game_traffic ?? 0) }) : '',
+          user.game_billing_mode === 'time' ? t('时长 {used} / {total}', { used: gameDuration(user.game_time_used_sec), total: user.game_unlimited ? t('不限量') : gameDuration(user.game_time_limit_sec) }) : '',
+          user.game_expire_at ? t('游戏 {date} 到期', { date: date(user.game_expire_at) }) : '',
+        ].filter(Boolean).join(' · ')}>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <span className="small mute">
+              {user.game_billing_mode === 'traffic' && <>{t('本周期已用游戏流量')} <b className="mono">{bytes(user.game_used ?? 0)}</b>{user.game_capped && <span style={{ color: 'var(--bad)' }}> · {t('已触顶停发')}</span>}</>}
+              {user.game_billing_mode === 'time' && <>{t('本周期已用游戏时长')} <b className="mono">{gameDuration(user.game_time_used_sec)}</b>{user.game_exhausted_at && <span style={{ color: 'var(--bad)' }}> · {t('已耗尽')}</span>}</>}
+              {!user.game_billing_mode && t('尚未开通游戏加速')}
+            </span>
+            <span className="row" style={{ gap: 6 }}>
+              {gamePlanManaged && !gameConvert && (
+                <GlassButton size="sm" onClick={async () => {
+                  if (await confirm(t('转为直授后，这份游戏权益与套餐脱钩、按下方的填值执行；之后套餐续费或重新开通会整组覆盖它，并留下审计记录。'), { ok: t('转为直授') })) setGameConvert(true)
+                }}>{t('转为直授')}</GlassButton>
+              )}
+              {gameConvert && <span className="tag info-tag">{t('已转为直授，保存后生效')}</span>}
+              {!!user.game_billing_mode && <>
+                <GlassButton size="sm" disabled={busy} onClick={async () => {
+                  if (await confirm(t('清零该用户的游戏用量（流量与时长计数、触顶与耗尽标记）？下一轮下发即恢复游戏服务。'), { ok: t('清零用量') }))
+                    run(async () => { await post(`/users/${user.id}/reset-game-usage`); onSaved() }, t('游戏用量已清零'))
+                }}>{t('清零用量')}</GlassButton>
+                <GlassButton size="sm" disabled={busy} onClick={async () => {
+                  if (await confirm(t('重置游戏令牌？用户已下载的游戏配置立即失效，需要在用户中心重新获取；普通订阅不受影响。'), { danger: true, ok: t('重置令牌') }))
+                    run(async () => { await post(`/users/${user.id}/reset-game-token`); onSaved() }, t('游戏令牌已重置'))
+                }}>{t('重置游戏令牌')}</GlassButton>
+              </>}
+            </span>
+          </div>
+          {gameRO && <div className="hint">{t('这份权益由套餐管理，此处只读；要单独调整，先转为直授。')}</div>}
+          {!gamePlanManaged && !!user.game_billing_mode && !user.game_source && <div className="hint">{t('来源未知（早期数据），保存后即认领为直授。')}</div>}
+          <GameEntitlementFields prefix="u" disabled={gameRO}
+            f={{ mode: f.gameMode, devices: f.gameDevices, trafficGB: f.gameGB, timeHours: f.gameHours, unlimited: f.gameUnlimited, services: f.gameServices }}
+            set={setGame} />
+          <div className="form-grid">
+            <Field label={t('游戏重置日')} htmlFor="u-game-reset">
+              <GlassSelectField id="u-game-reset" disabled={gameRO} value={f.gameResetDay} onChange={(e) => set('gameResetDay', e.target.value)}>
+                <option value="0">{t('跟随账号周期')}</option>
+                {Array.from({ length: 28 }, (_, i) => <option key={i + 1} value={String(i + 1)}>{t('每月 {n} 日（独立）', { n: i + 1 })}</option>)}
+              </GlassSelectField>
+            </Field>
+            <Field label={t('游戏到期')} htmlFor="u-game-exp" hint={t('留空为跟随账号到期；设置后与账号到期取先到者，只停游戏不停账号')}><input id="u-game-exp" className="input mono" type="date" disabled={gameRO} value={f.gameExpire} onChange={(e) => set('gameExpire', e.target.value)} /></Field>
+          </div>
+          {!!user.game_billing_mode && <GameUsageDetails userId={user.id} />}
+        </Section>
+      )}
+      <Section step={6 + sp} title={t('节点授权')}>
         <Access groups={groups} nodeIds={f.nodeIds} groupIds={f.groupIds} inboundIds={f.inboundIds}
           onChange={(k, v) => set(k, v)} />
       </Section>
-      <Section step={6 + sp} title={t('Telegram 与邮箱')} defaultOpen={!!user?.telegramId || !!user?.email}
+      <Section step={7 + sp} title={t('Telegram 与邮箱')} defaultOpen={!!user?.telegramId || !!user?.email}
         summary={[f.telegramId ? t('已绑定 {id}', { id: f.telegramId }) : t('未绑定'), f.email].filter(Boolean).join(' · ')}>
           <Field label="Telegram User ID" htmlFor="u-tg" full hint={user?.telegramId ? t('已绑定 · 清空即解绑；用户可在机器人中查询流量、到期并接收提醒') : t('纯数字，用户在机器人里发 /whoami 可查看；也可让用户发「/bind 订阅链接」自行绑定')}>
             <GlassFieldInput inputClassName="mono" id="u-tg" inputMode="numeric" value={f.telegramId} onChange={(e) => set('telegramId', e.target.value.replace(/[^\d]/g, ''))} placeholder={t('例如 123456789')} />
