@@ -10,7 +10,7 @@ import { ProTag, useFeature } from '../components/License'
 import type { DNSProvider, DomainBinding } from '../types'
 
 type ProvForm = { id?: string; name: string; kind: 'cloudflare' | 'webhook'; token: string; endpoint: string; hasToken?: boolean }
-type BindForm = { id?: string; nodeId: string; providerId: string; domain: string; family: string; proxied: boolean; ttl: number; setNodeDomain: boolean }
+type BindForm = { id?: string; nodeId: string; providerId: string; domain: string; family: string; proxied: boolean; ttl: number; setNodeDomain: boolean; manualIPv4: string; manualIPv6: string }
 
 const famLabel: Record<string, string> = { ipv4: 'IPv4 (A)', ipv6: 'IPv6 (AAAA)', dual: t('双栈') }
 const statusTag: Record<string, [string, string]> = { synced: [t('已同步'), 'tag ok'], pending: [t('待同步'), 'tag warn'], error: [t('失败'), 'tag bad'] }
@@ -22,6 +22,7 @@ export default function Domains() {
   const ok = useFeature('ddns')
   const [pf, setPf] = useState<ProvForm | null>(null)
   const [bf, setBf] = useState<BindForm | null>(null)
+  const [bfManual, setBfManual] = useState(false) // binding target: manual fixed IPs vs following the node
   const { busy, run } = useAction()
   const confirm = useConfirm()
   const toast = useToast()
@@ -70,7 +71,7 @@ export default function Domains() {
         <div><h1>{t('域名与 DDNS')}<ProTag on={ok} /></h1><div className="sub">{t('把域名解析到节点的公网 IP；Agent 上报的出口 IP 变化后自动更新记录（每 10 分钟兜底同步一次）')}</div></div>
         <div className="row">
           <GlassButton size="md" onClick={() => setPf({ name: '', kind: 'cloudflare', token: '', endpoint: '' })}>+ {t('DNS 服务商')}</GlassButton>
-          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={!ok || !provs.data?.length} onClick={() => setBf({ nodeId: nodes[0]?.id ?? '', providerId: provs.data?.[0]?.id ?? '', domain: '', family: 'ipv4', proxied: false, ttl: 60, setNodeDomain: false })}>+ {t('域名绑定')}</GlassButton>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={!ok || !provs.data?.length} onClick={() => { setBfManual(false); setBf({ nodeId: nodes[0]?.id ?? '', providerId: provs.data?.[0]?.id ?? '', domain: '', family: 'ipv4', proxied: false, ttl: 60, setNodeDomain: false, manualIPv4: '', manualIPv6: '' }) }}>+ {t('域名绑定')}</GlassButton>
         </div>
       </div>
       {!ok && <div className="note warn">{t('域名绑定和 DDNS 是专业版功能：需要在许可证页面激活专业版许可证。已有的绑定照常自动更新，只是不能再新建或修改。DNS 服务商（CDN 与证书也会用到）不受影响。')}</div>}
@@ -147,12 +148,12 @@ export default function Domains() {
                     <td data-label={t('节点')}>{nodeName(b.nodeId)}{n && !n.ddns && /^[\d.]+$|:/.test(n.address) && <div className="small mute" title={t('节点地址是固定 IP，记录会一直写这个 IP；开启 DDNS 或把地址改成域名后才跟随出口 IP')}>{t('节点地址为固定 IP')}</div>}</td>
                     <td data-label={t('服务商')}>{provName(b.providerId)}</td>
                     <td data-label={t('记录')} className="small">{famLabel[b.family] ?? b.family} · TTL {b.ttl || 'auto'}</td>
-                    <td data-label={t('当前值')} className="mono small">{b.current || '—'}</td>
+                    <td data-label={t('当前值')} className="mono small">{b.current || '—'}{(b.manualIPv4 || b.manualIPv6) && <span className="tag" style={{ marginLeft: 6 }}>{t('手动')}</span>}</td>
                     <td data-label={t('状态')} className="rt-wrap"><span className={sc} title={b.lastError}>{sl}</span>{b.lastError && <div className="small" style={{ color: 'var(--bad)', maxWidth: 220 }}>{b.lastError}</div>}</td>
                     <td data-label={t('同步时间')} className="small" title={datetime(b.syncedAt)}>{ago(b.syncedAt)}</td>
                     <td className="rt-actions" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                       <button className="link" type="button" disabled={busy} onClick={() => run(async () => { await post(`/domains/${b.id}/sync`); binds.reload() }, t('已同步'))}>{t('立即同步')}</button>
-                      <button className="link" type="button" style={{ marginLeft: 12 }} onClick={() => setBf({ id: b.id, nodeId: b.nodeId, providerId: b.providerId, domain: b.domain, family: b.family, proxied: b.proxied, ttl: b.ttl, setNodeDomain: false })}>{t('编辑')}</button>
+                      <button className="link" type="button" style={{ marginLeft: 12 }} onClick={() => { setBfManual(!!(b.manualIPv4 || b.manualIPv6)); setBf({ id: b.id, nodeId: b.nodeId, providerId: b.providerId, domain: b.domain, family: b.family, proxied: b.proxied, ttl: b.ttl, setNodeDomain: false, manualIPv4: b.manualIPv4 ?? '', manualIPv6: b.manualIPv6 ?? '' }) }}>{t('编辑')}</button>
                       <button className="link" type="button" style={{ color: 'var(--bad)', marginLeft: 12 }} onClick={async () => {
                         if (!(await confirm(t('解除绑定 {domain}？', { domain: b.domain }), { danger: true, ok: t('解除') }))) return
                         const purge = await confirm(t('同时删除 DNS 服务商上 {domain} 的 A / AAAA 记录？', { domain: b.domain }), { ok: t('删除记录') })
@@ -223,7 +224,7 @@ export default function Domains() {
       {bf && (
         <Modal title={bf.id ? t('编辑域名绑定') : t('域名绑定节点 IP')} onClose={() => setBf(null)} footer={<>
           <GlassButton size="md" onClick={() => setBf(null)}>{t('取消')}</GlassButton>
-          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !bf.domain || !bf.nodeId || !bf.providerId} onClick={() => saveBinding(bf)}>{busy ? t('写入中…') : t('保存并同步')}</GlassButton>
+          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !bf.domain || !bf.nodeId || !bf.providerId || (bfManual && !bf.manualIPv4 && !bf.manualIPv6)} onClick={() => saveBinding(bf)}>{busy ? t('写入中…') : t('保存并同步')}</GlassButton>
         </>}>
           <Field label={t('域名')}><GlassFieldInput inputClassName="mono" value={bf.domain} onChange={(e) => setBf({ ...bf, domain: e.target.value })} placeholder="jp1.example.com" /></Field>
           <div className="form-grid">
@@ -238,12 +239,32 @@ export default function Domains() {
               </GlassSelectField>
             </Field>
             <Field label={t('记录类型')}>
-              <GlassSelectField value={bf.family} onChange={(e) => setBf({ ...bf, family: e.target.value })}>
+              <GlassSelectField value={bf.family} onChange={(e) => { const f = e.target.value; setBf({ ...bf, family: f, manualIPv4: f === 'ipv6' ? '' : bf.manualIPv4, manualIPv6: f === 'ipv4' ? '' : bf.manualIPv6 }) }}>
                 {Object.entries(famLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </GlassSelectField>
             </Field>
             <Field label={t('TTL（秒）')} hint={t('1 或 0 为自动')}><GlassFieldInput inputClassName="mono" inputMode="numeric" value={bf.ttl} onChange={(e) => setBf({ ...bf, ttl: Number(e.target.value) || 0 })} /></Field>
           </div>
+          <Field label={t('绑定目标')}>
+            <div className="seg">
+              <button type="button" className={'opt' + (!bfManual ? ' on' : '')} onClick={() => { setBfManual(false); setBf({ ...bf, manualIPv4: '', manualIPv6: '' }) }}>
+                {t('跟随节点 IP')}<small>{t('记录跟随节点公网 IP（DDNS）')}</small>
+              </button>
+              <button type="button" className={'opt' + (bfManual ? ' on' : '')} onClick={() => setBfManual(true)}>
+                {t('手动固定 IP')}<small>{t('专线入口等固定地址填这里')}</small>
+              </button>
+            </div>
+          </Field>
+          {bfManual && (
+            <div className="form-grid">
+              <Field label="IPv4" hint={bf.family === 'ipv6' ? t('记录类型为 IPv6，不发布') : t('留空不发布')}>
+                <GlassFieldInput inputClassName="mono" disabled={bf.family === 'ipv6'} value={bf.manualIPv4} onChange={(e) => setBf({ ...bf, manualIPv4: e.target.value.trim() })} placeholder="203.0.113.10" />
+              </Field>
+              <Field label="IPv6" hint={bf.family === 'ipv4' ? t('记录类型为 IPv4，不发布') : t('留空不发布')}>
+                <GlassFieldInput inputClassName="mono" disabled={bf.family === 'ipv4'} value={bf.manualIPv6} onChange={(e) => setBf({ ...bf, manualIPv6: e.target.value.trim() })} placeholder="2001:db8::10" />
+              </Field>
+            </div>
+          )}
           <label className="row small"><Switch label={t('CDN 代理')} on={bf.proxied} onChange={(v) => setBf({ ...bf, proxied: v })} />{t('开启 Cloudflare 代理（橙色云，直连协议请勿开启）')}</label>
           {!bf.id && <label className="row small"><Switch label={t('设为节点域名')} on={bf.setNodeDomain} onChange={(v) => setBf({ ...bf, setNodeDomain: v })} />{t('同时设为该节点的域名（用于证书与 {x} 入口）', { x: '{node.domain}' })}</label>}
         </Modal>
