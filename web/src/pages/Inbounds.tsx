@@ -514,7 +514,7 @@ function InboundDrawer({ nodes, editing, snellNode, onClose, onSaved, onDelete }
       </Section>
       <Section step={2} title={t('协议与传输')} summary={[draft.protocol.type, draft.transport.type, draft.security.type].filter((x) => x && x !== 'none').join(' · ')}>
         {proxyCores.length === 0 ? <div className="note warn">{t('该节点还没有可承载入站的内核，请先在「节点与内核」安装。')}</div> : (
-          <InboundFields draft={draft} onChange={setDraft} caps={coreCaps} allCaps={proxyCores} certs={certs.data} nodeId={nodeId}
+          <InboundFields showPresets draft={draft} onChange={setDraft} caps={coreCaps} allCaps={proxyCores} certs={certs.data} nodeId={nodeId}
             coreChoices={proxyCores.map((c) => ({ core: c.core, version: c.version, hint: `v${c.version} · ${c.hotUsers ? t('支持热增删用户') : t('用户变更需重载')}` }))} />
         )}
         {draft.core === 'xray' && (draft.protocol.type === 'vless' || draft.protocol.type === 'trojan') && draft.transport.type === 'tcp' &&

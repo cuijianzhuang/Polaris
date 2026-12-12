@@ -104,3 +104,17 @@ Agent 返回了无效的回程环境状态
 静态网站 ZIP
 # AI provider metadata returned by the server.
 模型列表由服务商实时返回，按发布时间排序（如有）；具体调用权限和接口兼容性请用连接测试确认
+
+# S+ inbound preset descriptions (src/inboundPresets.ts), translated via t(p.desc)
+后量子组合：ML-KEM-768 认证的 VLESS Encryption + REALITY 的 ML-DSA-65 签名；目标站证书链需 ≥ 约 3.5 KB
+VLESS Encryption（X25519 认证）+ REALITY + xtls-rprx-vision 流控
+VLESS Encryption（X25519 认证）+ XHTTP 传输 + REALITY
+VLESS Encryption（X25519 认证）+ XHTTP + TLS；ECH 加密真实 SNI，密钥保存时按 SNI 自动生成
+VLESS Encryption（X25519 认证）+ XHTTP over QUIC（ALPN h3）；该端口实际为 UDP 监听
+AnyTLS + TLS 1.3；X25519MLKEM768 由新版内核在握手时默认协商，无需设置
+AnyTLS + TLS；ECH 加密真实 SNI，密钥保存时按 SNI 自动生成
+NaiveProxy 监听走 HTTP/2；H3 只有客户端 Cronet 支持，sing-box 监听器不支持，故不提供
+mihomo 的 VLESS Encryption（X25519 认证）+ REALITY
+mihomo 的 VLESS Encryption（X25519 认证）+ XHTTP + REALITY
+mihomo 的 VLESS Encryption（X25519 认证）+ XHTTP + TLS；ECH 加密真实 SNI，密钥保存时按 SNI 自动生成
+mihomo 的 AnyTLS + TLS；ECH 加密真实 SNI，密钥保存时按 SNI 自动生成
