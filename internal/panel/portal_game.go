@@ -81,6 +81,14 @@ func (s *Server) portalGame(c *gin.Context) {
 		s.renderPortalSection(c, http.StatusOK, "game", "游戏加速", portalGameTpl, data, u)
 		return
 	}
+	// First view of an entitled user whose token was never issued
+	// (granted before tokens were born on grant, or by a path that
+	// missed it): issue it now, or the config link below is a 404.
+	if u.GameToken == "" {
+		if err := s.ensureGameToken(u); err != nil {
+			s.log.Warn("game token ensure failed", "user", u.ID, "err", err)
+		}
+	}
 	switch u.GameBillingMode {
 	case "traffic":
 		data.ModeText = "流量套餐（按流量计费）"

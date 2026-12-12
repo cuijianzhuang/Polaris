@@ -174,6 +174,9 @@ func applyGameGrant(u *store.User, req *userGameReq) (string, error) {
 	prev := u.GameSource
 	u.GameEntitlement = ent
 	u.GameResetDay = resetDay
+	if ent.GameBillingMode != "" && u.GameToken == "" {
+		u.GameToken = pki.Token(32) // first grant issues the token; the caller's save persists it
+	}
 	if req.ExpireAt != nil {
 		u.GameExpireAt = *req.ExpireAt
 	}
@@ -241,6 +244,21 @@ func (s *Server) resetGameToken(u *store.User) error {
 	s.MarkDirty("game credentials reset", s.nodesForUsers(u.ID)...)
 	s.wakeBusinessEvents()
 	return nil
+}
+
+// ensureGameToken gives u a game token when it has none. The token
+// is born on first need — a grant, a plan application, the first
+// portal view — not only on reset: resetGameToken is the rotation
+// path, and before this helper existed an entitled user who had
+// never reset saw a config link with an empty token (a 404). First
+// issuance rotates nothing and queues no event: no config was ever
+// handed out under an empty token.
+func (s *Server) ensureGameToken(u *store.User) error {
+	if u.GameToken != "" {
+		return nil
+	}
+	u.GameToken = pki.Token(32)
+	return s.st.DB.Model(&store.User{}).Where("id = ?", u.ID).Update("game_token", u.GameToken).Error
 }
 
 // resetUserGameToken is POST /users/:id/reset-game-token: the game
