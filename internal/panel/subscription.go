@@ -234,6 +234,7 @@ func (s *Server) subNodesForTrace(u *store.User, carrier, region string, trace m
 			m.Port, m.Security = mm.Port, mm.Security
 		}
 		base := s.clientNode(&m, node, u)
+		base.PanelLine = node.Line
 		base.PanelTag = in.Tag
 		base.TrafficRate = node.TrafficRate
 		if rate := prates[node.ID]; rate > 0 {
@@ -247,7 +248,7 @@ func (s *Server) subNodesForTrace(u *store.User, carrier, region string, trace m
 			base.PQRealityOnly = true
 		}
 		vars := map[string]string{"flag": sub.Flag(node.Flag), "region": node.Region, "node": node.Name,
-			"protocol": sub.ProtocolLabel(base), "tag": in.Tag, "kind": "", "rate": ""}
+			"protocol": sub.ProtocolLabel(base), "tag": in.Tag, "kind": "", "rate": "", "line": node.Line}
 		if showRate {
 			rate := node.TrafficRate
 			if r := prates[node.ID]; r > 0 {
@@ -379,6 +380,9 @@ func (s *Server) expandEndpoint(base sub.Node, ep store.Endpoint, vars map[strin
 		}
 		if r := v["rate"]; r != "" && !strings.Contains(nameTpl, "{rate}") {
 			n += " " + r
+		}
+		if l := v["line"]; l != "" && !strings.Contains(nameTpl, "{line}") {
+			n += " " + l
 		}
 		if ep.Remark != "" {
 			n += " " + ep.Remark
@@ -547,6 +551,9 @@ func (s *Server) expandEndpoint(base sub.Node, ep store.Endpoint, vars map[strin
 			v["node"] = entry.Name + " → " + vars["node"]
 			v["flag"] = sub.Flag(entry.Flag)
 			n.Name = sub.NameVars(nameTpl, v)
+			if l := v["line"]; l != "" && !strings.Contains(nameTpl, "{line}") {
+				n.Name += " " + l
+			}
 			if ch.Managed && ep.ShareName != "" {
 				n.Name = ep.ShareName
 			}

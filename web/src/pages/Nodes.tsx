@@ -51,6 +51,7 @@ function capsSummary(c?: CapSet): string[] {
   return [...out]
 }
 
+const LINE_PRESETS = ['普通', 'BGP', 'CN2 GIA', 'CN2 GT', 'IEPL', 'IPLC', 'CMI', '9929', '4837'] // i18n-ignore: line names are proper nouns
 const vparts = (v: string) => v.replace(/^v/, '').split('.').map((x) => parseInt(x, 10) || 0)
 export const versionLess = (a: string, b: string) => {
   const pa = vparts(a), pb = vparts(b)
@@ -274,7 +275,7 @@ function NodeForm({ node, onClose, onSaved }: { node?: Node; onClose: () => void
   const relayTargets = nodes.filter((n) => n.id !== node?.id && !n.ownerId)
   const [f, setF] = useState({
     name: node?.name ?? '', displayName: node?.displayName ?? '', publicName: node?.publicName ?? '', address: node?.address ?? '', domain: node?.domain ?? '', region: node?.region ?? '',
-    flag: node?.flag ?? '', lat: node?.lat != null ? String(node.lat) : '', lng: node?.lng != null ? String(node.lng) : '', labels: (node?.labels ?? []).join(', '), trafficRate: node?.trafficRate ?? 1, level: node?.level ?? 0,
+    flag: node?.flag ?? '', lat: node?.lat != null ? String(node.lat) : '', lng: node?.lng != null ? String(node.lng) : '', labels: (node?.labels ?? []).join(', '), trafficRate: node?.trafficRate ?? 1, level: node?.level ?? 0, line: node?.line ?? '',
     netLimitGb: node?.netLimit ? +(node.netLimit / GB).toFixed(2) : 0, netMode: node?.netMode || 'sum', netResetDay: node?.netResetDay ?? 1, netWarnPct: node?.netWarnPct || 80,
     netUsedGb: node ? +(netUsed(node) / GB).toFixed(2) : 0,
     defaultCore: (node?.defaultCore ?? 'xray') as CoreType, xray: true, singbox: false, ddns: node?.ddns ?? false, firewall: !(node?.noFirewall ?? false),
@@ -290,7 +291,7 @@ function NodeForm({ node, onClose, onSaved }: { node?: Node; onClose: () => void
     if (lat !== '' && (!(Math.abs(Number(lat)) <= 90) || !(Math.abs(Number(lng)) <= 180))) throw new Error(t('纬度应在 -90 到 90、经度应在 -180 到 180 之间'))
     const body: any = {
       lat: lat === '' ? null : Number(lat), lng: lng === '' ? null : Number(lng),
-      name: isUserNode ? node!.name : f.name, address: f.address, domain: f.domain, region: f.region, flag: f.flag, trafficRate: Number(f.trafficRate), level: Number(f.level) || 0,
+      name: isUserNode ? node!.name : f.name, address: f.address, domain: f.domain, region: f.region, flag: f.flag, trafficRate: Number(f.trafficRate), level: Number(f.level) || 0, line: f.line,
       labels: f.labels.split(/[,\s]+/).filter(Boolean), relayFor: isUserNode ? [] : relayFor, defaultCore: f.defaultCore, ddns: f.ddns, noFirewall: !f.firewall, xrayAccessLog: f.xrayAccessLog, sortOrder: node?.sortOrder ?? 0,
     }
     if (isUserNode) body.displayName = f.displayName
@@ -324,6 +325,7 @@ function NodeForm({ node, onClose, onSaved }: { node?: Node; onClose: () => void
         <Field label={t('公网地址')} htmlFor="n-addr" hint={t('没填节点域名时，订阅里客户端连接这个 IP 或域名；都留空则用 Agent 检测到的公网 IP')}><GlassFieldInput inputClassName="mono" id="n-addr" value={f.address} onChange={(e) => set('address', e.target.value)} placeholder="203.0.113.10" /></Field>
         <Field label={t('节点域名')} htmlFor="n-domain" hint={t('填了就优先用于订阅（客户端连这个域名），也用于 ACME 证书与 {node.domain}')}><GlassFieldInput inputClassName="mono" id="n-domain" value={f.domain} onChange={(e) => set('domain', e.target.value)} placeholder="jp1.example.com" /></Field>
         <Field label={t('国家代码')} htmlFor="n-flag" hint={t('如 JP，订阅显示旗帜')}><GlassFieldInput inputClassName="mono" id="n-flag" maxLength={2} value={f.flag} onChange={(e) => set('flag', e.target.value.toUpperCase())} /></Field>
+        <Field label={t('线路')} htmlFor="n-line" hint={t('线路标签会跟在节点名后显示（面板与订阅）；可从常用值选，也可自由填写')}><GlassFieldInput id="n-line" list="line-presets" value={f.line} onChange={(e) => set('line', e.target.value)} placeholder={t('如 IEPL')} /><datalist id="line-presets">{LINE_PRESETS.map((x) => <option key={x} value={x} />)}</datalist></Field>
         <Field label={t('位置（纬度 / 经度）')} htmlFor="n-lat" hint={t('可选，用于节点地图；留空则按地区名或国家代码推算位置')}>
           <div className="row" style={{ flexWrap: 'nowrap' }}>
             <GlassFieldInput inputClassName="mono" id="n-lat" inputMode="decimal" placeholder="35.68" aria-label={t('纬度')} value={f.lat} onChange={(e) => set('lat', e.target.value)} />
@@ -555,7 +557,7 @@ export default function Nodes() {
           {sel && (
             <>
               <section className="card">
-                <div className="node-detail-heading"><h2 id="node-detail-title" tabIndex={-1}><CountryFlag code={sel.flag} /> <FlagText>{nodeDisplayName(sel)}</FlagText></h2><span className="small mute">{t('当前节点')}</span>{sel.ownerId && <span className="small mute">{t('归属')} {sel.ownerName || sel.ownerId}</span>}<NodeReviewBadge n={sel} />{!browserOpen && <GlassButton size="sm" onClick={() => {
+                <div className="node-detail-heading"><h2 id="node-detail-title" tabIndex={-1}><CountryFlag code={sel.flag} /> <FlagText>{nodeDisplayName(sel)}</FlagText></h2>{sel.line && <span className="tag">{sel.line}</span>}<span className="small mute">{t('当前节点')}</span>{sel.ownerId && <span className="small mute">{t('归属')} {sel.ownerName || sel.ownerId}</span>}<NodeReviewBadge n={sel} />{!browserOpen && <GlassButton size="sm" onClick={() => {
                   setBrowserOpen(true)
                   requestAnimationFrame(() => {
                     document.getElementById('node-browser')?.scrollIntoView({ block: 'start' })

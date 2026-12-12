@@ -52,6 +52,7 @@ export interface Node {
   ddns: boolean; publicIpv4: string; publicIpv6: string; ipChangedAt?: string; noFirewall?: boolean
   xrayAccessLog?: boolean // per-node opt-in: xray access log feeds P2P shape detection
   level?: number // tier a group needs to reach the node (0 = not tiered)
+  line?: string // line label (普通 / BGP / CN2 GIA / IEPL / ...), shown with the node name
   // Server traffic this billing cycle (host NICs) against the provider's allowance.
   netLimit?: number; netMode?: '' | 'sum' | 'up' | 'down' | 'max'; netResetDay?: number; netWarnPct?: number
   netOffset?: number; netRx?: number; netTx?: number; netCycleStart?: string; netWarned?: number

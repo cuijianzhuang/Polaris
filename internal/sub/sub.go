@@ -21,6 +21,7 @@ type Node struct {
 	PanelTag        string  `json:"-"` // inbound tag, for view-group predicates
 	PanelChainName  string  `json:"-"` // relay chain name, for rename {chain}
 	PanelViewGroup  string  `json:"-"` // view group currently processing the node, for rename {group}
+	PanelLine       string  `json:"-"` // the panel node's line label (CN2 GIA, IEPL, ...), for rename {line}
 	TrafficRate     float64 `json:"-"`
 	ResourceID      string  `json:",omitempty"` // stable external resource identity; never a client credential
 	Name            string

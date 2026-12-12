@@ -245,7 +245,7 @@ func opRename(nodes []Node, op Operator) ([]Node, error) {
 				"emoji": Flag(code), "region": code, "regionZh": r.Zh, "regionEn": r.En,
 				"protocol": ProtocolLabel(*n), "index": fmt.Sprintf("%02d", counters[key]), "name": n.Name,
 				"server": n.Server, "port": strconv.Itoa(n.Port), "source": n.Source,
-				"kind": kindLabel(*n), "chain": n.PanelChainName, "group": n.PanelViewGroup,
+				"kind": kindLabel(*n), "chain": n.PanelChainName, "group": n.PanelViewGroup, "line": n.PanelLine,
 			})
 		}
 		n.Name = strings.TrimSpace(n.Name)

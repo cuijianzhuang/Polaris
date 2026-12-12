@@ -66,6 +66,10 @@ type Node struct {
 	// Level is the tier a group needs to reach this node (0 = not tiered:
 	// only explicit grants apply).
 	Level int `json:"level"`
+	// Line is the node's line label (普通 / BGP / CN2 GIA / IEPL / IPLC /
+	// ...), shown next to the node name in the panel and appended to
+	// subscription node names (or placed via the {line} template var).
+	Line string `gorm:"size:32" json:"line"`
 	// Server traffic: what the host's NICs moved this billing cycle, against
 	// the provider's monthly allowance. NetMode decides what counts: "sum"
 	// (up + down, default), "up", "down" or "max".

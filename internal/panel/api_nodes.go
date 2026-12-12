@@ -173,6 +173,7 @@ type nodeReq struct {
 	// collection (design §4.2/D4); the form explains the disk cost.
 	XrayAccessLog bool             `json:"xrayAccessLog"`
 	Level         *int             `json:"level"` // tier groups need; nil = unchanged
+	Line          *string          `json:"line"`  // line label (CN2 GIA / IEPL / ...); nil = unchanged
 	Cores         []model.CoreSpec `json:"cores"`
 }
 
@@ -320,6 +321,9 @@ func (s *Server) createNode(c *gin.Context) {
 	if req.Level != nil && *req.Level > 0 && *req.Level <= 99 {
 		n.Level = *req.Level
 	}
+	if req.Line != nil {
+		n.Line = strings.TrimSpace(*req.Line)
+	}
 	s.relayMu.Lock()
 	err := s.st.DB.Transaction(func(tx *gorm.DB) error {
 		if err := lockNodeRelayConfiguration(tx); err != nil {
@@ -400,6 +404,14 @@ func (s *Server) updateNode(c *gin.Context) {
 		}
 		levelChanged = *req.Level != n.Level
 		upd["level"] = *req.Level
+	}
+	if req.Line != nil {
+		line := strings.TrimSpace(*req.Line)
+		if len([]rune(line)) > 32 {
+			badRequest(c, fmt.Errorf("线路标签最多 32 个字符"))
+			return
+		}
+		upd["line"] = line
 	}
 	if req.DefaultCore != "" {
 		upd["default_core"] = req.DefaultCore
