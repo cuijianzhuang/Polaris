@@ -268,7 +268,7 @@ func TestEndToEnd(t *testing.T) {
 	if body, _ := get(t, subURL, "SFA/1.11"); !strings.Contains(body, `"public_key"`) {
 		t.Fatalf("sing-box: %s", body)
 	}
-	if body, _ := get(t, subURL, "Mozilla/5.0"); !strings.Contains(body, "data:image/png;base64") {
+	if body, _ := get(t, subURL, "Mozilla/5.0", "text/html,application/xhtml+xml"); !strings.Contains(body, "data:image/png;base64") {
 		t.Fatal("browser page missing QR")
 	}
 
@@ -331,9 +331,12 @@ func TestEndToEnd(t *testing.T) {
 	waitApplied("rollback applied", rb["rev"].(float64)-1)
 }
 
-func get(t *testing.T, u, ua string) (string, http.Header) {
+func get(t *testing.T, u, ua string, accept ...string) (string, http.Header) {
 	req, _ := http.NewRequest("GET", u, nil)
 	req.Header.Set("User-Agent", ua)
+	if len(accept) > 0 {
+		req.Header.Set("Accept", accept[0])
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
