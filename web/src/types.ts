@@ -85,7 +85,7 @@ export interface MuxGroup {
 export interface NodeQuota { userId: string; nodeId: string; nodeName: string; extra: number; extraUsed: number; limit: number; used: number }
 // Game acceleration (design docs/design/game-acceleration.md).
 export interface GameServiceEntry { key: string; name: string; processNames: string[]; domainSuffixes: string[]; ipCidrs?: string[] }
-export interface GameCatalog { builtin: GameServiceEntry[]; custom: GameServiceEntry[] }
+export interface GameCatalog { builtin: GameServiceEntry[]; custom: GameServiceEntry[]; removed?: string[] }
 export interface NodeGameView {
   nodeId: string; enabled: boolean; lineType: string; inboundId: string; services: string[]; disabled: boolean
   region: string; flag: string; catalog: { key: string; name: string }[]

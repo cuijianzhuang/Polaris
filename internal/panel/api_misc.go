@@ -135,7 +135,7 @@ var editableSettings = map[string]bool{
 	"mail_provider": true, "resend_api_key": true, "resend_from": true, "resend_from_name": true,
 	"cf_mail_account_id": true, "cf_mail_api_token": true, "cf_mail_from": true, "cf_mail_from_name": true,
 	"shodan_api_key": true,
-	"probe_enabled":  true, "media_check_enabled": true, "unlock_enabled": true, "unlock_public_enabled": true, "media_check_interval_hours": true, "media_check_portal": true, "status_page": true, "status_title": true, "status_note": true, "status_show_traffic": true, "status_show_cost": true, "status_service_only": true, "probe_public_carriers": true, "game_accel_enabled": true, "game_custom_services": true,
+	"probe_enabled":  true, "media_check_enabled": true, "unlock_enabled": true, "unlock_public_enabled": true, "media_check_interval_hours": true, "media_check_portal": true, "status_page": true, "status_title": true, "status_note": true, "status_show_traffic": true, "status_show_cost": true, "status_service_only": true, "probe_public_carriers": true, "game_accel_enabled": true, "game_custom_services": true, "game_removed_builtins": true,
 	"tickets_enabled": true, "ticket_max_open": true, "ticket_autoclose_days": true,
 	"portal_email_register": true, "register_email_domains": true, "register_trial_plan": true, "register_ip_daily": true,
 	"register_password": true, "user_nodes_mode": true, "panel_member_login": true, "portal_public_url": true, "sso_user_login": true,
@@ -318,6 +318,14 @@ func (s *Server) putSettings(c *gin.Context) {
 			return
 		}
 		req["game_custom_services"] = normalized
+	}
+	if v, ok := req["game_removed_builtins"]; ok {
+		normalized, err := validateGameRemovedBuiltins(v)
+		if err != nil {
+			badRequest(c, err)
+			return
+		}
+		req["game_removed_builtins"] = normalized
 	}
 	if v, ok := req["update_notify_chat"]; ok {
 		if m := strings.TrimSpace(v); m != "" {
