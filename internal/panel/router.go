@@ -452,6 +452,7 @@ func (s *Server) Router() http.Handler {
 	p.POST("/users/:id/reset-token", s.resetUserToken)
 	p.POST("/users/:id/reset-game-token", s.resetUserGameToken)
 	p.POST("/users/:id/reset-game-usage", s.resetUserGameUsage)
+	p.GET("/users/:id/game-usage", s.getUserGameUsage)
 	p.GET("/users/:id/node-quotas", s.listNodeQuotas)
 	p.PUT("/users/:id/node-quotas/:node", s.putNodeQuota)
 	p.DELETE("/users/:id/node-quotas/:node", s.deleteNodeQuota)

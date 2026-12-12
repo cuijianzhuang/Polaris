@@ -48,4 +48,5 @@ func (s *Server) registerUnlockRoutes(p *gin.RouterGroup) {
 func (s *Server) registerGameRoutes(p *gin.RouterGroup) {
 	p.GET("/nodes/:id/game", s.getNodeGame)
 	p.PUT("/nodes/:id/game", s.putNodeGame)
+	p.GET("/game/catalog", s.getGameCatalog)
 }

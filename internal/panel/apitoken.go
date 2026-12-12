@@ -74,6 +74,8 @@ var tokenRoutes = map[string]string{
 	"GET /users/:id/sub-check":            ScopeSubsRead,
 	"GET /users/:id/devices":              ScopeUsersRead,
 	"GET /users/:id/node-quotas":          ScopeUsersRead,
+	"GET /users/:id/game-usage":           ScopeUsersRead,
+	"GET /game/catalog":                   ScopeSettingsRead,
 	"GET /groups":                         ScopeUsersRead,
 	"POST /users":                         ScopeUsersWrite,
 	"POST /users/bulk":                    ScopeUsersWrite,

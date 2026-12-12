@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -531,6 +532,130 @@ func (s *Server) putNodeGame(c *gin.Context) {
 	s.auditCtx(c, "game.update", node.Name, fmt.Sprintf("enabled=%v line=%s inbound=%s services=%v disabled=%v",
 		next.Enabled, next.LineType, next.InboundID, next.Services.V, next.Disabled))
 	c.JSON(http.StatusOK, s.gameViewFor(&node))
+}
+
+// --- batch 6: custom directory maintenance, catalogue & usage APIs ---
+
+// validateGameCustomServices checks the game_custom_services setting
+// at save time and returns the normalized JSON to store. The custom
+// directory is replaced whole on every save, so a bad entry fails the
+// save outright instead of being silently dropped at read time (the
+// gameCatalog read path stays defensive for rows written any other
+// way).
+func validateGameCustomServices(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	var list []model.GameService
+	if err := json.Unmarshal([]byte(raw), &list); err != nil {
+		return "", fmt.Errorf("自定义游戏目录不是合法 JSON")
+	}
+	seen := map[string]bool{}
+	for i := range list {
+		svc := &list[i]
+		if svc.ProcessNames == nil {
+			svc.ProcessNames = []string{}
+		}
+		if svc.DomainSuffixes == nil {
+			svc.DomainSuffixes = []string{}
+		}
+		if err := model.ValidateGameService(*svc); err != nil {
+			return "", err
+		}
+		if seen[svc.Key] {
+			return "", fmt.Errorf("游戏键 %q 重复", svc.Key)
+		}
+		seen[svc.Key] = true
+	}
+	if len(list) == 0 {
+		return "", nil
+	}
+	b, err := json.Marshal(list)
+	return string(b), err
+}
+
+// customGameServices reads the stored custom directory in its saved
+// form (invalid entries skipped, matching gameCatalog's read path).
+func (s *Server) customGameServices() []model.GameService {
+	out := []model.GameService{}
+	raw := strings.TrimSpace(s.st.GetSetting("game_custom_services", ""))
+	if raw == "" {
+		return out
+	}
+	var list []model.GameService
+	if err := json.Unmarshal([]byte(raw), &list); err != nil {
+		return out
+	}
+	for _, svc := range list {
+		if err := model.ValidateGameService(svc); err == nil {
+			out = append(out, svc)
+		}
+	}
+	return out
+}
+
+// getGameCatalog is GET /game/catalog: the built-in directory
+// (read-only reference for the settings page) and the admin-maintained
+// custom entries, for the settings editor and the service pickers in
+// the plan / user / node forms.
+func (s *Server) getGameCatalog(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"builtin": model.GameServices, "custom": s.customGameServices()})
+}
+
+type gameTrafficDayView struct {
+	store.GameTrafficDay
+	NodeName string `json:"nodeName"`
+}
+
+type gameSessionView struct {
+	store.GameSession
+	NodeName string `json:"nodeName"`
+}
+
+// getUserGameUsage is GET /users/:id/game-usage: one user's game
+// metering in both calibres — the last 30 days of the GameTrafficDay
+// ledger (traffic mode) and the most recent GameSession rows (time
+// mode) — next to the period counters the user row itself carries.
+func (s *Server) getUserGameUsage(c *gin.Context) {
+	var u store.User
+	if err := s.st.DB.First(&u, "id = ?", c.Param("id")).Error; err != nil {
+		dbError(c, err)
+		return
+	}
+	since := time.Now().AddDate(0, 0, -30).Format("2006-01-02")
+	var days []store.GameTrafficDay
+	s.st.DB.Where("user_id = ? AND day >= ?", u.ID, since).Order("day desc, node_id").Find(&days)
+	var sessions []store.GameSession
+	s.st.DB.Where("user_id = ?", u.ID).Order("started_at desc").Limit(20).Find(&sessions)
+	var openSessions int64
+	s.st.DB.Model(&store.GameSession{}).Where("user_id = ? AND state = ?", u.ID, "open").Count(&openSessions)
+	names := map[string]string{}
+	ids := map[string]bool{}
+	for _, d := range days {
+		ids[d.NodeID] = true
+	}
+	for _, r := range sessions {
+		ids[r.NodeID] = true
+	}
+	if len(ids) > 0 {
+		var nodes []store.Node
+		s.st.DB.Select("id", "name").Where("id IN ?", slices.Collect(maps.Keys(ids))).Find(&nodes)
+		for _, n := range nodes {
+			names[n.ID] = n.Name
+		}
+	}
+	dayViews := make([]gameTrafficDayView, 0, len(days))
+	for _, d := range days {
+		dayViews = append(dayViews, gameTrafficDayView{GameTrafficDay: d, NodeName: names[d.NodeID]})
+	}
+	sessionViews := make([]gameSessionView, 0, len(sessions))
+	for _, r := range sessions {
+		sessionViews = append(sessionViews, gameSessionView{GameSession: r, NodeName: names[r.NodeID]})
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"trafficDays": dayViews, "sessions": sessionViews, "openSessions": openSessions,
+	})
 }
 
 // resetUserGameUsage is POST /users/:id/reset-game-usage: the admin
