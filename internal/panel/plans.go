@@ -14,6 +14,7 @@ import (
 	"gorm.io/gorm/clause"
 
 	"github.com/cuijianzhuang/polaris/internal/license"
+	"github.com/cuijianzhuang/polaris/internal/pki"
 	"github.com/cuijianzhuang/polaris/internal/store"
 )
 
@@ -147,6 +148,10 @@ func applyPlan(tx *gorm.DB, u *store.User, p *store.Group, renew bool, now time.
 		if err := tx.Model(&store.UserNodeQuota{}).Where("user_id = ?", u.ID).Update("used", 0).Error; err != nil {
 			return "", err
 		}
+	}
+	if p.GameBillingMode != "" && u.GameToken == "" {
+		u.GameToken = pki.Token(32) // first plan application issues the game token
+		upd["game_token"] = u.GameToken
 	}
 	if err := tx.Model(&store.User{}).Where("id = ?", u.ID).Updates(upd).Error; err != nil {
 		return "", err

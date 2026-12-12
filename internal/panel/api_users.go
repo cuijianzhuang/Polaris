@@ -763,7 +763,7 @@ func (s *Server) updateUser(c *gin.Context) {
 			// Same rule as the forwarding grant above. The exhaustion
 			// markers ride along: applyGameGrant may have lifted them.
 			if err := tx.Model(&u).Select("game_billing_mode", "game_devices", "game_services", "game_traffic", "game_time_limit_sec", "game_unlimited",
-				"game_source", "game_reset_day", "game_expire_at", "game_capped", "game_exhausted_at").Updates(&u).Error; err != nil {
+				"game_source", "game_reset_day", "game_expire_at", "game_capped", "game_exhausted_at", "game_token").Updates(&u).Error; err != nil {
 				return err
 			}
 		}
