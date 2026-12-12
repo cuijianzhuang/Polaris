@@ -3,6 +3,7 @@ import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glas
 import CountryFlag, { FlagText } from '../components/CountryFlag'
 import NodeNetworkTools from '../components/NodeNetworkTools'
 import { NodeUnlockCard } from '../components/NodeUnlock'
+import { NodeLineAccessCard } from '../components/NodeLineAccess'
 import { NodeGameCard } from '../components/NodeGame'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -614,6 +615,7 @@ export default function Nodes() {
               {!scoped && <NodeNetworkTools key={sel.id} node={sel} />}
               {!scoped && <NodeUnlockCard key={'unlock-' + sel.id} node={sel} />}
               {!scoped && <NodeGameCard key={'game-' + sel.id} node={sel} />}
+              {!scoped && <NodeLineAccessCard key={'line-' + sel.id} node={sel} />}
               {!scoped && <NodeProvider nodeId={sel.id} onSynced={refresh} />}
               {!scoped && <LimitedUsers nodeId={sel.id} />}
               <h2>{t('内核')}</h2>
