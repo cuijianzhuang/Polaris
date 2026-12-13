@@ -119,8 +119,16 @@ type Info struct {
 	PortalShopURL    string
 	PortalTicketsURL string
 	PortalAIURL      string
-	PortalOrders     []PortalOrder
-	PortalOrdersMore bool
+	// Feature-page URLs for the shared sidebar; empty hides the entry.
+	// The overview renders through this package, so the panel fills
+	// them with the same gates the section pages use — otherwise the
+	// sidebar silently loses entries on /u while showing them on /u/shop.
+	PortalMyNodesURL  string
+	PortalForwardsURL string
+	PortalSharesURL   string
+	PortalGameURL     string
+	PortalOrders      []PortalOrder
+	PortalOrdersMore  bool
 	// Rename offers the signed-in user a username change (Portal pages only).
 	Rename bool
 	// CarrierPick offers choosing the carrier (ct / cu / cm, "" = automatic)
