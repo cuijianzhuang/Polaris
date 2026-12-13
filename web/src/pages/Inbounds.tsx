@@ -11,7 +11,7 @@ import { downloadJSON } from '../components/UserTools'
 import { del, get, post, put } from '../api'
 import { useNodes } from '../App'
 import InboundFields, { normalizeDraft, type InboundDraft } from '../components/InboundFields'
-import { Drawer, Empty, Field, Modal, Switch, useAction, useConfirm, useLoad, useToast, Section, useUndo } from '../components/ui'
+import { Drawer, Empty, Field, Modal, PageHeader, Switch, Toolbar, useAction, useConfirm, useLoad, useToast, Section, useUndo } from '../components/ui'
 import { bytes, coreLabel, coreShort, coreTagClass, errMsg, inboundSummary, portLabel } from '../format'
 import type { TagTrafficRow } from '../components/TagTraffic'
 import type { CapSet, CDNCheck, CDNProfile, Certificate, Chain, CoreType, Endpoint, Fallback, Group, Inbound, InboundHealth, MuxGroup, Node, Outbound } from '../types'
@@ -789,9 +789,7 @@ export default function Inbounds() {
 
   return (
     <>
-      <div className="top">
-        <div><h1>{t('入站')}</h1><div className="sub">{t('一个入站 = 节点 × 内核 × 协议 × 传输 × 安全')}</div></div>
-        <div className="row">
+      <PageHeader title={t('入站')} sub={t('一个入站 = 节点 × 内核 × 协议 × 传输 × 安全')}>
           <details className="menu">
             <summary className="btn">{t('更多')}</summary>
             <div className="menu-list" onClick={(e) => { (e.currentTarget.parentElement as HTMLDetailsElement).open = false }}>
@@ -801,27 +799,29 @@ export default function Inbounds() {
             </div>
           </details>
           <GlassButton size="md" disabled={!nodes.length} onClick={() => setSnellSetup(true)}>{t('Snell 入站')}</GlassButton>
-          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={!nodes.length} onClick={() => {setSnellNode(undefined);setDrawer('new')}}>{t('+ 新建入站')}</GlassButton>
-        </div>
-      </div>
-      <div className="row list-toolbar" role="group" aria-label={t('筛选')}>
-        <input className="input search" placeholder={t('搜索标签 / 备注 / 端口 / 节点')} value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 'auto' }} aria-label={t('搜索入站')} />
-        <div className="chips">
-          <button className={'chip' + (!filter.core && !filter.node ? ' on' : '')} type="button" onClick={() => setFilter({})}>{t('全部')}</button>
-          {usedCores.map((c) => <button key={c} className={'chip' + (filter.core === c ? ' on' : '')} type="button" onClick={() => setFilter({ core: c })}>{coreLabel[c]}</button>)}
-          {nodes.map((n) => <button key={n.id} className={'chip' + (filter.node === n.id ? ' on' : '')} type="button" onClick={() => setFilter({ node: n.id })}>{n.name}</button>)}
-        </div>
-      </div>
-      {sel.size > 0 && (
-        <div className="card row bulk-actions" style={{ gap: 8, padding: '10px 14px', position: 'sticky', zIndex: 3 }}>
-          <b>{t('已选 {n} 个', { n: sel.size })}</b><span className="spacer" />
-          <GlassButton size="sm" onClick={() => setBulk('port')}>{t('修改端口')}</GlassButton>
-          <GlassButton size="sm" onClick={() => setBulk('speed')}>{t('设置限速')}</GlassButton>
-          <GlassButton size="sm" onClick={() => run(async () => { await post('/inbounds/bulk', { ids: [...sel], action: 'enable' }); list.reload() }, t('已启用'))}>{t('启用')}</GlassButton>
-          <GlassButton size="sm" onClick={() => run(async () => { await post('/inbounds/bulk', { ids: [...sel], action: 'disable' }); list.reload() }, t('已停用'))}>{t('停用')}</GlassButton>
-          <GlassButton size="sm" onClick={() => setSel(new Set())}>{t('取消选择')}</GlassButton>
-        </div>
-      )}
+          <GlassButton size="md" material="tinted" disabled={!nodes.length} onClick={() => {setSnellNode(undefined);setDrawer('new')}}>{t('+ 新建入站')}</GlassButton>
+      </PageHeader>
+      <Toolbar label={t('筛选')}>
+        {sel.size > 0 ? (
+          <>
+            <b>{t('已选 {n} 个', { n: sel.size })}</b><span className="spacer" />
+            <GlassButton size="sm" onClick={() => setBulk('port')}>{t('修改端口')}</GlassButton>
+            <GlassButton size="sm" onClick={() => setBulk('speed')}>{t('设置限速')}</GlassButton>
+            <GlassButton size="sm" onClick={() => run(async () => { await post('/inbounds/bulk', { ids: [...sel], action: 'enable' }); list.reload() }, t('已启用'))}>{t('启用')}</GlassButton>
+            <GlassButton size="sm" onClick={() => run(async () => { await post('/inbounds/bulk', { ids: [...sel], action: 'disable' }); list.reload() }, t('已停用'))}>{t('停用')}</GlassButton>
+            <GlassButton size="sm" ghost onClick={() => setSel(new Set())}>{t('取消选择')}</GlassButton>
+          </>
+        ) : (
+          <>
+            <input className="input search" placeholder={t('搜索标签 / 备注 / 端口 / 节点')} value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 'auto' }} aria-label={t('搜索入站')} />
+            <div className="chips">
+              <button className={'chip' + (!filter.core && !filter.node ? ' on' : '')} type="button" onClick={() => setFilter({})}>{t('全部')}</button>
+              {usedCores.map((c) => <button key={c} className={'chip' + (filter.core === c ? ' on' : '')} type="button" onClick={() => setFilter({ core: c })}>{coreLabel[c]}</button>)}
+              {nodes.map((n) => <button key={n.id} className={'chip' + (filter.node === n.id ? ' on' : '')} type="button" onClick={() => setFilter({ node: n.id })}>{n.name}</button>)}
+            </div>
+          </>
+        )}
+      </Toolbar>
       <div className="card flush scroll">
         {rows.length === 0 ? <Empty>{list.loading ? t('加载中…') : t('还没有入站')}</Empty> : (
           <table className="rtable">

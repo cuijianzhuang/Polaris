@@ -39,6 +39,7 @@ export function glassOK(): boolean {
 type GlassButtonOwnProps = {
   size?: 'sm' | 'md' | 'lg'
   material?: 'clear' | 'tinted'
+  ghost?: boolean
   icon?: ReactNode
   iconPosition?: 'start' | 'end'
   tint?: number
@@ -49,10 +50,10 @@ type GlassButtonOwnProps = {
 }
 
 export function GlassButton(props: GlassButtonOwnProps & ButtonHTMLAttributes<HTMLButtonElement>) {
-  const { size = 'md', material = 'clear', icon, iconPosition = 'end', tint: _tint, danger, className = '', style, children, type = 'button', ...rest } = props
-  const on = glassOK()
-  const cls = `btn${danger ? ' danger' + (material === 'tinted' ? ' solid' : '') : material === 'tinted' ? ' pri' : ''}${size === 'sm' ? ' sm' : ''}${on ? ' gbtn' : ''} ${className}`
-  const st = size === 'lg' ? { minHeight: 46, ...style } : style
+  const { size = 'md', material = 'clear', ghost, icon, iconPosition = 'end', tint: _tint, danger, className = '', style, children, type = 'button', ...rest } = props
+  const on = glassOK() && !ghost
+  const cls = `btn${ghost ? ' ghost' : danger ? ' danger' + (material === 'tinted' ? ' solid' : '') : material === 'tinted' ? ' pri' : ''}${size === 'sm' ? ' sm' : ''}${on ? ' gbtn' : ''} ${className}`
+  const st = style
   return (
     <button type={type} className={cls} style={st} {...rest}>
       {iconPosition === 'start' && icon}

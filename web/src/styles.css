@@ -548,6 +548,8 @@ html[data-mode="dark"] .overlay { background: rgba(0, 0, 0, .55); }
 .scan-table { flex-shrink: 0; max-height: 52vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
 .scan-table thead th { position: sticky; top: 0; background: var(--soft); z-index: 1; }
 .btn.link { border-color: transparent; background: none; color: var(--pri); box-shadow: none; }
+.btn.ghost { border-color: transparent; background: none; color: var(--mute); box-shadow: none; }
+.btn.ghost:hover { background: var(--soft-2); color: var(--ink); border-color: transparent; }
 .btn.link:hover { background: var(--pri-soft); color: var(--pri-ink); }
 /* dropdown menu (details/summary), sortable headers, chip counters */
 details.menu { position: relative; }

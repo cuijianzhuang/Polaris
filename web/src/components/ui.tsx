@@ -389,6 +389,27 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 }
 
 // --- small pieces ---
+// PageHeader is the one header every page renders (console redesign
+// §4.1): optional group kicker, title, one-line description, and the
+// action row on the right. A page gets at most one solid primary
+// button, and it lives here.
+export function PageHeader({ kicker, title, sub, children }: { kicker?: ReactNode; title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="top page-head">
+      <div>{kicker && <div className="page-kicker">{kicker}</div>}<h1>{title}</h1>{sub && <div className="sub">{sub}</div>}</div>
+      {children && <div className="row">{children}</div>}
+    </div>
+  )
+}
+
+// Toolbar is the list-page bar under the header (§4.2): search and
+// filters on the left, view/bulk actions on the right. When rows are
+// selected the page swaps the children for the bulk actions in place
+// instead of opening another bar.
+export function Toolbar({ label, children }: { label?: string; children: ReactNode }) {
+  return <div className="row list-toolbar toolbar" role="group" aria-label={label}>{children}</div>
+}
+
 export function Field({ label, hint, children, full, htmlFor }: { label: ReactNode; hint?: ReactNode; children: ReactNode; full?: boolean; htmlFor?: string }) {
   return (
     <div className={'field' + (full ? ' full' : '')}>
