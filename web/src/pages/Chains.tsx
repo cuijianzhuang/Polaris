@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, API, ApiError, del, get, post, put } from '../api'
 import { useNodes } from '../App'
-import { copyText, Drawer, Empty, Field, Modal, Switch, fromLines, toLines, useAction, useConfirm, useLoad, useToast } from '../components/ui'
+import { copyText, Drawer, Empty, Field, Modal, Switch, fromLines, toLines, useAction, useConfirm, useLoad, useToast, PageHeader } from '../components/ui'
 import { cdnPorts, cdnScheme } from '../cdn'
 import { ago, coreShort, inboundSummary, protoLabel } from '../format'
 import { t, tr } from '../i18n'
@@ -744,13 +744,10 @@ export default function Chains() {
 
   return (
     <>
-      <div className="top">
-        <div><h1>{t('链路与 CDN')}</h1><div className="sub">{t('入口 → 落地 → 出口；L4 发布中转入口，协议中转使用所选入站的协议和用户授权')}</div></div>
-        <div className="row">
-          {tab === 'cdn' && <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setCdnDrawer('new')}>{t('+ CDN 配置档')}</GlassButton>}
-          {tab === 'chains' && <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={nodes.length < 2} title={nodes.length < 2 ? t('至少需要两个节点') : undefined} onClick={() => setChainDrawer('new')}>{t('+ 新建链路')}</GlassButton>}
-        </div>
-      </div>
+      <PageHeader title={t('链路与 CDN')} sub={t('入口 → 落地 → 出口；L4 发布中转入口，协议中转使用所选入站的协议和用户授权')}>
+        {tab === 'cdn' && <GlassButton size="md" material="tinted" onClick={() => setCdnDrawer('new')}>{t('+ CDN 配置档')}</GlassButton>}
+                {tab === 'chains' && <GlassButton size="md" material="tinted" disabled={nodes.length < 2} title={nodes.length < 2 ? t('至少需要两个节点') : undefined} onClick={() => setChainDrawer('new')}>{t('+ 新建链路')}</GlassButton>}
+      </PageHeader>
       <div className="tabs" role="tablist" aria-label={t('视图')}>
         {([['chains', t('链路')], ['cdn', t('CDN 配置档')], ['routing', t('出站与路由')], ['rulesets', t('规则集')], ['dns', 'DNS']] as [Tab, string][]).map(([k, l]) => (
           <button key={k} className={'tab' + (tab === k ? ' on' : '')} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>

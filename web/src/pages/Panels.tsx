@@ -2,7 +2,7 @@ import { useState } from 'react'
 import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glass'
 import { del, get, post, put } from '../api'
 import { ProTag, useFeature } from '../components/License'
-import { Drawer, Empty, Field, Modal, Switch, useAction, useConfirm, useLoad } from '../components/ui'
+import { Drawer, Empty, Field, Modal, Switch, useAction, useConfirm, useLoad, PageHeader } from '../components/ui'
 import { ago, bytes, datetime } from '../format'
 import { t } from '../i18n'
 
@@ -244,13 +244,10 @@ export default function Panels() {
   const reload = () => { data.reload() }
   return (
     <>
-      <div className="top">
-        <div><h1>{t('多机')}<ProTag on={canWrite} /></h1><div className="sub">{t('在一个控制台里查看和操作多个独立的面板实例')}</div></div>
-        <div className="row">
-          <GlassButton size="md" onClick={reload} disabled={data.loading}>{t('刷新')}</GlassButton>
-          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setModal('new')}>{t('注册面板')}</GlassButton>
-        </div>
-      </div>
+      <PageHeader title={<>{t('多机')}<ProTag on={canWrite} /></>} sub={t('在一个控制台里查看和操作多个独立的面板实例')}>
+        <GlassButton size="md" onClick={reload} disabled={data.loading}>{t('刷新')}</GlassButton>
+                <GlassButton size="md" material="tinted" onClick={() => setModal('new')}>{t('注册面板')}</GlassButton>
+      </PageHeader>
       {data.error && <div className="note bad" role="alert">{t('多机加载失败，请重试')} <button className="link" type="button" disabled={data.loading} onClick={reload}>{t('重试')}</button></div>}
       {d && !d.pro && <div className="note">{t('社区版最多登记 {n} 台面板', { n: d.cap })} · {t('共 {n} 台', { n: panels.length })}</div>}
       {d && <section className="card flush">

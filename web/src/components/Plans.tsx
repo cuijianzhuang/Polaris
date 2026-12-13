@@ -3,7 +3,7 @@ import {GlassButton, GlassFieldInput, GlassSelectField} from './glass'
 import { del, get, post, put } from '../api'
 import { useNodes } from '../App'
 import { ProTag, useFeature } from './License'
-import { Field, Modal, Switch, useAction, useConfirm, useLoad } from './ui'
+import { Field, Modal, Switch, useAction, useConfirm, useLoad, PageHeader } from './ui'
 import { ViewGroupPicker } from './ViewGroups'
 import { GameEntitlementFields, gameDuration, gameModeLabel, type GameForm } from './Game'
 import { bytes, GB } from '../format'
@@ -253,10 +253,9 @@ export function PlansPanel({ onChanged }: { onChanged?: () => void }) {
 
   return (
     <>
-      <div className="top">
-        <div><h1>{t('套餐')}</h1><div className="sub">{t('像机场一样分级售卖：套餐决定可用哪些服务器（按节点等级）和流量、时长、设备数。开通或换套餐时已用流量清零，续费同一套餐顺延到期时间。')}</div></div>
-        <div className="row"><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setEdit({ ...blank, sort: list.length })}>{t('+ 新建套餐')}</GlassButton></div>
-      </div>
+      <PageHeader title={t('套餐')} sub={t('像机场一样分级售卖：套餐决定可用哪些服务器（按节点等级）和流量、时长、设备数。开通或换套餐时已用流量清零，续费同一套餐顺延到期时间。')}>
+        <GlassButton size="md" material="tinted" onClick={() => setEdit({ ...blank, sort: list.length })}>{t('+ 新建套餐')}</GlassButton>
+      </PageHeader>
       {plans.data && list.length === 0 && <div className="note row" style={{ justifyContent: 'space-between' }}>
         <span>{t('还没有套餐。常见做法：先建一个不限期的「免费版」（Lv.1，少量流量），再建付费套餐并把「到期后」设为降级到免费版。')}</span>
         <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={createPresets}>{t('一键创建推荐套餐')}</GlassButton>

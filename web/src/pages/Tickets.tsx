@@ -2,7 +2,7 @@ import { SettingsGate, useSettingsForm } from '../components/SettingsLoad'
 import {GlassButton, GlassFieldInput} from '../components/glass'
 import { useEffect, useState } from 'react'
 import { del, get, post, put } from '../api'
-import { Empty, Field, Modal, Switch, useAction, useConfirm, useLoad } from '../components/ui'
+import { Empty, Field, Modal, Switch, useAction, useConfirm, useLoad, PageHeader } from '../components/ui'
 import { datetime } from '../format'
 import { t } from '../i18n'
 import { AITicket } from '../components/AIAssistant'
@@ -84,10 +84,9 @@ export default function Tickets({ staff = false }: { staff?: boolean }) {
   const counts = list.data?.counts ?? {}
   return (
     <>
-      <div className="top">
-        <div><h1>{t('工单')}</h1><div className="sub">{t('用户在用户中心或机器人里提交的问题')}</div></div>
-        {!staff && <div className="row"><GlassButton size="md" onClick={() => setSettings((v) => !v)}>{t('工单设置')}</GlassButton></div>}
-      </div>
+      <PageHeader title={t('工单')} sub={t('用户在用户中心或机器人里提交的问题')}>
+        {!staff && <GlassButton size="md" onClick={() => setSettings((v) => !v)}>{t('工单设置')}</GlassButton>}
+      </PageHeader>
       {!staff && list.data && !list.data.enabled && <div className="note warn" style={{ marginBottom: 12 }}>{t('工单未开启：在「工单设置」里打开后，用户中心和机器人才会出现工单入口。')}</div>}
       {!staff && settings && <div style={{ marginBottom: 12 }}><TicketSettings onSaved={list.reload} /></div>}
       <div className="row list-toolbar" style={{ marginBottom: 12 }}>

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { get } from '../api'
 import { useNodes } from '../App'
-import { RefreshPicker, useLoad, usePoll, useRefresh, useWidth } from '../components/ui'
+import { RefreshPicker, useLoad, usePoll, useRefresh, useWidth, PageHeader } from '../components/ui'
 import { GlassButton, GlassTabs } from '../components/glass'
 import TagTraffic from '../components/TagTraffic'
 import { bps, bytes, coreLabel, coreShort, coreTagClass, nodeStatus, ago } from '../format'
@@ -206,14 +206,11 @@ export default function Dashboard() {
   const cores = Object.entries(data?.cores ?? {}).filter(([, n]) => n > 0)
   return (
     <>
-      <div className="top">
-        <div><h1>{t('仪表盘')}</h1><div className="sub">{t('查看节点、流量与运维状态')}</div></div>
-        <div className="row">
-          <RefreshPicker ms={refreshMs} onChange={setRefreshMs} onNow={reloadAll} />
-          <GlassButton size="md" onClick={() => nav('/nodes?new=1')}>{t('添加节点')}</GlassButton>
-          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => nav('/users?new=1')}>{t('新建用户')}</GlassButton>
-        </div>
-      </div>
+      <PageHeader title={t('仪表盘')} sub={t('查看节点、流量与运维状态')}>
+        <RefreshPicker ms={refreshMs} onChange={setRefreshMs} onNow={reloadAll} />
+                <GlassButton size="md" onClick={() => nav('/nodes?new=1')}>{t('添加节点')}</GlassButton>
+                <GlassButton size="md" material="tinted" onClick={() => nav('/users?new=1')}>{t('新建用户')}</GlassButton>
+      </PageHeader>
       <section className="card stat-strip" aria-label={t('概览')}>
         <Link to="/nodes" className="stat"><div className="label">{t('在线节点')}</div><div className="val">{data?.nodes.online ?? '—'}<span className="of"> / {data?.nodes.total ?? '—'}</span></div><div className="foot">{data?.nodes.timeout ? t('{n} 个离线', { n: data.nodes.timeout }) : t('全部在线')}{data?.nodes.error ? ' · ' + t('{n} 个下发失败', { n: data.nodes.error }) : ''}</div></Link>
         <Link to="/users?filter=online" className="stat"><div className="label">{t('在线用户')}</div><div className="val">{data?.users.online ?? '—'}</div><div className="foot">{t('有效 {active} · 共 {total} 个用户', { active: data?.users.active ?? 0, total: data?.users.total ?? 0 })}</div></Link>

@@ -3,7 +3,7 @@ import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glas
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { del, get, post, put } from '../api'
-import { CopyBox, Empty, Field, Modal, Switch, useAction, useConfirm, useLoad } from '../components/ui'
+import { CopyBox, Empty, Field, Modal, Switch, useAction, useConfirm, useLoad, PageHeader } from '../components/ui'
 import { datetime } from '../format'
 import { ProTag, useFeature } from '../components/License'
 import { bytes, GB } from '../format'
@@ -682,13 +682,10 @@ export default function Shop() {
   const tabs = [{ id: 'orders', label: t('订单') }, { id: 'packs', label: t('流量包') }, { id: 'codes', label: t('兑换码') }, { id: 'coupons', label: t('优惠券') }, { id: 'pay', label: t('支付设置') }]
   return (
     <>
-      <div className="top">
-        <div><h1>{t('售卖')}</h1><div className="sub">{t('用户在 Telegram 机器人里购买套餐：Telegram Stars、易支付、USDT 或兑换码，付款后自动开通')}</div></div>
-        <div className="row">
-          {s && <span className={'st ' + (s.enabled && s.botRunning ? 'ok' : 'off')}>{s.enabled ? (s.botRunning ? t('● 营业中 @{bot}', { bot: s.bot }) : t('机器人未运行')) : t('未开放')}</span>}
-          <Link className="btn" to="/plans">{t('管理套餐')}</Link>
-        </div>
-      </div>
+      <PageHeader title={t('售卖')} sub={t('用户在 Telegram 机器人里购买套餐：Telegram Stars、易支付、USDT 或兑换码，付款后自动开通')}>
+        {s && <span className={'st ' + (s.enabled && s.botRunning ? 'ok' : 'off')}>{s.enabled ? (s.botRunning ? t('● 营业中 @{bot}', { bot: s.bot }) : t('机器人未运行')) : t('未开放')}</span>}
+                <Link className="btn" to="/plans">{t('管理套餐')}</Link>
+      </PageHeader>
       <div className="tabs" role="tablist" style={{ marginBottom: 14 }}>
         {tabs.map((x) => <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} className={'tab' + (tab === x.id ? ' on' : '')} onClick={() => setParams({ tab: x.id }, { replace: true })}>{x.label}</button>)}
       </div>

@@ -3,7 +3,7 @@ import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glas
 import { useState } from 'react'
 import { del, get, post, put } from '../api'
 import { useNodes } from '../App'
-import { Empty, ErrorNote, Field, Modal, Switch, useAction, useConfirm, useLoad, useToast } from '../components/ui'
+import { Empty, ErrorNote, Field, Modal, Switch, useAction, useConfirm, useLoad, useToast, PageHeader } from '../components/ui'
 import { ago, datetime } from '../format'
 import { t } from '../i18n'
 import { ProTag, useFeature } from '../components/License'
@@ -67,13 +67,10 @@ export default function Domains() {
 
   return (
     <>
-      <div className="top">
-        <div><h1>{t('域名与 DDNS')}<ProTag on={ok} /></h1><div className="sub">{t('把域名解析到节点的公网 IP；Agent 上报的出口 IP 变化后自动更新记录（每 10 分钟兜底同步一次）')}</div></div>
-        <div className="row">
-          <GlassButton size="md" onClick={() => setPf({ name: '', kind: 'cloudflare', token: '', endpoint: '' })}>+ {t('DNS 服务商')}</GlassButton>
-          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={!ok || !provs.data?.length} onClick={() => { setBfManual(false); setBf({ nodeId: nodes[0]?.id ?? '', providerId: provs.data?.[0]?.id ?? '', domain: '', family: 'ipv4', proxied: false, ttl: 60, setNodeDomain: false, manualIPv4: '', manualIPv6: '' }) }}>+ {t('域名绑定')}</GlassButton>
-        </div>
-      </div>
+      <PageHeader title={<>{t('域名与 DDNS')}<ProTag on={ok} /></>} sub={t('把域名解析到节点的公网 IP；Agent 上报的出口 IP 变化后自动更新记录（每 10 分钟兜底同步一次）')}>
+        <GlassButton size="md" onClick={() => setPf({ name: '', kind: 'cloudflare', token: '', endpoint: '' })}>+ {t('DNS 服务商')}</GlassButton>
+                <GlassButton size="md" material="tinted" disabled={!ok || !provs.data?.length} onClick={() => { setBfManual(false); setBf({ nodeId: nodes[0]?.id ?? '', providerId: provs.data?.[0]?.id ?? '', domain: '', family: 'ipv4', proxied: false, ttl: 60, setNodeDomain: false, manualIPv4: '', manualIPv6: '' }) }}>+ {t('域名绑定')}</GlassButton>
+      </PageHeader>
       {!ok && <div className="note warn">{t('域名绑定和 DDNS 是专业版功能：需要在许可证页面激活专业版许可证。已有的绑定照常自动更新，只是不能再新建或修改。DNS 服务商（CDN 与证书也会用到）不受影响。')}</div>}
       <ErrorNote error={provs.error || binds.error} />
 

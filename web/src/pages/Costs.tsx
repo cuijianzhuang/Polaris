@@ -6,7 +6,7 @@ import NetCollectionHealth from '../components/NetCollectionHealth'
 import type { NetCollectionHealth as NetHealth } from '../types'
 import { receivedNetHealth } from '../netHealth'
 import { get, post, put } from '../api'
-import { Drawer, Empty, Field, Modal, Switch, useAction, useLoad } from '../components/ui'
+import { Drawer, Empty, Field, Modal, Switch, useAction, useLoad, PageHeader } from '../components/ui'
 import { bytes } from '../format'
 import { t } from '../i18n'
 
@@ -128,10 +128,9 @@ export default function Costs() {
   const base = d?.settings.base ?? 'CNY'
   return (
     <>
-      <div className="top">
-        <div><h1>{t('服务器成本')}</h1><div className="sub">{t('每台节点服务器的价格、付费周期和到期日；汇总折算成 {base}，到期前 Telegram 提醒', { base })}</div></div>
-        <div className="row"><GlassButton size="md" onClick={data.reload} disabled={data.loading}>{t('刷新')}</GlassButton><GlassButton size="md" onClick={() => setSettings(true)} disabled={!d}>{t('汇率与提醒')}</GlassButton></div>
-      </div>
+      <PageHeader title={t('服务器成本')} sub={t('每台节点服务器的价格、付费周期和到期日；汇总折算成 {base}，到期前 Telegram 提醒', { base })}>
+        <GlassButton size="md" onClick={data.reload} disabled={data.loading}>{t('刷新')}</GlassButton><GlassButton size="md" onClick={() => setSettings(true)} disabled={!d}>{t('汇率与提醒')}</GlassButton>
+      </PageHeader>
       {data.error && <div className="note bad" role="alert">{t('服务器成本加载失败，请重试')} <button className="link" type="button" disabled={data.loading} onClick={data.reload}>{t('重试')}</button></div>}
       {d && (
         <section className="grid g3" aria-label={t('汇总')}>

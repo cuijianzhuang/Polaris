@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {GlassButton, GlassFieldInput} from '../components/glass'
 import { del, get, post } from '../api'
-import { Copy, CopyBox, Empty, Field, useAction, useConfirm, useLoad } from '../components/ui'
+import { Copy, CopyBox, Empty, Field, useAction, useConfirm, useLoad, PageHeader } from '../components/ui'
 import { ago, bytes, datetime } from '../format'
 import { t } from '../i18n'
 
@@ -265,12 +265,9 @@ export default function HA() {
 
   return (
     <>
-      <div className="top">
-        <div><h1>{t('高可用')}</h1><div className="sub">{t('同一面板集群的主备实例、复制状态与故障切换向导')}</div></div>
-        <div className="row">
-          <GlassButton size="md" onClick={reload} disabled={status.loading || peers.loading}>{t('刷新')}</GlassButton>
-        </div>
-      </div>
+      <PageHeader title={t('高可用')} sub={t('同一面板集群的主备实例、复制状态与故障切换向导')}>
+        <GlassButton size="md" onClick={reload} disabled={status.loading || peers.loading}>{t('刷新')}</GlassButton>
+      </PageHeader>
       {status.error && <div className="note bad" role="alert">{t('高可用状态加载失败，请重试')} <button className="link" type="button" disabled={status.loading} onClick={() => status.reload()}>{t('重试')}</button></div>}
       {peers.error && <div className="note bad" role="alert">{t('对端列表加载失败，请重试')} <button className="link" type="button" disabled={peers.loading} onClick={() => peers.reload()}>{t('重试')}</button></div>}
       <div className="spane">

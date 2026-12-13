@@ -3,7 +3,7 @@ import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glas
 import { useRef, useState } from 'react'
 import { SettingsSaveBar, useSettingsDraft, useSettingsLeave, useSettingsSave } from '../components/SettingsDrafts'
 import { del, get, post, put } from '../api'
-import { Field, Modal, Switch, useAction, useConfirm, useLoad } from '../components/ui'
+import { Field, Modal, Switch, useAction, useConfirm, useLoad, PageHeader } from '../components/ui'
 import { datetime } from '../format'
 import { t, tr } from '../i18n'
 import type { SubTemplate } from '../types'
@@ -64,7 +64,7 @@ export default function SubTemplates() {
   }
   const fmts = Object.keys(formats).filter((format) => [...all.values()].some((row) => row.format === format))
   return <>
-    <div className="top"><div><h1>{t('订阅设置')}</h1><div className="sub">{t('按客户端 UA 或 ?format= 输出：通用链接 · Clash · sing-box · Surge · Loon · Quantumult X；每种格式可维护多套规则模板，订阅组可分别选用')}</div></div></div>
+    <PageHeader title={t('订阅设置')} sub={t('按客户端 UA 或 ?format= 输出：通用链接 · Clash · sing-box · Surge · Loon · Quantumult X；每种格式可维护多套规则模板，订阅组可分别选用')} />
     <SubSettings />
     <NodeNameTemplate />
     {list.error && <div className="note bad" role="alert">{list.error}<GlassButton size="sm" onClick={list.reload}>{t('重试')}</GlassButton></div>}

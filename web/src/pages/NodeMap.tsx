@@ -3,7 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, useLayoutEffec
 import { Link } from 'react-router-dom'
 import { useNodes } from '../App'
 import { Icon } from '../components/Icons'
-import { Empty } from '../components/ui'
+import { Empty, PageHeader } from '../components/ui'
 import { COUNTRY_PATHS, MAP_H, MAP_W } from '../assets/world-map'
 import { ago, bps, nodeStatus } from '../format'
 import { clusterPoints, countryCode, countryNumeric, project, resolveNodeGeo, ringOffsets, type GeoPoint } from '../nodeGeo'
@@ -268,10 +268,9 @@ export default function NodeMap() {
 
   return (
     <>
-      <div className="top">
-        <div><h1>{t('节点地图')}</h1><div className="sub">{t('全部节点的位置与在线状态 · 点击标记查看详情')}</div></div>
-        <div className="row"><Link className="btn" to="/nodes">{t('管理节点')}</Link></div>
-      </div>
+      <PageHeader title={t('节点地图')} sub={t('全部节点的位置与在线状态 · 点击标记查看详情')}>
+        <Link className="btn" to="/nodes">{t('管理节点')}</Link>
+      </PageHeader>
       <section className="grid g4" aria-label={t('概览')}>
         <div className="card kpi"><span className="kpi-ico"><Icon.Server /></span><div className="label">{t('节点总数')}</div><div className="val">{counts.total}</div><div className="foot">{t('已定位 {a} · 未定位 {b}', { a: placed.length, b: unplaced.length })}</div></div>
         <div className="card kpi"><span className="kpi-ico ok"><Icon.Server /></span><div className="label">{t('在线')}</div><div className="val">{counts.online}<span className="of"> / {counts.total}</span></div><div className="foot">{counts.other ? t('{n} 个待接入或同步中', { n: counts.other }) : t('全部已接入')}</div></div>
