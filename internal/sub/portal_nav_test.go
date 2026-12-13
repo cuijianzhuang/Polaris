@@ -62,6 +62,22 @@ func TestRenderPageSidebarFeatureEntries(t *testing.T) {
 		}
 	}
 
+	// The mobile "more" sheet carries every entry, including the ones
+	// the five-slot bottom bar cannot fit.
+	page := string(full)
+	if !strings.Contains(page, `data-more-toggle`) || !strings.Contains(page, `id="p-more"`) {
+		t.Errorf("mobile more toggle/sheet missing")
+	}
+	more := page[strings.Index(page, `id="p-more"`):]
+	if i := strings.Index(more, "</div>"); i >= 0 {
+		more = more[:i]
+	}
+	for _, want := range []string{`href="/u/game"`, `href="/u/shares"`, `href="/u#orders"`} {
+		if !strings.Contains(more, want) {
+			t.Errorf("more sheet missing %q", want)
+		}
+	}
+
 	bare, err := RenderPage(Info{Title: "T", Username: "alice", URL: "https://x/sub/abc", Portal: true})
 	if err != nil {
 		t.Fatal(err)
