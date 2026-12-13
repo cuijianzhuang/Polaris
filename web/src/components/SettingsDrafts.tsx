@@ -107,7 +107,7 @@ export function SettingsSaveBar({ dirty, busy, loading = false, error, disabled,
   dirty: boolean; busy: boolean; loading?: boolean; error?: string; disabled?: boolean; onSave: () => unknown; label?: string
 }) {
   return <div className="settings-savebar" aria-busy={busy || loading}>
-    <div className="row"><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || loading || disabled || !dirty} onClick={onSave}>{busy ? t('保存中…') : label}</GlassButton>
+    <div className="row"><GlassButton size="md" material="tinted" disabled={busy || loading || disabled || !dirty} onClick={onSave}>{busy ? t('保存中…') : label}</GlassButton>
       <span className="hint" role="status">{busy ? t('保存中…') : loading ? t('加载中…') : error ? t('保存失败，输入已保留') : dirty ? t('有尚未保存的更改') : t('设置已保存')}</span></div>
     {error && <div className="note bad" role="alert">{error}</div>}
   </div>
