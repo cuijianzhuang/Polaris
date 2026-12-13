@@ -37,6 +37,7 @@ import (
 	_ "github.com/cuijianzhuang/polaris/internal/core/hysteria"
 	_ "github.com/cuijianzhuang/polaris/internal/core/mihomo"
 	_ "github.com/cuijianzhuang/polaris/internal/core/singbox"
+	_ "github.com/cuijianzhuang/polaris/internal/core/strongswan"
 	_ "github.com/cuijianzhuang/polaris/internal/core/xray"
 )
 
@@ -356,6 +357,15 @@ func (a *Agent) featureSet() []string {
 			if !gameTimeSupported() {
 				continue
 			}
+		case model.VPNIKEv2Feature:
+			// Advertised only when the node's strongSwan system
+			// packages are installed (design vpn-protocols D2).
+			if !vpnIKEv2Supported() {
+				continue
+			}
+		case model.VPNL2TPFeature:
+			// Batch 3 of the VPN design; never advertised yet.
+			continue
 		}
 		out = append(out, f)
 	}

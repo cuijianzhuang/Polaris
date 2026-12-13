@@ -34,6 +34,7 @@ func (s *Server) toModelInbound(in *store.Inbound) model.Inbound {
 	}
 	m.Protocol.ServerKey = s.st.Box.MustOpen(m.Protocol.ServerKey)
 	m.Protocol.Decryption = s.st.Box.MustOpen(m.Protocol.Decryption)
+	m.Protocol.VPNPSK = s.st.Box.MustOpen(m.Protocol.VPNPSK)
 	m.Security.RealityMldsa65Seed = s.st.Box.MustOpen(m.Security.RealityMldsa65Seed)
 	return m
 }
@@ -45,6 +46,9 @@ func (s *Server) toModelInbound(in *store.Inbound) model.Inbound {
 func keepSecrets(m, old *model.Inbound) {
 	if m.Protocol.Type == model.ProtoSnell && old.Protocol.Type == model.ProtoSnell && m.Protocol.ServerKey == "" {
 		m.Protocol.ServerKey = old.Protocol.ServerKey
+	}
+	if m.Protocol.Type == model.ProtoL2TP && old.Protocol.Type == model.ProtoL2TP && m.Protocol.VPNPSK == "" {
+		m.Protocol.VPNPSK = old.Protocol.VPNPSK
 	}
 	if m.Protocol.Decryption == "" && m.Protocol.Encryption != "" && m.Protocol.Encryption == old.Protocol.Encryption {
 		m.Protocol.Decryption = old.Protocol.Decryption
@@ -62,6 +66,7 @@ func (s *Server) sealInbound(in *store.Inbound) {
 	in.Protocol.V.Decryption = s.st.Box.Seal(in.Protocol.V.Decryption)
 	in.Security.V.RealityMldsa65Seed = s.st.Box.Seal(in.Security.V.RealityMldsa65Seed)
 	in.Security.V.ECHServerKeys = s.st.Box.Seal(in.Security.V.ECHServerKeys)
+	in.Protocol.V.VPNPSK = s.st.Box.Seal(in.Protocol.V.VPNPSK)
 	// Never persist resolved PEM inside the inbound row.
 	in.Security.V.CertPEM, in.Security.V.KeyPEM = "", ""
 }
@@ -114,6 +119,22 @@ func (s *Server) prepareInbound(m *model.Inbound) error {
 			return err
 		}
 		m.Security.ECHConfigList, m.Security.ECHServerKeys = cl, sk
+	}
+	if m.Protocol.Type == model.ProtoIKEv2 && m.Protocol.VPNSelfSigned && m.Security.CertificateID == "" {
+		// Line-node entries are often bare IPs with no ACME path: issue
+		// a panel self-signed certificate (IP/DNS SAN = the server name
+		// clients dial) and reference it like any other certificate, so
+		// the spec builder resolves it through the normal path (design
+		// vpn-protocols D4). Clients pin it via the mobileconfig.
+		host := m.Security.ServerName
+		if host == "" {
+			return fmt.Errorf("IKEv2 自签证书需要先填写服务器名称（专线入口域名或 IP）：它同时是证书 SAN 与客户端的远程 ID")
+		}
+		cert, err := s.issueSelfSigned(host)
+		if err != nil {
+			return err
+		}
+		m.Security.CertificateID = cert.ID
 	}
 	if m.Protocol.Type == model.ProtoTUIC && m.Security.Type == model.SecTLS && len(m.Security.ALPN) == 0 {
 		m.Security.ALPN = []string{"h3"} // clients offer h3; a server without ALPN rejects the handshake

@@ -47,6 +47,12 @@ type userReq struct {
 	// Fwd is the direct-grant forwarding quota group (user-relay-quota
 	// D2): nil = leave the forwarding quota untouched.
 	Fwd *userFwdReq `json:"fwd"`
+	// VPN credentials (design vpn-protocols D3): VPNUsername nil =
+	// unchanged; VPNPassword is write-only (non-empty sets it, sealed
+	// at rest); VPNClear removes both.
+	VPNUsername *string `json:"vpnUsername"`
+	VPNPassword string  `json:"vpnPassword"`
+	VPNClear    bool    `json:"vpnClear"`
 	// Game is the direct-grant game entitlement group (game-acceleration
 	// D4): nil = leave the game entitlement untouched.
 	Game *userGameReq `json:"game"`
@@ -316,6 +322,10 @@ func (s *Server) createUser(c *gin.Context) {
 			badRequest(c, err)
 			return
 		}
+	}
+	if _, err := s.applyVPNReq(&u, &req); err != nil {
+		badRequest(c, err)
+		return
 	}
 	if req.GroupIDs == nil && req.NodeIDs == nil && req.InboundIDs == nil && (req.PlanID == nil || *req.PlanID == "") {
 		req.GroupIDs = s.defaultGroupIDs() // outside the transaction (single SQLite connection)
@@ -686,6 +696,13 @@ func (s *Server) updateUser(c *gin.Context) {
 		}
 		gameAudit = detail
 	}
+	vpnAudit := ""
+	if detail, err := s.applyVPNReq(&u, &req); err != nil {
+		badRequest(c, err)
+		return
+	} else {
+		vpnAudit = detail
+	}
 	before := s.nodesForUsers(u.ID)
 	if req.TrafficLimit != u.TrafficLimit {
 		u.ExtraTraffic = 0 // the admin set the quota outright
@@ -767,6 +784,11 @@ func (s *Server) updateUser(c *gin.Context) {
 				return err
 			}
 		}
+		if req.VPNUsername != nil || req.VPNPassword != "" || req.VPNClear {
+			if err := tx.Model(&u).Select("vpn_username", "vpn_password_enc").Updates(&u).Error; err != nil {
+				return err
+			}
+		}
 		if loginPwChanged {
 			// A set/cleared sign-in password ends every session on both
 			// faces, like a self-service change (design D3).
@@ -838,6 +860,9 @@ func (s *Server) updateUser(c *gin.Context) {
 	}
 	if gameAudit != "" {
 		s.auditCtx(c, "game.grant_update", u.Username, gameAudit)
+	}
+	if vpnAudit != "" {
+		s.auditCtx(c, "vpn.credentials_update", u.Username, vpnAudit)
 	}
 	s.wakeBusinessEvents()
 	c.JSON(http.StatusOK, u)
