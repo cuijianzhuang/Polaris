@@ -1,6 +1,7 @@
 {{define "portal-start"}}
 <svg class="p-symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
 <symbol id="pi-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></symbol>
+<symbol id="pi-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></symbol>
 <symbol id="pi-link" viewBox="0 0 24 24"><path d="m10 13 4-4M8 16l-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 1 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0"/></symbol>
 <symbol id="pi-nodes" viewBox="0 0 24 24"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="m10 8-4 8m8-8 4 8M8 19h8"/></symbol>
 <symbol id="pi-server" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 15a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM7.5 7h.01M7.5 17h.01"/></symbol>
@@ -52,6 +53,22 @@
 {{define "portal-end"}}
 </main><footer class="p-footer">{{.Title}} {{t .Lang "userCenter"}}</footer>
 </div></div>
+{{if not .PortalGuest}}<div class="p-more" id="p-more" hidden>
+<a href="/u#overview" data-view-link="overview"><svg><use href="#pi-home"/></svg>{{t .Lang "overview"}}</a>
+<a href="/u#subscription" data-view-link="subscription"><svg><use href="#pi-link"/></svg>{{t .Lang "subscription"}}</a>
+<a href="/u#nodes" data-view-link="nodes"><svg><use href="#pi-nodes"/></svg>{{t .Lang "nodes"}}</a>
+<a href="/u#unlock" data-view-link="unlock"><svg><use href="#pi-share"/></svg>{{t .Lang "unlock"}}</a>
+{{if .PortalMyNodesURL}}<a href="{{.PortalMyNodesURL}}"><svg><use href="#pi-server"/></svg>{{t .Lang "myNodes"}}</a>{{end}}
+{{if .PortalForwardsURL}}<a href="{{.PortalForwardsURL}}"><svg><use href="#pi-forward"/></svg>{{t .Lang "forwards"}}</a>{{end}}
+{{if .PortalSharesURL}}<a href="{{.PortalSharesURL}}"><svg><use href="#pi-share"/></svg>{{t .Lang "shares"}}</a>{{end}}
+{{if .PortalGameURL}}<a href="{{.PortalGameURL}}"><svg><use href="#pi-game"/></svg>{{t .Lang "game"}}</a>{{end}}
+{{if .PortalShopURL}}<a href="{{.PortalShopURL}}"><svg><use href="#pi-cart"/></svg>{{t .Lang "shop"}}</a>{{end}}
+<a href="/u#orders" data-view-link="orders"><svg><use href="#pi-file"/></svg>{{t .Lang "orders"}}</a>
+{{if .PortalTicketsURL}}<a href="{{.PortalTicketsURL}}"><svg><use href="#pi-help"/></svg>{{t .Lang "tickets"}}</a>{{end}}
+{{if .PortalAIURL}}<a href="{{.PortalAIURL}}"><svg><use href="#pi-help"/></svg>{{t .Lang "assistant"}}</a>{{end}}
+<a href="/u#help" data-view-link="help"><svg><use href="#pi-book"/></svg>{{t .Lang "help"}}</a>
+<a href="/u#account" data-view-link="account"><svg><use href="#pi-user"/></svg>{{t .Lang "account"}}</a>
+</div>{{end}}
 <nav class="p-bottom{{if .PortalGuest}} p-guest-bottom{{end}}" aria-label="{{t .Lang "mobileNav"}}">
 {{if .PortalGuest}}
 <a href="/u/shop"{{if eq .PortalActive "shop"}} aria-current="page"{{end}}><svg><use href="#pi-cart"/></svg>{{t .Lang "mobilePlan"}}</a>
@@ -61,11 +78,11 @@
 <a href="/u#overview" data-view-link="overview"><svg><use href="#pi-home"/></svg>{{t .Lang "mobileHome"}}</a>
 <a href="/u#subscription" data-view-link="subscription"><svg><use href="#pi-link"/></svg>{{t .Lang "mobileSub"}}</a>
 {{if .PortalShopURL}}<a href="{{.PortalShopURL}}"{{if eq .PortalActive "shop"}} aria-current="page"{{end}}><svg><use href="#pi-cart"/></svg>{{t .Lang "mobilePlan"}}</a>{{else}}<a href="/u#nodes" data-view-link="nodes"><svg><use href="#pi-nodes"/></svg>{{t .Lang "mobileNode"}}</a>{{end}}
-{{if .PortalTicketsURL}}<a href="{{.PortalTicketsURL}}"{{if eq .PortalActive "tickets"}} aria-current="page"{{end}}><svg><use href="#pi-help"/></svg>{{t .Lang "mobileTicket"}}</a>{{else}}<a href="/u#help" data-view-link="help"><svg><use href="#pi-book"/></svg>{{t .Lang "mobileHelp"}}</a>{{end}}
+<button type="button" class="p-more-toggle" data-more-toggle aria-expanded="false" aria-controls="p-more"><svg><use href="#pi-grid"/></svg>{{t .Lang "more"}}</button>
 <a href="/u#account" data-view-link="account"{{if eq .PortalActive "account"}} aria-current="page"{{end}}><svg><use href="#pi-user"/></svg>{{t .Lang "mobileMine"}}</a>
 {{end}}
 </nav>
-<script>(function(){var s=document.getElementById('p-language');if(!s)return;s.addEventListener('change',function(){fetch('/u/language',{method:'POST',headers:{'Content-Type':'application/json','X-Polaris-Portal':'1'},body:JSON.stringify({lang:s.value}),credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error();location.reload()}).catch(function(){s.value='{{.Lang}}'})})})()</script>{{if not .PortalGuest}}<p class="p-session-error" id="p-session-error" role="alert" hidden></p><script>{{portalAccountScript}}</script><script>{{portalBindingScript}}</script>{{end}}
+<script>(function(){var s=document.getElementById('p-language');if(!s)return;s.addEventListener('change',function(){fetch('/u/language',{method:'POST',headers:{'Content-Type':'application/json','X-Polaris-Portal':'1'},body:JSON.stringify({lang:s.value}),credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error();location.reload()}).catch(function(){s.value='{{.Lang}}'})})})()</script><script>(function(){var b=document.querySelector('[data-more-toggle]'),m=document.getElementById('p-more');if(!b||!m)return;function close(){m.hidden=true;b.setAttribute('aria-expanded','false')}b.addEventListener('click',function(e){e.stopPropagation();var open=m.hidden;close();if(open){m.hidden=false;b.setAttribute('aria-expanded','true')}});m.addEventListener('click',function(e){if(e.target.closest('a'))close()});document.addEventListener('click',function(e){if(!m.hidden&&!m.contains(e.target))close()});document.addEventListener('keydown',function(e){if(e.key==='Escape')close()})})()</script>{{if not .PortalGuest}}<p class="p-session-error" id="p-session-error" role="alert" hidden></p><script>{{portalAccountScript}}</script><script>{{portalBindingScript}}</script>{{end}}
 {{end}}
 
 {{define "portal-document"}}<!doctype html>
