@@ -465,13 +465,19 @@ func (s *Server) portalPage(c *gin.Context) {
 		info.Extras = append(info.Extras, sub.ExtraLink{Title: "🛒 购买 / 续费", URL: shopWebPath})
 	}
 	if u.FwdMax > 0 && s.license().Allow(license.FeaturePlanAddons) {
+		info.PortalForwardsURL = portalPath + "/forwards"
 		info.Extras = append(info.Extras, sub.ExtraLink{Title: "🔀 我的转发", URL: portalPath + "/forwards"})
 	}
 	if s.shareCreationOpen() {
+		info.PortalSharesURL = portalPath + "/shares"
 		info.Extras = append(info.Extras, sub.ExtraLink{Title: "🔗 分享订阅", URL: portalPath + "/shares"})
 	}
 	if s.effectiveUserNodesMode() != userNodesOff {
+		info.PortalMyNodesURL = portalPath + "/my-nodes-page"
 		info.Extras = append(info.Extras, sub.ExtraLink{Title: "🖥️ 我的节点", URL: portalPath + "/my-nodes-page"})
+	}
+	if s.portalGameVisible(u) {
+		info.PortalGameURL = portalPath + "/game"
 	}
 	if s.aiPortalOn() {
 		info.PortalAIURL = portalPath + "/assistant"
