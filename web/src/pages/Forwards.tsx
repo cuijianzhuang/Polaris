@@ -5,7 +5,7 @@ import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glas
 import { del, get, post, put } from '../api'
 import { useNodes } from '../App'
 import { Icon } from '../components/Icons'
-import { Drawer, Empty, Field, Switch, useAction, useConfirm, useLoad, useToast } from '../components/ui'
+import { Drawer, Empty, Field, PageHeader, Switch, useAction, useConfirm, useLoad, useToast } from '../components/ui'
 import { bytes } from '../format'
 import { t } from '../i18n'
 
@@ -182,10 +182,9 @@ export default function Forwards() {
   }
   return (
     <>
-      <div className="top">
-        <div><h1>{t('端口转发')}</h1><div className="sub">{t('节点上的端口转发，可选 realm 或 GOST 引擎：多目标负载均衡与故障转移、中转 ↔ 落地加密隧道；GOST 另支持 UDP 隧道、限速限连和流量统计；端口自动在防火墙放行')}</div></div>
-        <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={!nodes.length} onClick={() => setDrawer('new')}>{t('+ 添加转发')}</GlassButton>
-      </div>
+      <PageHeader title={t('端口转发')} sub={t('节点上的端口转发，可选 realm 或 GOST 引擎：多目标负载均衡与故障转移、中转 ↔ 落地加密隧道；GOST 另支持 UDP 隧道、限速限连和流量统计；端口自动在防火墙放行')}>
+        <GlassButton size="md" material="tinted" disabled={!nodes.length} onClick={() => setDrawer('new')}>{t('+ 添加转发')}</GlassButton>
+      </PageHeader>
       <div className="card flush scroll">
         {rows.length === 0 ? <Empty>{list.loading ? t('加载中…') : t('还没有转发规则。中转机把端口转到落地机，或把服务端口映射出去，都可以在这里配置。')}</Empty> : (
           <table className="rtable">

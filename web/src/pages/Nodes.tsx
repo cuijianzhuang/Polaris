@@ -19,7 +19,7 @@ import NodeProvider from '../components/NodeProvider'
 import NetCollectionHealth from '../components/NetCollectionHealth'
 import { MemberCores, MemberInbounds, MemberNodeForm } from '../components/MemberNodes'
 import { ProTag, useFeature } from '../components/License'
-import { CopyBox, copyText, Drawer, Empty, Field, Modal, Switch, useAction, useConfirm, useLoad, usePoll, useToast } from '../components/ui'
+import { CopyBox, copyText, Drawer, Empty, Field, Modal, PageHeader, Switch, useAction, useConfirm, useLoad, usePoll, useToast } from '../components/ui'
 import { ago, bytes, coreColor, coreLabel, datetime, protoLabel, uptime, userStatus, GB, netUsed, coreInstalling } from '../format'
 import VersionPicker from '../components/VersionPicker'
 import RolloutPanel, { defaultStaged, StagedFields, startRollout, type StagedOpts } from '../components/Rollouts'
@@ -532,21 +532,18 @@ export default function Nodes() {
 
   return (
     <>
-      <div className="top">
-        <div><h1>{scoped ? t('我的节点') : t('节点与内核')}</h1><div className="sub">{member ? t('管理你自己的服务器：添加节点、查看状态、管理入站') : scoped ? t('仅显示分配给你的节点，可查看状态、强制同步、回滚与重启内核') : t('集中查看节点状态、资源和配置下发进度')}</div></div>
-        {member && <div className="row">
-          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setMemberForm('new')}>+ {t('添加节点')}</GlassButton>
-        </div>}
-        {!scoped && <div className="row">
+      <PageHeader title={scoped ? t('我的节点') : t('节点与内核')} sub={member ? t('管理你自己的服务器：添加节点、查看状态、管理入站') : scoped ? t('仅显示分配给你的节点，可查看状态、强制同步、回滚与重启内核') : t('集中查看节点状态、资源和配置下发进度')}>
+        {member && <GlassButton size="md" material="tinted" onClick={() => setMemberForm('new')}>+ {t('添加节点')}</GlassButton>}
+        {!scoped && <>
           {outdatedNodes.length > 0 && (
             <GlassButton size="md" disabled={busy} onClick={() => setUpgradeAll(true)}>
               <span className="badge-dot" />{t('升级全部 Agent（{n}）', { n: outdatedNodes.length })}
             </GlassButton>
           )}
           {nodes.some((n) => n.cores.length > 0) && <GlassButton size="md" onClick={() => setBatchCore(true)}>{t('批量升级内核')}</GlassButton>}
-          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setEditing('new')}>+ {t('添加节点')}</GlassButton>
-        </div>}
-      </div>
+          <GlassButton size="md" material="tinted" onClick={() => setEditing('new')}>+ {t('添加节点')}</GlassButton>
+        </>}
+      </PageHeader>
       {!scoped && <RolloutPanel nodes={nodes} refresh={rolloutTick} />}
       {nodes.length === 0 ? <div className="card"><Empty>{member ? t('你还没有自己的节点。点击「添加节点」生成一行安装命令，在你的服务器上执行即可接入。') : scoped ? t('没有分配给你的节点，请联系超级管理员。') : <>{t('还没有节点。')}{t('点击「添加节点」生成一行安装命令，在服务器上执行即可接入。')}</>}</Empty></div> : (
         <>

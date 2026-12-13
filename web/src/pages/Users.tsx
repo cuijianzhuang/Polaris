@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { get, post, put } from '../api'
 import { useNodes } from '../App'
 import { Icon } from '../components/Icons'
-import { CopyBox, copyText, Empty, Modal, QR, useAction, useConfirm, useLoad, usePoll, useRefresh, RefreshPicker, useToast, SkeletonRows, useUndo, useToastApi, runBatch, Switch } from '../components/ui'
+import { CopyBox, copyText, Empty, Modal, QR, useAction, useConfirm, useLoad, usePoll, useRefresh, RefreshPicker, useToast, SkeletonRows, useUndo, useToastApi, runBatch, Switch, PageHeader, Toolbar } from '../components/ui'
 import { bytes, date, daysLeft, isOnline, userStatus } from '../format'
 import type { Group, User } from '../types'
 import { AdjustModal, BulkCreateModal, downloadJSON, ImportModal } from '../components/UserTools'
@@ -135,9 +135,7 @@ export default function Users() {
 
   return (
     <>
-      <div className="top">
-        <div><h1>{t('用户')}</h1><div className="sub">{t('一个用户跨所有内核、所有协议通用 · 可整台绑定节点、按分组或单独授权入站')}</div></div>
-        <div className="row">
+      <PageHeader title={t('用户')} sub={t('一个用户跨所有内核、所有协议通用 · 可整台绑定节点、按分组或单独授权入站')}>
           <RefreshPicker ms={refreshMs} onChange={setRefreshMs} onNow={list.reload} />
           <GlassButton size="md" onClick={() => setModal('groups')}>{t('分组')}</GlassButton>
           <details className="menu">
@@ -156,11 +154,10 @@ export default function Users() {
               }}>{t('重置全部用户流量')}</button>
             </div>
           </details>
-          <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setDrawer('new')}>+ {t('新建用户')}</GlassButton>
-        </div>
-      </div>
+          <GlassButton size="md" material="tinted" onClick={() => setDrawer('new')}>+ {t('新建用户')}</GlassButton>
+      </PageHeader>
       {list.error && <div className="note bad" role="alert">{list.error}<GlassButton size="sm" onClick={list.reload}>{t('重试')}</GlassButton></div>}
-      <div className="row list-toolbar">
+      <Toolbar>
         <label htmlFor="q" className="sr">{t('搜索用户')}</label>
         <input className="input search" id="q" placeholder={t('搜索用户名 / UUID / 备注')} value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 'auto' }} />
         <div className="chips">
@@ -187,7 +184,7 @@ export default function Users() {
             <GlassButton size="sm" danger disabled={busy} onClick={() => removeUsers(items.filter((u) => checked.includes(u.id)))}>{t('删除')}</GlassButton>
           </>
         )}
-      </div>
+      </Toolbar>
       <div className="card flush scroll">
         {items.length === 0 ? (list.loading && !list.data ? <SkeletonRows rows={6} cols={5} /> : <Empty icon={<Icon.Users />}>{t('没有匹配的用户')}</Empty>) : (
           <table className="rtable">
