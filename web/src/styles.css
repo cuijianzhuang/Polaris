@@ -1094,7 +1094,8 @@ html[data-mode="dark"] .nm-tip-st.bad, html[data-mode="dark"] .nm-row-st.bad { c
   .app.folded .brand-name, .app.folded .nav .chev, .app.folded .navsub, .app.folded .side-search span, .app.folded .side-search kbd, .app.folded .side-foot .me-text, .app.folded .side-foot .side-actions, .app.folded .navsec { display: none; }
   .app.folded .side-fold { margin-left: 0; }
   .app.folded .side-fold svg { transform: scaleX(-1); }
-  .app.folded .nav { font-size: 0; justify-content: center; padding: 10px 0; gap: 0; }
+  .app.folded .nav { justify-content: center; padding: 10px 0; gap: 0; }
+  .app.folded .side .nav { font-size: 0; } /* must outrank console.css .app .side .nav font-size (equal specificity, later file) */
   .app.folded .nav svg { width: 20px; height: 20px; }
   .app.folded .nav.active::before { left: -8px; }
   .app.folded .side-search { justify-content: center; padding: 0; }
