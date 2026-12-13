@@ -18,51 +18,51 @@
 <symbol id="pi-language" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
 </defs></svg>
 <div class="p-app">
-<aside class="p-sidebar" aria-label="用户中心导航">
+<aside class="p-sidebar" aria-label="{{t .Lang "navLabel"}}">
 <a class="p-brand" href="{{if .PortalGuest}}/u/shop{{else}}/u{{end}}"><img src="/favicon.ico" alt=""><span>{{.Title}}</span></a>
 <nav>
 {{if .PortalGuest}}
-<a href="/u/shop"{{if eq .PortalActive "shop"}} aria-current="page"{{end}}><svg><use href="#pi-cart"/></svg>购买套餐</a>
-<a href="/u/shop#lookup"{{if eq .PortalActive "orders"}} aria-current="page"{{end}}><svg><use href="#pi-file"/></svg>查询订单</a>
-<a href="/u/login"><svg><use href="#pi-user"/></svg>登录用户中心</a>
-{{if .PortalRegistration}}<a href="/u/register"><svg><use href="#pi-user"/></svg>创建账号</a>{{end}}
+<a href="/u/shop"{{if eq .PortalActive "shop"}} aria-current="page"{{end}}><svg><use href="#pi-cart"/></svg>{{t .Lang "shop"}}</a>
+<a href="/u/shop#lookup"{{if eq .PortalActive "orders"}} aria-current="page"{{end}}><svg><use href="#pi-file"/></svg>{{t .Lang "lookupOrders"}}</a>
+<a href="/u/login"><svg><use href="#pi-user"/></svg>{{t .Lang "login"}}</a>
+{{if .PortalRegistration}}<a href="/u/register"><svg><use href="#pi-user"/></svg>{{t .Lang "createAccount"}}</a>{{end}}
 {{else}}
 <a href="/u#overview" data-view-link="overview"{{if eq .PortalActive "overview"}} aria-current="page"{{end}}><svg><use href="#pi-home"/></svg>{{t .Lang "overview"}}</a>
 <a href="/u#subscription" data-view-link="subscription"><svg><use href="#pi-link"/></svg>{{t .Lang "subscription"}}</a>
 <a href="/u#nodes" data-view-link="nodes"><svg><use href="#pi-nodes"/></svg>{{t .Lang "nodes"}}</a>
 <a href="/u#unlock" data-view-link="unlock"><svg><use href="#pi-share"/></svg>{{t .Lang "unlock"}}</a>
-{{if .PortalMyNodesURL}}<a href="{{.PortalMyNodesURL}}"{{if eq .PortalActive "mynodes"}} aria-current="page"{{end}}><svg><use href="#pi-server"/></svg>我的节点</a>{{end}}
-{{if .PortalForwardsURL}}<a href="{{.PortalForwardsURL}}"{{if eq .PortalActive "forwards"}} aria-current="page"{{end}}><svg><use href="#pi-forward"/></svg>我的转发</a>{{end}}
-{{if .PortalSharesURL}}<a href="{{.PortalSharesURL}}"{{if eq .PortalActive "shares"}} aria-current="page"{{end}}><svg><use href="#pi-share"/></svg>分享订阅</a>{{end}}
-{{if .PortalGameURL}}<a href="{{.PortalGameURL}}"{{if eq .PortalActive "game"}} aria-current="page"{{end}}><svg><use href="#pi-game"/></svg>游戏加速</a>{{end}}
-{{if .PortalShopURL}}<a href="{{.PortalShopURL}}"{{if eq .PortalActive "shop"}} aria-current="page"{{end}}><svg><use href="#pi-cart"/></svg>购买套餐</a>{{end}}
+{{if .PortalMyNodesURL}}<a href="{{.PortalMyNodesURL}}"{{if eq .PortalActive "mynodes"}} aria-current="page"{{end}}><svg><use href="#pi-server"/></svg>{{t .Lang "myNodes"}}</a>{{end}}
+{{if .PortalForwardsURL}}<a href="{{.PortalForwardsURL}}"{{if eq .PortalActive "forwards"}} aria-current="page"{{end}}><svg><use href="#pi-forward"/></svg>{{t .Lang "forwards"}}</a>{{end}}
+{{if .PortalSharesURL}}<a href="{{.PortalSharesURL}}"{{if eq .PortalActive "shares"}} aria-current="page"{{end}}><svg><use href="#pi-share"/></svg>{{t .Lang "shares"}}</a>{{end}}
+{{if .PortalGameURL}}<a href="{{.PortalGameURL}}"{{if eq .PortalActive "game"}} aria-current="page"{{end}}><svg><use href="#pi-game"/></svg>{{t .Lang "game"}}</a>{{end}}
+{{if .PortalShopURL}}<a href="{{.PortalShopURL}}"{{if eq .PortalActive "shop"}} aria-current="page"{{end}}><svg><use href="#pi-cart"/></svg>{{t .Lang "shop"}}</a>{{end}}
 <a href="/u#orders" data-view-link="orders"{{if eq .PortalActive "orders"}} aria-current="page"{{end}}><svg><use href="#pi-file"/></svg>{{t .Lang "orders"}}</a>
-{{if .PortalTicketsURL}}<a href="{{.PortalTicketsURL}}"{{if eq .PortalActive "tickets"}} aria-current="page"{{end}}><svg><use href="#pi-help"/></svg>我的工单</a>{{end}}
-{{if .PortalAIURL}}<a href="{{.PortalAIURL}}"{{if eq .PortalActive "assistant"}} aria-current="page"{{end}}><svg><use href="#pi-help"/></svg>AI 客服</a>{{end}}
+{{if .PortalTicketsURL}}<a href="{{.PortalTicketsURL}}"{{if eq .PortalActive "tickets"}} aria-current="page"{{end}}><svg><use href="#pi-help"/></svg>{{t .Lang "tickets"}}</a>{{end}}
+{{if .PortalAIURL}}<a href="{{.PortalAIURL}}"{{if eq .PortalActive "assistant"}} aria-current="page"{{end}}><svg><use href="#pi-help"/></svg>{{t .Lang "assistant"}}</a>{{end}}
 <a href="/u#help" data-view-link="help"><svg><use href="#pi-book"/></svg>{{t .Lang "help"}}</a>
 {{end}}
 </nav>
-<div class="p-side-bottom">{{if .PortalGuest}}<a href="/u/login"><svg><use href="#pi-user"/></svg>登录 / 注册</a><span class="mute">已有账号请登录后续费</span>{{else}}<a class="p-account-card" href="/u#account" data-view-link="account" aria-label="个人中心"{{if eq .PortalActive "account"}} aria-current="page"{{end}}><span class="p-account-icon"><svg><use href="#pi-user"/></svg>{{if avatarURL .Email}}<img data-avatar src="{{avatarURL .Email}}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">{{end}}</span><span class="p-account-label"><b>个人中心</b><small title="{{if .Email}}{{.Email}}{{else}}{{.Username}}{{end}}">{{if .Email}}{{.Email}}{{else}}{{.Username}}{{end}}</small></span></a><button class="p-sidebar-logout" data-portal-logout type="button"><svg><use href="#pi-logout"/></svg>退出登录</button>{{end}}</div>
+<div class="p-side-bottom">{{if .PortalGuest}}<a href="/u/login"><svg><use href="#pi-user"/></svg>{{t .Lang "loginRegister"}}</a><span class="mute">{{t .Lang "loginRenewHint"}}</span>{{else}}<a class="p-account-card" href="/u#account" data-view-link="account" aria-label="{{t .Lang "account"}}"{{if eq .PortalActive "account"}} aria-current="page"{{end}}><span class="p-account-icon"><svg><use href="#pi-user"/></svg>{{if avatarURL .Email}}<img data-avatar src="{{avatarURL .Email}}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">{{end}}</span><span class="p-account-label"><b>{{t .Lang "account"}}</b><small title="{{if .Email}}{{.Email}}{{else}}{{.Username}}{{end}}">{{if .Email}}{{.Email}}{{else}}{{.Username}}{{end}}</small></span></a><button class="p-sidebar-logout" data-portal-logout type="button"><svg><use href="#pi-logout"/></svg>{{t .Lang "logout"}}</button>{{end}}</div>
 </aside>
 <div class="p-workspace">
-<header class="p-header"><a class="p-mobile-brand" href="{{if .PortalGuest}}/u/shop{{else}}/u{{end}}"><img src="/favicon.ico" alt="">{{.Title}}</a><span class="p-breadcrumb">{{if .PortalGuest}}服务中心{{else}}用户中心{{end}} <span>/</span> <b id="p-current-title">{{.PortalPageTitle}}</b></span><div class="p-header-tools"><label class="p-language" for="p-language"><svg aria-hidden="true"><use href="#pi-language"/></svg><span class="sr-only">{{t .Lang "language"}}</span><select id="p-language" aria-label="{{t .Lang "language"}}"><option value="zh-CN"{{if eq .Lang "zh-CN"}} selected{{end}}>中文</option><option value="en"{{if eq .Lang "en"}} selected{{end}}>EN</option></select></label><button class="p-theme-toggle" type="button" data-theme-toggle aria-label="切换到深色模式"><svg aria-hidden="true"><use href="#pi-moon"/></svg><span class="sr-only" data-theme-label>深色模式</span></button></div>{{if .PortalGuest}}<a class="p-avatar" href="/u/login" aria-label="登录用户中心"><svg><use href="#pi-user"/></svg></a>{{else}}<details class="p-user-menu"><summary class="p-avatar" role="button" aria-label="账号菜单" title="账号菜单"><svg><use href="#pi-user"/></svg>{{if avatarURL .Email}}<img data-avatar src="{{avatarURL .Email}}" alt="" referrerpolicy="no-referrer" decoding="async">{{end}}</summary><div class="p-user-menu-panel" aria-label="账号操作"><div class="p-user-menu-identity"><b title="{{.Username}}">{{.Username}}</b>{{if .Email}}<small title="{{.Email}}">{{.Email}}</small>{{end}}</div><a href="/u#account"><svg><use href="#pi-user"/></svg>个人中心</a><a href="/u#orders"><svg><use href="#pi-file"/></svg>我的订单</a>{{if .PortalTicketsURL}}<a href="{{.PortalTicketsURL}}"><svg><use href="#pi-help"/></svg>我的工单</a>{{end}}<button type="button" data-portal-logout><svg><use href="#pi-logout"/></svg>退出登录</button></div></details>{{end}}</header>
+<header class="p-header"><a class="p-mobile-brand" href="{{if .PortalGuest}}/u/shop{{else}}/u{{end}}"><img src="/favicon.ico" alt="">{{.Title}}</a><span class="p-breadcrumb">{{if .PortalGuest}}{{t .Lang "service"}}{{else}}{{t .Lang "userCenter"}}{{end}} <span>/</span> <b id="p-current-title">{{.PortalPageTitle}}</b></span><div class="p-header-tools"><label class="p-language" for="p-language"><svg aria-hidden="true"><use href="#pi-language"/></svg><span class="sr-only">{{t .Lang "language"}}</span><select id="p-language" aria-label="{{t .Lang "language"}}"><option value="zh-CN"{{if eq .Lang "zh-CN"}} selected{{end}}>中文</option><option value="en"{{if eq .Lang "en"}} selected{{end}}>EN</option></select></label><button class="p-theme-toggle" type="button" data-theme-toggle aria-label="{{t .Lang "theme"}}"><svg aria-hidden="true"><use href="#pi-moon"/></svg><span class="sr-only" data-theme-label>{{t .Lang "dark"}}</span></button></div>{{if .PortalGuest}}<a class="p-avatar" href="/u/login" aria-label="{{t .Lang "login"}}"><svg><use href="#pi-user"/></svg></a>{{else}}<details class="p-user-menu"><summary class="p-avatar" role="button" aria-label="{{t .Lang "accountMenu"}}" title="{{t .Lang "accountMenu"}}"><svg><use href="#pi-user"/></svg>{{if avatarURL .Email}}<img data-avatar src="{{avatarURL .Email}}" alt="" referrerpolicy="no-referrer" decoding="async">{{end}}</summary><div class="p-user-menu-panel" aria-label="{{t .Lang "accountActions"}}"><div class="p-user-menu-identity"><b title="{{.Username}}">{{.Username}}</b>{{if .Email}}<small title="{{.Email}}">{{.Email}}</small>{{end}}</div><a href="/u#account"><svg><use href="#pi-user"/></svg>{{t .Lang "account"}}</a><a href="/u#orders"><svg><use href="#pi-file"/></svg>{{t .Lang "orders"}}</a>{{if .PortalTicketsURL}}<a href="{{.PortalTicketsURL}}"><svg><use href="#pi-help"/></svg>{{t .Lang "tickets"}}</a>{{end}}<button type="button" data-portal-logout><svg><use href="#pi-logout"/></svg>{{t .Lang "logout"}}</button></div></details>{{end}}</header>
 <main class="p-main" id="p-main" tabindex="-1">
 {{end}}
 
 {{define "portal-end"}}
-</main><footer class="p-footer">{{.Title}} 用户中心</footer>
+</main><footer class="p-footer">{{.Title}} {{t .Lang "userCenter"}}</footer>
 </div></div>
-<nav class="p-bottom{{if .PortalGuest}} p-guest-bottom{{end}}" aria-label="手机导航">
+<nav class="p-bottom{{if .PortalGuest}} p-guest-bottom{{end}}" aria-label="{{t .Lang "mobileNav"}}">
 {{if .PortalGuest}}
-<a href="/u/shop"{{if eq .PortalActive "shop"}} aria-current="page"{{end}}><svg><use href="#pi-cart"/></svg>套餐</a>
-<a href="/u/shop#lookup"{{if eq .PortalActive "orders"}} aria-current="page"{{end}}><svg><use href="#pi-file"/></svg>订单</a>
-<a href="/u/login"><svg><use href="#pi-user"/></svg>登录</a>
+<a href="/u/shop"{{if eq .PortalActive "shop"}} aria-current="page"{{end}}><svg><use href="#pi-cart"/></svg>{{t .Lang "mobilePlan"}}</a>
+<a href="/u/shop#lookup"{{if eq .PortalActive "orders"}} aria-current="page"{{end}}><svg><use href="#pi-file"/></svg>{{t .Lang "mobileOrder"}}</a>
+<a href="/u/login"><svg><use href="#pi-user"/></svg>{{t .Lang "mobileLogin"}}</a>
 {{else}}
 <a href="/u#overview" data-view-link="overview"><svg><use href="#pi-home"/></svg>{{t .Lang "mobileHome"}}</a>
 <a href="/u#subscription" data-view-link="subscription"><svg><use href="#pi-link"/></svg>{{t .Lang "mobileSub"}}</a>
-{{if .PortalShopURL}}<a href="{{.PortalShopURL}}"{{if eq .PortalActive "shop"}} aria-current="page"{{end}}><svg><use href="#pi-cart"/></svg>套餐</a>{{else}}<a href="/u#nodes" data-view-link="nodes"><svg><use href="#pi-nodes"/></svg>节点</a>{{end}}
-{{if .PortalTicketsURL}}<a href="{{.PortalTicketsURL}}"{{if eq .PortalActive "tickets"}} aria-current="page"{{end}}><svg><use href="#pi-help"/></svg>工单</a>{{else}}<a href="/u#help" data-view-link="help"><svg><use href="#pi-book"/></svg>帮助</a>{{end}}
-<a href="/u#account" data-view-link="account"{{if eq .PortalActive "account"}} aria-current="page"{{end}}><svg><use href="#pi-user"/></svg>我的</a>
+{{if .PortalShopURL}}<a href="{{.PortalShopURL}}"{{if eq .PortalActive "shop"}} aria-current="page"{{end}}><svg><use href="#pi-cart"/></svg>{{t .Lang "mobilePlan"}}</a>{{else}}<a href="/u#nodes" data-view-link="nodes"><svg><use href="#pi-nodes"/></svg>{{t .Lang "mobileNode"}}</a>{{end}}
+{{if .PortalTicketsURL}}<a href="{{.PortalTicketsURL}}"{{if eq .PortalActive "tickets"}} aria-current="page"{{end}}><svg><use href="#pi-help"/></svg>{{t .Lang "mobileTicket"}}</a>{{else}}<a href="/u#help" data-view-link="help"><svg><use href="#pi-book"/></svg>{{t .Lang "mobileHelp"}}</a>{{end}}
+<a href="/u#account" data-view-link="account"{{if eq .PortalActive "account"}} aria-current="page"{{end}}><svg><use href="#pi-user"/></svg>{{t .Lang "mobileMine"}}</a>
 {{end}}
 </nav>
 <script>(function(){var s=document.getElementById('p-language');if(!s)return;s.addEventListener('change',function(){fetch('/u/language',{method:'POST',headers:{'Content-Type':'application/json','X-Polaris-Portal':'1'},body:JSON.stringify({lang:s.value}),credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error();location.reload()}).catch(function(){s.value='{{.Lang}}'})})})()</script>{{if not .PortalGuest}}<p class="p-session-error" id="p-session-error" role="alert" hidden></p><script>{{portalAccountScript}}</script><script>{{portalBindingScript}}</script>{{end}}

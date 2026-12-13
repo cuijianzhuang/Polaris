@@ -40,6 +40,28 @@ func TestRenderPageSidebarFeatureEntries(t *testing.T) {
 		}
 	}
 
+	// The sidebar chrome follows the page language: no hard-coded
+	// Chinese labels leak into the English render.
+	en, err := RenderPage(Info{
+		Title: "T", Username: "alice", URL: "https://x/sub/abc", Portal: true, Lang: "en",
+		PortalMyNodesURL: "/u/my-nodes-page", PortalSharesURL: "/u/shares", PortalGameURL: "/u/game",
+		PortalShopURL: "/u/shop", PortalTicketsURL: "/u/tickets",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	enAside := asideBlock(t, string(en))
+	for _, want := range []string{"My nodes", "Shared subscriptions", "Game acceleration", "Plans", "Tickets"} {
+		if !strings.Contains(enAside, want) {
+			t.Errorf("english sidebar missing %q", want)
+		}
+	}
+	for _, unwanted := range []string{"我的节点", "分享订阅", "游戏加速", "购买套餐", "我的工单"} {
+		if strings.Contains(enAside, unwanted) {
+			t.Errorf("english sidebar leaks Chinese label %q", unwanted)
+		}
+	}
+
 	bare, err := RenderPage(Info{Title: "T", Username: "alice", URL: "https://x/sub/abc", Portal: true})
 	if err != nil {
 		t.Fatal(err)
