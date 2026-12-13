@@ -376,10 +376,11 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       {children}
       {state && (
         <Modal title={t('确认操作')} onClose={() => close(false)} footer={<>
-          <GlassButton size="md" onClick={() => close(false)}>{t('取消')}</GlassButton>
+          <GlassButton size="md" ghost onClick={() => close(false)}>{t('取消')}</GlassButton>
+          <span className="spacer" />
           {state.danger
             ? <GlassButton size="md" danger material="tinted" onClick={() => close(true)}>{state.ok ?? t('确定')}</GlassButton>
-            : <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => close(true)}>{state.ok ?? t('确定')}</GlassButton>}
+            : <GlassButton size="md" material="tinted" onClick={() => close(true)}>{state.ok ?? t('确定')}</GlassButton>}
         </>}>
           <div style={{ whiteSpace: 'pre-wrap' }}>{state.msg}</div>
         </Modal>

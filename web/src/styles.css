@@ -1433,7 +1433,9 @@ html[data-style="midnight"] .bar > div { background:var(--pri); }
 
 /* Settings workflows: compact defaults, explicit save state and mobile actions. */
 .settings-fields { display:flex;flex-direction:column;gap:14px;min-width:0;margin:0;padding:0;border:0; }
-.settings-savebar { display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:14px;background:var(--card); }
+.settings-savebar { display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding:12px 0;background:var(--card);position:sticky;bottom:0;z-index:5; }
+.settings-savebar > .row > .hint { order:-1; }
+.settings-savebar > .row > .btn { margin-left:auto; }
 .settings-savebar .note { margin:0; }
 .field-error { color:var(--bad-ink); }
 .input[aria-invalid="true"] { border-color:var(--bad); }
