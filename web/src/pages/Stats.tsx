@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { download, get, put } from '../api'
 import { StackedBars } from '../components/Charts'
-import { Field, useAction, useLoad } from '../components/ui'
+import { Field, useAction, useLoad, PageHeader } from '../components/ui'
 import { bytes } from '../format'
 import { t } from '../i18n'
 import { Icon } from '../components/Icons'
@@ -149,10 +149,9 @@ export default function Stats() {
 
   return (
     <>
-      <div className="top">
-        <div><h1>{t('统计')}</h1><div className="sub">{t('任意时间段的流量趋势、节点占比与排行；在图上拖选可放大到那几天，点排行可按用户 / 节点筛选；按天的数据长期保留')}</div></div>
+      <PageHeader title={t('统计')} sub={t('任意时间段的流量趋势、节点占比与排行；在图上拖选可放大到那几天，点排行可按用户 / 节点筛选；按天的数据长期保留')}>
         <GlassButton size="md" disabled={busy} onClick={() => run(() => download(`/stats/export?from=${d?.from ?? from}&to=${d?.to ?? to}${filterQ}`, `traffic-${d?.from ?? from}_${d?.to ?? to}.csv`))}>{t('导出 CSV')}</GlassButton>
-      </div>
+      </PageHeader>
       <section className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
         <span className="seg-mini" style={{ flexWrap: 'wrap' }}>
           {presets.map((p) => <button key={p.k} type="button" className={preset === p.k ? 'on' : ''}

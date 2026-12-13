@@ -9,7 +9,7 @@ import { useNodes } from '../App'
 import RolloutPanel from '../components/Rollouts'
 import GeodataCard from '../components/GeodataCard'
 import { NodeActivity } from '../components/NodeCard'
-import { Empty, Modal, useAction, useConfirm, useLoad } from '../components/ui'
+import { Empty, Modal, useAction, useConfirm, useLoad, PageHeader } from '../components/ui'
 import { ago, coreColor, coreLabel, coreTagClass, coreInstalling } from '../format'
 import { t } from '../i18n'
 import type { Core, CoreType, Node } from '../types'
@@ -45,13 +45,10 @@ export default function Cores() {
 
   return (
     <>
-      <div className="top">
-        <div><h1>{t('内核')}</h1><div className="sub">{t('全部节点上的内核实例、版本与升级；单个节点的安装与卸载在「节点」页')}</div></div>
-        <div className="row">
-          <GlassButton size="md" onClick={() => latest.reload()}>{t('刷新最新版本')}</GlassButton>
-          {rows.length > 0 && <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => setBatch(true)}>{t('批量升级')}</GlassButton>}
-        </div>
-      </div>
+      <PageHeader title={t('内核')} sub={t('全部节点上的内核实例、版本与升级；单个节点的安装与卸载在「节点」页')}>
+        <GlassButton size="md" onClick={() => latest.reload()}>{t('刷新最新版本')}</GlassButton>
+                {rows.length > 0 && <GlassButton size="md" material="tinted" onClick={() => setBatch(true)}>{t('批量升级')}</GlassButton>}
+      </PageHeader>
       <RolloutPanel nodes={nodes} refresh={tick} />
 
       {active.length > 0 && (

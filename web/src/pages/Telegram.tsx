@@ -5,7 +5,7 @@ import { useFeature } from '../components/License'
 import { useEffect, useState } from 'react'
 import { del, get, post, put } from '../api'
 import { useNodes } from '../App'
-import { CopyBox, Empty, Field, Modal, Switch, useAction, useConfirm, useLoad, usePoll } from '../components/ui'
+import { CopyBox, Empty, Field, Modal, Switch, useAction, useConfirm, useLoad, usePoll, PageHeader } from '../components/ui'
 import { datetime } from '../format'
 import type { TGAdmin } from '../types'
 import { t } from '../i18n'
@@ -43,10 +43,9 @@ export default function Telegram() {
 
   return (
     <>
-      <div className="top">
-        <div><h1>{t('Telegram 机器人')}</h1><div className="sub">{t('管理员远程查看节点、重启内核、管理用户；用户绑定订阅后自助查询流量与到期、获取订阅链接')}</div></div>
-        <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={!running} onClick={() => setBind({ role: 'operator', name: '', nodeIds: [] })}>{t('+ 绑定管理员')}</GlassButton>
-      </div>
+      <PageHeader title={t('Telegram 机器人')} sub={t('管理员远程查看节点、重启内核、管理用户；用户绑定订阅后自助查询流量与到期、获取订阅链接')}>
+        <GlassButton size="md" material="tinted" disabled={!running} onClick={() => setBind({ role: 'operator', name: '', nodeIds: [] })}>{t('+ 绑定管理员')}</GlassButton>
+      </PageHeader>
       {!menuOK && <div className="note warn">{t('机器人的管理菜单（节点管理、用户列表、排行、版本更新）需要专业版许可证；告警通知、账号绑定和用户自助照常可用。')}</div>}
       <div className="grid g2">
         <SettingsGate state={settings}><section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

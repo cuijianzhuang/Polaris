@@ -14,7 +14,7 @@ import { get, post, put, setToken, takeOAuthResult } from '../api'
 import { APITokens, LoginProtection, RecoveryCodesModal, Sessions, SSOProviders } from '../components/SecurityCards'
 import { Icon } from '../components/Icons'
 import { refreshBrand } from '../brand'
-import { CopyBox, Field, QR, useAction, useConfirm, useLoad, useToast } from '../components/ui'
+import { CopyBox, Field, QR, useAction, useConfirm, useLoad, useToast, PageHeader } from '../components/ui'
 import { t } from '../i18n'
 import { Access } from './settings/Access'
 import { Appearance } from './settings/Appearance'
@@ -110,7 +110,7 @@ export default function Settings() {
 
   return (
     <>
-      <div className="top"><div><h1>{t('设置')}</h1><div className="sub">{t('面板、证书、账号安全、备份与外观')}</div></div></div>
+      <PageHeader title={t('设置')} sub={t('面板、证书、账号安全、备份与外观')} />
       <div className="settings">
         <div className="settings-nav-shell" data-more={moreTabs}>
         <nav ref={settingsNav} onScroll={updateTabOverflow} className="snav" aria-label={t('设置分区')}>

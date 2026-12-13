@@ -3,7 +3,7 @@ import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glas
 import { Link } from 'react-router-dom'
 import { api, del, get, post } from '../api'
 import { useNodes } from '../App'
-import { Empty, Field, Switch, useAction, useConfirm, useLoad } from '../components/ui'
+import { Empty, Field, Switch, useAction, useConfirm, useLoad, PageHeader } from '../components/ui'
 import { t } from '../i18n'
 import { Icon } from '../components/Icons'
 import './Websites.css'
@@ -67,7 +67,9 @@ export default function Websites() {
     setPreview(p); setRoutes(p.routes.filter((r) => r.kind === 'node'))
   })
   return <>
-    <div className="top"><div><h1>{t('网站与 443 入口')}</h1><div className="sub">{t('同一节点上的网站、后台、订阅和 CDN 节点按路径共享 HTTPS 443。')}</div></div><GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy} onClick={() => edit()}>{t('+ 网站入口')}</GlassButton></div>
+    <PageHeader title={t('网站与 443 入口')} sub={t('同一节点上的网站、后台、订阅和 CDN 节点按路径共享 HTTPS 443。')}>
+        <GlassButton size="md" material="tinted" disabled={busy} onClick={() => edit()}>{t('+ 网站入口')}</GlassButton>
+      </PageHeader>
     <div className="note">{t('使用 Agent 内置 Caddy。已有 Nginx、宝塔或独立 Caddy 占用 443 时，请先处理端口冲突。节点间的 Agent mTLS 接入方式保持独立。')}</div>
     {list.error && <p role="alert" className="note bad">{list.error}</p>}
     {list.data?.sites.length === 0 && !form && <Empty>{t('创建入口，上传静态网站或连接本机博客服务，再预览全部分流规则。')}</Empty>}

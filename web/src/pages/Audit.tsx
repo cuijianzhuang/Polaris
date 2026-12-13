@@ -1,7 +1,7 @@
 import { SettingsGate, readSettings } from '../components/SettingsLoad'
 import { useEffect, useState } from 'react'
 import { get, put } from '../api'
-import { Empty, Switch, useAction, useLoad } from '../components/ui'
+import { Empty, Switch, useAction, useLoad, PageHeader } from '../components/ui'
 import { datetime } from '../format'
 import type { AuditLog } from '../types'
 import { t } from '../i18n'
@@ -41,12 +41,11 @@ export default function Audit() {
   const recording = settings.data?.audit_changes === 'true'
   return (
     <>
-      <div className="top">
-        <div><h1>{t('审计日志')}</h1><div className="sub">{t('全部写操作与登录记录 · 保留 180 天 · 仅超级管理员可见')}</div></div>
+      <PageHeader title={t('审计日志')} sub={t('全部写操作与登录记录 · 保留 180 天 · 仅超级管理员可见')}>
         <label className="row small" title={t('开启后，管理员每次操作创建、修改、删除了哪些记录、改了哪些字段（改前 → 改后）都会记下来；密码、密钥等只记「已隐藏」')}>
-          {t('变更记录')}{!settings.data || settings.error ? <SettingsGate state={settings} compact /> : <Switch label={t('变更记录')} disabled={busy || settings.loading} on={recording} onChange={(v) => !busy && run(async () => { await put('/settings', { audit_changes: String(v) }); settings.reload() }, v ? t('已开启变更记录') : t('已关闭变更记录'))} />}
-        </label>
-      </div>
+                {t('变更记录')}{!settings.data || settings.error ? <SettingsGate state={settings} compact /> : <Switch label={t('变更记录')} disabled={busy || settings.loading} on={recording} onChange={(v) => !busy && run(async () => { await put('/settings', { audit_changes: String(v) }); settings.reload() }, v ? t('已开启变更记录') : t('已关闭变更记录'))} />}
+              </label>
+      </PageHeader>
       <div className="row list-toolbar">
         <input className="input search" style={{ width: 'auto' }} placeholder={t('搜索对象 / 详情 / 管理员')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('搜索')} />
         <div className="chips">{prefixes.map((p) => <button key={p.k} type="button" className={'chip' + (action === p.k ? ' on' : '')} onClick={() => { setAction(p.k); setPage(0) }}>{p.label}</button>)}</div>

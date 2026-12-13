@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { del, get, post, put } from '../api'
 import { useNodes } from '../App'
 import InboundFields, { type InboundDraft } from '../components/InboundFields'
-import { Drawer, Empty, Field, Modal, useAction, useConfirm, useLoad } from '../components/ui'
+import { Drawer, Empty, Field, Modal, useAction, useConfirm, useLoad, PageHeader } from '../components/ui'
 import { coreLabel, coreShort, coreTagClass, protoLabel, transLabel } from '../format'
 import type { CapSet, CDNProfile, Certificate, Group, InboundTemplate, NodePlan, TemplateItem, TemplatePlan, TemplateRealityCheck } from '../types'
 import { t, tr } from '../i18n'
@@ -262,21 +262,20 @@ export default function Templates() {
 
   return (
     <>
-      <div className="top">
-        <div><h1>{t('入站模板')}</h1><div className="sub">{t('一套模板 × 多个节点，密钥与随机值逐节点生成')}</div></div>
+      <PageHeader title={t('入站模板')} sub={t('一套模板 × 多个节点，密钥与随机值逐节点生成')}>
         <div className="steps" aria-label={t('步骤')}>
-          {([t('选模板'), t('选节点'), t('预览并生成')] as const).map((l, i) => {
-            const n = (i + 1) as Step
-            return (
-              <span key={l} style={{ display: 'contents' }}>
-                {i > 0 && <span className="step-sep" aria-hidden="true" />}
-                <button type="button" className={'step' + (step > n ? ' done' : step === n ? ' cur' : '')} aria-current={step === n ? 'step' : undefined}
-                  disabled={n === 3 && !plan} onClick={() => setStep(n)}><span className="num">{step > n ? '✓' : n}</span>{l}</button>
-              </span>
-            )
-          })}
-        </div>
-      </div>
+                {([t('选模板'), t('选节点'), t('预览并生成')] as const).map((l, i) => {
+                  const n = (i + 1) as Step
+                  return (
+                    <span key={l} style={{ display: 'contents' }}>
+                      {i > 0 && <span className="step-sep" aria-hidden="true" />}
+                      <button type="button" className={'step' + (step > n ? ' done' : step === n ? ' cur' : '')} aria-current={step === n ? 'step' : undefined}
+                        disabled={n === 3 && !plan} onClick={() => setStep(n)}><span className="num">{step > n ? '✓' : n}</span>{l}</button>
+                    </span>
+                  )
+                })}
+              </div>
+      </PageHeader>
 
       {step === 1 && (
         <>

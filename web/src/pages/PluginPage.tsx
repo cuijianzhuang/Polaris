@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { PageHeader } from '../components/ui'
 import { GlassButton } from '../components/glass'
 import { useParams } from 'react-router-dom'
 import { get } from '../api'
@@ -21,13 +22,10 @@ export default function PluginPage() {
   }, [id, page, n])
   return (
     <>
-      <div className="top">
-        <div><h1>{target?.title ?? t('插件页面')}</h1><div className="sub">{plugin?.name ?? id}</div></div>
-        <div className="row" style={{ gap: 8 }}>
-          <GlassButton size="md" onClick={() => setN((x) => x + 1)}>{t('刷新')}</GlassButton>
-          {target && <a className="btn" href={target.url} target="_blank" rel="noreferrer">{t('在新窗口打开')}</a>}
-        </div>
-      </div>
+      <PageHeader title={target?.title ?? t('插件页面')} sub={plugin?.name ?? id}>
+        <GlassButton size="md" onClick={() => setN((x) => x + 1)}>{t('刷新')}</GlassButton>
+                {target && <a className="btn" href={target.url} target="_blank" rel="noreferrer">{t('在新窗口打开')}</a>}
+      </PageHeader>
       {err && <div className="note bad">{err}</div>}
       {target && <iframe key={target.url} className="plugin-frame" src={target.url} title={target.title} referrerPolicy="no-referrer"
         sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-downloads" />}

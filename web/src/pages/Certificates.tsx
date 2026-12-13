@@ -3,7 +3,7 @@ import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glas
 import { useState } from 'react'
 import { del, get, post } from '../api'
 import { useNodes } from '../App'
-import { Empty, Field, Modal, useAction, useConfirm, useLoad } from '../components/ui'
+import { Empty, Field, Modal, useAction, useConfirm, useLoad, PageHeader } from '../components/ui'
 import { date, daysLeft } from '../format'
 import { t } from '../i18n'
 import type { Certificate } from '../types'
@@ -24,10 +24,9 @@ export default function Certificates() {
   const confirm = useConfirm()
   return (
     <>
-      <div className="top">
-        <div><h1>{t('证书')}</h1><div className="sub">{t('ACME 证书由主控签发（HTTP 验证由节点应答，或 Cloudflare DNS 验证）并下发给节点；到期前自动续期')}</div></div>
-        <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={settings.loading || !!settings.error || !settings.data} onClick={() => setForm({ domain: '', provider: acmeReady ? 'acme' : 'selfsigned', cert: '', key: '', challenge: '', nodeId: '' })}>{t('+ 证书')}</GlassButton>
-      </div>
+      <PageHeader title={t('证书')} sub={t('ACME 证书由主控签发（HTTP 验证由节点应答，或 Cloudflare DNS 验证）并下发给节点；到期前自动续期')}>
+        <GlassButton size="md" material="tinted" disabled={settings.loading || !!settings.error || !settings.data} onClick={() => setForm({ domain: '', provider: acmeReady ? 'acme' : 'selfsigned', cert: '', key: '', challenge: '', nodeId: '' })}>{t('+ 证书')}</GlassButton>
+      </PageHeader>
       {(!settings.data || settings.error) && <SettingsGate state={settings} />}
       {settings.data && !settings.error && !acmeReady && <div className="note warn">{t('尚未配置 ACME：在「设置」填写邮箱即可通过 HTTP 验证签发（域名需解析到节点、节点 80 端口空闲）；再填 Cloudflare Token 可签泛域名。未配置时 TLS 入站使用自签证书（客户端跳过校验）。')}</div>}
       <div className="card flush scroll">
