@@ -172,6 +172,24 @@ def rejected_refs(output):
     return refs[:8]
 
 
+def rejected_reasons(output):
+    """Map each rejected destination ref to Git's rejection reason,
+    with the same bounded charset discipline as rejected_refs. An
+    atomic push marks innocent bystander refs '(atomic push failed)';
+    callers must not mistake those for divergences."""
+    reasons = {}
+    for line in output.decode('utf-8', errors='replace').splitlines():
+        match = re.search(r'\[rejected\]\s+(\S+)\s*->\s*(\S+)\s*\(([^)]*)\)', line)
+        if not match:
+            continue
+        ref = match.group(2)
+        if re.fullmatch(r'[A-Za-z0-9._/-]{1,200}', ref):
+            reasons.setdefault(ref, match.group(3))
+        if len(reasons) >= 8:
+            break
+    return reasons
+
+
 def git_failure_hint(stage, output):
     """Classify captured Git output, without ever returning credential-bearing text."""
     text = output.decode('utf-8', errors='replace').lower()
@@ -220,6 +238,59 @@ def run_git(command, stage, env):
         raise SyncError(f'Git mirror {stage} failed: {hint} (no force-push or prune was attempted)')
 
 
+def run_git_output(command, env):
+    """run_git for the branch push, but returns (ok, combined output)
+    instead of raising on a classified failure, so the caller can
+    inspect which refs were rejected. Transient transport failures
+    keep run_git's retry policy; timeouts and start failures raise
+    the same SyncErrors run_git raises."""
+    for attempt in range(3):
+        try:
+            result = subprocess.run(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=900)
+        except subprocess.TimeoutExpired:
+            raise SyncError('Git mirror push timed out after 900 seconds') from None
+        except OSError:
+            raise SyncError('Git mirror push could not start Git') from None
+        output = (result.stdout or b'') + (result.stderr or b'')
+        if result.returncode == 0:
+            return True, output
+        _, transient = git_failure_hint('push', output)
+        if transient and attempt < 2:
+            print(f'Git mirror push: retry {attempt + 2}/3', flush=True)
+            time.sleep(2 ** attempt)
+            continue
+        return False, output
+    return False, b''
+
+
+def push_branches(bare, target_url, env):
+    """Push all branch refs atomically without force. Branches whose
+    history was rewritten on the source (rebase + force-push is the
+    normal stacked-PR flow here) can never fast-forward; those — and
+    only those — are then force-synced individually, loudly. Tags are
+    pushed separately by the caller and are never forced: a diverged
+    tag still stops the sync for human review."""
+    command = ['git', '--git-dir', str(bare), 'push', '--atomic', target_url, 'refs/heads/*:refs/heads/*']
+    ok, output = run_git_output(command, env)
+    if ok:
+        print('Git mirror push: complete', flush=True)
+        return
+    reasons = rejected_reasons(output)
+    rewritten = [ref for ref, why in reasons.items() if why == 'non-fast-forward']
+    blockers = [ref for ref, why in reasons.items() if why not in ('non-fast-forward', 'atomic push failed')]
+    if rewritten and not blockers:
+        print('Git mirror push: force-syncing rewritten branches: ' + ', '.join(rewritten), flush=True)
+        for ref in rewritten:
+            run_git(['git', '--git-dir', str(bare), 'push', target_url,
+                     '+refs/heads/' + ref + ':refs/heads/' + ref], 'push', env)
+        # The rejected atomic push landed nothing: re-run it so the
+        # remaining branches land too (the rewritten ones now match).
+        run_git(command, 'push', env)
+        return
+    hint, _ = git_failure_hint('push', output)
+    raise SyncError(f'Git mirror push failed: {hint} (no force-push or prune was attempted)')
+
+
 def git_sync(source, target, source_token, target_token):
     with tempfile.TemporaryDirectory(prefix='polaris-git-mirror-') as tmp:
         helper = Path(tmp, 'credential.py')
@@ -242,11 +313,14 @@ if fields.get("host")=="github.com":
         commands = [
             ('init', ['git', 'init', '--bare', str(bare)]),
             ('fetch', ['git', '--git-dir', str(bare), 'fetch', '--no-tags', 'https://github.com/' + source + '.git', '+refs/heads/*:refs/heads/*', '+refs/tags/*:refs/tags/*']),
-            # Never force or prune: divergent destination history requires human review.
-            ('push', ['git', '--git-dir', str(bare), 'push', '--atomic', 'https://github.com/' + target + '.git', 'refs/heads/*:refs/heads/*', 'refs/tags/*:refs/tags/*']),
         ]
         for stage, command in commands:
             run_git(command, stage, env)
+        target_url = 'https://github.com/' + target + '.git'
+        # Tags first, never forced or pruned: a divergent tag requires
+        # human review. Branches follow via push_branches.
+        run_git(['git', '--git-dir', str(bare), 'push', '--atomic', target_url, 'refs/tags/*:refs/tags/*'], 'push', env)
+        push_branches(bare, target_url, env)
 
 
 def sync_visibility(src, dst, target_api):

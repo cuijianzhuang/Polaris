@@ -80,13 +80,38 @@ class MirrorTests(unittest.TestCase):
   with mock.patch.object(m.subprocess,'run',side_effect=subprocess.TimeoutExpired(['fixture-secret'],900)) as run, mock.patch.object(m.time,'sleep') as sleep, contextlib.redirect_stdout(io.StringIO()):
    with self.assertRaisesRegex(m.SyncError,'fetch timed out') as caught:m.run_git(['git','fetch'],'fetch',{})
   run.assert_called_once();sleep.assert_not_called();self.assertNotIn('fixture-secret',str(caught.exception))
- def test_git_push_remains_atomic_without_force_or_prune(self):
-  with mock.patch.object(m,'run_git') as run:m.git_sync(SOURCE,TARGET,'fixture-source','fixture-target')
+ def test_git_sync_pushes_tags_unforced_and_heads_atomically(self):
+  with mock.patch.object(m,'run_git') as run, mock.patch.object(m,'run_git_output',return_value=(True,b'')) as out, contextlib.redirect_stdout(io.StringIO()):
+   m.git_sync(SOURCE,TARGET,'fixture-source','fixture-target')
   self.assertEqual([call.args[1] for call in run.call_args_list],['init','fetch','push'])
-  command=run.call_args_list[-1].args[0]
-  self.assertIn('--atomic',command)
-  self.assertFalse(any(arg.startswith(('--force','--prune','+')) for arg in command))
-  self.assertNotIn('fixture-source',' '.join(command));self.assertNotIn('fixture-target',' '.join(command))
+  tags=run.call_args_list[-1].args[0]
+  self.assertIn('--atomic',tags);self.assertIn('refs/tags/*:refs/tags/*',tags)
+  self.assertFalse(any(arg.startswith(('--force','--prune')) or arg.startswith('+refs/tags') for arg in tags))
+  heads=out.call_args_list[0].args[0]
+  self.assertIn('--atomic',heads);self.assertIn('refs/heads/*:refs/heads/*',heads)
+  self.assertFalse(any(arg.startswith(('--force','--prune','+')) for arg in heads))
+  self.assertNotIn('fixture-source',' '.join(tags));self.assertNotIn('fixture-target',' '.join(tags))
+ def test_git_sync_force_syncs_only_rewritten_branches(self):
+  output=b' ! [rejected]  feat/x -> feat/x (non-fast-forward)\nerror: failed to push some refs\n'
+  with mock.patch.object(m,'run_git') as run, mock.patch.object(m,'run_git_output',return_value=(False,output)), contextlib.redirect_stdout(io.StringIO()) as log:
+   m.git_sync(SOURCE,TARGET,'fixture-source','fixture-target')
+  forced=[call.args[0] for call in run.call_args_list if 'push' in call.args[0] and any(a.startswith('+refs/') for a in call.args[0])]
+  self.assertEqual(len(forced),1);self.assertIn('+refs/heads/feat/x:refs/heads/feat/x',forced[0])
+  self.assertFalse(any('refs/tags' in a and a.startswith('+') for call in run.call_args_list if 'push' in call.args[0] for a in call.args[0]))
+  self.assertIn('force-syncing rewritten branches: feat/x',log.getvalue())
+ def test_git_sync_atomic_bystander_ref_is_not_a_blocker(self):
+  output=(b' ! [rejected]  feat/x -> feat/x (non-fast-forward)\n'
+   b' ! [rejected]  main -> main (atomic push failed)\nerror: failed to push some refs\n')
+  with mock.patch.object(m,'run_git') as run, mock.patch.object(m,'run_git_output',return_value=(False,output)), contextlib.redirect_stdout(io.StringIO()):
+   m.git_sync(SOURCE,TARGET,'fixture-source','fixture-target')
+  forced=[call.args[0] for call in run.call_args_list if 'push' in call.args[0] and any(a.startswith('+refs/') for a in call.args[0])]
+  self.assertEqual(len(forced),1);self.assertIn('+refs/heads/feat/x:refs/heads/feat/x',forced[0])
+ def test_git_sync_mixed_rejections_still_fail_without_force(self):
+  output=(b' ! [rejected]  feat/x -> feat/x (non-fast-forward)\n'
+   b' ! [rejected]  feat/y -> feat/y (fetch first)\nerror: failed to push some refs\n')
+  with mock.patch.object(m,'run_git') as run, mock.patch.object(m,'run_git_output',return_value=(False,output)), contextlib.redirect_stdout(io.StringIO()):
+   with self.assertRaises(m.SyncError):m.git_sync(SOURCE,TARGET,'fixture-source','fixture-target')
+  self.assertFalse(any(a.startswith('+refs/') for call in run.call_args_list if 'push' in call.args[0] for a in call.args[0]))
  @unittest.skipUnless(shutil.which('git'),'Git required')
  def test_local_tag_conflict_does_not_partially_update_destination(self):
   env=dict(os.environ,GIT_CONFIG_GLOBAL=os.devnull,GIT_CONFIG_NOSYSTEM='1')
