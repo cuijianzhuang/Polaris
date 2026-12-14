@@ -18,7 +18,7 @@ export interface InboundDraft {
   sniffing: SniffSpec
 }
 
-const PROTOCOLS: Protocol[] = ['vless', 'vmess', 'trojan', 'shadowsocks', 'hysteria2', 'tuic', 'anytls', 'snell', 'shadowtls', 'naive', 'socks', 'http', 'ikev2', 'l2tp']
+const PROTOCOLS: Protocol[] = ['vless', 'vmess', 'trojan', 'shadowsocks', 'hysteria2', 'tuic', 'anytls', 'snell', 'shadowtls', 'naive', 'socks', 'http', 'ikev2', 'l2tp', 'ipsec']
 const TRANSPORTS: Transport[] = ['tcp', 'udp', 'ws', 'grpc', 'httpupgrade', 'xhttp', 'kcp', 'quic']
 const SECURITIES: Security[] = ['reality', 'tls', 'none']
 const SS_METHODS = ['2022-blake3-aes-128-gcm', '2022-blake3-aes-256-gcm', '2022-blake3-chacha20-poly1305']
@@ -221,6 +221,22 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
           </Field>
           <Field label={t('下发 DNS')} htmlFor="f-l2tp-dns" hint={t('逗号分隔，客户端连上后使用')}>
             <GlassFieldInput inputClassName="mono" id="f-l2tp-dns" value={(p.vpnDns ?? []).join(',')} onChange={(e) => setP({ vpnDns: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} placeholder="1.1.1.1,8.8.8.8" />
+          </Field>
+        </div>
+      )}
+      {p.type === 'ipsec' && (
+        <div className="form-grid">
+          <Field label={t('组预共享密钥 (PSK)')} htmlFor="f-xauth-psk" hint={t('第一段认证，客户端填在组密钥/Secret 处；保存后不再显示')}>
+            <GlassFieldInput id="f-xauth-psk" type="password" autoComplete="new-password" value={p.vpnPsk ?? ''} onChange={(e) => setP({ vpnPsk: e.target.value })} placeholder={t('设置 PSK')} />
+          </Field>
+          <Field label={t('组名')} htmlFor="f-xauth-group" hint={t('填了走 aggressive 模式（iOS 的 IPSec 类型需要）；留空走主模式')}>
+            <GlassFieldInput inputClassName="mono" id="f-xauth-group" value={p.vpnGroup ?? ''} onChange={(e) => setP({ vpnGroup: e.target.value })} placeholder="vpn" />
+          </Field>
+          <Field label={t('IPv4 地址池')} htmlFor="f-xauth-pool4" hint={t('分配给客户端的虚拟地址段，如 10.11.0.0/24')}>
+            <GlassFieldInput inputClassName="mono" id="f-xauth-pool4" value={p.vpnPoolV4 ?? ''} onChange={(e) => setP({ vpnPoolV4: e.target.value })} placeholder="10.11.0.0/24" />
+          </Field>
+          <Field label={t('下发 DNS')} htmlFor="f-xauth-dns" hint={t('逗号分隔，客户端连上后使用')}>
+            <GlassFieldInput inputClassName="mono" id="f-xauth-dns" value={(p.vpnDns ?? []).join(',')} onChange={(e) => setP({ vpnDns: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} placeholder="1.1.1.1,8.8.8.8" />
           </Field>
         </div>
       )}

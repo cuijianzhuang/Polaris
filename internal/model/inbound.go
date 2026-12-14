@@ -46,6 +46,7 @@ const (
 	// protocols and only appear where the strongSwan core is offered.
 	ProtoIKEv2 Protocol = "ikev2"
 	ProtoL2TP  Protocol = "l2tp"
+	ProtoIPSec Protocol = "ipsec" // IKEv1 + XAUTH remote access (Cisco style)
 )
 
 // AllProtocols lists every protocol known to the model, in display order.
@@ -129,6 +130,11 @@ type ProtocolSpec struct {
 	VPNDNS        []string `json:"vpnDns,omitempty"`
 	VPNPSK        string   `json:"vpnPsk,omitempty"` // sealed at rest
 	VPNSelfSigned bool     `json:"vpnSelfSigned,omitempty"`
+	// VPNGroup is the IKEv1 XAUTH group name: when set, the IPsec
+	// inbound negotiates in aggressive mode with the group as its IKE
+	// identity (what iOS's built-in "IPSec" client expects); empty
+	// means main mode.
+	VPNGroup string `json:"vpnGroup,omitempty"`
 
 	UDP bool `json:"udp,omitempty"` // socks
 
@@ -254,7 +260,7 @@ type Inbound struct {
 // Network returns the L4 network(s) the inbound listens on.
 func (in *Inbound) Network() string {
 	switch in.Protocol.Type {
-	case ProtoHysteria2, ProtoTUIC, ProtoIKEv2, ProtoL2TP:
+	case ProtoHysteria2, ProtoTUIC, ProtoIKEv2, ProtoL2TP, ProtoIPSec:
 		return "udp"
 	case ProtoShadowsocks:
 		return "tcp,udp"

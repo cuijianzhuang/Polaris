@@ -212,3 +212,48 @@ func TestPoolGatewayRange(t *testing.T) {
 		t.Fatal("a /31 pool must be rejected")
 	}
 }
+
+func ipsecSpec(group string) *model.NodeSpec {
+	return &model.NodeSpec{
+		NodeID: "n1",
+		Inbounds: []model.Inbound{{
+			ID: "i3", Tag: "ipsec-jp", Core: model.CoreStrongswan, Enabled: true, Port: 500,
+			Protocol: model.ProtocolSpec{Type: model.ProtoIPSec, VPNPSK: "groupsecret", VPNGroup: group, VPNPoolV4: "10.11.0.0/24", VPNDNS: []string{"1.1.1.1", "8.8.8.8"}},
+			Users:    []model.User{{ID: "u1", VPNUsername: "alice", VPNPassword: "s3cret"}},
+		}},
+	}
+}
+
+func TestRenderIPSecAggressive(t *testing.T) {
+	a := New(testOpts(t))
+	cfg, err := a.Render(ipsecSpec("roadwarriors"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(cfg)
+	for _, want := range []string{"version = 1", "aggressive = yes", "auth = xauth", "xauth-alice", "pools = ipsec-jp", "addrs = 10.11.0.0/24", "dns = 1.1.1.1,8.8.8.8", `"roadwarriors"`, `"groupsecret"`, "local_ts = 0.0.0.0/0"} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("config missing %q:\n%s", want, s)
+		}
+	}
+}
+
+func TestRenderIPSecMainMode(t *testing.T) {
+	a := New(testOpts(t))
+	cfg, err := a.Render(ipsecSpec(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(cfg), "aggressive") {
+		t.Fatalf("no group name must mean main mode:\n%s", cfg)
+	}
+}
+
+func TestRenderIPSecRequiresPSK(t *testing.T) {
+	a := New(testOpts(t))
+	spec := ipsecSpec("")
+	spec.Inbounds[0].Protocol.VPNPSK = ""
+	if _, err := a.Render(spec); err == nil {
+		t.Fatal("IPsec without a group PSK must fail closed")
+	}
+}
