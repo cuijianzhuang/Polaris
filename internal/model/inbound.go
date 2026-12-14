@@ -6,6 +6,7 @@ package model
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -51,11 +52,17 @@ const (
 	ProtoOpenVPN Protocol = "openvpn"
 )
 
-// AllProtocols lists every protocol known to the model, in display order.
+// AllProtocols lists every subscription protocol known to the model, in
+// display order. The remote-access VPN protocols are deliberately absent
+// (see above) but are still valid inbound protocols: knownProtocols is
+// the full set Validate accepts.
 var AllProtocols = []Protocol{
 	ProtoVLESS, ProtoVMess, ProtoTrojan, ProtoShadowsocks, ProtoHysteria2,
 	ProtoTUIC, ProtoAnyTLS, ProtoSnell, ProtoShadowTLS, ProtoNaive, ProtoSOCKS, ProtoHTTP,
 }
+
+var knownProtocols = append(slices.Clone(AllProtocols),
+	ProtoIKEv2, ProtoL2TP, ProtoIPSec, ProtoOpenVPN)
 
 // Transport is the stream transport below the protocol.
 type Transport string
@@ -357,13 +364,7 @@ func (in *Inbound) Validate() error {
 	if in.Port <= 0 || in.Port > 65535 {
 		return fmt.Errorf("port %d out of range", in.Port)
 	}
-	known := false
-	for _, p := range AllProtocols {
-		if p == in.Protocol.Type {
-			known = true
-		}
-	}
-	if !known {
+	if !slices.Contains(knownProtocols, in.Protocol.Type) {
 		return fmt.Errorf("unknown protocol %q", in.Protocol.Type)
 	}
 	if in.Security.Type == SecReality {
