@@ -2,7 +2,9 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -24,6 +26,38 @@ var cmdRunner = func(ctx context.Context, name string, args ...string) (string, 
 
 var lookPath = exec.LookPath
 
+var statFile = func(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && !st.IsDir()
+}
+
+// charonCandidates are the places distributions put the charon daemon
+// outside PATH: Debian / Ubuntu install it into the ipsec libexec dir
+// (/usr/lib/ipsec/charon), so a PATH lookup alone misses a perfectly good
+// system install.
+var charonCandidates = []string{
+	"/usr/lib/ipsec/charon",
+	"/usr/libexec/ipsec/charon",
+	"/usr/local/lib/ipsec/charon",
+	"/usr/local/libexec/ipsec/charon",
+	"/usr/sbin/charon-systemd",
+	"/usr/sbin/charon",
+}
+
+// charonPath resolves the charon binary from PATH or a known libexec
+// location.
+func charonPath() (string, error) {
+	if p, err := lookPath("charon"); err == nil {
+		return p, nil
+	}
+	for _, p := range charonCandidates {
+		if statFile(p) {
+			return p, nil
+		}
+	}
+	return "", errors.New("charon not found in PATH or known libexec locations")
+}
+
 // strongswanInstallPlan returns the package-install command sequence for
 // the package managers we automate, or nil when none is available.
 func strongswanInstallPlan() [][]string {
@@ -42,7 +76,7 @@ func strongswanInstallPlan() [][]string {
 // charon from the workdir, and a system instance would fight it for UDP
 // 500/4500.
 func ensureStrongswan(ctx context.Context) (string, error) {
-	if p, err := lookPath("charon"); err == nil {
+	if p, err := charonPath(); err == nil {
 		return p, nil
 	}
 	plan := strongswanInstallPlan()
@@ -61,9 +95,9 @@ func ensureStrongswan(ctx context.Context) (string, error) {
 	for _, unit := range []string{"strongswan.service", "strongswan-starter.service", "charon-systemd.service", "ipsec.service"} {
 		_, _ = cmdRunner(ictx, "systemctl", "disable", "--now", unit)
 	}
-	p, err := lookPath("charon")
+	p, err := charonPath()
 	if err != nil {
-		return "", fmt.Errorf("strongswan: packages installed but charon is still not on PATH")
+		return "", fmt.Errorf("strongswan: packages installed but charon was not found (looked in PATH and the ipsec libexec dirs)")
 	}
 	return p, nil
 }
