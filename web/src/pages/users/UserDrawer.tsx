@@ -164,6 +164,7 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
     gameServices: user?.game_services ?? [] as string[],
     gameResetDay: String(user?.game_reset_day ?? 0), gameExpire: user?.game_expire_at ? date(user.game_expire_at) : '',
     loginPw: '', clearLoginPw: false,
+    vpnName: user?.vpnUsername ?? '', vpnPw: '', clearVpn: false,
     deviceLimit: String(user?.deviceLimit ?? 0),
     speedUp: user?.speedUpMbps ? String(user.speedUpMbps) : '', speedDown: user?.speedDownMbps ? String(user.speedDownMbps) : '',
     planId: user?.planId ?? '',
@@ -209,6 +210,7 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
       // Only sent when the admin typed a new sign-in password or asked
       // to clear it; absent means unchanged.
       ...(user && (f.loginPw || f.clearLoginPw) ? { loginPassword: f.clearLoginPw ? '' : f.loginPw } : {}),
+      ...((f.clearVpn || f.vpnPw || f.vpnName !== (user?.vpnUsername ?? '')) ? { vpnClear: f.clearVpn, vpnUsername: f.vpnName, ...(f.vpnPw ? { vpnPassword: f.vpnPw } : {}) } : {}),
       // The forwarding grant group goes out only when it is editable:
       // a plan-managed quota the admin did not convert stays untouched.
       ...(user && !fwdRO ? {
@@ -443,6 +445,13 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
             <GlassFieldInput id="u-loginpw" type="password" autoComplete="new-password" value={f.loginPw} disabled={f.clearLoginPw} onChange={(e) => set('loginPw', e.target.value)} placeholder={user.hasLoginPassword ? t('已设置 · 输入新密码可重置') : t('未设置 · 输入可代为设置')} />
             {user.hasLoginPassword && <label className="row small" style={{ marginTop: 6 }}><input type="checkbox" checked={f.clearLoginPw} onChange={(e) => set('clearLoginPw', e.target.checked)} />{t('清除登录密码')}</label>}
           </Field>}
+          <Field label={t('VPN 凭据（IKEv2 / L2TP）')} htmlFor="u-vpnname" full hint={t('传统 VPN 协议专用，与登录密码、订阅密码相互独立；密码留空不改。用户名与密码都齐备的用户才会被下发到 VPN 入站')}>
+            <div style={{ display: 'grid', gap: 6 }}>
+              <GlassFieldInput inputClassName="mono" id="u-vpnname" autoComplete="off" value={f.vpnName} disabled={f.clearVpn} onChange={(e) => set('vpnName', e.target.value)} placeholder={t('VPN 用户名')} />
+              <GlassFieldInput id="u-vpnpw" type="password" autoComplete="new-password" value={f.vpnPw} disabled={f.clearVpn} onChange={(e) => set('vpnPw', e.target.value)} placeholder={user?.vpnUsername ? t('VPN 密码已设置 · 输入新密码可重置') : t('设置 VPN 密码')} />
+            </div>
+            {user?.vpnUsername && <label className="row small" style={{ marginTop: 6 }}><input type="checkbox" checked={f.clearVpn} onChange={(e) => set('clearVpn', e.target.checked)} />{t('清除 VPN 凭据')}</label>}
+          </Field>
       </Section>
       {user && <UserLinks userId={user.id} />}
       {user && <NodeQuotas userId={user.id} />}
