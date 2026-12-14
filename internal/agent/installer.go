@@ -417,12 +417,10 @@ func (i *Installer) Installed(t model.CoreType) []string {
 func (i *Installer) Ensure(ctx context.Context, cs model.CoreSpec) (string, error) {
 	if cs.Type == model.CoreStrongswan {
 		// strongSwan is a node system package, not a downloaded binary
-		// (design vpn-protocols D2): resolve the system charon.
-		p, err := exec.LookPath("charon")
-		if err != nil {
-			return "", fmt.Errorf("strongswan: charon not found on this node (install the strongSwan system packages, e.g. strongswan-swanctl)")
-		}
-		return p, nil
+		// (design vpn-protocols D2): resolve the system charon, letting
+		// the agent install the packages itself when they are missing so
+		// the panel's Install Core action works end to end.
+		return ensureStrongswan(ctx)
 	}
 	bin := i.BinPath(cs.Type, cs.Version)
 	rel, relErr := releaseFor(cs.Type, cs.Version)
