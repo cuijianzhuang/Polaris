@@ -1,6 +1,6 @@
 export type OutboundIPStrategy = 'auto' | 'ipv4_only' | 'ipv6_only' | 'prefer_ipv4' | 'prefer_ipv6'
 export type CoreType = 'xray' | 'singbox' | 'mihomo' | 'hysteria' | 'forwarder' | 'gost' | 'caddy' | 'cloudflared' | 'strongswan' | 'auto'
-export type Protocol = 'vless' | 'vmess' | 'trojan' | 'shadowsocks' | 'hysteria2' | 'tuic' | 'anytls' | 'snell' | 'shadowtls' | 'naive' | 'socks' | 'http' | 'ikev2' | 'l2tp'
+export type Protocol = 'vless' | 'vmess' | 'trojan' | 'shadowsocks' | 'hysteria2' | 'tuic' | 'anytls' | 'snell' | 'shadowtls' | 'naive' | 'socks' | 'http' | 'ikev2' | 'l2tp' | 'ipsec'
 export type Transport = 'tcp' | 'ws' | 'grpc' | 'httpupgrade' | 'xhttp' | 'kcp' | 'quic' | 'udp'
 export type Security = 'none' | 'tls' | 'reality'
 
@@ -13,7 +13,7 @@ export interface ProtocolSpec {
   snellVersion?: 5 | 6; snellMode?: string; snellObfs?: string
   fallbacks?: Fallback[]
   decryption?: string; encryption?: string; testSeed?: number[]
-  vpnPoolV4?: string; vpnPoolV6?: string; vpnDns?: string[]; vpnPsk?: string; vpnSelfSigned?: boolean
+  vpnPoolV4?: string; vpnPoolV6?: string; vpnDns?: string[]; vpnPsk?: string; vpnSelfSigned?: boolean; vpnGroup?: string
 }
 export interface TransportSpec { type: Transport; path?: string; host?: string; serviceName?: string; mode?: string; headerType?: string; seed?: string; acceptProxyProtocol?: boolean }
 export interface SecuritySpec {

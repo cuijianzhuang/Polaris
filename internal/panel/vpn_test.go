@@ -134,3 +134,25 @@ func TestVPNL2TPSpecGating(t *testing.T) {
 		t.Fatal("L2TP inbound without a PSK must fail closed")
 	}
 }
+
+func TestVPNIPSecSpecGating(t *testing.T) {
+	mk := func(t *testing.T, features []string, psk string) *Server {
+		s, _, _ := newAdminClient(t)
+		db := s.st.DB
+		db.Create(&store.Node{ID: "n1", Name: "line-jp", AgentFeatures: store.NewJSON(features)})
+		db.Create(&store.Inbound{
+			ID: "x1", NodeID: "n1", Tag: "ipsec-jp", Core: model.CoreStrongswan, Port: 500, Enabled: true,
+			Protocol: store.NewJSON(model.ProtocolSpec{Type: model.ProtoIPSec, VPNPSK: s.st.Box.Seal(psk), VPNPoolV4: "10.11.0.0/24"}),
+		})
+		return s
+	}
+	if in := specInbound(t, mk(t, []string{model.VPNIKEv2Feature}, "groupsecret"), "x1"); in == nil {
+		t.Fatal("IPsec inbound with the strongSwan feature and a PSK must be dispatched")
+	}
+	if in := specInbound(t, mk(t, []string{model.VPNIKEv2Feature}, ""), "x1"); in != nil {
+		t.Fatal("IPsec inbound without a PSK must fail closed")
+	}
+	if in := specInbound(t, mk(t, nil, "groupsecret"), "x1"); in != nil {
+		t.Fatal("IPsec inbound must fail closed without the strongSwan capability")
+	}
+}

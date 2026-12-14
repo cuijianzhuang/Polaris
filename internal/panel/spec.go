@@ -275,6 +275,12 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 				if !slices.Contains(node.AgentFeatures.V, model.VPNL2TPFeature) || m.Protocol.VPNPSK == "" {
 					continue
 				}
+			case model.ProtoIPSec:
+				// XAUTH rides the same charon + swanctl binaries as
+				// IKEv2, so it gates on the same capability.
+				if !slices.Contains(node.AgentFeatures.V, model.VPNIKEv2Feature) || m.Protocol.VPNPSK == "" {
+					continue
+				}
 			default:
 				continue
 			}
