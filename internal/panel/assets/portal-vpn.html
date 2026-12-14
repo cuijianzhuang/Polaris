@@ -7,8 +7,8 @@
 <p class="mute">IKEv2 用「用户名 + 密码」登录；L2TP 还需要入站的预共享密钥 (PSK)；IPsec (XAUTH) 需要组名与组 PSK——这些参数请向管理员索取。凭据由管理员维护，需要修改请联系管理员。</p>
 </section>
 <section class="card"><h2>系统 VPN 入站（IKEv2 / L2TP / IPsec）</h2>
-{{range .IKE}}<article class="p-forward-row"><div><b>{{.NodeName}}</b><p class="mute">{{.Proto}} · 服务器 <code>{{.Host}}</code>{{if .Port}} · 端口 {{.Port}}{{end}}</p></div></article>{{else}}<p class="mute p-empty">暂无可用的系统 VPN 入站。</p>{{end}}
-<p class="mute">iOS / macOS：设置 → VPN → 添加 VPN 配置，类型选 IKEv2（或 L2TP / IPSec），服务器与远程 ID 填上面的服务器地址，账号填 VPN 用户名与密码。Android 与 Windows 的系统设置里同样有 IKEv2/IPSec 入口。</p>
+{{range .IKE}}<article class="p-forward-row"><div><b>{{.NodeName}}</b><p class="mute">{{.Proto}} · 服务器 <code>{{.Host}}</code>{{if .Port}} · 端口 {{.Port}}{{end}}{{if .PSK}}<br>预共享密钥 (PSK)：<code>{{.PSK}}</code>{{end}}{{if .Group}}<br>组名：<code>{{.Group}}</code>{{end}}{{if .SelfSigned}}<br>该入站使用面板自签证书：iOS / macOS 请用右侧描述文件安装（内含证书钉扎），手动填参数连不上；Windows / Android 需先手动导入服务器证书。{{end}}</p></div><a class="btn pri" href="{{.ProfileURL}}">描述文件</a></article>{{else}}<p class="mute p-empty">暂无可用的系统 VPN 入站。</p>{{end}}
+<p class="mute">iOS / macOS：优先用每个入站的「描述文件」一键安装；也可手动在设置 → VPN → 添加 VPN 配置，类型选 IKEv2（或 L2TP / IPSec），服务器与远程 ID 填上面的服务器地址，账号填 VPN 用户名与密码。Android 与 Windows 的系统设置里同样有 IKEv2/IPSec 入口。</p>
 </section>
 <section class="card"><h2>OpenVPN</h2>
 {{range .OVPN}}<article class="p-forward-row"><div><b>{{.NodeName}}</b><p class="mute">{{.Host}}:{{.Port}} · {{if .Transport}}{{.Transport}}{{else}}UDP{{end}}{{if .Certpass}} · 证书 + 密码（密码为你的 VPN 密码）{{end}}<br>证书：{{if .HasCert}}有效，到期 {{.CertExpiry}}{{else}}尚未签发（首次下载时自动签发）{{end}}</p></div><a class="btn pri" href="{{.DownloadURL}}">下载 .ovpn</a></article>{{else}}<p class="mute p-empty">暂无可用的 OpenVPN 入站。</p>{{end}}

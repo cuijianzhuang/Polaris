@@ -173,6 +173,7 @@ func (s *Server) Router() http.Handler {
 		r.GET(portalPath+"/game", s.portalGate(decoy, s.portalGame))
 		r.GET(portalPath+"/vpn", s.portalGate(decoy, s.portalVPN))
 		r.GET(portalPath+"/vpn/ovpn/:inboundID", s.portalGate(decoy, s.portalVPNDownload))
+		r.GET(portalPath+"/vpn/mobileconfig/:inboundID", s.portalGate(decoy, s.portalVPNMobileconfig))
 		r.POST(portalPath+"/game/reset-token", s.portalGate(decoy, s.portalGameResetToken))
 		r.GET(portalPath+"/tickets", s.portalGate(decoy, s.portalTickets))
 		r.GET(portalPath+"/assistant", s.portalGate(decoy, s.aiPortalPage))
