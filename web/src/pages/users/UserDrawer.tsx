@@ -454,6 +454,7 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
           </Field>
       </Section>
       {user && <UserLinks userId={user.id} />}
+      {user && <OVPNCertSection key={'ovpn-' + user.id} userId={user.id} />}
       {user && <NodeQuotas userId={user.id} />}
       {user && <Devices userId={user.id} limit={user.deviceLimit} />}
       {user && <SubCheck userId={user.id} />}
@@ -512,6 +513,38 @@ export function UserLinks({ userId }: { userId: string }) {
           </div>
         ))}
         {qr && <div style={{ justifySelf: 'center' }}><QR text={qr} size={200} /></div>}
+      </div>
+    </details>
+  )
+}
+
+type OVPNCertInfo = { hasCert: boolean; serial?: string; issuedAt?: string; expiresAt?: string; daysLeft?: number }
+
+export function OVPNCertSection({ userId }: { userId: string }) {
+  const data = useLoad((signal) => get<OVPNCertInfo>(`/users/${userId}/ovpn-cert`, signal), [userId])
+  const info = data.data ?? null
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const act = async (fn: () => Promise<unknown>) => {
+    setBusy(true); setErr('')
+    try { await fn(); data.reload() } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+  }
+  return (
+    <details className="more">
+      <summary>{t('OpenVPN 证书')}</summary>
+      <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
+        {info?.hasCert ? <>
+          <div className="sub">{t('有效 · 序列号')} <span className="mono">{info.serial}</span></div>
+          <div className="sub">{t('到期')} {info.expiresAt ? date(info.expiresAt) : ''}{info.daysLeft != null ? ` · ${t('剩余 {n} 天', { n: info.daysLeft })}` : ''}</div>
+          <div className="row">
+            <GlassButton size="sm" disabled={busy} onClick={() => act(() => post(`/users/${userId}/ovpn-cert/reissue`, {}))}>{t('重签（旧证书立即吊销）')}</GlassButton>
+            <GlassButton size="sm" danger disabled={busy} onClick={() => act(() => del(`/users/${userId}/ovpn-cert`))}>{t('吊销')}</GlassButton>
+          </div>
+        </> : <>
+          <div className="sub">{t('尚未签发。签发后用户可在用户中心下载 .ovpn 配置；签发需要先设置 VPN 用户名。')}</div>
+          <div className="row"><GlassButton size="sm" material="tinted" disabled={busy} onClick={() => act(() => post(`/users/${userId}/ovpn-cert`, {}))}>{t('签发证书')}</GlassButton></div>
+        </>}
+        {err && <div className="sub" style={{ color: 'var(--danger, #c0392b)' }}>{err}</div>}
       </div>
     </details>
   )

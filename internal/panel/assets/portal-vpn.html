@@ -1,0 +1,17 @@
+<section class="p-service-page">
+<div class="p-heading"><div><h1>VPN 接入</h1><p class="mute">传统 VPN 接入（IKEv2 / L2TP / IPsec / OpenVPN）：用系统自带客户端或 OpenVPN Connect 连接，适合专线入口与整机流量场景。VPN 流量与代理流量合并计入你的套餐用量。</p></div><a class="btn alt" href="/u#account">个人中心</a></div>
+<section class="card"><h2>我的 VPN 凭据</h2><dl class="p-definition">
+<div><dt>VPN 用户名</dt><dd><code>{{.Username}}</code></dd></div>
+<div><dt>VPN 密码</dt><dd>{{if .HasPassword}}已设置（不显示明文）{{else}}未设置{{end}}</dd></div>
+</dl>
+<p class="mute">IKEv2 用「用户名 + 密码」登录；L2TP 还需要入站的预共享密钥 (PSK)；IPsec (XAUTH) 需要组名与组 PSK——这些参数请向管理员索取。凭据由管理员维护，需要修改请联系管理员。</p>
+</section>
+<section class="card"><h2>系统 VPN 入站（IKEv2 / L2TP / IPsec）</h2>
+{{range .IKE}}<article class="p-forward-row"><div><b>{{.NodeName}}</b><p class="mute">{{.Proto}} · 服务器 <code>{{.Host}}</code>{{if .Port}} · 端口 {{.Port}}{{end}}</p></div></article>{{else}}<p class="mute p-empty">暂无可用的系统 VPN 入站。</p>{{end}}
+<p class="mute">iOS / macOS：设置 → VPN → 添加 VPN 配置，类型选 IKEv2（或 L2TP / IPSec），服务器与远程 ID 填上面的服务器地址，账号填 VPN 用户名与密码。Android 与 Windows 的系统设置里同样有 IKEv2/IPSec 入口。</p>
+</section>
+<section class="card"><h2>OpenVPN</h2>
+{{range .OVPN}}<article class="p-forward-row"><div><b>{{.NodeName}}</b><p class="mute">{{.Host}}:{{.Port}} · UDP{{if .Certpass}} · 证书 + 密码（密码为你的 VPN 密码）{{end}}<br>证书：{{if .HasCert}}有效，到期 {{.CertExpiry}}{{else}}尚未签发（首次下载时自动签发）{{end}}</p></div><a class="btn pri" href="{{.DownloadURL}}">下载 .ovpn</a></article>{{else}}<p class="mute p-empty">暂无可用的 OpenVPN 入站。</p>{{end}}
+<p class="mute">把下载的 .ovpn 导入 OpenVPN Connect（iOS / Android / Windows / macOS 均可）后连接。证书被吊销或重签后，旧 .ovpn 立即失效，回到本页重新下载即可。</p>
+</section>
+</section>

@@ -35,6 +35,9 @@ func (s *Server) renderPortalSection(c *gin.Context, status int, active, title s
 	if user != nil && s.portalGameVisible(user) {
 		nav.GameURL = portalPath + "/game"
 	}
+	if user != nil && s.portalVPNVisible(user) {
+		nav.VPNURL = portalPath + "/vpn"
+	}
 	page, err := sub.RenderPortalSection(nav, tpl, data)
 	if err != nil {
 		serverError(c, err)

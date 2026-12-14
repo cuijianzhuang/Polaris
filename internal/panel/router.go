@@ -171,6 +171,8 @@ func (s *Server) Router() http.Handler {
 		r.POST(portalPath+"/shares/:id/reset-credentials", s.portalGate(decoy, s.portalShareResetCredentials))
 		r.POST(portalPath+"/shares/:id/revoke", s.portalGate(decoy, s.portalShareRevoke))
 		r.GET(portalPath+"/game", s.portalGate(decoy, s.portalGame))
+		r.GET(portalPath+"/vpn", s.portalGate(decoy, s.portalVPN))
+		r.GET(portalPath+"/vpn/ovpn/:inboundID", s.portalGate(decoy, s.portalVPNDownload))
 		r.POST(portalPath+"/game/reset-token", s.portalGate(decoy, s.portalGameResetToken))
 		r.GET(portalPath+"/tickets", s.portalGate(decoy, s.portalTickets))
 		r.GET(portalPath+"/assistant", s.portalGate(decoy, s.aiPortalPage))
@@ -644,6 +646,9 @@ func (s *Server) Router() http.Handler {
 	p.POST("/backup/gist/test", s.requireSudo, s.backupGistTest)
 	p.POST("/mail/test", s.requireSudo, s.testMail)
 	p.GET("/settings", s.getSettings)
+	p.GET("/settings/vpn-ca", s.vpnCAInfoHandler)
+	p.POST("/settings/vpn-ca/rotate", s.vpnCARotateHandler)
+	p.DELETE("/settings/vpn-ca/previous", s.vpnCARetireHandler)
 	p.GET("/tokens", s.listTokens)
 
 	p.GET("/panels", s.listRemotePanels)

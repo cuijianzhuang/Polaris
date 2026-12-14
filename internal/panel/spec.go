@@ -308,11 +308,12 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 			if err != nil {
 				return nil, err
 			}
-			crlPEM, err := s.ovpnCRL(ca, caRow)
+			crlPEM, err := s.ovpnCRLCombined()
 			if err != nil {
 				return nil, err
 			}
-			m.Security.CACertPEM = caRow.CertPEM
+			_ = caRow
+			m.Security.CACertPEM = s.ovpnTrustBundlePEM()
 			m.Security.CertPEM, m.Security.KeyPEM, m.Security.CRLPEM = certPEM, keyPEM, crlPEM
 		}
 		if slices.Contains(tunnelInbounds, m.ID) {

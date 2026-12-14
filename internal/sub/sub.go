@@ -127,6 +127,7 @@ type Info struct {
 	PortalForwardsURL string
 	PortalSharesURL   string
 	PortalGameURL     string
+	PortalVPNURL      string
 	PortalOrders      []PortalOrder
 	PortalOrdersMore  bool
 	// Rename offers the signed-in user a username change (Portal pages only).
