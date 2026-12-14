@@ -379,7 +379,7 @@ func (s *stallReader) Read(b []byte) (int, error) {
 func (i *Installer) BinPath(t model.CoreType, ver string) string {
 	name := map[model.CoreType]string{model.CoreXray: "xray", model.CoreSingbox: "sing-box", model.CoreHysteria: "hysteria",
 		model.CoreForwarder: "realm", model.CoreMihomo: "mihomo", model.CoreCaddy: "caddy", model.CoreGost: "gost", model.CoreCloudflared: "cloudflared",
-		model.CoreStrongswan: "charon"}[t]
+		model.CoreStrongswan: "charon", model.CoreOpenVPN: "openvpn"}[t]
 	return filepath.Join(i.Dir, string(t), versionDir(ver), name)
 }
 
@@ -395,6 +395,12 @@ func versionDir(v string) string {
 func (i *Installer) Installed(t model.CoreType) []string {
 	if t == model.CoreStrongswan {
 		if _, err := charonPath(); err == nil {
+			return []string{"system"}
+		}
+		return nil
+	}
+	if t == model.CoreOpenVPN {
+		if _, err := lookPath("openvpn"); err == nil {
 			return []string{"system"}
 		}
 		return nil
@@ -420,6 +426,11 @@ func (i *Installer) Ensure(ctx context.Context, cs model.CoreSpec) (string, erro
 		// the agent install the packages itself when they are missing so
 		// the panel's Install Core action works end to end.
 		return ensureStrongswan(ctx)
+	}
+	if cs.Type == model.CoreOpenVPN {
+		// OpenVPN is likewise a node system package (design
+		// openvpn-module D9).
+		return ensureOpenVPN(ctx)
 	}
 	bin := i.BinPath(cs.Type, cs.Version)
 	rel, relErr := releaseFor(cs.Type, cs.Version)

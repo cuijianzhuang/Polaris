@@ -1,0 +1,359 @@
+package panel
+
+import (
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/hex"
+	"encoding/pem"
+	"fmt"
+	"math/big"
+	"net"
+	"net/http"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/cuijianzhuang/polaris/internal/model"
+	"github.com/cuijianzhuang/polaris/internal/pki"
+	"github.com/cuijianzhuang/polaris/internal/store"
+)
+
+// OpenVPN module, panel side (design openvpn-module): the panel-wide
+// VPN CA, per-user client certificates, per-inbound server
+// certificates and the CRL. All private keys stay in the panel
+// (design D5): nodes receive only their server certificate, the CA
+// certificate and the CRL through the spec.
+//
+// The cert validity is an internal product default (design §11 Q7),
+// not an admin-facing setting.
+
+const ovpnCertValidityDays = 825
+const ovpnCAID = "default"
+
+// ovpnCA loads the VPN CA, creating it on first use.
+func (s *Server) ovpnCA() (*pki.VPNCa, *store.VPNCa, error) {
+	var row store.VPNCa
+	err := s.st.DB.First(&row, "id = ?", ovpnCAID).Error
+	if err == nil {
+		ca, err := pki.LoadVPNCa([]byte(row.CertPEM), []byte(s.st.Box.MustOpen(row.KeyEnc)))
+		return ca, &row, err
+	}
+	if !isNotFound(err) {
+		return nil, nil, err
+	}
+	ca, err := pki.NewVPNCa()
+	if err != nil {
+		return nil, nil, err
+	}
+	row = store.VPNCa{
+		ID:        ovpnCAID,
+		CertPEM:   string(ca.CertPEM),
+		KeyEnc:    s.st.Box.Seal(string(ca.KeyPEM)),
+		CreatedAt: time.Now(),
+	}
+	if err := s.st.DB.Create(&row).Error; err != nil {
+		// A concurrent creator won; reload.
+		if err2 := s.st.DB.First(&row, "id = ?", ovpnCAID).Error; err2 != nil {
+			return nil, nil, err
+		}
+		ca, err = pki.LoadVPNCa([]byte(row.CertPEM), []byte(s.st.Box.MustOpen(row.KeyEnc)))
+		return ca, &row, err
+	}
+	return ca, &row, nil
+}
+
+func isNotFound(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "record not found")
+}
+
+// ovpnCRL returns the current CRL PEM, regenerating the cached list
+// only when the revoked set changed or the cache is within a day of
+// expiry, so spec bytes stay stable across builds (design §6).
+func (s *Server) ovpnCRL(ca *pki.VPNCa, row *store.VPNCa) (string, error) {
+	var certs []store.UserOVPNCert
+	now := time.Now()
+	if err := s.st.DB.Where("revoked_at IS NOT NULL AND expires_at > ?", now).Find(&certs).Error; err != nil {
+		return "", err
+	}
+	serials := make([]string, 0, len(certs))
+	entries := make([]x509.RevocationListEntry, 0, len(certs))
+	for _, c := range certs {
+		serials = append(serials, c.Serial)
+		n, _ := new(big.Int).SetString(c.Serial, 16)
+		rt := now
+		if c.RevokedAt != nil {
+			rt = *c.RevokedAt
+		}
+		entries = append(entries, x509.RevocationListEntry{SerialNumber: n, RevocationTime: rt})
+	}
+	sort.Strings(serials)
+	sum := sha256.Sum256([]byte(strings.Join(serials, ",")))
+	hash := hex.EncodeToString(sum[:])
+	if row.CRLPEM != "" && row.CRLSetHash == hash && time.Until(row.CRLNextUpdate) > 24*time.Hour {
+		return row.CRLPEM, nil
+	}
+	crl, err := ca.BuildCRL(entries, 7*24*time.Hour)
+	if err != nil {
+		return "", err
+	}
+	row.CRLPEM, row.CRLSetHash, row.CRLNextUpdate = string(crl), hash, now.Add(7*24*time.Hour)
+	if err := s.st.DB.Model(row).Updates(map[string]any{
+		"crl_pem": row.CRLPEM, "crl_set_hash": row.CRLSetHash, "crl_next_update": row.CRLNextUpdate,
+	}).Error; err != nil {
+		return "", err
+	}
+	return row.CRLPEM, nil
+}
+
+// ovpnServerCert returns the inbound's server certificate, signing a
+// fresh one when missing or within 30 days of expiry.
+func (s *Server) ovpnServerCert(ca *pki.VPNCa, in *store.Inbound, node *store.Node) (certPEM, keyPEM string, err error) {
+	var row store.OVPNServerCert
+	err = s.st.DB.First(&row, "inbound_id = ?", in.ID).Error
+	if err == nil && time.Until(row.ExpiresAt) > 30*24*time.Hour {
+		return row.CertPEM, s.st.Box.MustOpen(row.KeyEnc), nil
+	}
+	if err != nil && !isNotFound(err) {
+		return "", "", err
+	}
+	m := s.toModelInbound(in)
+	var dnsNames []string
+	var ips []net.IP
+	seen := map[string]bool{}
+	add := func(h string) {
+		h = strings.TrimSpace(h)
+		if h == "" || seen[h] {
+			return
+		}
+		seen[h] = true
+		if ip := net.ParseIP(h); ip != nil {
+			ips = append(ips, ip)
+		} else {
+			dnsNames = append(dnsNames, h)
+		}
+	}
+	add(m.Security.ServerName)
+	add(node.Domain)
+	add(node.Address)
+	cn := node.Name
+	if len(dnsNames) > 0 {
+		cn = dnsNames[0]
+	} else if len(ips) > 0 {
+		cn = ips[0].String()
+	}
+	cert, key, serial, err := ca.SignServerCert(cn, dnsNames, ips, ovpnCertValidityDays)
+	if err != nil {
+		return "", "", err
+	}
+	row = store.OVPNServerCert{
+		InboundID: in.ID,
+		Serial:    fmt.Sprintf("%x", serial),
+		CertPEM:   string(cert),
+		KeyEnc:    s.st.Box.Seal(string(key)),
+		ExpiresAt: time.Now().Add(ovpnCertValidityDays * 24 * time.Hour),
+		UpdatedAt: time.Now(),
+	}
+	if err := s.st.DB.Save(&row).Error; err != nil {
+		return "", "", err
+	}
+	return row.CertPEM, string(key), nil
+}
+
+// activeOVPNCert returns the user's live certificate row, if any.
+func (s *Server) activeOVPNCert(userID string) (*store.UserOVPNCert, error) {
+	var row store.UserOVPNCert
+	err := s.st.DB.Where("user_id = ? AND revoked_at IS NULL AND expires_at > ?", userID, time.Now()).
+		Order("issued_at DESC").First(&row).Error
+	if err != nil {
+		if isNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &row, nil
+}
+
+// issueOVPNCert signs a client certificate for the user (CN = VPN
+// username) and generates their tls-crypt client key material.
+func (s *Server) issueOVPNCert(u *store.User) (*store.UserOVPNCert, error) {
+	if u.VPNUsername == "" {
+		return nil, fmt.Errorf("用户尚未设置 VPN 用户名，无法签发 OpenVPN 证书")
+	}
+	if active, err := s.activeOVPNCert(u.ID); err != nil {
+		return nil, err
+	} else if active != nil {
+		return nil, fmt.Errorf("该用户已有有效证书（序列号 %s），请先吊销或使用重签", active.Serial)
+	}
+	ca, _, err := s.ovpnCA()
+	if err != nil {
+		return nil, err
+	}
+	cert, key, serial, err := ca.SignClientCert(u.VPNUsername, ovpnCertValidityDays)
+	if err != nil {
+		return nil, err
+	}
+	kc, err := pki.TLSCryptClientKeyMaterial()
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	row := &store.UserOVPNCert{
+		ID:             store.NewID(),
+		UserID:         u.ID,
+		Serial:         fmt.Sprintf("%x", serial),
+		CertPEM:        string(cert),
+		KeyEnc:         s.st.Box.Seal(string(key)),
+		TLSCryptKeyEnc: s.st.Box.Seal(string(kc)),
+		IssuedAt:       now,
+		ExpiresAt:      now.Add(ovpnCertValidityDays * 24 * time.Hour),
+	}
+	if err := s.st.DB.Create(row).Error; err != nil {
+		return nil, err
+	}
+	return row, nil
+}
+
+// revokeOVPNCert revokes the user's live certificate (the CRL picks
+// it up on the next spec build).
+func (s *Server) revokeOVPNCert(u *store.User) (*store.UserOVPNCert, error) {
+	active, err := s.activeOVPNCert(u.ID)
+	if err != nil {
+		return nil, err
+	}
+	if active == nil {
+		return nil, fmt.Errorf("该用户没有可吊销的有效证书")
+	}
+	now := time.Now()
+	active.RevokedAt = &now
+	if err := s.st.DB.Model(active).Update("revoked_at", now).Error; err != nil {
+		return nil, err
+	}
+	return active, nil
+}
+
+func ovpnCertView(row *store.UserOVPNCert) gin.H {
+	return gin.H{
+		"serial": row.Serial, "issuedAt": row.IssuedAt, "expiresAt": row.ExpiresAt,
+		"revokedAt": row.RevokedAt, "deviceId": row.DeviceID, "deviceName": row.DeviceName,
+	}
+}
+
+func (s *Server) issueOVPNCertHandler(c *gin.Context) {
+	var u store.User
+	if err := s.st.DB.First(&u, "id = ?", c.Param("id")).Error; err != nil {
+		dbError(c, err)
+		return
+	}
+	row, err := s.issueOVPNCert(&u)
+	if err != nil {
+		badRequest(c, err)
+		return
+	}
+	s.auditCtx(c, "user.ovpn_cert_issue", u.Username, "序列号 "+row.Serial)
+	c.JSON(http.StatusOK, gin.H{"ovpnCert": ovpnCertView(row)})
+}
+
+func (s *Server) reissueOVPNCertHandler(c *gin.Context) {
+	var u store.User
+	if err := s.st.DB.First(&u, "id = ?", c.Param("id")).Error; err != nil {
+		dbError(c, err)
+		return
+	}
+	if _, err := s.revokeOVPNCert(&u); err != nil {
+		// No live cert: reissue degrades to a plain issue.
+		if _, err2 := s.issueOVPNCert(&u); err2 != nil {
+			badRequest(c, err2)
+			return
+		}
+		s.auditCtx(c, "user.ovpn_cert_issue", u.Username, "重签（此前无有效证书）")
+		c.JSON(http.StatusOK, gin.H{"ok": true})
+		return
+	}
+	row, err := s.issueOVPNCert(&u)
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	s.auditCtx(c, "user.ovpn_cert_reissue", u.Username, "新序列号 "+row.Serial)
+	c.JSON(http.StatusOK, gin.H{"ovpnCert": ovpnCertView(row)})
+}
+
+func (s *Server) revokeOVPNCertHandler(c *gin.Context) {
+	var u store.User
+	if err := s.st.DB.First(&u, "id = ?", c.Param("id")).Error; err != nil {
+		dbError(c, err)
+		return
+	}
+	row, err := s.revokeOVPNCert(&u)
+	if err != nil {
+		badRequest(c, err)
+		return
+	}
+	s.auditCtx(c, "user.ovpn_cert_revoke", u.Username, "序列号 "+row.Serial)
+	c.JSON(http.StatusOK, gin.H{"ovpnCert": ovpnCertView(row)})
+}
+
+// getOVPNCertHandler reports the user's current certificate state
+// for the admin drawer (batch 3 renders it; the API lands in batch 1).
+func (s *Server) getOVPNCertHandler(c *gin.Context) {
+	var u store.User
+	if err := s.st.DB.First(&u, "id = ?", c.Param("id")).Error; err != nil {
+		dbError(c, err)
+		return
+	}
+	active, err := s.activeOVPNCert(u.ID)
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	if active == nil {
+		c.JSON(http.StatusOK, gin.H{"ovpnCert": nil})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ovpnCert": ovpnCertView(active)})
+}
+
+// hasOpenVPNInbound reports whether any of the node's inbounds uses
+// the openvpn core (so BuildSpec knows to load certificate state).
+func hasOpenVPNInbound(ins []store.Inbound) bool {
+	for i := range ins {
+		if ins[i].Core == model.CoreOpenVPN {
+			return true
+		}
+	}
+	return false
+}
+
+// activeOVPNCNs maps user IDs to the CommonName of their live
+// OpenVPN certificate (the CN is the identity the daemon reports).
+func (s *Server) activeOVPNCNs() (map[string]string, error) {
+	var rows []store.UserOVPNCert
+	if err := s.st.DB.Where("revoked_at IS NULL AND expires_at > ?", time.Now()).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, r := range rows {
+		if _, done := out[r.UserID]; done {
+			continue
+		}
+		if cn := certCN(r.CertPEM); cn != "" {
+			out[r.UserID] = cn
+		}
+	}
+	return out, nil
+}
+
+// certCN extracts the CommonName from a PEM certificate.
+func certCN(certPEM string) string {
+	block, _ := pem.Decode([]byte(certPEM))
+	if block == nil {
+		return ""
+	}
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return ""
+	}
+	return cert.Subject.CommonName
+}

@@ -226,6 +226,12 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 	if err != nil {
 		return nil, err
 	}
+	ovpnCNs := map[string]string{}
+	if hasOpenVPNInbound(ins) {
+		if m, err := s.activeOVPNCNs(); err == nil {
+			ovpnCNs = m
+		}
+	}
 	for i := range ins {
 		m := s.toModelInbound(&ins[i])
 		if ins[i].RelayAccess.V.Enabled && ins[i].RelayAccess.V.ProxyProtocol > 0 {
@@ -285,6 +291,30 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 				continue
 			}
 		}
+		if m.Core == model.CoreOpenVPN {
+			// OpenVPN inbounds (design openvpn-module) fail closed the
+			// same way: no capability or no tls-crypt server key, no
+			// dispatch. CA / server cert / CRL material is resolved
+			// here from the panel PKI; any failure drops the inbound
+			// rather than rendering a broken daemon.
+			if m.Protocol.Type != model.ProtoOpenVPN || !slices.Contains(node.AgentFeatures.V, model.VPNOpenVPNFeature) || m.Protocol.OVPNTLSServerKey == "" {
+				continue
+			}
+			ca, caRow, err := s.ovpnCA()
+			if err != nil {
+				return nil, err
+			}
+			certPEM, keyPEM, err := s.ovpnServerCert(ca, &ins[i], &node)
+			if err != nil {
+				return nil, err
+			}
+			crlPEM, err := s.ovpnCRL(ca, caRow)
+			if err != nil {
+				return nil, err
+			}
+			m.Security.CACertPEM = caRow.CertPEM
+			m.Security.CertPEM, m.Security.KeyPEM, m.Security.CRLPEM = certPEM, keyPEM, crlPEM
+		}
 		if slices.Contains(tunnelInbounds, m.ID) {
 			if tunnel, err := s.inboundTunnel(&m, m.ID); err != nil {
 				return nil, err
@@ -303,6 +333,15 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 				continue // per-node cap reached
 			}
 			mu := u.ToModel()
+			if m.Core == model.CoreOpenVPN {
+				// Only users holding a live OpenVPN certificate are
+				// served; the adapter maps them by certificate CN.
+				cn, ok := ovpnCNs[u.ID]
+				if !ok || strings.Contains(u.ID, "#") {
+					continue
+				}
+				mu.VPNUsername = cn
+			}
 			if m.Core == model.CoreStrongswan {
 				// VPN inbounds serve only main identities holding a
 				// complete VPN credential pair (design D3); share
@@ -320,7 +359,7 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 			}
 		}
 		sort.Slice(m.Users, func(a, b int) bool { return m.Users[a].ID < m.Users[b].ID })
-		if m.Core != model.CoreHysteria && m.Core != model.CoreStrongswan { // Hysteria2 / strongSwan cannot route by user
+		if m.Core != model.CoreHysteria && m.Core != model.CoreStrongswan && m.Core != model.CoreOpenVPN { // Hysteria2 / VPN cores cannot route by user
 			for _, u := range users[m.ID] {
 				if !capped[u.ID] {
 					limited[u.ID] = u

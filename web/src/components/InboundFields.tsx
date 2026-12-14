@@ -18,7 +18,7 @@ export interface InboundDraft {
   sniffing: SniffSpec
 }
 
-const PROTOCOLS: Protocol[] = ['vless', 'vmess', 'trojan', 'shadowsocks', 'hysteria2', 'tuic', 'anytls', 'snell', 'shadowtls', 'naive', 'socks', 'http', 'ikev2', 'l2tp', 'ipsec']
+const PROTOCOLS: Protocol[] = ['vless', 'vmess', 'trojan', 'shadowsocks', 'hysteria2', 'tuic', 'anytls', 'snell', 'shadowtls', 'naive', 'socks', 'http', 'ikev2', 'l2tp', 'ipsec', 'openvpn']
 const TRANSPORTS: Transport[] = ['tcp', 'udp', 'ws', 'grpc', 'httpupgrade', 'xhttp', 'kcp', 'quic']
 const SECURITIES: Security[] = ['reality', 'tls', 'none']
 const SS_METHODS = ['2022-blake3-aes-128-gcm', '2022-blake3-aes-256-gcm', '2022-blake3-chacha20-poly1305']
@@ -238,6 +238,30 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
           <Field label={t('下发 DNS')} htmlFor="f-xauth-dns" hint={t('逗号分隔，客户端连上后使用')}>
             <GlassFieldInput inputClassName="mono" id="f-xauth-dns" value={(p.vpnDns ?? []).join(',')} onChange={(e) => setP({ vpnDns: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} placeholder="1.1.1.1,8.8.8.8" />
           </Field>
+        </div>
+      )}
+
+      {p.type === 'openvpn' && (
+        <div className="form-grid">
+          <Field label={t('认证模式')} htmlFor="f-ovpn-mode" hint={t('证书+密码在下一批开放')}>
+            <GlassSelectField id="f-ovpn-mode" value={p.ovpnMode ?? 'cert'} onChange={(e) => setP({ ovpnMode: e.target.value })}>
+              <option value="cert">{t('纯证书')}</option>
+              <option value="certpass" disabled>{t('证书 + 密码（下一批）')}</option>
+            </GlassSelectField>
+          </Field>
+          <Field label={t('IPv4 地址池')} htmlFor="f-ovpn-pool4" hint={t('分配给客户端的虚拟地址段，如 10.11.0.0/24')}>
+            <GlassFieldInput inputClassName="mono" id="f-ovpn-pool4" value={p.vpnPoolV4 ?? ''} onChange={(e) => setP({ vpnPoolV4: e.target.value })} placeholder="10.11.0.0/24" />
+          </Field>
+          <Field label={t('下发 DNS')} htmlFor="f-ovpn-dns" hint={t('逗号分隔，客户端连上后使用')}>
+            <GlassFieldInput inputClassName="mono" id="f-ovpn-dns" value={(p.vpnDns ?? []).join(',')} onChange={(e) => setP({ vpnDns: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} placeholder="1.1.1.1,8.8.8.8" />
+          </Field>
+          <Field label={t('推送路由')} htmlFor="f-ovpn-routes" hint={t('逗号分隔的 CIDR，经隧道可达的内网段')}>
+            <GlassFieldInput inputClassName="mono" id="f-ovpn-routes" value={(p.ovpnRoutes ?? []).join(',')} onChange={(e) => setP({ ovpnRoutes: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} placeholder="192.168.0.0/24" />
+          </Field>
+          <Field label={t('最大并发连接')} htmlFor="f-ovpn-max" hint={t('0 表示不限')}>
+            <GlassFieldInput inputClassName="mono" id="f-ovpn-max" type="number" min={0} value={p.ovpnMaxClients ?? 0} onChange={(e) => setP({ ovpnMaxClients: Number(e.target.value) || 0 })} />
+          </Field>
+          <label className="chk full"><input type="checkbox" checked={!!p.ovpnRedirectGw} onChange={(e) => setP({ ovpnRedirectGw: e.target.checked })} />{t('全局转发（redirect-gateway，客户端全部流量走隧道）')}</label>
         </div>
       )}
 

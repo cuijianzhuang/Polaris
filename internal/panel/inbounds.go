@@ -35,6 +35,7 @@ func (s *Server) toModelInbound(in *store.Inbound) model.Inbound {
 	m.Protocol.ServerKey = s.st.Box.MustOpen(m.Protocol.ServerKey)
 	m.Protocol.Decryption = s.st.Box.MustOpen(m.Protocol.Decryption)
 	m.Protocol.VPNPSK = s.st.Box.MustOpen(m.Protocol.VPNPSK)
+	m.Protocol.OVPNTLSServerKey = s.st.Box.MustOpen(m.Protocol.OVPNTLSServerKey)
 	m.Security.RealityMldsa65Seed = s.st.Box.MustOpen(m.Security.RealityMldsa65Seed)
 	return m
 }
@@ -49,6 +50,11 @@ func keepSecrets(m, old *model.Inbound) {
 	}
 	if m.Protocol.Type == model.ProtoL2TP && old.Protocol.Type == model.ProtoL2TP && m.Protocol.VPNPSK == "" {
 		m.Protocol.VPNPSK = old.Protocol.VPNPSK
+	}
+	if m.Protocol.Type == model.ProtoOpenVPN && old.Protocol.Type == model.ProtoOpenVPN && m.Protocol.OVPNTLSServerKey == "" {
+		// The tls-crypt-v2 server key is panel-generated and never
+		// round-trips through the form; always carry it over.
+		m.Protocol.OVPNTLSServerKey = old.Protocol.OVPNTLSServerKey
 	}
 	if m.Protocol.Decryption == "" && m.Protocol.Encryption != "" && m.Protocol.Encryption == old.Protocol.Encryption {
 		m.Protocol.Decryption = old.Protocol.Decryption
@@ -67,8 +73,10 @@ func (s *Server) sealInbound(in *store.Inbound) {
 	in.Security.V.RealityMldsa65Seed = s.st.Box.Seal(in.Security.V.RealityMldsa65Seed)
 	in.Security.V.ECHServerKeys = s.st.Box.Seal(in.Security.V.ECHServerKeys)
 	in.Protocol.V.VPNPSK = s.st.Box.Seal(in.Protocol.V.VPNPSK)
+	in.Protocol.V.OVPNTLSServerKey = s.st.Box.Seal(in.Protocol.V.OVPNTLSServerKey)
 	// Never persist resolved PEM inside the inbound row.
 	in.Security.V.CertPEM, in.Security.V.KeyPEM = "", ""
+	in.Security.V.CACertPEM, in.Security.V.CRLPEM = "", ""
 }
 
 // prepareInbound fills generated secrets (REALITY keys, SS server PSK, random
@@ -135,6 +143,21 @@ func (s *Server) prepareInbound(m *model.Inbound) error {
 			return err
 		}
 		m.Security.CertificateID = cert.ID
+	}
+	if m.Protocol.Type == model.ProtoOpenVPN {
+		// The tls-crypt-v2 server key is generated once at inbound
+		// creation (design openvpn-module §5); rotating it is the
+		// explicit "rotate" action, never a side effect of an edit.
+		if m.Protocol.OVPNTLSServerKey == "" {
+			key, err := pki.TLSCryptServerKey()
+			if err != nil {
+				return err
+			}
+			m.Protocol.OVPNTLSServerKey = string(key)
+		}
+		if m.Protocol.VPNPoolV4 == "" {
+			return fmt.Errorf("OpenVPN 入站需要填写 IPv4 地址池")
+		}
 	}
 	if m.Protocol.Type == model.ProtoTUIC && m.Security.Type == model.SecTLS && len(m.Security.ALPN) == 0 {
 		m.Security.ALPN = []string{"h3"} // clients offer h3; a server without ALPN rejects the handshake

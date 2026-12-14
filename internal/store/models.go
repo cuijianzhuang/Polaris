@@ -1244,7 +1244,7 @@ func AllModels() []any {
 		&DNSConfig{}, &RuleSet{}, &APIToken{}, &IdempotencyKey{}, &Webhook{}, &WebhookDelivery{}, &Plugin{},
 		&Order{}, &RedeemCode{}, &TrafficPack{}, &PlanNodeRate{}, &UserNotice{},
 		&ClusterOperation{}, &ClusterDelivery{}, &OperationalStatus{}, &NotificationState{}, &RelayBusinessStatus{}, &PaymentReceipt{}, &ShopBuyerLock{}, &RefundJob{}, &USDTReservation{}, &TrafficInbox{}, &TrafficCursor{}, &TrafficBatchSeen{}, &ClusterLease{}, &ClusterSecret{}, &AgentPresence{}, &BusPayload{}, &EphemeralKV{}, &ClusterMember{}, &Coupon{}, &CouponUse{}, &Ticket{}, &TicketMessage{}, &NodeProvider{}, &ProbeTarget{}, &NodeLatency{}, &NodeRouteTrace{}, &NodeRouteLine{}, &NodeRouteSchedule{}, &NodeRouteScheduleState{}, &NodeMediaCheck{}, &NodeUnlock{}, &UnlockClient{}, &UnlockTrafficDay{}, &NodeGame{}, &GameTrafficDay{}, &GameSession{}, &UpgradeRollout{}, &NodeExternalMetric{}, &CDNIPReport{}, &NodeLineAccess{},
-		&RemotePanel{}, &HAJoinToken{}, &HAPeer{},
+		&RemotePanel{}, &HAJoinToken{}, &HAPeer{}, &VPNCa{}, &UserOVPNCert{}, &OVPNServerCert{},
 	}
 }
 
@@ -1827,4 +1827,51 @@ type USDTReservation struct {
 	Amount  string    `gorm:"primaryKey;size:32"`
 	OrderID string    `gorm:"size:32;uniqueIndex"`
 	Until   time.Time `gorm:"index"`
+}
+
+// VPNCa is the panel-wide OpenVPN certificate authority (design
+// openvpn-module D5): a single row, created lazily on first use. The
+// CA key is Box-sealed; SerialNext is informational (serials are
+// random 128-bit values, collisions are not a practical concern).
+type VPNCa struct {
+	ID        string    `gorm:"primaryKey;size:32" json:"id"`
+	CertPEM   string    `gorm:"type:text" json:"certPem"`
+	KeyEnc    string    `gorm:"type:text" json:"-"`
+	CreatedAt time.Time `json:"createdAt"`
+	// Cached CRL (design openvpn-module §6): rebuilt only when the
+	// revoked set changes or the cached list nears expiry, so spec
+	// builds stay byte-stable and nodes are not restarted by CRL
+	// timestamp churn.
+	CRLPEM        string    `gorm:"column:crl_pem;type:text" json:"-"`
+	CRLSetHash    string    `gorm:"column:crl_set_hash;size:64" json:"-"`
+	CRLNextUpdate time.Time `gorm:"column:crl_next_update" json:"-"`
+}
+
+// UserOVPNCert is one issued OpenVPN client certificate (design
+// openvpn-module §6). DeviceID/DeviceName are reserved for the future
+// per-device model: empty means the user's single default device.
+type UserOVPNCert struct {
+	ID             string     `gorm:"primaryKey;size:32" json:"id"`
+	UserID         string     `gorm:"size:32;index" json:"userId"`
+	DeviceID       string     `gorm:"size:64" json:"deviceId,omitempty"`
+	DeviceName     string     `gorm:"size:128" json:"deviceName,omitempty"`
+	Serial         string     `gorm:"size:64;index" json:"serial"`
+	CertPEM        string     `gorm:"type:text" json:"certPem"`
+	KeyEnc         string     `gorm:"type:text" json:"-"`
+	TLSCryptKeyEnc string     `gorm:"type:text" json:"-"`
+	IssuedAt       time.Time  `json:"issuedAt"`
+	ExpiresAt      time.Time  `json:"expiresAt"`
+	RevokedAt      *time.Time `json:"revokedAt,omitempty"`
+}
+
+// OVPNServerCert is the per-inbound OpenVPN server certificate the
+// panel signs once and reuses across spec builds, so nodes are not
+// restarted by certificate churn.
+type OVPNServerCert struct {
+	InboundID string    `gorm:"primaryKey;size:32" json:"inboundId"`
+	Serial    string    `gorm:"size:64" json:"serial"`
+	CertPEM   string    `gorm:"type:text" json:"certPem"`
+	KeyEnc    string    `gorm:"type:text" json:"-"`
+	ExpiresAt time.Time `json:"expiresAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
