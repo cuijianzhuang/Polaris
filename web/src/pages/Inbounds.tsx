@@ -383,7 +383,7 @@ function InboundDrawer({ nodes, editing, snellNode, onClose, onSaved, onDelete }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft.protocol.type])
 
-  const net = draft.protocol.type === 'hysteria2' || draft.protocol.type === 'tuic' || draft.transport.type === 'kcp' ? 'udp' : draft.protocol.type === 'shadowsocks' ? 'tcp,udp' : 'tcp'
+  const net = draft.protocol.type === 'hysteria2' || draft.protocol.type === 'tuic' || draft.protocol.type === 'ikev2' || draft.protocol.type === 'l2tp' || draft.transport.type === 'kcp' ? 'udp' : draft.protocol.type === 'shadowsocks' ? 'tcp,udp' : 'tcp'
   const muxEligibleDraft = draft.transport.type === 'tcp' && (draft.security.type === 'tls' || draft.security.type === 'reality')
   const conflict = (nodeInbounds.data ?? []).find((i) => i.id !== editing?.id && i.port === Number(port) && !(muxGroupId && i.muxGroupId === muxGroupId) && (i.network.split(',').some((n) => net.includes(n))))
   const coreHot = coreCaps[0]?.hotUsers

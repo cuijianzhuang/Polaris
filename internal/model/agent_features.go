@@ -25,6 +25,8 @@ var AgentFeatures = []string{
 	SingboxRelayBusinessFeature,
 	ExtendedRelayBusinessFeature,
 	GameTimeFeature,
+	VPNIKEv2Feature,
+	VPNL2TPFeature,
 }
 
 // IsAgentFeature reports whether name is a known agent feature flag.

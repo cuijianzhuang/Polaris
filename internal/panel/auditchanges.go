@@ -68,6 +68,7 @@ var volatileSettings = []string{"_last", "seen_base_url", "update_notified", "ac
 var sensitiveFields = map[string]bool{
 	"PasswordHash": true, "TOTPSecret": true, "TOTPPending": true, "RecoveryCodes": true, "SubToken": true, "UUID": true,
 	"Password": true, "SSSeed": true, "Key": true, "Token": true, "TunnelAuth": true, "Credentials": true,
+	"VPNPasswordEnc": true,
 }
 
 type changeActor struct{ name, ip string }

@@ -197,6 +197,20 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
         </div>
       )}
       {p.type === 'socks' && <label className="chk"><input type="checkbox" checked={!!p.udp} onChange={(e) => setP({ udp: e.target.checked })} />{t('允许 UDP')}</label>}
+      {p.type === 'ikev2' && (
+        <div className="form-grid">
+          <Field label={t('IPv4 地址池')} htmlFor="f-vpn-pool4" hint={t('分配给客户端的虚拟地址段，如 10.9.0.0/24')}>
+            <GlassFieldInput inputClassName="mono" id="f-vpn-pool4" value={p.vpnPoolV4 ?? ''} onChange={(e) => setP({ vpnPoolV4: e.target.value })} placeholder="10.9.0.0/24" />
+          </Field>
+          <Field label={t('IPv6 地址池')} htmlFor="f-vpn-pool6" hint={t('可留空')}>
+            <GlassFieldInput inputClassName="mono" id="f-vpn-pool6" value={p.vpnPoolV6 ?? ''} onChange={(e) => setP({ vpnPoolV6: e.target.value })} />
+          </Field>
+          <Field label={t('下发 DNS')} htmlFor="f-vpn-dns" hint={t('逗号分隔，客户端连上后使用')}>
+            <GlassFieldInput inputClassName="mono" id="f-vpn-dns" value={(p.vpnDns ?? []).join(',')} onChange={(e) => setP({ vpnDns: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} placeholder="1.1.1.1,8.8.8.8" />
+          </Field>
+          <label className="chk full"><input type="checkbox" checked={!!p.vpnSelfSigned} onChange={(e) => setP({ vpnSelfSigned: e.target.checked })} />{t('面板自签证书（专线入口只有 IP 时用；客户端需用描述文件钉扎信任）')}</label>
+        </div>
+      )}
 
       {/* transport specific */}
       {(tp.type === 'ws' || tp.type === 'httpupgrade' || tp.type === 'xhttp') && (

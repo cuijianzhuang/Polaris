@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -378,7 +379,8 @@ func (s *stallReader) Read(b []byte) (int, error) {
 // BinPath returns the executable path for an installed version.
 func (i *Installer) BinPath(t model.CoreType, ver string) string {
 	name := map[model.CoreType]string{model.CoreXray: "xray", model.CoreSingbox: "sing-box", model.CoreHysteria: "hysteria",
-		model.CoreForwarder: "realm", model.CoreMihomo: "mihomo", model.CoreCaddy: "caddy", model.CoreGost: "gost", model.CoreCloudflared: "cloudflared"}[t]
+		model.CoreForwarder: "realm", model.CoreMihomo: "mihomo", model.CoreCaddy: "caddy", model.CoreGost: "gost", model.CoreCloudflared: "cloudflared",
+		model.CoreStrongswan: "charon"}[t]
 	return filepath.Join(i.Dir, string(t), versionDir(ver), name)
 }
 
@@ -392,6 +394,12 @@ func versionDir(v string) string {
 
 // Installed lists installed versions of a core.
 func (i *Installer) Installed(t model.CoreType) []string {
+	if t == model.CoreStrongswan {
+		if _, err := exec.LookPath("charon"); err == nil {
+			return []string{"system"}
+		}
+		return nil
+	}
 	ents, _ := os.ReadDir(filepath.Join(i.Dir, string(t)))
 	var out []string
 	for _, e := range ents {
@@ -407,6 +415,15 @@ func (i *Installer) Installed(t model.CoreType) []string {
 // A sing-box installed from upstream is swapped for the stats build once per
 // run when one exists, so per-user traffic starts working on old installs.
 func (i *Installer) Ensure(ctx context.Context, cs model.CoreSpec) (string, error) {
+	if cs.Type == model.CoreStrongswan {
+		// strongSwan is a node system package, not a downloaded binary
+		// (design vpn-protocols D2): resolve the system charon.
+		p, err := exec.LookPath("charon")
+		if err != nil {
+			return "", fmt.Errorf("strongswan: charon not found on this node (install the strongSwan system packages, e.g. strongswan-swanctl)")
+		}
+		return p, nil
+	}
 	bin := i.BinPath(cs.Type, cs.Version)
 	rel, relErr := releaseFor(cs.Type, cs.Version)
 	if _, err := os.Stat(bin); err == nil {

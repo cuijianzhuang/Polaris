@@ -20,8 +20,9 @@ const (
 	CoreForwarder   CoreType = "forwarder" // L4 port forwarder (nftables / realm)
 	CoreCaddy       CoreType = "caddy"     // TLS front for CDN inbounds sharing one port
 	CoreCloudflared CoreType = "cloudflared"
-	CoreGost        CoreType = "gost" // GOST v3 port forwarder
-	CoreAuto        CoreType = "auto" // templates only: pick by capability
+	CoreGost        CoreType = "gost"       // GOST v3 port forwarder
+	CoreStrongswan  CoreType = "strongswan" // IKEv2 / L2TP remote-access VPN (design vpn-protocols)
+	CoreAuto        CoreType = "auto"       // templates only: pick by capability
 )
 
 // Protocol is the inbound proxy protocol.
@@ -40,6 +41,11 @@ const (
 	ProtoNaive       Protocol = "naive"
 	ProtoSOCKS       Protocol = "socks"
 	ProtoHTTP        Protocol = "http"
+	// Remote-access VPN protocols served by the strongSwan core. They are
+	// deliberately absent from AllProtocols: they are not subscription
+	// protocols and only appear where the strongSwan core is offered.
+	ProtoIKEv2 Protocol = "ikev2"
+	ProtoL2TP  Protocol = "l2tp"
 )
 
 // AllProtocols lists every protocol known to the model, in display order.
@@ -59,6 +65,9 @@ const (
 	TransXHTTP       Transport = "xhttp"
 	TransKCP         Transport = "kcp"
 	TransQUIC        Transport = "quic"
+	// TransUDP is the fixed transport of the VPN protocols; it is not part
+	// of AllTransports (no free choice in the inbound form).
+	TransUDP Transport = "udp"
 )
 
 var AllTransports = []Transport{TransTCP, TransWS, TransGRPC, TransHTTPUpgrade, TransXHTTP, TransKCP, TransQUIC}
@@ -109,6 +118,17 @@ type ProtocolSpec struct {
 
 	HandshakeServer string `json:"handshakeServer,omitempty"` // shadowtls: host:port of the real TLS server
 	Detour          string `json:"detour,omitempty"`          // shadowtls: tag of the inner inbound
+
+	// VPN protocols (strongSwan core, design vpn-protocols D4/D5):
+	// virtual-IP pools handed to clients, DNS pushed to clients, the
+	// node-level L2TP IPsec PSK (sealed at rest) and whether the IKEv2
+	// server certificate is panel-self-signed (IP SAN) instead of an
+	// ACME certificate referenced by Security.CertificateID.
+	VPNPoolV4     string   `json:"vpnPoolV4,omitempty"`
+	VPNPoolV6     string   `json:"vpnPoolV6,omitempty"`
+	VPNDNS        []string `json:"vpnDns,omitempty"`
+	VPNPSK        string   `json:"vpnPsk,omitempty"` // sealed at rest
+	VPNSelfSigned bool     `json:"vpnSelfSigned,omitempty"`
 
 	UDP bool `json:"udp,omitempty"` // socks
 
@@ -234,7 +254,7 @@ type Inbound struct {
 // Network returns the L4 network(s) the inbound listens on.
 func (in *Inbound) Network() string {
 	switch in.Protocol.Type {
-	case ProtoHysteria2, ProtoTUIC:
+	case ProtoHysteria2, ProtoTUIC, ProtoIKEv2, ProtoL2TP:
 		return "udp"
 	case ProtoShadowsocks:
 		return "tcp,udp"

@@ -1,0 +1,10 @@
+package model
+
+// Agent feature flags for the traditional VPN protocols (design
+// vpn-protocols D2): the agent advertises each only when the node's
+// system packages can actually serve it, and the panel fails closed
+// (never dispatches the inbound) when the flag is absent.
+const (
+	VPNIKEv2Feature = "vpn-ikev2-v1"
+	VPNL2TPFeature  = "vpn-l2tp-v1"
+)

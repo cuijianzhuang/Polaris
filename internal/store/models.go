@@ -207,15 +207,23 @@ type RelayAccessPolicy struct {
 
 // User is a panel user with quota.
 type User struct {
-	ID           string     `gorm:"primaryKey;size:32" json:"id"`
-	Username     string     `gorm:"size:64;uniqueIndex" json:"username"`
-	UUID         string     `gorm:"size:36;uniqueIndex" json:"uuid"`
-	Password     string     `gorm:"size:64" json:"password"`
-	SSSeed       string     `gorm:"size:64" json:"-"`
-	TrafficLimit int64      `json:"trafficLimit"` // bytes, 0 = unlimited
-	UsedUp       int64      `json:"usedUp"`
-	UsedDown     int64      `json:"usedDown"`
-	ExpireAt     *time.Time `gorm:"index:idx_users_status_expire,priority:2" json:"expireAt"`
+	ID       string `gorm:"primaryKey;size:32" json:"id"`
+	Username string `gorm:"size:64;uniqueIndex" json:"username"`
+	UUID     string `gorm:"size:36;uniqueIndex" json:"uuid"`
+	Password string `gorm:"size:64" json:"password"`
+	SSSeed   string `gorm:"size:64" json:"-"`
+	// VPN credentials (design vpn-protocols D3): an independent,
+	// recoverable credential pair for the IKEv2 / L2TP protocols,
+	// whose servers cannot verify the one-way login password hash.
+	// VPNPasswordEnc is Box-sealed; both empty = VPN not provisioned.
+	// Uniqueness of VPNUsername is enforced by the panel (a unique
+	// index would reject the many empty values).
+	VPNUsername    string     `gorm:"size:64;index" json:"vpnUsername,omitempty"`
+	VPNPasswordEnc string     `gorm:"size:255" json:"-"`
+	TrafficLimit   int64      `json:"trafficLimit"` // bytes, 0 = unlimited
+	UsedUp         int64      `json:"usedUp"`
+	UsedDown       int64      `json:"usedDown"`
+	ExpireAt       *time.Time `gorm:"index:idx_users_status_expire,priority:2" json:"expireAt"`
 	// ExpireAfterDays starts the validity period on first use (ExpireAt is
 	// set when traffic is first seen).
 	ExpireAfterDays int    `json:"expireAfterDays"`

@@ -260,6 +260,19 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 				m.Security.KeyPEM = s.st.Box.MustOpen(c.Key)
 			}
 		}
+		if m.Core == model.CoreStrongswan {
+			// VPN inbounds (design vpn-protocols D2/D4) fail closed:
+			// never dispatched to a node whose agent does not advertise
+			// the capability, and an IKEv2 inbound without resolved
+			// certificate material is dropped rather than rendered
+			// broken on the node.
+			if !slices.Contains(node.AgentFeatures.V, model.VPNIKEv2Feature) {
+				continue
+			}
+			if m.Protocol.Type == model.ProtoIKEv2 && m.Security.CertPEM == "" {
+				continue
+			}
+		}
 		if slices.Contains(tunnelInbounds, m.ID) {
 			if tunnel, err := s.inboundTunnel(&m, m.ID); err != nil {
 				return nil, err
@@ -277,13 +290,25 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 			if capped[u.ID] {
 				continue // per-node cap reached
 			}
-			m.Users = append(m.Users, u.ToModel())
+			mu := u.ToModel()
+			if m.Core == model.CoreStrongswan {
+				// VPN inbounds serve only main identities holding a
+				// complete VPN credential pair (design D3); share
+				// shadows and unprovisioned users never reach the
+				// node's secrets.
+				if strings.Contains(u.ID, "#") || u.VPNUsername == "" || u.VPNPasswordEnc == "" {
+					continue
+				}
+				mu.VPNUsername = u.VPNUsername
+				mu.VPNPassword = s.st.Box.MustOpen(u.VPNPasswordEnc)
+			}
+			m.Users = append(m.Users, mu)
 			if u.IPLimit > 0 {
 				spec.IPLimits[u.ID] = u.IPLimit
 			}
 		}
 		sort.Slice(m.Users, func(a, b int) bool { return m.Users[a].ID < m.Users[b].ID })
-		if m.Core != model.CoreHysteria { // Hysteria2 cannot route by user
+		if m.Core != model.CoreHysteria && m.Core != model.CoreStrongswan { // Hysteria2 / strongSwan cannot route by user
 			for _, u := range users[m.ID] {
 				if !capped[u.ID] {
 					limited[u.ID] = u

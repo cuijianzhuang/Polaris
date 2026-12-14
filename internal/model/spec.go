@@ -16,6 +16,11 @@ type User struct {
 	ID       string `json:"id"`
 	UUID     string `json:"uuid"`
 	Password string `json:"password"`
+	// VPN credentials (design vpn-protocols D3), populated only in the
+	// user set of strongSwan inbounds: the user's VPN username and the
+	// decrypted VPN password the adapter renders into EAP / CHAP secrets.
+	VPNUsername string `json:"vpnUsername,omitempty"`
+	VPNPassword string `json:"vpnPassword,omitempty"`
 	// SSSeed is a per-user random secret; SS 2022 PSKs are derived from it so
 	// that every cipher gets a key of the right length.
 	SSSeed string `json:"ssSeed,omitempty"`
