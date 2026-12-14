@@ -64,7 +64,7 @@ func strongswanInstallPlan() [][]string {
 	if _, err := lookPath("apt-get"); err == nil {
 		return [][]string{
 			{"apt-get", "update"},
-			{"apt-get", "install", "-y", "strongswan-swanctl", "charon-systemd"},
+			{"apt-get", "install", "-y", "strongswan-swanctl", "charon-systemd", "xl2tpd", "ppp"},
 		}
 	}
 	return nil
@@ -92,7 +92,7 @@ func ensureStrongswan(ctx context.Context) (string, error) {
 			return "", fmt.Errorf("strongswan: %s failed: %v (%s)", strings.Join(step, " "), err, tailLine(out))
 		}
 	}
-	for _, unit := range []string{"strongswan.service", "strongswan-starter.service", "charon-systemd.service", "ipsec.service"} {
+	for _, unit := range []string{"strongswan.service", "strongswan-starter.service", "charon-systemd.service", "ipsec.service", "xl2tpd.service"} {
 		_, _ = cmdRunner(ictx, "systemctl", "disable", "--now", unit)
 	}
 	p, err := charonPath()

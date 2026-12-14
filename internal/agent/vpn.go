@@ -21,3 +21,17 @@ func vpnIKEv2Supported() bool {
 	_, err := exec.LookPath("swanctl")
 	return err == nil
 }
+
+// vpnL2TPSupported gates the vpn-l2tp-v1 advertisement: on top of the
+// IKEv2 requirements, the L2TP data plane needs xl2tpd and pppd.
+func vpnL2TPSupported() bool {
+	if !vpnIKEv2Supported() {
+		return false
+	}
+	for _, n := range []string{"xl2tpd", "pppd"} {
+		if _, err := exec.LookPath(n); err != nil {
+			return false
+		}
+	}
+	return true
+}
