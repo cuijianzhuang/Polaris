@@ -26,6 +26,11 @@ const emptyDraft = (): InboundDraft => ({
   sniffing: { enabled: true },
 })
 
+// The drawer's tag naming convention for a draft combo: the protocol,
+// then the security layer on TCP, else the transport — vless + reality
+// becomes "vless-reality", trojan + ws becomes "trojan-ws".
+const autoInboundTag = (d: InboundDraft) => `${d.protocol.type}-${d.transport.type === 'tcp' ? d.security.type : d.transport.type}`
+
 function Endpoints({ inbound, onChanged, onPendingChange, onManageRelay, relayVersion }: { inbound: Inbound; onChanged: () => void; onPendingChange: (pending: boolean) => void; onManageRelay: () => void; relayVersion: number }) {
   const { nodes } = useNodes()
   const confirmEndpoint = useConfirm()
@@ -334,6 +339,33 @@ function InboundDrawer({ nodes, editing, snellNode, onClose, onSaved, onDelete }
   const [tag, setTag] = useState(editing?.tag ?? '')
   const [muxGroupId, setMuxGroupId] = useState(editing?.muxGroupId ?? '')
   const [port, setPort] = useState(String(editing?.port ?? 443))
+  // Auto tag / port bookkeeping (new inbounds only): each stops for good
+  // once the admin sets a value deliberately — typing in the field, a mux
+  // group, CDN one-click or an AI plan.
+  const tagEdited = useRef(false)
+  const portEdited = useRef(false)
+  const nodeIdRef = useRef(nodeId)
+  useEffect(() => { nodeIdRef.current = nodeId }, [nodeId])
+  const portPickSeq = useRef(0)
+  // pickFreePort fills in a random unused port on a node: the same lookup
+  // as the 随机 button. Stale responses are dropped — the admin switched
+  // nodes (a newer pick supersedes) or, for automatic picks, typed a port
+  // while the request was in flight.
+  const pickFreePort = (forNode: string, auto = false) => {
+    const seq = ++portPickSeq.current
+    return get<{ port: number }>(`/nodes/${forNode}/free-port`).then((r) => {
+      if (!r.port || seq !== portPickSeq.current || nodeIdRef.current !== forNode) return
+      if (auto && portEdited.current) return
+      setPort(String(r.port))
+    })
+  }
+  // A new inbound starts on a random free port and follows node switches,
+  // until the admin picks a port themselves. Failures keep the default.
+  useEffect(() => {
+    if (editing || !nodeId || portEdited.current) return
+    pickFreePort(nodeId, true).catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodeId])
   const [listen, setListen] = useState(editing?.listen && editing.listen !== '::' ? editing.listen : '')
   const [groupIds, setGroupIds] = useState<string[]>(editing?.groupIds ?? [])
   // New inbounds join the default group(s), so existing users can use them right away.
@@ -378,10 +410,13 @@ function InboundDrawer({ nodes, editing, snellNode, onClose, onSaved, onDelete }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [caps.data])
+  // The tag follows the combo (protocol, transport and security changes
+  // alike) while the admin has not typed a tag of their own.
   useEffect(() => {
-    if (!editing && !tag) setTag(`${draft.protocol.type}-${draft.transport.type === 'tcp' ? draft.security.type : draft.transport.type}`)
+    if (editing || tagEdited.current) return
+    setTag(autoInboundTag(draft))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft.protocol.type])
+  }, [draft.protocol.type, draft.transport.type, draft.security.type])
 
   const net = draft.protocol.type === 'hysteria2' || draft.protocol.type === 'tuic' || draft.protocol.type === 'ikev2' || draft.protocol.type === 'l2tp' || draft.transport.type === 'kcp' ? 'udp' : draft.protocol.type === 'shadowsocks' ? 'tcp,udp' : 'tcp'
   const muxEligibleDraft = draft.transport.type === 'tcp' && (draft.security.type === 'tls' || draft.security.type === 'reality')
@@ -415,6 +450,8 @@ function InboundDrawer({ nodes, editing, snellNode, onClose, onSaved, onDelete }
       transport: { ...d.transport, type: trans as typeof d.transport.type,
         ...(trans === 'grpc' ? { serviceName: d.transport.serviceName || rnd() } : { path: d.transport.path || '/' + rnd() }) },
       security: { ...d.security, type: cdnOriginTLSAt(p,free) ? 'tls' : 'none', serverName: cdnOriginTLSAt(p,free) ? p.originDomain : undefined } }, coreCaps))
+    tagEdited.current = true
+    portEdited.current = true
     setPort(String(cdnOriginPort(p,free)))
     if (p.originMode === 'tunnel') setListen('127.0.0.1')
     const tags = new Set((nodeInbounds.data ?? []).map((i) => i.tag))
@@ -469,6 +506,7 @@ function InboundDrawer({ nodes, editing, snellNode, onClose, onSaved, onDelete }
     </>}>
       <AIInbound nodeId={nodeId} inboundId={editing?.id} draft={{ core: draft.core, protocol: draft.protocol.type, transport: draft.transport.type, security: draft.security.type, port: Number(port), tag, serverName: draft.security.serverName || draft.security.realityServerNames?.[0] || draft.security.realityDest?.replace(/:\d+$/, '') }} onApply={(plan) => {
         setDraft({ core: plan.core, protocol: { type: plan.protocol }, transport: { type: plan.transport }, security: plan.security === 'reality' ? { type: 'reality', realityDest: plan.serverName + ':443', realityServerNames: [plan.serverName || ''] } : { type: plan.security, serverName: plan.serverName, certificateId: plan.certificateId }, sniffing: { enabled: true } })
+        tagEdited.current = true; portEdited.current = true
         setTag(plan.tag || tag); setPort(String(plan.port)); toast(t('AI 草稿已填入，请核对后保存'))
       }} />
       {!editing && <div className="note row" style={{ justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
@@ -483,14 +521,11 @@ function InboundDrawer({ nodes, editing, snellNode, onClose, onSaved, onDelete }
           </GlassSelectField>
         </Field>
         <div className="form-grid">
-          <Field label={t('标签')} htmlFor="ib-tag"><GlassFieldInput inputClassName="mono" id="ib-tag" value={tag} onChange={(e) => setTag(e.target.value)} /></Field>
+          <Field label={t('标签')} htmlFor="ib-tag"><GlassFieldInput inputClassName="mono" id="ib-tag" value={tag} onChange={(e) => { tagEdited.current = true; setTag(e.target.value) }} /></Field>
           <Field label={t('端口')} htmlFor="ib-port" hint={t('点「随机」选一个节点上未被占用的端口（含其他程序占用的端口）；保存后自动在节点防火墙放行')}>
             <div className="joined">
-              <input className="input mono" id="ib-port" value={port} onChange={(e) => setPort(e.target.value)} inputMode="numeric" />
-              <GlassButton size="md" disabled={!nodeId} onClick={() => run(async () => {
-                const r = await get<{ port: number }>(`/nodes/${nodeId}/free-port`)
-                if (r.port) setPort(String(r.port))
-              })}>{t('随机')}</GlassButton>
+              <input className="input mono" id="ib-port" value={port} onChange={(e) => { portEdited.current = true; setPort(e.target.value) }} inputMode="numeric" />
+              <GlassButton size="md" disabled={!nodeId} onClick={() => run(async () => { await pickFreePort(nodeId) })}>{t('随机')}</GlassButton>
             </div>
           </Field>
           <Field label={t('监听地址')} htmlFor="ib-listen"><GlassFieldInput inputClassName="mono" id="ib-listen" value={listen} onChange={(e) => setListen(e.target.value)} placeholder={t(':: (全部)')} /></Field>
@@ -501,7 +536,7 @@ function InboundDrawer({ nodes, editing, snellNode, onClose, onSaved, onDelete }
             <GlassSelectField id="ib-mux" value={muxGroupId} onChange={(e) => {
  setMuxGroupId(e.target.value)
  const g = (muxGroups.data ?? []).find((x) => x.id === e.target.value)
- if (g) setPort(String(g.port))
+ if (g) { portEdited.current = true; setPort(String(g.port)) }
  }}>
               <option value="">{t('不加入（独占端口）')}</option>
               {(muxGroups.data ?? []).filter((g) => g.enabled || g.id === editing?.muxGroupId).map((g) => (
