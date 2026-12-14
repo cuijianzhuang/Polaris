@@ -18,7 +18,7 @@ export interface InboundDraft {
   sniffing: SniffSpec
 }
 
-const PROTOCOLS: Protocol[] = ['vless', 'vmess', 'trojan', 'shadowsocks', 'hysteria2', 'tuic', 'anytls', 'snell', 'shadowtls', 'naive', 'socks', 'http', 'ikev2']
+const PROTOCOLS: Protocol[] = ['vless', 'vmess', 'trojan', 'shadowsocks', 'hysteria2', 'tuic', 'anytls', 'snell', 'shadowtls', 'naive', 'socks', 'http', 'ikev2', 'l2tp']
 const TRANSPORTS: Transport[] = ['tcp', 'udp', 'ws', 'grpc', 'httpupgrade', 'xhttp', 'kcp', 'quic']
 const SECURITIES: Security[] = ['reality', 'tls', 'none']
 const SS_METHODS = ['2022-blake3-aes-128-gcm', '2022-blake3-aes-256-gcm', '2022-blake3-chacha20-poly1305']
@@ -209,6 +209,19 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
             <GlassFieldInput inputClassName="mono" id="f-vpn-dns" value={(p.vpnDns ?? []).join(',')} onChange={(e) => setP({ vpnDns: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} placeholder="1.1.1.1,8.8.8.8" />
           </Field>
           <label className="chk full"><input type="checkbox" checked={!!p.vpnSelfSigned} onChange={(e) => setP({ vpnSelfSigned: e.target.checked })} />{t('面板自签证书（专线入口只有 IP 时用；客户端需用描述文件钉扎信任）')}</label>
+        </div>
+      )}
+      {p.type === 'l2tp' && (
+        <div className="form-grid">
+          <Field label={t('IPsec 预共享密钥 (PSK)')} htmlFor="f-l2tp-psk" hint={t('节点级共享，客户端配置 L2TP 时填同一个；保存后不再显示')}>
+            <GlassFieldInput id="f-l2tp-psk" type="password" autoComplete="new-password" value={p.vpnPsk ?? ''} onChange={(e) => setP({ vpnPsk: e.target.value })} placeholder={t('设置 PSK')} />
+          </Field>
+          <Field label={t('IPv4 地址池')} htmlFor="f-l2tp-pool4" hint={t('PPP 分配给客户端的地址段，如 10.10.0.0/24；第一个可用地址作网关')}>
+            <GlassFieldInput inputClassName="mono" id="f-l2tp-pool4" value={p.vpnPoolV4 ?? ''} onChange={(e) => setP({ vpnPoolV4: e.target.value })} placeholder="10.10.0.0/24" />
+          </Field>
+          <Field label={t('下发 DNS')} htmlFor="f-l2tp-dns" hint={t('逗号分隔，客户端连上后使用')}>
+            <GlassFieldInput inputClassName="mono" id="f-l2tp-dns" value={(p.vpnDns ?? []).join(',')} onChange={(e) => setP({ vpnDns: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} placeholder="1.1.1.1,8.8.8.8" />
+          </Field>
         </div>
       )}
 

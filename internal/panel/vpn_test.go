@@ -110,3 +110,27 @@ func TestVPNUsernameUniquenessAndClear(t *testing.T) {
 		t.Fatalf("cleared user still served: %+v", in.Users)
 	}
 }
+
+func TestVPNL2TPSpecGating(t *testing.T) {
+	mk := func(t *testing.T, features []string, psk string) *Server {
+		s, _, _ := newAdminClient(t)
+		db := s.st.DB
+		db.Create(&store.Node{ID: "n1", Name: "line-jp", AgentFeatures: store.NewJSON(features)})
+		db.Create(&store.Inbound{
+			ID: "l1", NodeID: "n1", Tag: "l2tp-jp", Core: model.CoreStrongswan, Port: 1701, Enabled: true,
+			Protocol: store.NewJSON(model.ProtocolSpec{Type: model.ProtoL2TP, VPNPSK: s.st.Box.Seal(psk), VPNPoolV4: "10.10.0.0/24"}),
+		})
+		return s
+	}
+	if in := specInbound(t, mk(t, []string{model.VPNL2TPFeature}, "sharedsecret"), "l1"); in == nil {
+		t.Fatal("L2TP inbound with the feature and a PSK must be dispatched")
+	} else if in.Protocol.VPNPSK != "sharedsecret" {
+		t.Fatalf("spec PSK = %q, want unsealed", in.Protocol.VPNPSK)
+	}
+	if in := specInbound(t, mk(t, []string{model.VPNIKEv2Feature}, "sharedsecret"), "l1"); in != nil {
+		t.Fatal("L2TP inbound must fail closed without vpn-l2tp-v1")
+	}
+	if in := specInbound(t, mk(t, []string{model.VPNL2TPFeature}, ""), "l1"); in != nil {
+		t.Fatal("L2TP inbound without a PSK must fail closed")
+	}
+}

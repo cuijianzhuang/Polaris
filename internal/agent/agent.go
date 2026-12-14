@@ -364,8 +364,11 @@ func (a *Agent) featureSet() []string {
 				continue
 			}
 		case model.VPNL2TPFeature:
-			// Batch 3 of the VPN design; never advertised yet.
-			continue
+			// Advertised only when strongSwan plus the xl2tpd / pppd
+			// pair are installed (design vpn-protocols batch 3).
+			if !vpnL2TPSupported() {
+				continue
+			}
 		}
 		out = append(out, f)
 	}

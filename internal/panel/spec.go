@@ -263,13 +263,19 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 		if m.Core == model.CoreStrongswan {
 			// VPN inbounds (design vpn-protocols D2/D4) fail closed:
 			// never dispatched to a node whose agent does not advertise
-			// the capability, and an IKEv2 inbound without resolved
-			// certificate material is dropped rather than rendered
-			// broken on the node.
-			if !slices.Contains(node.AgentFeatures.V, model.VPNIKEv2Feature) {
-				continue
-			}
-			if m.Protocol.Type == model.ProtoIKEv2 && m.Security.CertPEM == "" {
+			// the per-protocol capability, and an inbound missing its
+			// key material (certificate for IKEv2, PSK for L2TP) is
+			// dropped rather than rendered broken on the node.
+			switch m.Protocol.Type {
+			case model.ProtoIKEv2:
+				if !slices.Contains(node.AgentFeatures.V, model.VPNIKEv2Feature) || m.Security.CertPEM == "" {
+					continue
+				}
+			case model.ProtoL2TP:
+				if !slices.Contains(node.AgentFeatures.V, model.VPNL2TPFeature) || m.Protocol.VPNPSK == "" {
+					continue
+				}
+			default:
 				continue
 			}
 		}

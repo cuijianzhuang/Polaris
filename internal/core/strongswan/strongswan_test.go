@@ -144,3 +144,71 @@ func TestLoadAllCommand(t *testing.T) {
 		t.Fatalf("cmd=%v\nwant %s", got, want)
 	}
 }
+
+func l2tpSpec() *model.NodeSpec {
+	return &model.NodeSpec{
+		NodeID: "n1",
+		Inbounds: []model.Inbound{{
+			ID: "i2", Tag: "l2tp-jp", Core: model.CoreStrongswan, Enabled: true, Port: 1701,
+			Protocol: model.ProtocolSpec{Type: model.ProtoL2TP, VPNPSK: "sharedsecret", VPNPoolV4: "10.10.0.0/24", VPNDNS: []string{"1.1.1.1"}},
+			Users: []model.User{
+				{ID: "u1", VPNUsername: "alice", VPNPassword: "s3cret"},
+				{ID: "u3"}, // no credentials: skipped everywhere
+			},
+		}},
+	}
+}
+
+func TestRenderL2TP(t *testing.T) {
+	oldChap := chapSecretsPath
+	chapSecretsPath = filepath.Join(t.TempDir(), "chap-secrets")
+	t.Cleanup(func() { chapSecretsPath = oldChap })
+	o := testOpts(t)
+	a := New(o)
+	cfg, err := a.Render(l2tpSpec())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(cfg)
+	for _, want := range []string{"version = 1", "mode = transport", "local_ts = dynamic[udp/1701]", "ike-l2tp-jp", `"sharedsecret"`, "eap-alice"} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("config missing %q:\n%s", want, s)
+		}
+	}
+	xl, err := os.ReadFile(filepath.Join(o.WorkDir, "xl2tpd.conf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(xl), "ip range = 10.10.0.2-10.10.0.254") || !strings.Contains(string(xl), "local ip = 10.10.0.1") {
+		t.Fatalf("xl2tpd.conf:\n%s", xl)
+	}
+	chap, err := os.ReadFile(chapSecretsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(chap), "alice * s3cret *") {
+		t.Fatalf("chap-secrets:\n%s", chap)
+	}
+	if !a.hasL2TP {
+		t.Fatal("hasL2TP not set")
+	}
+}
+
+func TestRenderL2TPRequiresPSK(t *testing.T) {
+	a := New(testOpts(t))
+	spec := l2tpSpec()
+	spec.Inbounds[0].Protocol.VPNPSK = ""
+	if _, err := a.Render(spec); err == nil {
+		t.Fatal("L2TP without a PSK must fail closed")
+	}
+}
+
+func TestPoolGatewayRange(t *testing.T) {
+	gw, first, last, err := poolGatewayRange("192.168.9.0/29")
+	if err != nil || gw != "192.168.9.1" || first != "192.168.9.2" || last != "192.168.9.6" {
+		t.Fatalf("gw=%s first=%s last=%s err=%v", gw, first, last, err)
+	}
+	if _, _, _, err := poolGatewayRange("10.0.0.0/31"); err == nil {
+		t.Fatal("a /31 pool must be rejected")
+	}
+}
