@@ -58,6 +58,13 @@ type Adapter struct {
 	pools []string // client pool CIDRs from the last render, for NAT setup
 
 	hasL2TP bool // the last render carried an L2TP inbound
+
+	// Metering state (meter.go), refreshed by every Render.
+	meterMu  sync.Mutex
+	idByVPN  map[string]string // VPN username -> panel user ID
+	nameByID map[string]string // panel user ID -> VPN username
+	l2tpTag  string            // the L2TP inbound's connection name, if any
+	base     map[string]saBase // per-CHILD-SA byte baselines
 }
 
 func New(o core.Options) *Adapter {
@@ -88,9 +95,9 @@ func (a *Adapter) Capabilities(v string) model.CapSet {
 	}
 }
 
-// PerUserTraffic tells the agent heartbeat the meter is unavailable
-// until batch 2 wires VICI counters.
-func (a *Adapter) PerUserTraffic() bool { return false }
+// PerUserTraffic: batch 2 wired the VICI / PPP metering (meter.go),
+// so VPN traffic folds into the panel ledger like any other core's.
+func (a *Adapter) PerUserTraffic() bool { return true }
 
 func (a *Adapter) inbounds(spec *model.NodeSpec) []model.Inbound {
 	var out []model.Inbound
@@ -184,6 +191,27 @@ func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
 	a.mu.Lock()
 	a.hasL2TP = l2tpIn != nil
 	a.mu.Unlock()
+	// Refresh the metering identity maps: the spec's users are panel
+	// users, so SA identities resolve straight to panel user IDs.
+	idByVPN := map[string]string{}
+	nameByID := map[string]string{}
+	for _, in := range ins {
+		for _, u := range in.Users {
+			if u.VPNUsername == "" || u.ID == "" {
+				continue
+			}
+			idByVPN[u.VPNUsername] = u.ID
+			nameByID[u.ID] = u.VPNUsername
+		}
+	}
+	a.meterMu.Lock()
+	a.idByVPN, a.nameByID = idByVPN, nameByID
+	if l2tpIn != nil {
+		a.l2tpTag = l2tpIn.Tag
+	} else {
+		a.l2tpTag = ""
+	}
+	a.meterMu.Unlock()
 	if l2tpIn != nil {
 		if err := a.writeL2TPFiles(*l2tpIn, secrets); err != nil {
 			return nil, err
@@ -485,20 +513,10 @@ func (a *Adapter) removeNAT(ctx context.Context) {
 }
 
 func (a *Adapter) AddUsers(context.Context, string, []model.User) error {
-	return core.ErrNotSupported
+	return core.ErrNotSupported // user changes ride the config reload
 }
 
-func (a *Adapter) RemoveUsers(context.Context, string, []string) error {
-	return core.ErrNotSupported
-}
-
-func (a *Adapter) CollectTraffic(context.Context) ([]model.TrafficDelta, error) {
-	return nil, nil // batch 2: VICI counters
-}
-
-func (a *Adapter) OnlineIPs(context.Context) (map[string][]string, error) {
-	return nil, nil // batch 2: VICI SA list
-}
+// CollectTraffic, OnlineIPs and RemoveUsers live in meter.go.
 
 func (a *Adapter) Health(context.Context) model.CoreStatus {
 	st := model.CoreStatus{Type: model.CoreStrongswan, Version: a.opt.Version}

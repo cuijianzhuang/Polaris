@@ -110,5 +110,11 @@ func (a *Adapter) writeL2TPFiles(in model.Inbound, secrets map[string]string) er
 	for _, name := range names {
 		fmt.Fprintf(&cs, "%s * %s *\n", name, secrets[name])
 	}
-	return core.AtomicWrite(chapSecretsPath, []byte(cs.String()), 0o600)
+	if err := core.AtomicWrite(chapSecretsPath, []byte(cs.String()), 0o600); err != nil {
+		return err
+	}
+	// PPP session hooks for metering (meter.go); a hook failure must
+	// not break the data plane, so it is best-effort.
+	_ = a.installPPPHooks()
+	return nil
 }
