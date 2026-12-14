@@ -392,6 +392,7 @@ func (s *Server) Run(ctx context.Context) error {
 	licenseCtx, stopLicense := context.WithCancel(ctx)
 	defer stopLicense()
 	go s.runLicenseChecks(licenseCtx)
+	go s.runOVPNCRLRefresh(ctx)
 	stopJobs := s.startJobs()
 	defer stopJobs()
 	// A rotation in progress resumes here; the tick is a no-op once the

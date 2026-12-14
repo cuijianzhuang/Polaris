@@ -68,6 +68,29 @@ func TestRenderOpenVPN(t *testing.T) {
 	}
 }
 
+// The push options are strictly opt-in: with no DNS and the
+// redirect-gateway switch off, the rendered config must not push
+// anything (the baseline TestRenderOpenVPN covers the on state).
+func TestRenderOpenVPNNoPushOptions(t *testing.T) {
+	a := New(core.Options{WorkDir: t.TempDir()})
+	spec := ovpnSpec()
+	spec.Inbounds[0].Protocol.VPNDNS = nil
+	spec.Inbounds[0].Protocol.OVPNRedirectGW = false
+	spec.Inbounds[0].Protocol.OVPNRoutes = nil
+	if _, err := a.Render(spec); err != nil {
+		t.Fatal(err)
+	}
+	conf, err := os.ReadFile(filepath.Join(a.opt.WorkDir, "ovpn-ovpn-jp", "server.conf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, unwanted := range []string{"dhcp-option", "redirect-gateway", "push \""} {
+		if strings.Contains(string(conf), unwanted) {
+			t.Fatalf("conf must not contain %q without push options:\n%s", unwanted, conf)
+		}
+	}
+}
+
 func TestRenderOpenVPNFailClosed(t *testing.T) {
 	a := New(core.Options{WorkDir: t.TempDir()})
 	spec := ovpnSpec()
