@@ -341,6 +341,16 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 					continue
 				}
 				mu.VPNUsername = cn
+				if m.Protocol.OVPNMode == "certpass" {
+					// Certificate+password mode also needs the VPN
+					// password for the daemon's verify script; a cert
+					// holder without one cannot authenticate and is
+					// not served in this mode.
+					if u.VPNPasswordEnc == "" {
+						continue
+					}
+					mu.VPNPassword = s.st.Box.MustOpen(u.VPNPasswordEnc)
+				}
 			}
 			if m.Core == model.CoreStrongswan {
 				// VPN inbounds serve only main identities holding a

@@ -243,10 +243,10 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
 
       {p.type === 'openvpn' && (
         <div className="form-grid">
-          <Field label={t('认证模式')} htmlFor="f-ovpn-mode" hint={t('证书+密码在下一批开放')}>
+          <Field label={t('认证模式')} htmlFor="f-ovpn-mode" hint={t('证书 + 密码模式下，密码为用户的 VPN 密码，且必须与证书同名')}>
             <GlassSelectField id="f-ovpn-mode" value={p.ovpnMode ?? 'cert'} onChange={(e) => setP({ ovpnMode: e.target.value })}>
               <option value="cert">{t('纯证书')}</option>
-              <option value="certpass" disabled>{t('证书 + 密码（下一批）')}</option>
+              <option value="certpass">{t('证书 + 密码')}</option>
             </GlassSelectField>
           </Field>
           <Field label={t('IPv4 地址池')} htmlFor="f-ovpn-pool4" hint={t('分配给客户端的虚拟地址段，如 10.11.0.0/24')}>

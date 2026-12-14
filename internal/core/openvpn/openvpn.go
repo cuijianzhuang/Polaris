@@ -35,6 +35,9 @@ type instance struct {
 	proc    *core.Process
 	users   map[string]string // cert CN -> panel user ID
 	pool    string
+
+	meter      *meterState
+	feedCancel context.CancelFunc
 }
 
 type Adapter struct {
@@ -61,9 +64,9 @@ func (a *Adapter) Capabilities(v string) model.CapSet {
 	}
 }
 
-// PerUserTraffic stays false in batch 1: the management bytecount
-// metering lands in batch 2 (design §9).
-func (a *Adapter) PerUserTraffic() bool { return false }
+// PerUserTraffic: batch 2 wired the management bytecount feed
+// (feed.go), so OpenVPN traffic folds into the panel ledger.
+func (a *Adapter) PerUserTraffic() bool { return true }
 
 func safeName(tag string) string {
 	return strings.Map(func(r rune) rune {
@@ -86,9 +89,6 @@ func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
 	for _, in := range ins {
 		if in.Transport.Type != "" && in.Transport.Type != model.TransUDP {
 			return nil, fmt.Errorf("openvpn: inbound %s: only UDP is supported in this batch", in.Tag)
-		}
-		if in.Protocol.OVPNMode == "certpass" {
-			return nil, fmt.Errorf("openvpn: inbound %s: certificate+password mode arrives in batch 2", in.Tag)
 		}
 		if in.Security.CACertPEM == "" || in.Security.CertPEM == "" || in.Security.KeyPEM == "" || in.Security.CRLPEM == "" {
 			return nil, fmt.Errorf("openvpn: inbound %s is missing CA / server certificate / CRL material (design D5 fail-closed)", in.Tag)
@@ -116,6 +116,11 @@ func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
 				return nil, err
 			}
 		}
+		if in.Protocol.OVPNMode == "certpass" {
+			if err := writeAuthFiles(in, dir); err != nil {
+				return nil, err
+			}
+		}
 		cfg := renderServerConf(in, dir, ipnet)
 		cfgPath := filepath.Join(dir, "server.conf")
 		if err := core.AtomicWrite(cfgPath, []byte(cfg), 0o600); err != nil {
@@ -137,11 +142,22 @@ func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
 		}
 	}
 	a.mu.Lock()
-	// Carry live processes over to the new descriptors; changed or
-	// removed instances are reconciled in Reload.
+	// Carry live processes and metering state over to the new
+	// descriptors; removed instances are stopped here.
 	for tag, nx := range next {
 		if cur, ok := a.insts[tag]; ok {
 			nx.proc = cur.proc
+			nx.meter = cur.meter
+			nx.feedCancel = cur.feedCancel
+			cur.feedCancel = nil // ownership moved; do not stop it below
+		}
+	}
+	for tag, cur := range a.insts {
+		if _, ok := next[tag]; !ok {
+			a.stopFeed(cur)
+			if cur.proc != nil {
+				_ = cur.proc.Stop(context.Background())
+			}
 		}
 	}
 	a.insts = next
@@ -177,6 +193,9 @@ func renderServerConf(in model.Inbound, dir string, ipnet *net.IPNet) string {
 		fmt.Fprintf(&b, "max-clients %d\n", in.Protocol.OVPNMaxClients)
 	}
 	fmt.Fprintf(&b, "management %s unix\n", filepath.Join(dir, "mgmt.sock"))
+	if in.Protocol.OVPNMode == "certpass" {
+		fmt.Fprintf(&b, "script-security 2\nauth-user-pass-verify %s via-file\n", filepath.Join(dir, "auth.sh"))
+	}
 	b.WriteString("data-ciphers AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305\n")
 	b.WriteString("tls-version-min 1.2\nauth SHA256\nkeepalive 10 120\nexplicit-exit-notify 1\nverb 3\n")
 	return b.String()
@@ -210,6 +229,7 @@ func (a *Adapter) Start(ctx context.Context) error {
 		if err := a.procFor(in).Start(ctx); err != nil {
 			return err
 		}
+		a.startFeed(in)
 	}
 	a.applyNAT(ctx)
 	return nil
@@ -224,6 +244,7 @@ func (a *Adapter) Stop(ctx context.Context) error {
 	a.mu.Unlock()
 	a.removeNAT(ctx)
 	for _, in := range insts {
+		a.stopFeed(in)
 		if in.proc != nil {
 			_ = in.proc.Stop(ctx)
 		}
@@ -245,6 +266,7 @@ func (a *Adapter) Reload(ctx context.Context) error {
 		if err := a.procFor(in).Restart(ctx); err != nil {
 			return err
 		}
+		a.startFeed(in) // survives restarts: the loop redials the socket
 	}
 	a.applyNAT(ctx)
 	return nil
@@ -252,11 +274,7 @@ func (a *Adapter) Reload(ctx context.Context) error {
 
 func (a *Adapter) AddUsers(context.Context, string, []model.User) error { return core.ErrNotSupported }
 
-func (a *Adapter) RemoveUsers(context.Context, string, []string) error { return core.ErrNotSupported }
-
-func (a *Adapter) CollectTraffic(context.Context) ([]model.TrafficDelta, error) {
-	return nil, nil // batch 2: management bytecount events
-}
+// CollectTraffic and RemoveUsers live in feed.go.
 
 func (a *Adapter) Health(context.Context) model.CoreStatus {
 	st := model.CoreStatus{Type: model.CoreOpenVPN, Version: a.opt.Version}
@@ -285,4 +303,35 @@ func (a *Adapter) Health(context.Context) model.CoreStatus {
 
 var runCmd = func(ctx context.Context, name string, args ...string) ([]byte, error) {
 	return exec.CommandContext(ctx, name, args...).CombinedOutput()
+}
+
+// writeAuthFiles renders the certificate+password mode material:
+// a tab-separated credentials file (the spec's cert holders with a
+// VPN password) and the verify script openvpn calls per login. The
+// script requires the typed username to equal the certificate CN, so
+// a password can only ever authenticate its own certificate.
+func writeAuthFiles(in model.Inbound, dir string) error {
+	var users strings.Builder
+	for _, u := range in.Users {
+		if u.VPNUsername == "" || u.VPNPassword == "" {
+			continue
+		}
+		if strings.ContainsAny(u.VPNUsername+u.VPNPassword, "\t\n") {
+			return fmt.Errorf("openvpn: inbound %s: VPN credentials must not contain tab or newline", in.Tag)
+		}
+		fmt.Fprintf(&users, "%s\t%s\n", u.VPNUsername, u.VPNPassword)
+	}
+	if err := core.AtomicWrite(filepath.Join(dir, "users.txt"), []byte(users.String()), 0o600); err != nil {
+		return err
+	}
+	script := "#!/bin/sh\n" +
+		"# generated by Polaris; do not edit\n" +
+		"u=$(sed -n '1p' \"$1\")\n" +
+		"p=$(sed -n '2p' \"$1\")\n" +
+		"[ \"$u\" = \"$common_name\" ] || exit 1\n" +
+		"while IFS='\t' read -r fu fp; do\n" +
+		"  if [ \"$fu\" = \"$u\" ] && [ \"$fp\" = \"$p\" ]; then exit 0; fi\n" +
+		"done < " + filepath.Join(dir, "users.txt") + "\n" +
+		"exit 1\n"
+	return core.AtomicWrite(filepath.Join(dir, "auth.sh"), []byte(script), 0o700)
 }

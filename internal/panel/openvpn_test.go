@@ -85,6 +85,28 @@ func TestOVPNIssueSpecRevoke(t *testing.T) {
 	}
 }
 
+func TestOVPNCertpassSpecCarriesPassword(t *testing.T) {
+	s, c, aliceID := ovpnFixture(t, []string{model.VPNOpenVPNFeature})
+	// Switch the inbound to certpass mode.
+	var in store.Inbound
+	if err := s.st.DB.First(&in, "id = ?", "o1").Error; err != nil {
+		t.Fatal(err)
+	}
+	m := s.toModelInbound(&in)
+	m.Protocol.OVPNMode = "certpass"
+	in.Protocol = store.NewJSON(m.Protocol)
+	if err := s.st.DB.Save(&in).Error; err != nil {
+		t.Fatal(err)
+	}
+	if code, out := c.do("POST", "/users/"+aliceID+"/ovpn-cert", nil); code != 200 {
+		t.Fatalf("issue: %d %v", code, out)
+	}
+	spec := specInbound(t, s, "o1")
+	if len(spec.Users) != 1 || spec.Users[0].VPNPassword != "secret-1" {
+		t.Fatalf("certpass spec users = %+v, want alice with her VPN password", spec.Users)
+	}
+}
+
 func TestOVPNSpecFailsClosed(t *testing.T) {
 	s, _, _ := ovpnFixture(t, nil)
 	if in := specInbound(t, s, "o1"); in != nil {
