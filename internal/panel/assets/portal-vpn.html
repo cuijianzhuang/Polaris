@@ -11,7 +11,7 @@
 <p class="mute">iOS / macOS：设置 → VPN → 添加 VPN 配置，类型选 IKEv2（或 L2TP / IPSec），服务器与远程 ID 填上面的服务器地址，账号填 VPN 用户名与密码。Android 与 Windows 的系统设置里同样有 IKEv2/IPSec 入口。</p>
 </section>
 <section class="card"><h2>OpenVPN</h2>
-{{range .OVPN}}<article class="p-forward-row"><div><b>{{.NodeName}}</b><p class="mute">{{.Host}}:{{.Port}} · UDP{{if .Certpass}} · 证书 + 密码（密码为你的 VPN 密码）{{end}}<br>证书：{{if .HasCert}}有效，到期 {{.CertExpiry}}{{else}}尚未签发（首次下载时自动签发）{{end}}</p></div><a class="btn pri" href="{{.DownloadURL}}">下载 .ovpn</a></article>{{else}}<p class="mute p-empty">暂无可用的 OpenVPN 入站。</p>{{end}}
+{{range .OVPN}}<article class="p-forward-row"><div><b>{{.NodeName}}</b><p class="mute">{{.Host}}:{{.Port}} · {{if .Transport}}{{.Transport}}{{else}}UDP{{end}}{{if .Certpass}} · 证书 + 密码（密码为你的 VPN 密码）{{end}}<br>证书：{{if .HasCert}}有效，到期 {{.CertExpiry}}{{else}}尚未签发（首次下载时自动签发）{{end}}</p></div><a class="btn pri" href="{{.DownloadURL}}">下载 .ovpn</a></article>{{else}}<p class="mute p-empty">暂无可用的 OpenVPN 入站。</p>{{end}}
 <p class="mute">把下载的 .ovpn 导入 OpenVPN Connect（iOS / Android / Windows / macOS 均可）后连接。证书被吊销或重签后，旧 .ovpn 立即失效，回到本页重新下载即可。</p>
 </section>
 </section>

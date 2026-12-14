@@ -31,6 +31,7 @@ type portalVPNRow struct {
 
 type portalOVPNRow struct {
 	NodeName, Host string
+	Transport      string
 	Port           int
 	Certpass       bool
 	HasCert        bool
@@ -89,6 +90,9 @@ func (s *Server) portalVPNAccess(u *store.User) (ike []portalVPNRow, ovpn []port
 				Port:        m.Port,
 				Certpass:    m.Protocol.OVPNMode == "certpass",
 				DownloadURL: fmt.Sprintf("%s/vpn/ovpn/%s", portalPath, ins[i].ID),
+			}
+			if m.Transport.Type == model.TransTCP {
+				row.Transport = "TCP"
 			}
 			if cert != nil {
 				row.HasCert = true

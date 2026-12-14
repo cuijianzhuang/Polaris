@@ -91,8 +91,36 @@ func TestRenderOpenVPNFailClosed(t *testing.T) {
 		t.Fatalf("certpass conf missing auth lines:\n%s", conf)
 	}
 	spec = ovpnSpec()
-	spec.Inbounds[0].Transport = model.TransportSpec{Type: model.TransTCP}
+	spec.Inbounds[0].Transport = model.TransportSpec{Type: "ws"}
 	if _, err := a.Render(spec); err == nil {
-		t.Fatal("TCP must fail in batch 1")
+		t.Fatal("unsupported transport must fail")
+	}
+}
+
+func TestRenderOpenVPNTCPAndStaticIP(t *testing.T) {
+	a := New(core.Options{WorkDir: t.TempDir()})
+	spec := ovpnSpec()
+	spec.Inbounds[0].Transport = model.TransportSpec{Type: model.TransTCP}
+	spec.Inbounds[0].Users = []model.User{
+		{ID: "u1", VPNUsername: "alice", VPNStaticIP: "10.11.0.2"},
+		{ID: "u2", VPNUsername: "bob"},
+	}
+	if _, err := a.Render(spec); err != nil {
+		t.Fatalf("tcp render: %v", err)
+	}
+	dir := filepath.Join(a.opt.WorkDir, "ovpn-ovpn-jp")
+	conf, _ := os.ReadFile(filepath.Join(dir, "server.conf"))
+	if !strings.Contains(string(conf), "proto tcp-server") || strings.Contains(string(conf), "explicit-exit-notify") {
+		t.Fatalf("tcp conf wrong:\n%s", conf)
+	}
+	if !strings.Contains(string(conf), "client-config-dir") {
+		t.Fatalf("static conf missing ccd:\n%s", conf)
+	}
+	ccd, err := os.ReadFile(filepath.Join(dir, "ccd", "alice"))
+	if err != nil || string(ccd) != "ifconfig-push 10.11.0.2 255.255.255.0\n" {
+		t.Fatalf("ccd alice = %q, %v", ccd, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "ccd", "bob")); !os.IsNotExist(err) {
+		t.Fatal("user without a static address must not get a ccd entry")
 	}
 }

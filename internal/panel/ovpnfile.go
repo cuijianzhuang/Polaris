@@ -31,7 +31,11 @@ func (s *Server) assembleOVPN(u *store.User, in *store.Inbound, node *store.Node
 	}
 	var b strings.Builder
 	b.WriteString("# Polaris OpenVPN profile\n")
-	b.WriteString("client\ndev tun\nproto udp\n")
+	proto := "udp"
+	if m.Transport.Type == model.TransTCP {
+		proto = "tcp"
+	}
+	b.WriteString("client\ndev tun\nproto " + proto + "\n")
 	fmt.Fprintf(&b, "remote %s %d\n", host, m.Port)
 	b.WriteString("resolv-retry infinite\nnobind\npersist-key\npersist-tun\nremote-cert-tls server\n")
 	b.WriteString("data-ciphers AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305\nauth SHA256\nverb 3\n")

@@ -1244,7 +1244,7 @@ func AllModels() []any {
 		&DNSConfig{}, &RuleSet{}, &APIToken{}, &IdempotencyKey{}, &Webhook{}, &WebhookDelivery{}, &Plugin{},
 		&Order{}, &RedeemCode{}, &TrafficPack{}, &PlanNodeRate{}, &UserNotice{},
 		&ClusterOperation{}, &ClusterDelivery{}, &OperationalStatus{}, &NotificationState{}, &RelayBusinessStatus{}, &PaymentReceipt{}, &ShopBuyerLock{}, &RefundJob{}, &USDTReservation{}, &TrafficInbox{}, &TrafficCursor{}, &TrafficBatchSeen{}, &ClusterLease{}, &ClusterSecret{}, &AgentPresence{}, &BusPayload{}, &EphemeralKV{}, &ClusterMember{}, &Coupon{}, &CouponUse{}, &Ticket{}, &TicketMessage{}, &NodeProvider{}, &ProbeTarget{}, &NodeLatency{}, &NodeRouteTrace{}, &NodeRouteLine{}, &NodeRouteSchedule{}, &NodeRouteScheduleState{}, &NodeMediaCheck{}, &NodeUnlock{}, &UnlockClient{}, &UnlockTrafficDay{}, &NodeGame{}, &GameTrafficDay{}, &GameSession{}, &UpgradeRollout{}, &NodeExternalMetric{}, &CDNIPReport{}, &NodeLineAccess{},
-		&RemotePanel{}, &HAJoinToken{}, &HAPeer{}, &VPNCa{}, &UserOVPNCert{}, &OVPNServerCert{},
+		&RemotePanel{}, &HAJoinToken{}, &HAPeer{}, &VPNCa{}, &UserOVPNCert{}, &OVPNServerCert{}, &OVPNStaticIP{},
 	}
 }
 
@@ -1867,6 +1867,15 @@ type UserOVPNCert struct {
 // OVPNServerCert is the per-inbound OpenVPN server certificate the
 // panel signs once and reuses across spec builds, so nodes are not
 // restarted by certificate churn.
+// OVPNStaticIP is a panel-allocated fixed tunnel address for one
+// user on one OpenVPN inbound (stable across rebuilds and reissues).
+type OVPNStaticIP struct {
+	UserID    string `gorm:"primaryKey;size:64"`
+	InboundID string `gorm:"primaryKey;size:64;index"`
+	IP        string `gorm:"size:45"`
+	CreatedAt time.Time
+}
+
 type OVPNServerCert struct {
 	InboundID string    `gorm:"primaryKey;size:32" json:"inboundId"`
 	Serial    string    `gorm:"size:64" json:"serial"`

@@ -452,6 +452,7 @@ const m: Record<string, string> = {
   "重签（旧证书立即吊销）": "Reissue (old certificate revoked at once)",
   "尚未签发。签发后用户可在用户中心下载 .ovpn 配置；签发需要先设置 VPN 用户名。": "Not issued yet. Once issued, the user can download the .ovpn profile in the user center; a VPN username is required first.",
   "签发证书": "Issue certificate",
+  "静态 IP（每位用户固定隧道地址，面板按地址池顺序分配）": "Static IP (a fixed tunnel address per user, allocated by the panel in pool order)",
 }
 
 export default m

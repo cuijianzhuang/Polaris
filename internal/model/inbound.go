@@ -146,6 +146,7 @@ type ProtocolSpec struct {
 	OVPNRedirectGW   bool     `json:"ovpnRedirectGw,omitempty"`
 	OVPNRoutes       []string `json:"ovpnRoutes,omitempty"`
 	OVPNMaxClients   int      `json:"ovpnMaxClients,omitempty"`
+	OVPNStaticIP     bool     `json:"ovpnStaticIp,omitempty"`
 	OVPNTLSServerKey string   `json:"ovpnTlsServerKey,omitempty"` // sealed at rest
 
 	UDP bool `json:"udp,omitempty"` // socks

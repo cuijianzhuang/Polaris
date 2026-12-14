@@ -140,3 +140,48 @@ func TestOVPNCAInfoAndRotation(t *testing.T) {
 		t.Fatal("bundle should trust one CA after retirement")
 	}
 }
+
+func TestOVPNStaticIPAllocationStable(t *testing.T) {
+	s, c, aliceID := ovpnFixture(t, []string{model.VPNOpenVPNFeature})
+	// Enable static allocation on the fixture inbound.
+	var in store.Inbound
+	if err := s.st.DB.First(&in, "id = ?", "o1").Error; err != nil {
+		t.Fatal(err)
+	}
+	m := s.toModelInbound(&in)
+	m.Protocol.OVPNStaticIP = true
+	in.Protocol = store.NewJSON(m.Protocol)
+	if err := s.st.DB.Save(&in).Error; err != nil {
+		t.Fatal(err)
+	}
+	if code, out := c.do("POST", "/users/"+aliceID+"/ovpn-cert", nil); code != 200 {
+		t.Fatalf("issue: %d %v", code, out)
+	}
+	spec1 := specInbound(t, s, "o1")
+	if len(spec1.Users) != 1 || spec1.Users[0].VPNStaticIP != "10.11.0.2" {
+		t.Fatalf("first allocation = %+v", spec1.Users)
+	}
+	spec2 := specInbound(t, s, "o1")
+	if spec2.Users[0].VPNStaticIP != "10.11.0.2" {
+		t.Fatalf("allocation not stable: %q", spec2.Users[0].VPNStaticIP)
+	}
+	// A second user takes the next address.
+	_, bob := c.do("POST", "/users", map[string]any{"username": "bob", "nodeIds": []string{"n1"}})
+	bobID := bob["id"].(string)
+	if code, out := c.do("PUT", "/users/"+bobID, map[string]any{
+		"username": "bob", "vpnUsername": "bob-vpn", "vpnPassword": "secret-2",
+	}); code != 200 {
+		t.Fatalf("bob credentials: %d %v", code, out)
+	}
+	if code, out := c.do("POST", "/users/"+bobID+"/ovpn-cert", nil); code != 200 {
+		t.Fatalf("bob issue: %d %v", code, out)
+	}
+	spec3 := specInbound(t, s, "o1")
+	got := map[string]string{}
+	for _, u := range spec3.Users {
+		got[u.VPNUsername] = u.VPNStaticIP
+	}
+	if got["alice-vpn"] != "10.11.0.2" || got["bob-vpn"] != "10.11.0.3" {
+		t.Fatalf("allocations = %v", got)
+	}
+}
