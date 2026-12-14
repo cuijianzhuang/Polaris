@@ -61,7 +61,12 @@ export default function Domains() {
   const saveBinding = (f: BindForm) => run(async () => {
     const r = await (f.id ? put('/domains/' + f.id, f) : post('/domains', f))
     setBf(null); binds.reload(); refresh()
-    if (r?.warning) toast(t('已保存，但 DNS 写入失败：{err}', { err: r.warning }), true)
+    // warning = the DNS write failed; notice = saved fine, but the admin
+    // still has something to do (e.g. a self-signed IKEv2 inbound whose
+    // entry IP just moved).
+    if (r?.warning && r?.notice) toast(t('已保存，但 DNS 写入失败：{err}', { err: r.warning }) + ' ' + r.notice, true)
+    else if (r?.warning) toast(t('已保存，但 DNS 写入失败：{err}', { err: r.warning }), true)
+    else if (r?.notice) toast(r.notice, true)
     else toast(t('已绑定并写入 DNS'))
   })
 
