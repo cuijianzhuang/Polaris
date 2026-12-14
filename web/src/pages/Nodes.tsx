@@ -423,7 +423,7 @@ export function CoreForm({ node, core, onClose, onSaved }: { node: Node; core?: 
         </Field>
       )}
       {type === 'strongswan' ? (
-        <div className="note warn">{t('strongSwan 不从 GitHub 下载，由节点系统包提供：请先在节点上安装（Debian / Ubuntu：apt install -y strongswan-swanctl charon-systemd），再点确定登记。节点未装包时不会广告 IKEv2 能力，VPN 入站不会下发。')}</div>
+        <div className="note warn">{t('strongSwan 由节点系统包提供、不从 GitHub 下载。Debian / Ubuntu 节点点确定后 Agent 会自动安装系统包（约一分钟）；其他发行版请先在节点上装好 strongSwan 再登记。装好前节点不会广告 IKEv2 能力，VPN 入站不会下发。')}</div>
       ) : (<>
         <VersionPicker type={type} value={version} onChange={setVersion} current={core?.version} installed={installed}
           hint={installed.length ? t('已安装：{list}（切回旧版本可秒级回滚）', { list: installed.join(t('、')) }) : undefined} />
