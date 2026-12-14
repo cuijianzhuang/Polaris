@@ -38,6 +38,7 @@ import (
 	_ "github.com/cuijianzhuang/polaris/internal/core/gost"
 	_ "github.com/cuijianzhuang/polaris/internal/core/hysteria"
 	_ "github.com/cuijianzhuang/polaris/internal/core/mihomo"
+	_ "github.com/cuijianzhuang/polaris/internal/core/openvpn"
 	_ "github.com/cuijianzhuang/polaris/internal/core/singbox"
 	_ "github.com/cuijianzhuang/polaris/internal/core/strongswan"
 	_ "github.com/cuijianzhuang/polaris/internal/core/xray"
