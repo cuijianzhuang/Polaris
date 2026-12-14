@@ -97,6 +97,7 @@ export const pageDicts: Record<string, string[]> = {
   Login: [],
   NodeMap: ['g8.ts'],
   Nodes: ['g3.ts', 'g4.ts', 'g6.ts', 'g7.ts', 'g8.ts', 'nodeRelay.ts'],
+  OpenVPN: ['g4.ts'],
   Panels: [],
   Plans: ['g1.ts', 'g6.ts', 'g7.ts', 'g8.ts', 'operations.ts', 'viewGroups.ts'],
   PluginPage: [],
