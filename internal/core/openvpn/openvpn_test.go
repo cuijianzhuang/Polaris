@@ -77,8 +77,18 @@ func TestRenderOpenVPNFailClosed(t *testing.T) {
 	}
 	spec = ovpnSpec()
 	spec.Inbounds[0].Protocol.OVPNMode = "certpass"
-	if _, err := a.Render(spec); err == nil {
-		t.Fatal("certpass must fail in batch 1")
+	spec.Inbounds[0].Users = []model.User{{ID: "u1", VPNUsername: "alice", VPNPassword: "pw-1"}}
+	if _, err := a.Render(spec); err != nil {
+		t.Fatalf("certpass render: %v", err)
+	}
+	dir2 := filepath.Join(a.opt.WorkDir, "ovpn-ovpn-jp")
+	users, err := os.ReadFile(filepath.Join(dir2, "users.txt"))
+	if err != nil || string(users) != "alice\tpw-1\n" {
+		t.Fatalf("users.txt = %q, %v", users, err)
+	}
+	conf, _ := os.ReadFile(filepath.Join(dir2, "server.conf"))
+	if !strings.Contains(string(conf), "auth-user-pass-verify") || !strings.Contains(string(conf), "script-security 2") {
+		t.Fatalf("certpass conf missing auth lines:\n%s", conf)
 	}
 	spec = ovpnSpec()
 	spec.Inbounds[0].Transport = model.TransportSpec{Type: model.TransTCP}
