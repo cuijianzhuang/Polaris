@@ -9,13 +9,16 @@ import (
 
 func fakePaths(t *testing.T, present map[string]bool) {
 	t.Helper()
-	oldLook, oldRun, oldEnv := lookPath, cmdRunner, runWithEnv
-	t.Cleanup(func() { lookPath, cmdRunner, runWithEnv = oldLook, oldRun, oldEnv })
+	oldLook, oldRun, oldEnv, oldStat := lookPath, cmdRunner, runWithEnv, statFile
+	t.Cleanup(func() { lookPath, cmdRunner, runWithEnv, statFile = oldLook, oldRun, oldEnv, oldStat })
 	lookPath = func(name string) (string, error) {
 		if present[name] {
 			return "/usr/sbin/" + name, nil
 		}
 		return "", errors.New("not found")
+	}
+	statFile = func(p string) bool {
+		return present["file:"+p]
 	}
 }
 
@@ -44,7 +47,7 @@ func TestEnsureStrongswanAptInstall(t *testing.T) {
 		if env["DEBIAN_FRONTEND"] != "noninteractive" {
 			t.Errorf("apt ran without DEBIAN_FRONTEND=noninteractive")
 		}
-		present["charon"] = true // the install provides charon
+		present["file:/usr/lib/ipsec/charon"] = true // the install provides charon in the libexec dir
 		return "ok", nil
 	}
 	cmdRunner = func(ctx context.Context, name string, args ...string) (string, error) { return "", nil }
@@ -65,5 +68,13 @@ func TestEnsureStrongswanAptFailureSurfaces(t *testing.T) {
 	_, err := ensureStrongswan(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "Unable to locate package") {
 		t.Fatalf("err=%v, want the apt output tail in the error", err)
+	}
+}
+
+func TestCharonPathFallsBackToLibexec(t *testing.T) {
+	fakePaths(t, map[string]bool{"file:/usr/lib/ipsec/charon": true})
+	p, err := charonPath()
+	if err != nil || p != "/usr/lib/ipsec/charon" {
+		t.Fatalf("p=%q err=%v, want the Debian libexec charon", p, err)
 	}
 }
