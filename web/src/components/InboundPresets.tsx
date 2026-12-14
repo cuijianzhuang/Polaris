@@ -1,5 +1,5 @@
-// S+ preset picker for the inbound editor: one click fills the draft
-// with a top-tier protocol combination for the selected core. Key
+// Preset picker for the inbound editor: one click fills the draft
+// with a common (or top-tier S+) protocol combination for the core. Key
 // material that lives in the draft (VLESS Encryption, ML-DSA-65) is
 // generated through the /tools endpoints first; everything else
 // (REALITY keys, ECH keys) follows the normal save-time generation.
@@ -37,9 +37,9 @@ export default function InboundPresetBar({ draft, caps, apply }: {
       if (draft.security.certificateId && !security.certificateId) security.certificateId = draft.security.certificateId
     }
     apply({ protocol, transport: { ...p.transport }, security })
-  }, t('已应用预设：{name}', { name: p.name }))
+  }, t('已应用模板：{name}', { name: p.name }))
   return (
-    <Field label={t('S+ 预设')} hint={t('一键填入该内核的最强协议组合；密钥在保存时自动生成，填入后仍可逐项调整。')}>
+    <Field label={t('常用模板')} hint={t('一键填入常用入站组合（S+ 最强组合与各协议常用模板）；密钥在保存时自动生成，填入后仍可逐项调整。')}>
       <div className="seg" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(210px,1fr))' }}>
         {presets.map((p) => (
           <button key={p.id} type="button" className="opt" disabled={busy} onClick={() => pick(p)}>

@@ -15,15 +15,15 @@ const xrayOld = [cap('xray', [
   combo('vless', 'tcp', 'reality'), combo('vless', 'xhttp', 'reality'), combo('vless', 'xhttp', 'tls'),
 ], [])]
 
-test('xray with every feature offers all five presets', () => {
+test('xray with every feature offers the five S+ presets plus the plain reality template', () => {
   assert.deepEqual(presetsFor('xray', xrayFull).map((p) => p.id), [
     'xray-enc-reality-mldsa65', 'xray-enc-reality-vision', 'xray-enc-xhttp-reality',
-    'xray-enc-xhttp-tls-ech', 'xray-enc-xhttp-h3',
+    'xray-enc-xhttp-tls-ech', 'xray-enc-xhttp-h3', 'xray-vless-reality-vision',
   ])
 })
 
-test('feature gates hide presets an old xray cannot serve', () => {
-  assert.deepEqual(presetsFor('xray', xrayOld), [])
+test('feature gates hide the S+ presets an old xray cannot serve; common templates stay', () => {
+  assert.deepEqual(presetsFor('xray', xrayOld).map((p) => p.id), ['xray-vless-reality-vision'])
 })
 
 test('h3 preset is xhttp + tls with alpn pinned to h3 and no ech', () => {
@@ -59,11 +59,47 @@ test('mihomo presets stay hidden until its caps carry the combos', () => {
     combo('vless', 'tcp', 'reality'), combo('vless', 'xhttp', 'reality'),
     combo('vless', 'xhttp', 'tls'), combo('anytls', 'tcp', 'tls'),
   ], ['vless-encryption', 'tls-ech'])]
-  assert.equal(presetsFor('mihomo', mh).length, 4)
+  assert.equal(presetsFor('mihomo', mh).length, 5) // 4 S+ plus the plain VLESS+REALITY template
 })
 
 test('a preset for another core never leaks into the list', () => {
   const mixed = [...xrayFull, cap('singbox', [combo('anytls', 'tcp', 'tls')], [])]
   assert.ok(presetsFor('xray', mixed).every((p) => p.core === 'xray'))
   assert.ok(presetAvailable(INBOUND_PRESETS[0], xrayFull))
+})
+
+test('every protocol has at least one preset', () => {
+  const covered = new Set(INBOUND_PRESETS.map((p) => p.protocol.type))
+  for (const proto of ['vless', 'vmess', 'trojan', 'shadowsocks', 'hysteria2', 'tuic', 'anytls',
+    'snell', 'shadowtls', 'naive', 'socks', 'http', 'ikev2', 'l2tp', 'ipsec', 'openvpn']) {
+    assert.ok(covered.has(proto), proto)
+  }
+})
+
+test('no preset pins a port; the create flow keeps its free-port pick', () => {
+  for (const p of INBOUND_PRESETS) assert.ok(!('port' in p), p.id)
+})
+
+test('VPN templates carry the agreed pools and DNS, never a key', () => {
+  const sw = [cap('strongswan', [
+    combo('ikev2', 'udp', 'tls'), combo('l2tp', 'udp', 'none'), combo('ipsec', 'udp', 'none'),
+  ])]
+  const vpn = presetsFor('strongswan', sw)
+  assert.deepEqual(vpn.map((p) => [p.protocol.type, p.protocol.vpnPoolV4]), [
+    ['ikev2', '10.9.0.0/24'], ['l2tp', '10.10.0.0/24'], ['ipsec', '10.11.0.0/24'],
+  ])
+  for (const p of vpn) {
+    assert.deepEqual(p.protocol.vpnDns, ['1.1.1.1', '8.8.8.8'], p.id)
+    assert.equal(p.protocol.vpnPsk, undefined, p.id)
+    assert.ok(!p.protocol.vpnSelfSigned, p.id)
+  }
+  const ov = [cap('openvpn', [combo('openvpn', 'udp', 'none'), combo('openvpn', 'tcp', 'none')])]
+  const ovpn = presetsFor('openvpn', ov)
+  assert.equal(ovpn.length, 1)
+  assert.equal(ovpn[0].protocol.vpnPoolV4, '10.12.0.0/24')
+  assert.equal(ovpn[0].protocol.ovpnMode, 'certpass')
+  assert.ok(!ovpn[0].protocol.ovpnStaticIp)
+  const pools = INBOUND_PRESETS.map((p) => p.protocol.vpnPoolV4).filter(Boolean)
+  assert.equal(new Set(pools).size, pools.length)
+  assert.ok(!pools.includes('10.8.0.0/24'))
 })

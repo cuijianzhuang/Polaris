@@ -118,3 +118,27 @@ mihomo 的 VLESS Encryption（X25519 认证）+ REALITY
 mihomo 的 VLESS Encryption（X25519 认证）+ XHTTP + REALITY
 mihomo 的 VLESS Encryption（X25519 认证）+ XHTTP + TLS；ECH 加密真实 SNI，密钥保存时按 SNI 自动生成
 mihomo 的 AnyTLS + TLS；ECH 加密真实 SNI，密钥保存时按 SNI 自动生成
+最常用的自建组合：VLESS + REALITY + xtls-rprx-vision 流控；REALITY 密钥保存时自动生成
+可套 CDN 的常用组合：VLESS over WebSocket + TLS
+Trojan over TCP + TLS，流量伪装成普通 HTTPS
+经典兼容组合：VMess over WebSocket + TLS，老客户端可用
+SS 2022-blake3-aes-128-gcm；每个用户自动生成对应长度的 PSK
+SOCKS5 代理监听（已允许 UDP）；无传输加密，建议只授权给指定用户
+HTTP 代理监听；无传输加密，建议只授权给指定用户
+sing-box 的 VLESS + REALITY + xtls-rprx-vision 流控；REALITY 密钥保存时自动生成
+Hysteria2（QUIC）+ TLS；弱网与高延迟线路表现好
+TUIC v5（QUIC）+ TLS；拥塞控制 BBR
+sing-box 的 SS 2022-blake3-aes-128-gcm；每个用户自动生成对应长度的 PSK
+ShadowTLS 借真实站点的 TLS 握手做伪装；内层入站标签填一个 SS 2022 入站
+Snell 多用户 userkey 模式；每个用户独立密钥，授权变更会重载内核
+官方 Hysteria2 服务端（QUIC）+ TLS；弱网与高延迟线路表现好
+mihomo 的 VLESS + REALITY + xtls-rprx-vision 流控；REALITY 密钥保存时自动生成
+mihomo 的 Trojan over TCP + TLS，流量伪装成普通 HTTPS
+mihomo 的经典兼容组合：VMess over WebSocket + TLS
+mihomo 的 Hysteria2（QUIC）+ TLS；弱网与高延迟线路表现好
+mihomo 的 TUIC v5（QUIC）+ TLS；拥塞控制 BBR
+mihomo 的 SS 2022-blake3-aes-128-gcm；每个用户自动生成对应长度的 PSK
+IKEv2 远程接入：地址池 10.9.0.0/24、下发 DNS 1.1.1.1 / 8.8.8.8；默认用域名证书，专线只有 IP 时再勾面板自签证书
+L2TP/IPsec 远程接入：地址池 10.10.0.0/24；PSK 是节点级共享密钥、在节点上维护，模板不带密钥
+IKEv1 + XAUTH（iOS 系统里的「IPSec」类型）：地址池 10.11.0.0/24；组名留空走主模式，需要组 PSK 时再填
+OpenVPN（UDP）+ 证书与密码双重认证：地址池 10.12.0.0/24；用户在用户中心下载 .ovpn 即可连接
