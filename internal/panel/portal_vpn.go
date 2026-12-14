@@ -27,6 +27,10 @@ var portalVPNTpl = template.Must(template.New("vpn").Parse(portalVPNHTML))
 type portalVPNRow struct {
 	NodeName, Proto, Host string
 	Port                  int
+	PSK                   string // L2TP / XAUTH shared secret (a server ticket, shown by design)
+	Group                 string // XAUTH group name
+	SelfSigned            bool   // IKEv2 with a panel self-signed cert: profile pins it
+	ProfileURL            string
 }
 
 type portalOVPNRow struct {
@@ -82,7 +86,12 @@ func (s *Server) portalVPNAccess(u *store.User) (ike []portalVPNRow, ovpn []port
 			if m.Protocol.Type != model.ProtoIKEv2 {
 				port = m.Port
 			}
-			ike = append(ike, portalVPNRow{NodeName: node.Name, Proto: label, Host: host, Port: port})
+			ike = append(ike, portalVPNRow{
+				NodeName: node.Name, Proto: label, Host: host, Port: port,
+				PSK: m.Protocol.VPNPSK, Group: m.Protocol.VPNGroup,
+				SelfSigned: m.Protocol.Type == model.ProtoIKEv2 && m.Protocol.VPNSelfSigned,
+				ProfileURL: fmt.Sprintf("%s/vpn/mobileconfig/%s", portalPath, ins[i].ID),
+			})
 		case model.ProtoOpenVPN:
 			row := portalOVPNRow{
 				NodeName:    node.Name,
