@@ -16,7 +16,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -395,7 +394,7 @@ func versionDir(v string) string {
 // Installed lists installed versions of a core.
 func (i *Installer) Installed(t model.CoreType) []string {
 	if t == model.CoreStrongswan {
-		if _, err := exec.LookPath("charon"); err == nil {
+		if _, err := charonPath(); err == nil {
 			return []string{"system"}
 		}
 		return nil

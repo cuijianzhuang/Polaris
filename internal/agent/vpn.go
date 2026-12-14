@@ -10,14 +10,14 @@ import (
 // panel-managed binary, so the agent advertises the capability only
 // when charon and swanctl are actually present on a Linux node.
 func vpnIKEv2Supported() bool {
-	return runtime.GOOS == "linux" && binariesPresent("charon", "swanctl")
-}
-
-func binariesPresent(names ...string) bool {
-	for _, n := range names {
-		if _, err := exec.LookPath(n); err != nil {
-			return false
-		}
+	if runtime.GOOS != "linux" {
+		return false
 	}
-	return true
+	// charon hides in the ipsec libexec dir on Debian / Ubuntu, so it
+	// goes through the resolver, not a bare PATH lookup.
+	if _, err := charonPath(); err != nil {
+		return false
+	}
+	_, err := exec.LookPath("swanctl")
+	return err == nil
 }
