@@ -76,6 +76,7 @@ export const Icon = {
   Package: () => <Svg><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9" /></Svg>,
   Wallet: () => <Svg><rect x="3" y="6" width="18" height="14" rx="2" /><path d="M3 10h18M16 15h2" /><path d="M6 6V5a1 1 0 011-1h10a1 1 0 011 1v1" /></Svg>,
   Bot: () => <Svg><rect x="4" y="8" width="16" height="11" rx="3" /><path d="M12 4v4M9 13h.01M15 13h.01" /></Svg>,
+  Shield: () => <Svg><path d="M12 3l7 2.8V11c0 4.6-3 7.7-7 9.2C8 18.7 5 15.6 5 11V5.8z" /><path d="M9 11.5l2.2 2.2L15.5 9.4" /></Svg>,
 }
 
 // The built-in mark shares the same fingerprinted artwork as the favicon.

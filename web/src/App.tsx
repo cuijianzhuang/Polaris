@@ -65,6 +65,7 @@ const Domains = page('Domains', () => import('./pages/Domains'))
 const Telegram = page('Telegram', () => import('./pages/Telegram'))
 const Costs = page('Costs', () => import('./pages/Costs'))
 const LicensePage = page('LicensePage', () => import('./pages/LicensePage'))
+const OpenVPN = page('OpenVPN', () => import('./pages/OpenVPN'))
 const Extensions = page('Extensions', () => import('./pages/Extensions'))
 
 // Scope of the session: Telegram node operators see only their own nodes.
@@ -157,6 +158,7 @@ const nav: NavItem[] = [
     { to: '/templates', label: t('入站模板'), icon: <Icon.Template />, element: Templates },
     { to: '/forwards', label: t('端口转发'), icon: <Icon.Forward />, element: Forwards },
   ] },
+  { to: '/openvpn', label: 'OpenVPN', icon: <Icon.Shield />, element: OpenVPN },
   { to: '/chains', label: t('链路与路由'), icon: <Icon.Chain />, element: Chains },
   { to: '/panels', label: t('多机'), icon: <Icon.Monitor />, element: Panels },
   { to: '/ha', label: t('高可用'), icon: <Icon.Panels />, element: HA },
