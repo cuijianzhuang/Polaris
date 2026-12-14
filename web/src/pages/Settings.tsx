@@ -9,6 +9,7 @@ import { ResourceAlertSettings } from '../components/ResourceAlertSettings'
 import { UserNodesSettings } from '../components/UserNodesSettings'
 import { UnlockSettings } from '../components/UnlockSettings'
 import { GameSettings } from '../components/GameSettings'
+import { VPNCASettings } from '../components/VPNCASettings'
 import { useEffect, useRef, useState } from 'react'
 import { get, post, put, setToken, takeOAuthResult } from '../api'
 import { APITokens, LoginProtection, RecoveryCodesModal, Sessions, SSOProviders } from '../components/SecurityCards'
@@ -32,6 +33,7 @@ const settingTabs = [
   { id: 'network', label: t('网络检测'), hint: t('ASN、国家省市归属'), icon: <Icon.Globe /> },
   { id: 'unlock', label: t('解锁服务'), hint: t('DNS 解锁总开关、对外服务'), icon: <Icon.Globe /> },
   { id: 'game', label: t('游戏加速'), hint: t('总开关、自定义游戏目录'), icon: <Icon.Globe /> },
+  { id: 'vpn', label: 'OpenVPN CA', hint: t('CA 状态、轮换与退役'), icon: <Icon.Lock /> },
   { id: 'notifications', label: t('通知策略'), hint: t('事件渠道、维护静默、告警合并'), icon: <Icon.Mail /> },
   { id: 'mail', label: t('邮件'), hint: t('SMTP、邮件提醒'), icon: <Icon.Mail /> },
   { id: 'ai', label: t('AI 助手'), hint: t('模型、知识库、诊断与客服'), icon: <Icon.Globe /> },
@@ -121,6 +123,7 @@ export default function Settings() {
         {tab === 'network' && <NetworkDatabaseSettings />}
         {tab === 'unlock' && <UnlockSettings />}
         {tab === 'game' && <GameSettings />}
+        {tab === 'vpn' && <VPNCASettings />}
         {tab === 'notifications' && <><NotificationSettings /><ResourceAlertSettings /></>}
         {tab === 'general' && <>
         <Access />

@@ -31,6 +31,7 @@ import (
 
 const ovpnCertValidityDays = 825
 const ovpnCAID = "default"
+const ovpnCAPreviousID = "previous"
 
 // ovpnCA loads the VPN CA, creating it on first use.
 func (s *Server) ovpnCA() (*pki.VPNCa, *store.VPNCa, error) {
@@ -68,14 +69,44 @@ func isNotFound(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "record not found")
 }
 
-// ovpnCRL returns the current CRL PEM, regenerating the cached list
+// ovpnCRLCombined returns the CRL PEM(s) for every trusted CA (the
+// signing CA plus a rotation predecessor), concatenated as openvpn's
+// crl-verify accepts.
+func (s *Server) ovpnCRLCombined() (string, error) {
+	var out strings.Builder
+	for _, id := range []string{ovpnCAID, ovpnCAPreviousID} {
+		var row store.VPNCa
+		if err := s.st.DB.First(&row, "id = ?", id).Error; err != nil {
+			continue
+		}
+		ca, err := pki.LoadVPNCa([]byte(row.CertPEM), []byte(s.st.Box.MustOpen(row.KeyEnc)))
+		if err != nil {
+			return "", err
+		}
+		crl, err := s.ovpnCRLFor(ca, &row)
+		if err != nil {
+			return "", err
+		}
+		out.WriteString(crl)
+	}
+	return out.String(), nil
+}
+
+// ovpnCRLFor returns one CA's CRL PEM, regenerating the cached list
 // only when the revoked set changed or the cache is within a day of
-// expiry, so spec bytes stay stable across builds (design §6).
-func (s *Server) ovpnCRL(ca *pki.VPNCa, row *store.VPNCa) (string, error) {
-	var certs []store.UserOVPNCert
+// expiry, so spec bytes stay stable across builds (design §6). The
+// revoked set is filtered to certificates issued by this CA.
+func (s *Server) ovpnCRLFor(ca *pki.VPNCa, row *store.VPNCa) (string, error) {
+	var all []store.UserOVPNCert
 	now := time.Now()
-	if err := s.st.DB.Where("revoked_at IS NOT NULL AND expires_at > ?", now).Find(&certs).Error; err != nil {
+	if err := s.st.DB.Where("revoked_at IS NOT NULL AND expires_at > ?", now).Find(&all).Error; err != nil {
 		return "", err
+	}
+	var certs []store.UserOVPNCert
+	for _, c := range all {
+		if certIssuedBy(c.CertPEM, ca) {
+			certs = append(certs, c)
+		}
 	}
 	serials := make([]string, 0, len(certs))
 	entries := make([]x509.RevocationListEntry, 0, len(certs))
@@ -356,4 +387,96 @@ func certCN(certPEM string) string {
 		return ""
 	}
 	return cert.Subject.CommonName
+}
+
+// certIssuedBy reports whether a PEM certificate was issued by ca.
+func certIssuedBy(certPEM string, ca *pki.VPNCa) bool {
+	block, _ := pem.Decode([]byte(certPEM))
+	if block == nil {
+		return false
+	}
+	cert, err := x509.ParseCertificate(block.Bytes)
+	return err == nil && cert.Issuer.String() == ca.Cert.Subject.String() && cert.CheckSignatureFrom(ca.Cert) == nil
+}
+
+// --- CA rotation (design §5: parallel-trust transition) ---
+
+// rotateVPNCa starts a rotation: the current CA becomes the trusted
+// predecessor and a fresh CA takes over signing. Refused while a
+// predecessor is still trusted — retire it first.
+func (s *Server) rotateVPNCa() error {
+	var prev store.VPNCa
+	if err := s.st.DB.First(&prev, "id = ?", ovpnCAPreviousID).Error; err == nil {
+		return fmt.Errorf("已有一个轮换中的旧 CA，请先退役旧 CA 再再次轮换")
+	}
+	_, cur, err := s.ovpnCA()
+	if err != nil {
+		return err
+	}
+	old := *cur
+	old.ID = ovpnCAPreviousID
+	if err := s.st.DB.Create(&old).Error; err != nil {
+		return err
+	}
+	ca, err := pki.NewVPNCa()
+	if err != nil {
+		return err
+	}
+	cur.CertPEM = string(ca.CertPEM)
+	cur.KeyEnc = s.st.Box.Seal(string(ca.KeyPEM))
+	cur.CreatedAt = time.Now()
+	cur.CRLPEM, cur.CRLSetHash, cur.CRLNextUpdate = "", "", time.Time{}
+	return s.st.DB.Save(cur).Error
+}
+
+// retirePreviousVPNCa ends a rotation transition: the old CA leaves
+// the trust bundle, and clients still holding its certificates must
+// re-download profiles (their certs stop verifying at the next spec
+// push).
+func (s *Server) retirePreviousVPNCa() error {
+	return s.st.DB.Delete(&store.VPNCa{}, "id = ?", ovpnCAPreviousID).Error
+}
+
+func (s *Server) vpnCAInfoHandler(c *gin.Context) {
+	ca, row, err := s.ovpnCA()
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	var active, revoked int64
+	s.st.DB.Model(&store.UserOVPNCert{}).Where("revoked_at IS NULL AND expires_at > ?", time.Now()).Count(&active)
+	s.st.DB.Model(&store.UserOVPNCert{}).Where("revoked_at IS NOT NULL", time.Now()).Count(&revoked)
+	out := gin.H{
+		"fingerprint":  pki.Fingerprint(ca.Cert.Raw),
+		"createdAt":    row.CreatedAt,
+		"expiresAt":    ca.Cert.NotAfter,
+		"activeCerts":  active,
+		"revokedCerts": revoked,
+	}
+	var prev store.VPNCa
+	if err := s.st.DB.First(&prev, "id = ?", ovpnCAPreviousID).Error; err == nil {
+		prevCa, err := pki.LoadVPNCa([]byte(prev.CertPEM), []byte(s.st.Box.MustOpen(prev.KeyEnc)))
+		if err == nil {
+			out["previous"] = gin.H{"fingerprint": pki.Fingerprint(prevCa.Cert.Raw), "expiresAt": prevCa.Cert.NotAfter}
+		}
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+func (s *Server) vpnCARotateHandler(c *gin.Context) {
+	if err := s.rotateVPNCa(); err != nil {
+		badRequest(c, err)
+		return
+	}
+	s.auditCtx(c, "settings.vpn_ca_rotate", "", "新 CA 已接管签发，旧 CA 进入并行信任")
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+func (s *Server) vpnCARetireHandler(c *gin.Context) {
+	if err := s.retirePreviousVPNCa(); err != nil {
+		serverError(c, err)
+		return
+	}
+	s.auditCtx(c, "settings.vpn_ca_retire", "", "旧 CA 已退出信任")
+	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
