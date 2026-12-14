@@ -18,8 +18,8 @@ export interface InboundDraft {
   sniffing: SniffSpec
 }
 
-const PROTOCOLS: Protocol[] = ['vless', 'vmess', 'trojan', 'shadowsocks', 'hysteria2', 'tuic', 'anytls', 'snell', 'shadowtls', 'naive', 'socks', 'http']
-const TRANSPORTS: Transport[] = ['tcp', 'ws', 'grpc', 'httpupgrade', 'xhttp', 'kcp', 'quic']
+const PROTOCOLS: Protocol[] = ['vless', 'vmess', 'trojan', 'shadowsocks', 'hysteria2', 'tuic', 'anytls', 'snell', 'shadowtls', 'naive', 'socks', 'http', 'ikev2']
+const TRANSPORTS: Transport[] = ['tcp', 'udp', 'ws', 'grpc', 'httpupgrade', 'xhttp', 'kcp', 'quic']
 const SECURITIES: Security[] = ['reality', 'tls', 'none']
 const SS_METHODS = ['2022-blake3-aes-128-gcm', '2022-blake3-aes-256-gcm', '2022-blake3-chacha20-poly1305']
 

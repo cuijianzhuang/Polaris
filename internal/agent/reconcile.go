@@ -73,7 +73,7 @@ func (a *Agent) limitWire(t model.CoreType) *model.LimitWire {
 var cfgNames = map[model.CoreType]string{
 	model.CoreXray: "xray.json", model.CoreSingbox: "singbox.json", model.CoreHysteria: "hysteria.json",
 	model.CoreForwarder: "realm.toml", model.CoreMihomo: "mihomo.yaml", model.CoreCaddy: "Caddyfile", model.CoreGost: "gost.yaml",
-	model.CoreCloudflared: "tunnels.json",
+	model.CoreCloudflared: "tunnels.json", model.CoreStrongswan: "swanctl.conf",
 }
 
 // applyResult describes one reconcile.

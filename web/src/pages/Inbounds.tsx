@@ -479,7 +479,7 @@ function InboundDrawer({ nodes, editing, snellNode, onClose, onSaved, onDelete }
       <Section step={1} title={t('基础')} summary={[node?.name, tag, port && ':' + port, enabled ? '' : t('已停用')].filter(Boolean).join(' · ')}>
         <Field label={t('节点')} htmlFor="ib-node">
           <GlassSelectField id="ib-node" value={nodeId} disabled={!!editing} onChange={(e) => setNodeId(e.target.value)}>
-            {nodes.map((n) => <option key={n.id} value={n.id}>{n.name} · {t('已装 {cores}', { cores: n.cores.map((c) => `${coreShort[c.type]} v${c.version}`).join(' / ') || t('无内核') })}</option>)}
+            {nodes.map((n) => <option key={n.id} value={n.id}>{n.name} · {t('已装 {cores}', { cores: n.cores.map((c) => `${coreShort[c.type]} ${c.version === 'system' ? t('系统包') : 'v' + c.version}`).join(' / ') || t('无内核') })}</option>)}
           </GlassSelectField>
         </Field>
         <div className="form-grid">
@@ -515,7 +515,7 @@ function InboundDrawer({ nodes, editing, snellNode, onClose, onSaved, onDelete }
       <Section step={2} title={t('协议与传输')} summary={[draft.protocol.type, draft.transport.type, draft.security.type].filter((x) => x && x !== 'none').join(' · ')}>
         {proxyCores.length === 0 ? <div className="note warn">{t('该节点还没有可承载入站的内核，请先在「节点与内核」安装。')}</div> : (
           <InboundFields showPresets draft={draft} onChange={setDraft} caps={coreCaps} allCaps={proxyCores} certs={certs.data} nodeId={nodeId}
-            coreChoices={proxyCores.map((c) => ({ core: c.core, version: c.version, hint: `v${c.version} · ${c.hotUsers ? t('支持热增删用户') : t('用户变更需重载')}` }))} />
+            coreChoices={proxyCores.map((c) => ({ core: c.core, version: c.version, hint: `${c.version === 'system' ? t('系统包') : 'v' + c.version} · ${c.hotUsers ? t('支持热增删用户') : t('用户变更需重载')}` }))} />
         )}
         {draft.core === 'xray' && (draft.protocol.type === 'vless' || draft.protocol.type === 'trojan') && draft.transport.type === 'tcp' &&
           (draft.security.type === 'tls' || draft.security.type === 'reality') && (

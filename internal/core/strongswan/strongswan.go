@@ -2,11 +2,13 @@
 // L2TP/IPsec) with strongSwan's charon daemon, driven through a rendered
 // swanctl configuration. See docs/design/vpn-protocols.md.
 //
-// Batch 1 scope: the adapter renders and validates the swanctl config,
-// supervises charon, and reloads by restart. User hot-add/remove and
-// VICI-based traffic collection land in batch 2 (AddUsers returns
-// ErrNotSupported, so the agent falls back to a full reload; traffic
-// reports stay empty and PerUserTraffic reports false until then).
+// The adapter renders and validates the swanctl config, supervises
+// charon, loads the config into the running daemon after every
+// (re)start, and sets up forwarding/NAT for the client pools. User
+// hot-add/remove and VICI-based traffic collection land in batch 2
+// (AddUsers returns ErrNotSupported, so the agent falls back to a full
+// reload; traffic reports stay empty and PerUserTraffic reports false
+// until then).
 package strongswan
 
 import (
@@ -14,14 +16,26 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/cuijianzhuang/polaris/internal/core"
 	"github.com/cuijianzhuang/polaris/internal/model"
 )
+
+// runCmd executes a helper command (swanctl, iptables); a variable so
+// tests can substitute a fake.
+var runCmd = func(ctx context.Context, name string, args ...string) (string, error) {
+	out, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
+	return string(out), err
+}
+
+var lookPath = exec.LookPath
 
 func init() {
 	core.Register(model.CoreStrongswan, func(o core.Options) core.CoreAdapter { return New(o) })
@@ -36,10 +50,11 @@ const (
 )
 
 type Adapter struct {
-	opt  core.Options
-	proc *core.Process
-	mu   sync.Mutex
-	n    int // inbound count from the last render, for Health
+	opt   core.Options
+	proc  *core.Process
+	mu    sync.Mutex
+	n     int      // inbound count from the last render, for Health
+	pools []string // client pool CIDRs from the last render, for NAT setup
 }
 
 func New(o core.Options) *Adapter {
@@ -88,8 +103,18 @@ func (a *Adapter) inbounds(spec *model.NodeSpec) []model.Inbound {
 // uses for its certificates).
 func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
 	ins := a.inbounds(spec)
+	var pools []string
+	for _, in := range ins {
+		if in.Protocol.VPNPoolV4 != "" {
+			pools = append(pools, in.Protocol.VPNPoolV4)
+		}
+		if in.Protocol.VPNPoolV6 != "" {
+			pools = append(pools, in.Protocol.VPNPoolV6)
+		}
+	}
 	a.mu.Lock()
 	a.n = len(ins)
+	a.pools = pools
 	a.mu.Unlock()
 
 	var b strings.Builder
@@ -127,9 +152,10 @@ func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
 		}
 		b.WriteString("}\n")
 	}
-	// charon's own config: point its VICI socket and logging at the work
-	// directory so a panel-managed instance never collides with a
-	// system strongSwan on the same node.
+	// charon's own config: modular plugin loading with the distro's
+	// plugin defaults. The VICI socket stays at the compiled-in default
+	// (/var/run/charon.vici): the install step disables the distro's own
+	// strongSwan units, so nothing else competes for it.
 	conf := "charon {\n  load_modular = yes\n  plugins {\n    include strongswan.d/charon/*.conf\n  }\n}\ninclude strongswan.d/*.conf\n"
 	if err := core.AtomicWrite(filepath.Join(a.opt.WorkDir, "strongswan.conf"), []byte(conf), 0o600); err != nil {
 		return nil, err
@@ -147,11 +173,14 @@ func (a *Adapter) renderIKEv2(b *strings.Builder, in model.Inbound) error {
 	if _, _, err := net.ParseCIDR(in.Protocol.VPNPoolV6); in.Protocol.VPNPoolV6 != "" && err != nil {
 		return fmt.Errorf("strongswan: inbound %s: bad IPv6 pool %q", in.Tag, in.Protocol.VPNPoolV6)
 	}
+	// swanctl resolves the certs named in a connection under
+	// <dir>/x509 and private keys under <dir>/private, where <dir> is
+	// the --directory passed to swanctl --load-all (see Adapter.loadAll).
 	certName := in.Tag + ".pem"
-	if err := core.AtomicWrite(filepath.Join(a.opt.WorkDir, certName), []byte(in.Security.CertPEM), 0o600); err != nil {
+	if err := core.AtomicWrite(filepath.Join(a.opt.WorkDir, "swanctl", "x509", certName), []byte(in.Security.CertPEM), 0o600); err != nil {
 		return err
 	}
-	if err := core.AtomicWrite(filepath.Join(a.opt.WorkDir, in.Tag+"-key.pem"), []byte(in.Security.KeyPEM), 0o600); err != nil {
+	if err := core.AtomicWrite(filepath.Join(a.opt.WorkDir, "swanctl", "private", in.Tag+"-key.pem"), []byte(in.Security.KeyPEM), 0o600); err != nil {
 		return err
 	}
 	id := in.Security.ServerName
@@ -230,23 +259,149 @@ func (a *Adapter) Start(ctx context.Context) error {
 	if a.proc == nil {
 		return fmt.Errorf("strongswan: no charon binary configured")
 	}
-	return a.proc.Start(ctx)
+	if err := a.proc.Start(ctx); err != nil {
+		return err
+	}
+	return a.afterStart(ctx)
 }
 
 func (a *Adapter) Stop(ctx context.Context) error {
+	a.removeNAT(ctx)
 	if a.proc == nil {
 		return nil
 	}
 	return a.proc.Stop(ctx)
 }
 
-// Reload restarts charon; batch 2 replaces this with a swanctl/VICI
-// hot load so user changes stop dropping live tunnels.
+// Reload restarts charon and reloads the configuration; the VICI hot
+// load that keeps live tunnels up across user changes is batch 2.
 func (a *Adapter) Reload(ctx context.Context) error {
 	if a.proc == nil {
 		return fmt.Errorf("strongswan: no charon binary configured")
 	}
-	return a.proc.Restart(ctx)
+	if err := a.proc.Restart(ctx); err != nil {
+		return err
+	}
+	return a.afterStart(ctx)
+}
+
+// afterStart loads the rendered configuration into the running charon
+// and sets up forwarding for the client pools. charon without a load
+// serves nothing, so a load failure is a start failure.
+func (a *Adapter) afterStart(ctx context.Context) error {
+	if err := a.loadAll(ctx); err != nil {
+		return err
+	}
+	a.applyNAT(ctx)
+	return nil
+}
+
+// loadAll runs swanctl --load-all against the rendered config,
+// retrying while charon's VICI socket comes up.
+func (a *Adapter) loadAll(ctx context.Context) error {
+	swanctl, err := lookPath("swanctl")
+	if err != nil {
+		return fmt.Errorf("strongswan: swanctl not found on this node")
+	}
+	args := []string{"--load-all",
+		"--file", filepath.Join(a.opt.WorkDir, "swanctl.conf"),
+		"--directory", filepath.Join(a.opt.WorkDir, "swanctl")}
+	deadline := time.Now().Add(20 * time.Second)
+	var lastErr error
+	for {
+		out, err := runCmd(ctx, swanctl, args...)
+		if err == nil {
+			return nil
+		}
+		lastErr = fmt.Errorf("swanctl --load-all: %v (%s)", err, strings.TrimSpace(out))
+		if time.Now().After(deadline) {
+			return lastErr
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+}
+
+// natRule is one iptables/ip6tables rule for a client pool.
+type natRule struct {
+	bin   string
+	table string // "" for the filter table
+	chain string
+	rest  []string
+}
+
+// poolNATRules builds the forwarding + masquerade rules that let pool
+// clients reach the internet through this node.
+func poolNATRules(pools []string) []natRule {
+	var out []natRule
+	for _, cidr := range pools {
+		bin := "iptables"
+		if strings.Contains(cidr, ":") {
+			bin = "ip6tables"
+		}
+		out = append(out,
+			natRule{bin, "nat", "POSTROUTING", []string{"-s", cidr, "-j", "MASQUERADE"}},
+			natRule{bin, "", "FORWARD", []string{"-s", cidr, "-j", "ACCEPT"}},
+			natRule{bin, "", "FORWARD", []string{"-d", cidr, "-j", "ACCEPT"}},
+		)
+	}
+	return out
+}
+
+func (r natRule) withVerb(verb string) []string {
+	var args []string
+	if r.table != "" {
+		args = append(args, "-t", r.table)
+	}
+	args = append(args, verb, r.chain)
+	return append(args, r.rest...)
+}
+
+func (r natRule) String() string {
+	return r.bin + " " + strings.Join(r.withVerb("-A"), " ")
+}
+
+// applyNAT enables IP forwarding and installs the pool rules
+// idempotently. Failures are logged, not fatal: on a host whose
+// firewall stack the agent cannot drive, the tunnel still comes up and
+// the admin can see why egress fails in the log.
+func (a *Adapter) applyNAT(ctx context.Context) {
+	a.mu.Lock()
+	pools := append([]string(nil), a.pools...)
+	a.mu.Unlock()
+	if len(pools) == 0 {
+		return
+	}
+	hasV6 := false
+	for _, p := range pools {
+		if strings.Contains(p, ":") {
+			hasV6 = true
+		}
+	}
+	_ = os.WriteFile("/proc/sys/net/ipv4/ip_forward", []byte("1\n"), 0o644)
+	if hasV6 {
+		_ = os.WriteFile("/proc/sys/net/ipv6/conf/all/forwarding", []byte("1\n"), 0o644)
+	}
+	for _, r := range poolNATRules(pools) {
+		if _, err := runCmd(ctx, r.bin, r.withVerb("-C")...); err == nil {
+			continue // already installed
+		}
+		if out, err := runCmd(ctx, r.bin, r.withVerb("-A")...); err != nil {
+			a.opt.Logger.Warn("strongswan: NAT rule failed", "rule", r.String(), "err", err, "out", strings.TrimSpace(out))
+		}
+	}
+}
+
+func (a *Adapter) removeNAT(ctx context.Context) {
+	a.mu.Lock()
+	pools := append([]string(nil), a.pools...)
+	a.mu.Unlock()
+	for _, r := range poolNATRules(pools) {
+		_, _ = runCmd(ctx, r.bin, r.withVerb("-D")...)
+	}
 }
 
 func (a *Adapter) AddUsers(context.Context, string, []model.User) error {
