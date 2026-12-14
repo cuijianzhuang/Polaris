@@ -476,6 +476,12 @@ const m: Record<string, string> = {
   "重签": "Reissue",
   "吊销 {name} 的 OpenVPN 证书？该用户将立即无法连接。": "Revoke {name}'s OpenVPN certificate? The user will be unable to connect immediately.",
   "证书已吊销": "Certificate revoked",
+  "证书即将到期": "Certificates expiring soon",
+  "{name} 的证书将于 {date} 到期（剩余 {days} 天）": "{name}'s certificate expires on {date} ({days} days left)",
+  "在线会话": "Online sessions",
+  "当前没有用户连接 OpenVPN 入站。": "No users are connected to an OpenVPN inbound right now.",
+  "虚拟 IP": "Virtual IP",
+  "最近活跃": "Last active",
 }
 
 export default m

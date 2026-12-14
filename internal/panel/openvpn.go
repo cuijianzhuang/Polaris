@@ -1,6 +1,7 @@
 package panel
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/binary"
@@ -94,9 +95,12 @@ func (s *Server) ovpnCRLCombined() (string, error) {
 }
 
 // ovpnCRLFor returns one CA's CRL PEM, regenerating the cached list
-// only when the revoked set changed or the cache is within a day of
-// expiry, so spec bytes stay stable across builds (design §6). The
-// revoked set is filtered to certificates issued by this CA.
+// only when the revoked set changed or the cache is within two days
+// of expiry, so spec bytes stay stable across builds (design §6). The
+// two-day margin is what the periodic refresh (runOVPNCRLRefresh)
+// relies on: an hourly pass always regenerates well before a CRL on
+// a quiet node can lapse. The revoked set is filtered to
+// certificates issued by this CA.
 func (s *Server) ovpnCRLFor(ca *pki.VPNCa, row *store.VPNCa) (string, error) {
 	var all []store.UserOVPNCert
 	now := time.Now()
@@ -123,7 +127,7 @@ func (s *Server) ovpnCRLFor(ca *pki.VPNCa, row *store.VPNCa) (string, error) {
 	sort.Strings(serials)
 	sum := sha256.Sum256([]byte(strings.Join(serials, ",")))
 	hash := hex.EncodeToString(sum[:])
-	if row.CRLPEM != "" && row.CRLSetHash == hash && time.Until(row.CRLNextUpdate) > 24*time.Hour {
+	if row.CRLPEM != "" && row.CRLSetHash == hash && time.Until(row.CRLNextUpdate) > 48*time.Hour {
 		return row.CRLPEM, nil
 	}
 	crl, err := ca.BuildCRL(entries, 7*24*time.Hour)
@@ -137,6 +141,81 @@ func (s *Server) ovpnCRLFor(ca *pki.VPNCa, row *store.VPNCa) (string, error) {
 		return "", err
 	}
 	return row.CRLPEM, nil
+}
+
+// refreshOVPNCRLs runs one periodic CRL maintenance pass: it lets
+// ovpnCRLFor regenerate any trusted CA's cached CRL whose remaining
+// validity fell under the refresh margin, and when the CRL bytes
+// changed it marks every node hosting an openvpn inbound dirty, so
+// the reconciler pushes the fresh list out. Without this pass a CRL
+// only ever changed as a side effect of a spec build, and a node
+// whose spec stayed untouched for the CRL's whole 7-day life would
+// end up verifying clients against an expired list. It reports
+// whether any CRL changed.
+func (s *Server) refreshOVPNCRLs() bool {
+	before := map[string]string{}
+	{
+		var rows []store.VPNCa
+		if err := s.st.DB.Find(&rows).Error; err != nil {
+			s.log.Warn("openvpn crl refresh: read CA rows", "err", err)
+			return false
+		}
+		if len(rows) == 0 {
+			return false // no VPN CA yet: nothing has ever been issued
+		}
+		for _, r := range rows {
+			before[r.ID] = r.CRLPEM
+		}
+	}
+	if _, err := s.ovpnCRLCombined(); err != nil {
+		s.log.Warn("openvpn crl refresh", "err", err)
+		return false
+	}
+	changed := false
+	{
+		var rows []store.VPNCa
+		if err := s.st.DB.Find(&rows).Error; err != nil {
+			s.log.Warn("openvpn crl refresh: re-read CA rows", "err", err)
+			return false
+		}
+		for _, r := range rows {
+			if old, ok := before[r.ID]; ok && old != r.CRLPEM {
+				changed = true
+			}
+		}
+	}
+	if !changed {
+		return false
+	}
+	var nodeIDs []string
+	if err := s.st.DB.Model(&store.Inbound{}).Where("core = ?", model.CoreOpenVPN).
+		Distinct().Pluck("node_id", &nodeIDs).Error; err != nil {
+		s.log.Warn("openvpn crl refresh: list nodes", "err", err)
+		return true
+	}
+	if len(nodeIDs) > 0 {
+		s.MarkDirty("openvpn crl refresh", nodeIDs...)
+	}
+	return true
+}
+
+// runOVPNCRLRefresh is the hourly CRL maintenance loop. The first
+// pass runs a minute after startup so a panel that was down while a
+// CRL aged past the refresh margin recovers promptly instead of
+// waiting out the first tick.
+func (s *Server) runOVPNCRLRefresh(ctx context.Context) {
+	delay := time.Minute
+	for ctx.Err() == nil {
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
+		s.refreshOVPNCRLs()
+		delay = time.Hour
+	}
 }
 
 // ovpnServerCert returns the inbound's server certificate, signing a

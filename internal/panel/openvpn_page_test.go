@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/cuijianzhuang/polaris/internal/model"
 )
@@ -95,5 +96,84 @@ func TestOVPNCertRoster(t *testing.T) {
 	rows = getOVPNRoster(t, c)
 	if len(rows) != 1 || rows[0].Status != "revoked" || rows[0].RevokedAt == nil {
 		t.Fatalf("roster after revoke = %+v, want one revoked row", rows)
+	}
+}
+
+type ovpnSessionRow struct {
+	UserID      string `json:"userId"`
+	Username    string `json:"username"`
+	VPNUsername string `json:"vpnUsername"`
+	InboundID   string `json:"inboundId"`
+	InboundTag  string `json:"inboundTag"`
+	NodeID      string `json:"nodeId"`
+	NodeName    string `json:"nodeName"`
+	VirtualIP   string `json:"virtualIp"`
+	LastSeen    string `json:"lastSeen"`
+}
+
+func getOVPNSessions(t *testing.T, c *apiClient) []ovpnSessionRow {
+	t.Helper()
+	req, _ := http.NewRequest("GET", c.base+"/openvpn/sessions", nil)
+	req.Header.Set("Authorization", "Bearer "+c.tok)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		t.Fatalf("sessions status %d", resp.StatusCode)
+	}
+	var rows []ovpnSessionRow
+	if err := json.NewDecoder(resp.Body).Decode(&rows); err != nil {
+		t.Fatalf("sessions decode: %v", err)
+	}
+	return rows
+}
+
+// OpenVPN module page sessions (GET /openvpn/sessions): derived from
+// the agent online-IP reports — an entitled user reported on the
+// inbound's node with an address inside the inbound's pool counts as
+// connected; other addresses, unentitled users and stale reports do
+// not.
+func TestOVPNSessions(t *testing.T) {
+	s, c, aliceID := ovpnFixture(t, []string{model.VPNOpenVPNFeature})
+
+	rows := getOVPNSessions(t, c)
+	if rows == nil || len(rows) != 0 {
+		t.Fatalf("sessions before any report = %+v, want empty", rows)
+	}
+
+	// Alice is reported on n1 with a tunnel address and a public
+	// source address: only the tunnel address is a session.
+	s.shared.setNodeIPs(aliceID, "n1", []string{"10.11.0.5", "203.0.113.9"}, time.Now())
+	rows = getOVPNSessions(t, c)
+	if len(rows) != 1 {
+		t.Fatalf("sessions after report = %+v, want exactly one", rows)
+	}
+	r := rows[0]
+	if r.UserID != aliceID || r.Username != "alice" || r.VPNUsername != "alice-vpn" {
+		t.Fatalf("session identity = %+v", r)
+	}
+	if r.InboundID != "o1" || r.InboundTag != "ovpn-jp" || r.NodeID != "n1" || r.NodeName != "line-jp" {
+		t.Fatalf("session target = %+v", r)
+	}
+	if r.VirtualIP != "10.11.0.5" || r.LastSeen == "" {
+		t.Fatalf("session address = %+v", r)
+	}
+
+	// Bob holds a tunnel address on the same node but is not granted
+	// the inbound: no session.
+	_, bob := c.do("POST", "/users", map[string]any{"username": "bob"})
+	bobID := bob["id"].(string)
+	s.shared.setNodeIPs(bobID, "n1", []string{"10.11.0.6"}, time.Now())
+	if rows = getOVPNSessions(t, c); len(rows) != 1 {
+		t.Fatalf("sessions with unentitled report = %+v, want still one", rows)
+	}
+
+	// A stale sighting (older than the online window) ends the
+	// session.
+	s.shared.setNodeIPs(aliceID, "n1", []string{"10.11.0.5"}, time.Now().Add(-2*time.Minute))
+	if rows = getOVPNSessions(t, c); len(rows) != 0 {
+		t.Fatalf("sessions after stale report = %+v, want empty", rows)
 	}
 }
