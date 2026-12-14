@@ -1,0 +1,288 @@
+// Package openvpn adapts the OpenVPN community daemon to the panel's
+// CoreAdapter contract (design openvpn-module): one daemon process per
+// inbound, configuration and key material rendered by the panel / this
+// adapter into a per-inbound directory, and a unix-socket management
+// interface per process. The daemon is a node system package; nothing
+// of OpenVPN Access Server (proprietary) is involved.
+package openvpn
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+
+	"github.com/cuijianzhuang/polaris/internal/core"
+	"github.com/cuijianzhuang/polaris/internal/model"
+)
+
+func init() {
+	core.Register(model.CoreOpenVPN, func(o core.Options) core.CoreAdapter { return New(o) })
+}
+
+type instance struct {
+	tag     string
+	dir     string
+	cfgPath string
+	hash    string
+	proc    *core.Process
+	users   map[string]string // cert CN -> panel user ID
+	pool    string
+}
+
+type Adapter struct {
+	opt   core.Options
+	mu    sync.Mutex
+	insts map[string]*instance
+	pools []string
+}
+
+func New(o core.Options) *Adapter {
+	return &Adapter{opt: o, insts: map[string]*instance{}}
+}
+
+func (a *Adapter) Type() model.CoreType { return model.CoreOpenVPN }
+
+func (a *Adapter) Capabilities(v string) model.CapSet {
+	return model.CapSet{
+		Core:    model.CoreOpenVPN,
+		Version: v,
+		Combos: []model.Combo{
+			{Protocol: model.ProtoOpenVPN, Transport: model.TransUDP, Security: model.SecNone},
+		},
+		HotUsers: false,
+	}
+}
+
+// PerUserTraffic stays false in batch 1: the management bytecount
+// metering lands in batch 2 (design §9).
+func (a *Adapter) PerUserTraffic() bool { return false }
+
+func safeName(tag string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' {
+			return r
+		}
+		return '-'
+	}, tag)
+}
+
+// Render writes every inbound's daemon directory (config + key
+// material) and returns a digest document the reconcile loop uses for
+// change detection.
+func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
+	ins := spec.InboundsFor(model.CoreOpenVPN)
+	sort.Slice(ins, func(i, j int) bool { return ins[i].Tag < ins[j].Tag })
+	combined := map[string]string{}
+	next := map[string]*instance{}
+	var pools []string
+	for _, in := range ins {
+		if in.Transport.Type != "" && in.Transport.Type != model.TransUDP {
+			return nil, fmt.Errorf("openvpn: inbound %s: only UDP is supported in this batch", in.Tag)
+		}
+		if in.Protocol.OVPNMode == "certpass" {
+			return nil, fmt.Errorf("openvpn: inbound %s: certificate+password mode arrives in batch 2", in.Tag)
+		}
+		if in.Security.CACertPEM == "" || in.Security.CertPEM == "" || in.Security.KeyPEM == "" || in.Security.CRLPEM == "" {
+			return nil, fmt.Errorf("openvpn: inbound %s is missing CA / server certificate / CRL material (design D5 fail-closed)", in.Tag)
+		}
+		if in.Protocol.OVPNTLSServerKey == "" {
+			return nil, fmt.Errorf("openvpn: inbound %s is missing its tls-crypt-v2 server key", in.Tag)
+		}
+		if in.Protocol.VPNPoolV4 == "" {
+			return nil, fmt.Errorf("openvpn: inbound %s needs an IPv4 pool", in.Tag)
+		}
+		_, ipnet, err := net.ParseCIDR(in.Protocol.VPNPoolV4)
+		if err != nil {
+			return nil, fmt.Errorf("openvpn: inbound %s: bad IPv4 pool %q", in.Tag, in.Protocol.VPNPoolV4)
+		}
+		dir := filepath.Join(a.opt.WorkDir, "ovpn-"+safeName(in.Tag))
+		files := map[string]string{
+			"ca.crt":         in.Security.CACertPEM,
+			"server.crt":     in.Security.CertPEM,
+			"server.key":     in.Security.KeyPEM,
+			"crl.pem":        in.Security.CRLPEM,
+			"tls-server.key": in.Protocol.OVPNTLSServerKey,
+		}
+		for name, content := range files {
+			if err := core.AtomicWrite(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+				return nil, err
+			}
+		}
+		cfg := renderServerConf(in, dir, ipnet)
+		cfgPath := filepath.Join(dir, "server.conf")
+		if err := core.AtomicWrite(cfgPath, []byte(cfg), 0o600); err != nil {
+			return nil, err
+		}
+		sum := sha256.Sum256([]byte(cfg + in.Security.CertPEM + in.Security.CRLPEM + in.Protocol.OVPNTLSServerKey))
+		hash := hex.EncodeToString(sum[:])
+		combined[in.Tag] = hash
+		users := map[string]string{}
+		for _, u := range in.Users {
+			if u.VPNUsername != "" && u.ID != "" {
+				users[u.VPNUsername] = u.ID
+			}
+		}
+		next[in.Tag] = &instance{tag: in.Tag, dir: dir, cfgPath: cfgPath, hash: hash, users: users, pool: in.Protocol.VPNPoolV4}
+		pools = append(pools, in.Protocol.VPNPoolV4)
+		if in.Protocol.VPNPoolV6 != "" {
+			pools = append(pools, in.Protocol.VPNPoolV6)
+		}
+	}
+	a.mu.Lock()
+	// Carry live processes over to the new descriptors; changed or
+	// removed instances are reconciled in Reload.
+	for tag, nx := range next {
+		if cur, ok := a.insts[tag]; ok {
+			nx.proc = cur.proc
+		}
+	}
+	a.insts = next
+	a.pools = pools
+	a.mu.Unlock()
+	out, _ := json.Marshal(combined)
+	return out, nil
+}
+
+func renderServerConf(in model.Inbound, dir string, ipnet *net.IPNet) string {
+	var b strings.Builder
+	b.WriteString("# generated by Polaris; do not edit\n")
+	fmt.Fprintf(&b, "port %d\nproto udp\ndev tun\ntopology subnet\n", in.Port)
+	if ip := net.ParseIP(in.Listen); ip != nil {
+		fmt.Fprintf(&b, "local %s\n", in.Listen)
+	}
+	fmt.Fprintf(&b, "ca %s\ncert %s\nkey %s\ndh none\ncrl-verify %s\ntls-crypt-v2 %s\n",
+		filepath.Join(dir, "ca.crt"), filepath.Join(dir, "server.crt"), filepath.Join(dir, "server.key"),
+		filepath.Join(dir, "crl.pem"), filepath.Join(dir, "tls-server.key"))
+	fmt.Fprintf(&b, "server %s %s\n", ipnet.IP.String(), net.IP(ipnet.Mask).String())
+	for _, d := range in.Protocol.VPNDNS {
+		fmt.Fprintf(&b, "push \"dhcp-option DNS %s\"\n", d)
+	}
+	if in.Protocol.OVPNRedirectGW {
+		b.WriteString("push \"redirect-gateway def1 bypass-dhcp\"\n")
+	}
+	for _, r := range in.Protocol.OVPNRoutes {
+		if _, rn, err := net.ParseCIDR(r); err == nil {
+			fmt.Fprintf(&b, "push \"route %s %s\"\n", rn.IP.String(), net.IP(rn.Mask).String())
+		}
+	}
+	if in.Protocol.OVPNMaxClients > 0 {
+		fmt.Fprintf(&b, "max-clients %d\n", in.Protocol.OVPNMaxClients)
+	}
+	fmt.Fprintf(&b, "management %s unix\n", filepath.Join(dir, "mgmt.sock"))
+	b.WriteString("data-ciphers AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305\n")
+	b.WriteString("tls-version-min 1.2\nauth SHA256\nkeepalive 10 120\nexplicit-exit-notify 1\nverb 3\n")
+	return b.String()
+}
+
+func (a *Adapter) Validate(cfg []byte) error {
+	var combined map[string]string
+	if len(cfg) > 0 && json.Unmarshal(cfg, &combined) != nil {
+		return fmt.Errorf("openvpn: corrupt render digest")
+	}
+	return nil
+}
+
+func (a *Adapter) procFor(inst *instance) *core.Process {
+	if inst.proc == nil {
+		inst.proc = core.NewProcess("openvpn-"+inst.tag, a.opt.BinPath, a.opt.WorkDir, a.opt.Logger,
+			"--config", inst.cfgPath)
+		inst.proc.BindToParent = a.opt.BindToParent
+	}
+	return inst.proc
+}
+
+func (a *Adapter) Start(ctx context.Context) error {
+	a.mu.Lock()
+	insts := make([]*instance, 0, len(a.insts))
+	for _, in := range a.insts {
+		insts = append(insts, in)
+	}
+	a.mu.Unlock()
+	for _, in := range insts {
+		if err := a.procFor(in).Start(ctx); err != nil {
+			return err
+		}
+	}
+	a.applyNAT(ctx)
+	return nil
+}
+
+func (a *Adapter) Stop(ctx context.Context) error {
+	a.mu.Lock()
+	insts := make([]*instance, 0, len(a.insts))
+	for _, in := range a.insts {
+		insts = append(insts, in)
+	}
+	a.mu.Unlock()
+	a.removeNAT(ctx)
+	for _, in := range insts {
+		if in.proc != nil {
+			_ = in.proc.Stop(ctx)
+		}
+	}
+	return nil
+}
+
+// Reload restarts every instance: spec changes for OpenVPN (new CRL,
+// new server certificate, pool changes) all want a fresh daemon in
+// batch 1; finer-grained hot paths arrive with batch 2.
+func (a *Adapter) Reload(ctx context.Context) error {
+	a.mu.Lock()
+	insts := make([]*instance, 0, len(a.insts))
+	for _, in := range a.insts {
+		insts = append(insts, in)
+	}
+	a.mu.Unlock()
+	for _, in := range insts {
+		if err := a.procFor(in).Restart(ctx); err != nil {
+			return err
+		}
+	}
+	a.applyNAT(ctx)
+	return nil
+}
+
+func (a *Adapter) AddUsers(context.Context, string, []model.User) error { return core.ErrNotSupported }
+
+func (a *Adapter) RemoveUsers(context.Context, string, []string) error { return core.ErrNotSupported }
+
+func (a *Adapter) CollectTraffic(context.Context) ([]model.TrafficDelta, error) {
+	return nil, nil // batch 2: management bytecount events
+}
+
+func (a *Adapter) Health(context.Context) model.CoreStatus {
+	st := model.CoreStatus{Type: model.CoreOpenVPN, Version: a.opt.Version}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	st.Inbounds = len(a.insts)
+	running := 0
+	for _, in := range a.insts {
+		if in.proc != nil && in.proc.Running() {
+			running++
+			if st.PID == 0 {
+				st.PID, st.StartedAt = in.proc.PID(), in.proc.StartedAt()
+			}
+		} else if in.proc != nil && st.Error == "" {
+			if err := in.proc.LastError(); err != nil {
+				st.Error = in.tag + ": " + err.Error()
+			}
+		}
+	}
+	st.Running = len(a.insts) > 0 && running == len(a.insts)
+	if len(a.insts) > 0 && running > 0 && running < len(a.insts) && st.Error == "" {
+		st.Error = "some openvpn instances are not running"
+	}
+	return st
+}
+
+var runCmd = func(ctx context.Context, name string, args ...string) ([]byte, error) {
+	return exec.CommandContext(ctx, name, args...).CombinedOutput()
+}

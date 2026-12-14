@@ -7,4 +7,8 @@ package model
 const (
 	VPNIKEv2Feature = "vpn-ikev2-v1"
 	VPNL2TPFeature  = "vpn-l2tp-v1"
+	// VPNOpenVPNFeature gates OpenVPN inbounds: the agent advertises
+	// it only when a usable openvpn binary (>= 2.5) and a tun device
+	// are present on the node (design openvpn-module D9).
+	VPNOpenVPNFeature = "vpn-openvpn-v1"
 )

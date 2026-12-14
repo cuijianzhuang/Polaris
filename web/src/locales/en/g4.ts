@@ -420,6 +420,16 @@ const m: Record<string, string> = {
   'mihomo 的 VLESS Encryption（X25519 认证）+ XHTTP + REALITY': 'mihomo\'s VLESS Encryption (X25519 authentication) + XHTTP + REALITY',
   'mihomo 的 VLESS Encryption（X25519 认证）+ XHTTP + TLS；ECH 加密真实 SNI，密钥保存时按 SNI 自动生成': 'mihomo\'s VLESS Encryption (X25519 authentication) + XHTTP + TLS; ECH encrypts the real SNI, keys auto-generate from the SNI on save',
   'mihomo 的 AnyTLS + TLS；ECH 加密真实 SNI，密钥保存时按 SNI 自动生成': 'mihomo\'s AnyTLS + TLS; ECH encrypts the real SNI, keys auto-generate from the SNI on save',
+  '认证模式': 'Authentication mode',
+  '证书+密码在下一批开放': 'Certificate + password arrives in the next batch',
+  '纯证书': 'Certificate only',
+  '证书 + 密码（下一批）': 'Certificate + password (next batch)',
+  '推送路由': 'Pushed routes',
+  '逗号分隔的 CIDR，经隧道可达的内网段': 'Comma-separated CIDRs reachable through the tunnel',
+  '0 表示不限': '0 means unlimited',
+  '全局转发（redirect-gateway，客户端全部流量走隧道）': 'Redirect gateway (all client traffic through the tunnel)',
+  'OpenVPN · 用节点系统包': 'OpenVPN · node system package',
+  'OpenVPN 由节点系统包提供、不从 GitHub 下载。Debian / Ubuntu 节点点确定后 Agent 会自动安装（约一分钟）；需要 openvpn ≥ 2.5 且节点有 /dev/net/tun（KVM/独服没问题，OpenVZ/LXC 需宿主机放行 tun）。装好前节点不会广告 OpenVPN 能力，入站不会下发。': 'OpenVPN comes from the node system packages, not GitHub. On Debian / Ubuntu the agent installs it automatically after you confirm (about a minute); it needs openvpn ≥ 2.5 and a /dev/net/tun device (fine on KVM / dedicated hosts; OpenVZ / LXC need tun enabled by the host). Until then the node does not advertise the OpenVPN capability and inbounds are not dispatched.',
 }
 
 export default m

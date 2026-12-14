@@ -36,6 +36,7 @@ import (
 	_ "github.com/cuijianzhuang/polaris/internal/core/gost"
 	_ "github.com/cuijianzhuang/polaris/internal/core/hysteria"
 	_ "github.com/cuijianzhuang/polaris/internal/core/mihomo"
+	_ "github.com/cuijianzhuang/polaris/internal/core/openvpn"
 	_ "github.com/cuijianzhuang/polaris/internal/core/singbox"
 	_ "github.com/cuijianzhuang/polaris/internal/core/strongswan"
 	_ "github.com/cuijianzhuang/polaris/internal/core/xray"
@@ -367,6 +368,12 @@ func (a *Agent) featureSet() []string {
 			// Advertised only when strongSwan plus the xl2tpd / pppd
 			// pair are installed (design vpn-protocols batch 3).
 			if !vpnL2TPSupported() {
+				continue
+			}
+		case model.VPNOpenVPNFeature:
+			// Advertised only when a usable openvpn (>= 2.5) and a
+			// tun device are present (design openvpn-module D9).
+			if !openvpnSupported() {
 				continue
 			}
 		}

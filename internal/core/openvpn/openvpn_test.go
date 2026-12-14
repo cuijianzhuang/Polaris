@@ -1,0 +1,88 @@
+package openvpn
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/cuijianzhuang/polaris/internal/core"
+	"github.com/cuijianzhuang/polaris/internal/model"
+)
+
+func ovpnSpec() *model.NodeSpec {
+	return &model.NodeSpec{
+		NodeID: "n1",
+		Inbounds: []model.Inbound{{
+			ID: "i1", Tag: "ovpn-jp", Core: model.CoreOpenVPN, Enabled: true, Port: 1194,
+			Protocol: model.ProtocolSpec{
+				Type: model.ProtoOpenVPN, VPNPoolV4: "10.11.0.0/24",
+				VPNDNS: []string{"1.1.1.1"}, OVPNRedirectGW: true,
+				OVPNRoutes: []string{"192.168.0.0/24"}, OVPNMaxClients: 50,
+				OVPNTLSServerKey: "SERVERKEY",
+			},
+			Security: model.SecuritySpec{CACertPEM: "CA", CertPEM: "SRVCERT", KeyPEM: "SRVKEY", CRLPEM: "CRL"},
+			Users:    []model.User{{ID: "u1", VPNUsername: "alice"}},
+		}},
+	}
+}
+
+func TestRenderOpenVPN(t *testing.T) {
+	dir := t.TempDir()
+	a := New(core.Options{WorkDir: dir})
+	out, err := a.Render(ovpnSpec())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Validate(out); err != nil {
+		t.Fatal(err)
+	}
+	inst := filepath.Join(dir, "ovpn-ovpn-jp")
+	conf, err := os.ReadFile(filepath.Join(inst, "server.conf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"port 1194", "proto udp", "server 10.11.0.0 255.255.255.0",
+		"tls-crypt-v2 " + filepath.Join(inst, "tls-server.key"),
+		"crl-verify " + filepath.Join(inst, "crl.pem"),
+		"management " + filepath.Join(inst, "mgmt.sock") + " unix",
+		"push \"redirect-gateway def1 bypass-dhcp\"",
+		"push \"route 192.168.0.0 255.255.255.0\"",
+		"push \"dhcp-option DNS 1.1.1.1\"",
+		"max-clients 50", "dh none",
+	} {
+		if !strings.Contains(string(conf), want) {
+			t.Fatalf("conf missing %q:\n%s", want, conf)
+		}
+	}
+	for _, f := range []string{"ca.crt", "server.crt", "server.key", "crl.pem", "tls-server.key"} {
+		if _, err := os.Stat(filepath.Join(inst, f)); err != nil {
+			t.Fatal(f, err)
+		}
+	}
+	st := a.Health(context.Background())
+	if st.Inbounds != 1 || st.Running {
+		t.Fatalf("health = %+v", st)
+	}
+}
+
+func TestRenderOpenVPNFailClosed(t *testing.T) {
+	a := New(core.Options{WorkDir: t.TempDir()})
+	spec := ovpnSpec()
+	spec.Inbounds[0].Security.CRLPEM = ""
+	if _, err := a.Render(spec); err == nil {
+		t.Fatal("missing CRL must fail")
+	}
+	spec = ovpnSpec()
+	spec.Inbounds[0].Protocol.OVPNMode = "certpass"
+	if _, err := a.Render(spec); err == nil {
+		t.Fatal("certpass must fail in batch 1")
+	}
+	spec = ovpnSpec()
+	spec.Inbounds[0].Transport = model.TransportSpec{Type: model.TransTCP}
+	if _, err := a.Render(spec); err == nil {
+		t.Fatal("TCP must fail in batch 1")
+	}
+}
