@@ -1,6 +1,9 @@
 package strongswan
 
 import (
+	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -86,5 +89,58 @@ func TestCapabilities(t *testing.T) {
 	}
 	if cs.Supports(model.ProtoL2TP, model.TransUDP, model.SecTLS) {
 		t.Fatal("L2TP must not be advertised before batch 3")
+	}
+}
+
+func TestRenderStagesCertsUnderSwanctlDirs(t *testing.T) {
+	o := testOpts(t)
+	a := New(o)
+	if _, err := a.Render(ikeSpec()); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"swanctl/x509/ikev2-jp.pem", "swanctl/private/ikev2-jp-key.pem"} {
+		b, err := os.ReadFile(filepath.Join(o.WorkDir, p))
+		if err != nil || len(b) == 0 {
+			t.Fatalf("%s: err=%v", p, err)
+		}
+	}
+	if len(a.pools) != 1 || a.pools[0] != "10.9.0.0/24" {
+		t.Fatalf("pools=%v", a.pools)
+	}
+}
+
+func TestPoolNATRules(t *testing.T) {
+	rules := poolNATRules([]string{"10.9.0.0/24", "fd00:9::/64"})
+	if len(rules) != 6 {
+		t.Fatalf("rules=%d, want 6", len(rules))
+	}
+	if got := rules[0].withVerb("-A"); strings.Join(got, " ") != "-t nat -A POSTROUTING -s 10.9.0.0/24 -j MASQUERADE" {
+		t.Fatalf("nat rule: %v", got)
+	}
+	if got := rules[1].withVerb("-D"); strings.Join(got, " ") != "-D FORWARD -s 10.9.0.0/24 -j ACCEPT" {
+		t.Fatalf("fwd rule: %v", got)
+	}
+	if rules[3].bin != "ip6tables" {
+		t.Fatalf("v6 rule bin=%s", rules[3].bin)
+	}
+}
+
+func TestLoadAllCommand(t *testing.T) {
+	oldRun, oldLook := runCmd, lookPath
+	t.Cleanup(func() { runCmd, lookPath = oldRun, oldLook })
+	lookPath = func(n string) (string, error) { return "/usr/sbin/" + n, nil }
+	var got []string
+	runCmd = func(ctx context.Context, name string, args ...string) (string, error) {
+		got = append([]string{name}, args...)
+		return "", nil
+	}
+	o := testOpts(t)
+	a := New(o)
+	if err := a.loadAll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	want := "/usr/sbin/swanctl --load-all --file " + filepath.Join(o.WorkDir, "swanctl.conf") + " --directory " + filepath.Join(o.WorkDir, "swanctl")
+	if strings.Join(got, " ") != want {
+		t.Fatalf("cmd=%v\nwant %s", got, want)
 	}
 }

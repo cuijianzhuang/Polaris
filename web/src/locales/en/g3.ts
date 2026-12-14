@@ -81,6 +81,7 @@ const m: Record<string, string> = {
   '两个内核都支持某组合时，新入站默认落到这里': 'When both cores support a combination, new inbounds go to this one by default',
   'gRPC 热增删用户': 'Hot add/remove users via gRPC',
   'IKEv2 / L2TP VPN · 用节点系统包': 'IKEv2 / L2TP VPN · provided by the node system packages',
+  '系统包': 'system packages',
   'strongSwan 由节点系统包提供、不从 GitHub 下载。Debian / Ubuntu 节点点确定后 Agent 会自动安装系统包（约一分钟）；其他发行版请先在节点上装好 strongSwan 再登记。装好前节点不会广告 IKEv2 能力，VPN 入站不会下发。': 'strongSwan comes from the node system packages and is not downloaded from GitHub. On Debian / Ubuntu nodes the agent installs the packages automatically after you confirm (about a minute); on other distributions install strongSwan on the node first, then register it here. Until it is installed the node does not advertise IKEv2 capability and VPN inbounds are not dispatched.',
   'SIGHUP 重载': 'SIGHUP reload',
   '官方服务端 · 多入站 · HTTP 认证回调': 'Official server · multiple inbounds · HTTP auth callback',

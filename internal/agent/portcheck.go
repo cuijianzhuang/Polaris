@@ -51,6 +51,10 @@ func portsOf(spec *model.NodeSpec) []portUse {
 		if in.UsesUDP() {
 			out = append(out, portUse{"udp", host(in.Listen), in.Port, in.Tag})
 		}
+		if in.Core == model.CoreStrongswan {
+			// charon also binds UDP 4500 (NAT-T) next to the IKE port.
+			out = append(out, portUse{"udp", host(in.Listen), 4500, in.Tag})
+		}
 	}
 	for _, f := range spec.Forwards {
 		for _, n := range strings.Split(f.ListenNetwork(), ",") {
