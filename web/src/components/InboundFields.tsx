@@ -262,6 +262,7 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
             <GlassFieldInput inputClassName="mono" id="f-ovpn-max" type="number" min={0} value={p.ovpnMaxClients ?? 0} onChange={(e) => setP({ ovpnMaxClients: Number(e.target.value) || 0 })} />
           </Field>
           <label className="chk full"><input type="checkbox" checked={!!p.ovpnRedirectGw} onChange={(e) => setP({ ovpnRedirectGw: e.target.checked })} />{t('全局转发（redirect-gateway，客户端全部流量走隧道）')}</label>
+          <label className="chk full"><input type="checkbox" checked={!!p.ovpnStaticIp} onChange={(e) => setP({ ovpnStaticIp: e.target.checked })} />{t('静态 IP（每位用户固定隧道地址，面板按地址池顺序分配）')}</label>
         </div>
       )}
 

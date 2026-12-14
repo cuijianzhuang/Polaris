@@ -342,6 +342,13 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 					continue
 				}
 				mu.VPNUsername = cn
+				if m.Protocol.OVPNStaticIP {
+					ip, err := s.ovpnStaticIPFor(u.ID, m.ID, m.Protocol.VPNPoolV4)
+					if err != nil {
+						return nil, err
+					}
+					mu.VPNStaticIP = ip
+				}
 				if m.Protocol.OVPNMode == "certpass" {
 					// Certificate+password mode also needs the VPN
 					// password for the daemon's verify script; a cert

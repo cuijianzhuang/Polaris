@@ -21,6 +21,9 @@ type User struct {
 	// decrypted VPN password the adapter renders into EAP / CHAP secrets.
 	VPNUsername string `json:"vpnUsername,omitempty"`
 	VPNPassword string `json:"vpnPassword,omitempty"`
+	// VPNStaticIP pins the client's tunnel address on OpenVPN inbounds
+	// with static allocation enabled (allocated by the panel).
+	VPNStaticIP string `json:"vpnStaticIp,omitempty"`
 	// SSSeed is a per-user random secret; SS 2022 PSKs are derived from it so
 	// that every cipher gets a key of the right length.
 	SSSeed string `json:"ssSeed,omitempty"`

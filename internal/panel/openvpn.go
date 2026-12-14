@@ -3,6 +3,7 @@ package panel
 import (
 	"crypto/sha256"
 	"crypto/x509"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/pem"
 	"fmt"
@@ -479,4 +480,50 @@ func (s *Server) vpnCARetireHandler(c *gin.Context) {
 	}
 	s.auditCtx(c, "settings.vpn_ca_retire", "", "旧 CA 已退出信任")
 	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// ovpnStaticIPFor returns the user's fixed tunnel address on an
+// inbound, allocating the lowest free pool host address on first
+// use. The server itself owns the first host address; allocations
+// start at the second and are never reused while their row exists,
+// so a user's address is stable across rebuilds and cert reissues.
+func (s *Server) ovpnStaticIPFor(userID, inboundID, poolCIDR string) (string, error) {
+	var row store.OVPNStaticIP
+	if err := s.st.DB.First(&row, "user_id = ? AND inbound_id = ?", userID, inboundID).Error; err == nil {
+		return row.IP, nil
+	}
+	_, ipnet, err := net.ParseCIDR(poolCIDR)
+	if err != nil {
+		return "", fmt.Errorf("地址池 %q 无效", poolCIDR)
+	}
+	base := ipnet.IP.Mask(ipnet.Mask)
+	ones, bits := ipnet.Mask.Size()
+	if bits != 32 {
+		return "", fmt.Errorf("静态 IP 只支持 IPv4 地址池")
+	}
+	size := 1 << (bits - ones)
+	var rows []store.OVPNStaticIP
+	if err := s.st.DB.Where("inbound_id = ?", inboundID).Find(&rows).Error; err != nil {
+		return "", err
+	}
+	used := map[string]bool{}
+	for _, r := range rows {
+		used[r.IP] = true
+	}
+	for i := 2; i < size-1; i++ { // .0 network, .1 server, last = broadcast
+		ip := make(net.IP, 4)
+		binary.BigEndian.PutUint32(ip, binary.BigEndian.Uint32(base)+uint32(i))
+		if !used[ip.String()] {
+			row = store.OVPNStaticIP{UserID: userID, InboundID: inboundID, IP: ip.String(), CreatedAt: time.Now()}
+			if err := s.st.DB.Create(&row).Error; err != nil {
+				// Lost a race: whoever won owns an address; re-read ours.
+				if err2 := s.st.DB.First(&row, "user_id = ? AND inbound_id = ?", userID, inboundID).Error; err2 == nil {
+					return row.IP, nil
+				}
+				return "", err
+			}
+			return row.IP, nil
+		}
+	}
+	return "", fmt.Errorf("地址池 %s 已无可用静态地址", poolCIDR)
 }
