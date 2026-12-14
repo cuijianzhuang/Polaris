@@ -57,6 +57,7 @@ export function uptime(sec?: number): string {
 
 export const coreLabel: Record<string, string> = {
   xray: 'Xray-core', singbox: 'sing-box', mihomo: 'mihomo', hysteria: 'Hysteria2', forwarder: t('转发器 (realm)'), gost: 'GOST', caddy: t('Caddy 回源'), auto: t('自动'),
+  strongswan: 'strongSwan',
 }
 export const coreShort: Record<string, string> = { xray: 'Xray', singbox: 'sing-box', mihomo: 'mihomo', hysteria: 'Hy2', forwarder: 'realm', gost: 'GOST', caddy: 'Caddy', auto: 'auto' }
 export const coreColor: Record<string, string> = { xray: '#0E7490', singbox: '#6D28D9', mihomo: '#B45309', hysteria: '#15803D', forwarder: '#5B6470', gost: '#9333EA' }
