@@ -79,6 +79,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      # Regression gate for the shared shell helpers (round-4 bug:
+      # apt-archive.sh sourcing /etc/os-release clobbered VERSION).
+      - name: Self-test shared build helpers
+        run: bash .github/scripts/vpn/test-apt-archive.sh
       # Fetch upstream tarballs on the host (modern curl) and verify
       # their pinned hashes here: downloads from inside the bullseye
       # container kept dying with bare 400s (see scripts/vpn/download.sh).

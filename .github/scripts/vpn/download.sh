@@ -7,16 +7,23 @@
 # github.com) succeeded and compiled, then the second one — the
 # strongSwan site on one line, a GitHub release on the other — was
 # rejected with a bare "400 Bad Request" on every retry, on both
-# architectures at once (runs 49500480328 / 49500480406). The same URLs
-# fetch fine from a modern client, so suspicion falls on the
-# container's old curl 7.74 interacting with the CDNs, but the root
-# cause is NOT pinned down — -f hid the response body, so there was
-# nothing to diagnose from. Rather than keep tuning a client we cannot
-# inspect, the workflows now download on the host runner (modern curl)
-# via vendor-fetch.sh and hand the container hash-verified tarballs;
-# fetch() below prefers those. download() remains as the fallback for
-# manual/local builds, now with a response probe on failure so the
-# next rejection leaves evidence.
+# architectures at once (runs 49500480328 / 49500480406).
+#
+# Round 4 post-mortem: the 400s were NOT the container's old curl
+# interacting with the CDNs, as suspected at the time. apt-archive.sh
+# sourced /etc/os-release into the build scripts' shell, and
+# bullseye's VERSION="11 (bullseye)" overwrote the product VERSION,
+# so the second download's URL contained a literal space and the
+# servers rightly answered 400. (OpenSSL went first, from a variable
+# the os-release file does not define, which is why it alone worked.)
+# apt-archive.sh now parses instead of sourcing, with a regression
+# test (test-apt-archive.sh). Host pre-fetching stays regardless — it
+# is still the more robust arrangement — and the workflows now
+# download on the host runner (modern curl) via vendor-fetch.sh and
+# hand the container hash-verified tarballs; fetch() below prefers
+# those. download() remains as the fallback for manual/local builds,
+# now with a response probe on failure so the next rejection leaves
+# evidence.
 #
 # The original round-2 reasoning still applies to download() itself:
 # both endpoints have been seen killing transfers from CI (run
