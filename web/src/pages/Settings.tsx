@@ -71,7 +71,7 @@ export default function Settings() {
   useEffect(() => {
     if (s.data) { const next = {
       site_title: s.data.site_title ?? '', sub_update_interval: s.data.sub_update_interval ?? '1', ip_ban_minutes: s.data.ip_ban_minutes ?? '0',
-      acme_email: s.data.acme_email ?? '', acme_cf_token: '', default_xray: s.data.default_xray || 'latest', default_singbox: s.data.default_singbox || 'latest',
+      acme_email: s.data.acme_email ?? '', acme_cf_token: '', default_xray: s.data.default_xray || 'latest', default_singbox: s.data.default_singbox || 'latest', default_strongswan: s.data.default_strongswan || '6.2.0',
       ip_limit_trusted: s.data.ip_limit_trusted ?? '', shodan_api_key: '', usage_stats: s.data.usage_stats ?? 'true',
     }; setF(next); setGeneralBaseline(JSON.stringify(next)) }
   }, [s.data])
@@ -135,6 +135,7 @@ export default function Settings() {
             <Field label={t('订阅更新间隔（小时）')}><GlassFieldInput inputClassName="mono" value={f.sub_update_interval ?? ''} onChange={(e) => set('sub_update_interval', e.target.value)} /></Field>
             <DefaultVersion label={t('默认 Xray 版本')} type="xray" value={f.default_xray ?? ''} onChange={(v) => set('default_xray', v)} />
             <DefaultVersion label={t('默认 sing-box 版本')} type="singbox" value={f.default_singbox ?? ''} onChange={(v) => set('default_singbox', v)} />
+            <DefaultVersion label={t('默认 strongSwan 版本')} type="strongswan" value={f.default_strongswan ?? ''} onChange={(v) => set('default_strongswan', v)} />
           </div>
           <details className="settings-disclosure"><summary>{t('高级访问限制')}</summary><div className="form-grid">
             <Field label={t('IP 超限封禁（分钟）')} hint={t('0 为只告警不封禁')}><GlassFieldInput inputClassName="mono" value={f.ip_ban_minutes ?? ''} onChange={(e) => set('ip_ban_minutes', e.target.value)} /></Field>

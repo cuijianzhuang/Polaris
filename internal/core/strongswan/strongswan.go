@@ -447,10 +447,27 @@ func (a *Adapter) afterStart(ctx context.Context) error {
 	return nil
 }
 
+// swanctlPath resolves the swanctl client that drives charon. The
+// binary shipped next to charon wins: the self-built binary
+// distribution lays both in the version directory, and driving a
+// self-built charon with a distro swanctl of another version (or the
+// reverse) is a mismatch the node should never see. The system PATH
+// is the fallback for system-package installs, whose charon libexec
+// directory carries no swanctl.
+func (a *Adapter) swanctlPath() (string, error) {
+	if a.opt.BinPath != "" {
+		sib := filepath.Join(filepath.Dir(a.opt.BinPath), "swanctl")
+		if st, err := os.Stat(sib); err == nil && !st.IsDir() {
+			return sib, nil
+		}
+	}
+	return lookPath("swanctl")
+}
+
 // loadAll runs swanctl --load-all against the rendered config,
 // retrying while charon's VICI socket comes up.
 func (a *Adapter) loadAll(ctx context.Context) error {
-	swanctl, err := lookPath("swanctl")
+	swanctl, err := a.swanctlPath()
 	if err != nil {
 		return fmt.Errorf("strongswan: swanctl not found on this node")
 	}

@@ -156,6 +156,7 @@ const m: Record<string, string> = {
   '每行一个 IP 或 CIDR，不计入用户的同时在线 IP 数（如家庭 / 公司出口、自己的中转节点）': 'One IP or CIDR per line; not counted toward a user\'s concurrent IPs (e.g. home / office egress, your own relay nodes)',
   '默认 Xray 版本': 'Default Xray version',
   '默认 sing-box 版本': 'Default sing-box version',
+  '默认 strongSwan 版本': 'Default strongSwan version',
   '只填邮箱即可用 HTTP 验证签发（由域名指向的节点在 80 端口应答）；再填 Cloudflare Token 则改用 DNS 验证，支持泛域名、无需 80 端口。': 'An email alone is enough to issue via HTTP validation (the node the domain points to answers on port 80); add a Cloudflare token to use DNS validation instead, which supports wildcards and doesn\'t need port 80.',
   '邮箱': 'Email',
   '部署信息': 'Deployment info',

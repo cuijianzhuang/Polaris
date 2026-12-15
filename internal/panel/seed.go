@@ -20,6 +20,7 @@ var defaultSettings = map[string]string{
 	"acme_email":             "",
 	"default_xray":           "latest",
 	"default_singbox":        "latest",
+	"default_strongswan":     "6.2.0",
 	"converter_mode":         "builtin",
 	"converter_backend":      "",
 	"converter_config":       "",
