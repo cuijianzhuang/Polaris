@@ -244,23 +244,29 @@ func (s *Server) buildSpec(nodeID string) (*model.NodeSpec, map[string]string, e
 	if err != nil {
 		return nil, nil, err
 	}
-	ovpnCNs := map[string]string{}
-	// Per-user OpenVPN client network config (announced subnets +
-	// push options), keyed inbound -> user.
+	// Live OpenVPN device certificates grouped by user (design
+	// openvpn-devices batch 1): a user with N devices expands to N
+	// spec entries, one per certificate CN, all with the user's ID
+	// so daemon bytecount still books to the user.
+	ovpnByUser := map[string][]ovpnCNRef{}
+	// Per-device OpenVPN client network config (static IP +
+	// announced subnets + push options), keyed inbound -> (user,
+	// device).
 	ovpnNet := map[string]map[string]store.OVPNStaticIP{}
+	ovpnNetKey := func(userID, deviceID string) string { return userID + "\x00" + deviceID }
 	if hasOpenVPNInbound(ins) {
 		if m, err := s.activeOVPNCNs(); err == nil {
-			ovpnCNs = m
+			ovpnByUser = activeOVPNCertsByUser(m)
 		}
 		var rows []store.OVPNStaticIP
 		if err := s.st.DB.Find(&rows).Error; err == nil {
 			for _, r := range rows {
-				byUser := ovpnNet[r.InboundID]
-				if byUser == nil {
-					byUser = map[string]store.OVPNStaticIP{}
-					ovpnNet[r.InboundID] = byUser
+				byDevice := ovpnNet[r.InboundID]
+				if byDevice == nil {
+					byDevice = map[string]store.OVPNStaticIP{}
+					ovpnNet[r.InboundID] = byDevice
 				}
-				byUser[r.UserID] = r
+				byDevice[ovpnNetKey(r.UserID, r.DeviceID)] = r
 			}
 		}
 	}
@@ -349,34 +355,56 @@ func (s *Server) buildSpec(nodeID string) (*model.NodeSpec, map[string]string, e
 		if gs, isGame := gameUsers[m.ID]; isGame {
 			inUsers = gs // game inbound: shadow identities only (D3)
 		}
+		// Device expansion (OpenVPN only): each served user yields
+		// one entry per live device certificate; every other core
+		// yields the single plain entry it always did.
+		type specEntry struct {
+			u        store.User
+			cn       string // device certificate CN (OpenVPN only)
+			deviceID string
+		}
+		var entries []specEntry
 		for _, u := range inUsers {
+			if m.Core == model.CoreOpenVPN {
+				if strings.Contains(u.ID, "#") {
+					continue // share shadows never hold certificates
+				}
+				for _, ref := range ovpnByUser[u.ID] {
+					entries = append(entries, specEntry{u: u, cn: certCN(ref.Cert.CertPEM), deviceID: ref.Cert.DeviceID})
+				}
+				continue
+			}
+			entries = append(entries, specEntry{u: u})
+		}
+		for _, e := range entries {
+			u := e.u
 			if capped[u.ID] {
 				continue // per-node cap reached
 			}
 			mu := u.ToModel()
 			if m.Core == model.CoreOpenVPN {
-				// Only users holding a live OpenVPN certificate are
-				// served; the adapter maps them by certificate CN.
-				cn, ok := ovpnCNs[u.ID]
-				if !ok || strings.Contains(u.ID, "#") {
-					continue
+				// Only devices holding a live OpenVPN certificate
+				// are served; the adapter maps entries by CN.
+				if e.cn == "" {
+					continue // unknown identity: fail closed (§10)
 				}
-				mu.VPNUsername = cn
+				mu.VPNUsername = e.cn
 				if m.Protocol.OVPNStaticIP {
-					ip, err := s.ovpnStaticIPFor(u.ID, m.ID, m.Protocol.VPNPoolV4)
+					ip, err := s.ovpnStaticIPFor(u.ID, e.deviceID, m.ID, m.Protocol.VPNPoolV4)
 					if err != nil {
 						return nil, nil, err
 					}
 					mu.VPNStaticIP = ip
 				}
-				if row, ok := ovpnNet[m.ID][u.ID]; ok {
+				if row, ok := ovpnNet[m.ID][ovpnNetKey(u.ID, e.deviceID)]; ok {
 					mu.OVPNSubnets, mu.OVPNPushRoutes, mu.OVPNPushDNS = ovpnNetLists(row)
 				}
 				if m.Protocol.OVPNMode == "certpass" {
 					// Certificate+password mode also needs the VPN
 					// password for the daemon's verify script; a cert
 					// holder without one cannot authenticate and is
-					// not served in this mode.
+					// not served in this mode. The password stays
+					// user-level across devices (design D5).
 					if u.VPNPasswordEnc == "" {
 						continue
 					}
@@ -399,7 +427,15 @@ func (s *Server) buildSpec(nodeID string) (*model.NodeSpec, map[string]string, e
 				spec.IPLimits[u.ID] = u.IPLimit
 			}
 		}
-		sort.Slice(m.Users, func(a, b int) bool { return m.Users[a].ID < m.Users[b].ID })
+		sort.Slice(m.Users, func(a, b int) bool {
+			if m.Users[a].ID != m.Users[b].ID {
+				return m.Users[a].ID < m.Users[b].ID
+			}
+			// One user expands to one entry per OpenVPN device:
+			// order those by CN (the default device's bare username
+			// sorts before its "~"-suffixed siblings).
+			return m.Users[a].VPNUsername < m.Users[b].VPNUsername
+		})
 		if m.Core != model.CoreHysteria && m.Core != model.CoreStrongswan && m.Core != model.CoreOpenVPN { // Hysteria2 / VPN cores cannot route by user
 			for _, u := range users[m.ID] {
 				if !capped[u.ID] {

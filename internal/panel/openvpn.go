@@ -8,9 +8,11 @@ import (
 	"encoding/hex"
 	"encoding/pem"
 	"fmt"
+	"io"
 	"math/big"
 	"net"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -38,8 +40,8 @@ const ovpnCAPreviousID = "previous"
 // ovpnMaxDevicesSetting caps how many OpenVPN devices (the default
 // device plus named devices, design openvpn-devices) one user may
 // hold certificates for. Seeded by defaultSettings; 0 or a negative
-// value means unlimited. Batch 0 only registers the setting — the
-// issuance path starts enforcing it in batch 1.
+// value means unlimited. Batch 0 registered the setting; batch 1
+// enforces it on every issuance that creates a new device.
 const ovpnMaxDevicesSetting = "ovpn_max_devices_per_user"
 const ovpnMaxDevicesDefault = 5
 
@@ -287,10 +289,19 @@ func (s *Server) ovpnServerCert(ca *pki.VPNCa, in *store.Inbound, node *store.No
 	return row.CertPEM, string(key), nil
 }
 
-// activeOVPNCert returns the user's live certificate row, if any.
+// activeOVPNCert returns the user's live certificate row for the
+// DEFAULT device (DeviceID ""), if any. Callers that historically
+// meant "the user's certificate" keep meaning the default device —
+// never an arbitrary device row (design openvpn-devices §10).
 func (s *Server) activeOVPNCert(userID string) (*store.UserOVPNCert, error) {
+	return s.activeOVPNCertForDevice(userID, "")
+}
+
+// activeOVPNCertForDevice returns the user's live certificate row
+// for one device, if any.
+func (s *Server) activeOVPNCertForDevice(userID, deviceID string) (*store.UserOVPNCert, error) {
 	var row store.UserOVPNCert
-	err := s.st.DB.Where("user_id = ? AND revoked_at IS NULL AND expires_at > ?", userID, time.Now()).
+	err := s.st.DB.Where("user_id = ? AND device_id = ? AND revoked_at IS NULL AND expires_at > ?", userID, deviceID, time.Now()).
 		Order("issued_at DESC").First(&row).Error
 	if err != nil {
 		if isNotFound(err) {
@@ -301,22 +312,130 @@ func (s *Server) activeOVPNCert(userID string) (*store.UserOVPNCert, error) {
 	return &row, nil
 }
 
-// issueOVPNCert signs a client certificate for the user (CN = VPN
-// username) and generates their tls-crypt client key material.
+// activeOVPNCerts returns every live certificate row of the user —
+// one per device — default device first, then by DeviceID, so spec
+// expansion is deterministic.
+func (s *Server) activeOVPNCerts(userID string) ([]store.UserOVPNCert, error) {
+	var rows []store.UserOVPNCert
+	err := s.st.DB.Where("user_id = ? AND revoked_at IS NULL AND expires_at > ?", userID, time.Now()).
+		Order("device_id ASC, issued_at ASC").Find(&rows).Error
+	return rows, err
+}
+
+// activeOVPNCertByID returns the live certificate row with this row
+// ID belonging to the user, if any.
+func (s *Server) activeOVPNCertByID(userID, certID string) (*store.UserOVPNCert, error) {
+	var row store.UserOVPNCert
+	err := s.st.DB.Where("id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > ?", certID, userID, time.Now()).
+		First(&row).Error
+	if err != nil {
+		if isNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &row, nil
+}
+
+// ovpnDeviceIDRe is the shape of a generated DeviceID: 8 lowercase
+// hex characters (pki.Hex(4)).
+var ovpnDeviceIDRe = regexp.MustCompile(`^[0-9a-f]{8}$`)
+
+// ovpnCertCN is the certificate CommonName for one device: the bare
+// VPN username for the default device, username + "~" + DeviceID
+// for a named device (design openvpn-devices D1).
+func ovpnCertCN(vpnUsername, deviceID string) string {
+	if deviceID == "" {
+		return vpnUsername
+	}
+	return vpnUsername + "~" + deviceID
+}
+
+// ovpnDeviceCount counts the user's current devices: the distinct
+// DeviceIDs among their live (unrevoked, unexpired) certificates —
+// the cap accounting of design openvpn-devices D4.
+func (s *Server) ovpnDeviceCount(userID string) (int, error) {
+	rows, err := s.activeOVPNCerts(userID)
+	if err != nil {
+		return 0, err
+	}
+	seen := map[string]bool{}
+	for _, r := range rows {
+		seen[r.DeviceID] = true
+	}
+	return len(seen), nil
+}
+
+// newOVPNDeviceID mints a fresh 8-lowercase-hex DeviceID for the
+// user, re-rolling on collision with any certificate row the user
+// has ever held (a retired DeviceID is never reused, design §2.1).
+func (s *Server) newOVPNDeviceID(userID string) (string, error) {
+	for i := 0; i < 16; i++ {
+		id := pki.Hex(4)
+		var n int64
+		if err := s.st.DB.Model(&store.UserOVPNCert{}).
+			Where("user_id = ? AND device_id = ?", userID, id).Count(&n).Error; err != nil {
+			return "", err
+		}
+		if n == 0 {
+			return id, nil
+		}
+	}
+	return "", fmt.Errorf("生成设备 ID 多次碰撞，请重试")
+}
+
+// issueOVPNCert signs the user's DEFAULT-device client certificate
+// (CN = VPN username) and generates its tls-crypt client key
+// material. Kept for the pre-device callers (portal auto-issue,
+// exports, batch ops): they all act on the default device.
 func (s *Server) issueOVPNCert(u *store.User) (*store.UserOVPNCert, error) {
+	return s.issueOVPNCertForDevice(u, "", "")
+}
+
+// issueOVPNDeviceCert signs a certificate for a NEW device of the
+// user: a fresh DeviceID is generated and the CN becomes
+// username + "~" + DeviceID. The device cap is enforced.
+func (s *Server) issueOVPNDeviceCert(u *store.User, deviceName string) (*store.UserOVPNCert, error) {
+	deviceID, err := s.newOVPNDeviceID(u.ID)
+	if err != nil {
+		return nil, err
+	}
+	return s.issueOVPNCertForDevice(u, deviceID, deviceName)
+}
+
+// issueOVPNCertForDevice signs a client certificate for one device
+// of the user. Issuing for a device that already holds a live
+// certificate is refused (revoke or reissue instead); issuing for a
+// device with no live certificate counts as a new device and is
+// checked against ovpn_max_devices_per_user (<= 0 = unlimited).
+func (s *Server) issueOVPNCertForDevice(u *store.User, deviceID, deviceName string) (*store.UserOVPNCert, error) {
 	if u.VPNUsername == "" {
 		return nil, fmt.Errorf("用户尚未设置 VPN 用户名，无法签发 OpenVPN 证书")
 	}
-	if active, err := s.activeOVPNCert(u.ID); err != nil {
+	if strings.Contains(u.VPNUsername, "~") {
+		// "~" is the device separator in certificate CNs; a username
+		// carrying it would make CNs ambiguous (design §2.2).
+		return nil, fmt.Errorf("VPN 用户名不得包含 ~，无法签发 OpenVPN 证书")
+	}
+	if active, err := s.activeOVPNCertForDevice(u.ID, deviceID); err != nil {
 		return nil, err
 	} else if active != nil {
-		return nil, fmt.Errorf("该用户已有有效证书（序列号 %s），请先吊销或使用重签", active.Serial)
+		return nil, fmt.Errorf("该设备已有有效证书（序列号 %s），请先吊销或使用重签", active.Serial)
+	}
+	if cap := s.ovpnMaxDevicesPerUser(); cap > 0 {
+		count, err := s.ovpnDeviceCount(u.ID)
+		if err != nil {
+			return nil, err
+		}
+		if count >= cap {
+			return nil, fmt.Errorf("该用户已达 OpenVPN 设备上限 %d 台（当前 %d 台有效设备），无法再签发新设备证书", cap, count)
+		}
 	}
 	ca, _, err := s.ovpnCA()
 	if err != nil {
 		return nil, err
 	}
-	cert, key, serial, err := ca.SignClientCert(u.VPNUsername, ovpnCertValidityDays)
+	cert, key, serial, err := ca.SignClientCert(ovpnCertCN(u.VPNUsername, deviceID), ovpnCertValidityDays)
 	if err != nil {
 		return nil, err
 	}
@@ -328,6 +447,8 @@ func (s *Server) issueOVPNCert(u *store.User) (*store.UserOVPNCert, error) {
 	row := &store.UserOVPNCert{
 		ID:             store.NewID(),
 		UserID:         u.ID,
+		DeviceID:       deviceID,
+		DeviceName:     strings.TrimSpace(deviceName),
 		Serial:         fmt.Sprintf("%x", serial),
 		CertPEM:        string(cert),
 		KeyEnc:         s.st.Box.Seal(string(key)),
@@ -341,22 +462,72 @@ func (s *Server) issueOVPNCert(u *store.User) (*store.UserOVPNCert, error) {
 	return row, nil
 }
 
-// revokeOVPNCert revokes the user's live certificate (the CRL picks
-// it up on the next spec build).
+// reissueOVPNCertForDevice revokes the device's live certificate
+// (when one exists) and signs a fresh one with the SAME DeviceID,
+// CN and device name, so the device's pinned static IP and group
+// networking — keyed by (user, device, inbound), not by cert row —
+// survive untouched. Other devices are not affected.
+func (s *Server) reissueOVPNCertForDevice(u *store.User, deviceID string) (*store.UserOVPNCert, error) {
+	name := ""
+	if active, err := s.activeOVPNCertForDevice(u.ID, deviceID); err != nil {
+		return nil, err
+	} else if active != nil {
+		name = active.DeviceName
+		if _, err := s.revokeOVPNCertRow(active); err != nil {
+			return nil, err
+		}
+	} else {
+		// No live cert for this device: keep a retired row's name
+		// when reissuing a known device.
+		var prev store.UserOVPNCert
+		if err := s.st.DB.Where("user_id = ? AND device_id = ?", u.ID, deviceID).
+			Order("issued_at DESC").First(&prev).Error; err == nil {
+			name = prev.DeviceName
+		}
+	}
+	return s.issueOVPNCertForDevice(u, deviceID, name)
+}
+
+// revokeOVPNCertRow revokes one certificate row (the CRL picks it
+// up on the next spec build).
+func (s *Server) revokeOVPNCertRow(row *store.UserOVPNCert) (*store.UserOVPNCert, error) {
+	now := time.Now()
+	row.RevokedAt = &now
+	if err := s.st.DB.Model(row).Update("revoked_at", now).Error; err != nil {
+		return nil, err
+	}
+	return row, nil
+}
+
+// revokeOVPNCert revokes the user's live DEFAULT-device certificate.
 func (s *Server) revokeOVPNCert(u *store.User) (*store.UserOVPNCert, error) {
-	active, err := s.activeOVPNCert(u.ID)
+	return s.revokeOVPNCertForDevice(u, "")
+}
+
+// revokeOVPNCertForDevice revokes only this device's live
+// certificate; the user's other devices keep working.
+func (s *Server) revokeOVPNCertForDevice(u *store.User, deviceID string) (*store.UserOVPNCert, error) {
+	active, err := s.activeOVPNCertForDevice(u.ID, deviceID)
 	if err != nil {
 		return nil, err
 	}
 	if active == nil {
-		return nil, fmt.Errorf("该用户没有可吊销的有效证书")
+		return nil, fmt.Errorf("该设备没有可吊销的有效证书")
 	}
-	now := time.Now()
-	active.RevokedAt = &now
-	if err := s.st.DB.Model(active).Update("revoked_at", now).Error; err != nil {
+	return s.revokeOVPNCertRow(active)
+}
+
+// revokeOVPNCertByID revokes the live certificate row with this ID,
+// provided it belongs to the user.
+func (s *Server) revokeOVPNCertByID(u *store.User, certID string) (*store.UserOVPNCert, error) {
+	active, err := s.activeOVPNCertByID(u.ID, certID)
+	if err != nil {
 		return nil, err
 	}
-	return active, nil
+	if active == nil {
+		return nil, fmt.Errorf("该用户没有这张可吊销的有效证书")
+	}
+	return s.revokeOVPNCertRow(active)
 }
 
 func ovpnCertView(row *store.UserOVPNCert) gin.H {
@@ -366,18 +537,102 @@ func ovpnCertView(row *store.UserOVPNCert) gin.H {
 	}
 }
 
+// ovpnCertTarget carries the optional device selectors of the
+// admin cert handlers (JSON body or query string). With none set,
+// the handlers act on the default device exactly as before the
+// device dimension existed; certId / deviceId select one device,
+// and deviceName / newDevice on issue requests a brand-new device.
+type ovpnCertTarget struct {
+	CertID     string  `json:"certId"`
+	DeviceID   *string `json:"deviceId"`
+	DeviceName *string `json:"deviceName"`
+	NewDevice  bool    `json:"newDevice"`
+}
+
+func parseOVPNCertTarget(c *gin.Context) (ovpnCertTarget, bool) {
+	var t ovpnCertTarget
+	if c.Request != nil && c.Request.Body != nil && c.Request.ContentLength != 0 {
+		if err := c.ShouldBindJSON(&t); err != nil && err != io.EOF {
+			badRequest(c, err)
+			return t, false
+		}
+	}
+	if v := c.Query("certId"); v != "" {
+		t.CertID = v
+	}
+	if v, ok := c.GetQuery("deviceId"); ok {
+		t.DeviceID = &v
+	}
+	if v, ok := c.GetQuery("deviceName"); ok {
+		t.DeviceName = &v
+	}
+	if v := c.Query("newDevice"); v == "1" || v == "true" {
+		t.NewDevice = true
+	}
+	return t, true
+}
+
+// deviceID resolves the target's device: an explicit deviceId wins,
+// then the device of the cert row certId names (any state — a
+// revoked row still identifies its device for reissue).
+func (s *Server) ovpnTargetDeviceID(u *store.User, t ovpnCertTarget) (string, error) {
+	if t.DeviceID != nil {
+		id := strings.TrimSpace(*t.DeviceID)
+		if id != "" && !ovpnDeviceIDRe.MatchString(id) {
+			return "", fmt.Errorf("deviceId %q 不是 8 位小写 hex 设备 ID", id)
+		}
+		return id, nil
+	}
+	if t.CertID != "" {
+		var row store.UserOVPNCert
+		if err := s.st.DB.Where("id = ? AND user_id = ?", t.CertID, u.ID).First(&row).Error; err != nil {
+			if isNotFound(err) {
+				return "", fmt.Errorf("该用户没有这张证书")
+			}
+			return "", err
+		}
+		return row.DeviceID, nil
+	}
+	return "", nil
+}
+
 func (s *Server) issueOVPNCertHandler(c *gin.Context) {
 	var u store.User
 	if err := s.st.DB.First(&u, "id = ?", c.Param("id")).Error; err != nil {
 		dbError(c, err)
 		return
 	}
-	row, err := s.issueOVPNCert(&u)
+	t, ok := parseOVPNCertTarget(c)
+	if !ok {
+		return
+	}
+	var row *store.UserOVPNCert
+	var err error
+	switch {
+	case t.NewDevice || t.DeviceName != nil:
+		name := ""
+		if t.DeviceName != nil {
+			name = *t.DeviceName
+		}
+		row, err = s.issueOVPNDeviceCert(&u, name)
+	case t.CertID != "" || t.DeviceID != nil:
+		var deviceID string
+		deviceID, err = s.ovpnTargetDeviceID(&u, t)
+		if err == nil {
+			row, err = s.issueOVPNCertForDevice(&u, deviceID, "")
+		}
+	default:
+		row, err = s.issueOVPNCert(&u)
+	}
 	if err != nil {
 		badRequest(c, err)
 		return
 	}
-	s.auditCtx(c, "user.ovpn_cert_issue", u.Username, "序列号 "+row.Serial)
+	detail := "序列号 " + row.Serial
+	if row.DeviceID != "" {
+		detail += "，设备 " + row.DeviceID
+	}
+	s.auditCtx(c, "user.ovpn_cert_issue", u.Username, detail)
 	c.JSON(http.StatusOK, gin.H{"ovpnCert": ovpnCertView(row)})
 }
 
@@ -387,22 +642,40 @@ func (s *Server) reissueOVPNCertHandler(c *gin.Context) {
 		dbError(c, err)
 		return
 	}
-	if _, err := s.revokeOVPNCert(&u); err != nil {
-		// No live cert: reissue degrades to a plain issue.
-		if _, err2 := s.issueOVPNCert(&u); err2 != nil {
-			badRequest(c, err2)
-			return
-		}
-		s.auditCtx(c, "user.ovpn_cert_issue", u.Username, "重签（此前无有效证书）")
-		c.JSON(http.StatusOK, gin.H{"ok": true})
+	t, ok := parseOVPNCertTarget(c)
+	if !ok {
 		return
 	}
-	row, err := s.issueOVPNCert(&u)
+	deviceID, err := s.ovpnTargetDeviceID(&u, t)
+	if err != nil {
+		badRequest(c, err)
+		return
+	}
+	had, err := s.activeOVPNCertForDevice(u.ID, deviceID)
 	if err != nil {
 		serverError(c, err)
 		return
 	}
-	s.auditCtx(c, "user.ovpn_cert_reissue", u.Username, "新序列号 "+row.Serial)
+	row, err := s.reissueOVPNCertForDevice(&u, deviceID)
+	if err != nil {
+		if had == nil {
+			badRequest(c, err)
+		} else {
+			serverError(c, err)
+		}
+		return
+	}
+	if had == nil {
+		// No live cert: reissue degraded to a plain issue.
+		s.auditCtx(c, "user.ovpn_cert_issue", u.Username, "重签（此前无有效证书）")
+		c.JSON(http.StatusOK, gin.H{"ok": true})
+		return
+	}
+	detail := "新序列号 " + row.Serial
+	if row.DeviceID != "" {
+		detail += "，设备 " + row.DeviceID
+	}
+	s.auditCtx(c, "user.ovpn_cert_reissue", u.Username, detail)
 	c.JSON(http.StatusOK, gin.H{"ovpnCert": ovpnCertView(row)})
 }
 
@@ -412,12 +685,30 @@ func (s *Server) revokeOVPNCertHandler(c *gin.Context) {
 		dbError(c, err)
 		return
 	}
-	row, err := s.revokeOVPNCert(&u)
+	t, ok := parseOVPNCertTarget(c)
+	if !ok {
+		return
+	}
+	var row *store.UserOVPNCert
+	var err error
+	if t.CertID != "" {
+		row, err = s.revokeOVPNCertByID(&u, t.CertID)
+	} else {
+		var deviceID string
+		deviceID, err = s.ovpnTargetDeviceID(&u, t)
+		if err == nil {
+			row, err = s.revokeOVPNCertForDevice(&u, deviceID)
+		}
+	}
 	if err != nil {
 		badRequest(c, err)
 		return
 	}
-	s.auditCtx(c, "user.ovpn_cert_revoke", u.Username, "序列号 "+row.Serial)
+	detail := "序列号 " + row.Serial
+	if row.DeviceID != "" {
+		detail += "，设备 " + row.DeviceID
+	}
+	s.auditCtx(c, "user.ovpn_cert_revoke", u.Username, detail)
 	c.JSON(http.StatusOK, gin.H{"ovpnCert": ovpnCertView(row)})
 }
 
@@ -452,23 +743,61 @@ func hasOpenVPNInbound(ins []store.Inbound) bool {
 	return false
 }
 
-// activeOVPNCNs maps user IDs to the CommonName of their live
-// OpenVPN certificate (the CN is the identity the daemon reports).
-func (s *Server) activeOVPNCNs() (map[string]string, error) {
+// ovpnCNRef is one live certificate's identity as resolved from
+// its CN: the owning user and the certificate row itself (which
+// carries the DeviceID). Resolution is always this exact-match
+// table lookup over certificate rows — a CN is never split apart
+// to recover identity (design openvpn-devices §2.3), and a CN with
+// no live row here is an unknown identity, fail-closed.
+type ovpnCNRef struct {
+	UserID string
+	Cert   *store.UserOVPNCert
+}
+
+// activeOVPNCNs maps every live OpenVPN certificate's CommonName to
+// its (user, cert) pair — one entry per device certificate, so a
+// user with three devices contributes three CNs, all pointing at
+// the same user ID (the adapter's CN -> user metering map expands
+// the same way, design openvpn-devices D6).
+func (s *Server) activeOVPNCNs() (map[string]ovpnCNRef, error) {
 	var rows []store.UserOVPNCert
-	if err := s.st.DB.Where("revoked_at IS NULL AND expires_at > ?", time.Now()).Find(&rows).Error; err != nil {
+	if err := s.st.DB.Where("revoked_at IS NULL AND expires_at > ?", time.Now()).
+		Order("device_id ASC, issued_at ASC").Find(&rows).Error; err != nil {
 		return nil, err
 	}
-	out := map[string]string{}
-	for _, r := range rows {
-		if _, done := out[r.UserID]; done {
-			continue
-		}
-		if cn := certCN(r.CertPEM); cn != "" {
-			out[r.UserID] = cn
+	out := map[string]ovpnCNRef{}
+	for i := range rows {
+		if cn := certCN(rows[i].CertPEM); cn != "" {
+			if _, dup := out[cn]; !dup {
+				out[cn] = ovpnCNRef{UserID: rows[i].UserID, Cert: &rows[i]}
+			}
 		}
 	}
 	return out, nil
+}
+
+// activeOVPNCertsByUser groups activeOVPNCNs by user: user ID ->
+// its live device certificates' refs, default device first.
+func activeOVPNCertsByUser(cns map[string]ovpnCNRef) map[string][]ovpnCNRef {
+	out := map[string][]ovpnCNRef{}
+	// Deterministic order: default-device CNs (no "~" suffix is NOT
+	// how we tell — the cert row's DeviceID is) first, then by CN.
+	keys := make([]string, 0, len(cns))
+	for cn := range cns {
+		keys = append(keys, cn)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		a, b := cns[keys[i]], cns[keys[j]]
+		if a.Cert.DeviceID != b.Cert.DeviceID {
+			return a.Cert.DeviceID < b.Cert.DeviceID
+		}
+		return keys[i] < keys[j]
+	})
+	for _, cn := range keys {
+		ref := cns[cn]
+		out[ref.UserID] = append(out[ref.UserID], ref)
+	}
+	return out
 }
 
 // certCN extracts the CommonName from a PEM certificate.
@@ -576,18 +905,20 @@ func (s *Server) vpnCARetireHandler(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-// ovpnStaticIPFor returns the user's fixed tunnel address on an
-// inbound, allocating the lowest free pool host address on first
-// use. The server itself owns the first host address; allocations
-// start at the second and are never reused while their row exists,
-// so a user's address is stable across rebuilds and cert reissues.
-func (s *Server) ovpnStaticIPFor(userID, inboundID, poolCIDR string) (string, error) {
+// ovpnStaticIPFor returns one device's fixed tunnel address on an
+// inbound — the row keyed (userID, deviceID, inboundID), design
+// openvpn-devices D2 — allocating the lowest free pool host address
+// on first use. The server itself owns the first host address;
+// allocations start at the second and are never reused while their
+// row exists, so a device's address is stable across rebuilds and
+// cert reissues (which keep the DeviceID).
+func (s *Server) ovpnStaticIPFor(userID, deviceID, inboundID, poolCIDR string) (string, error) {
 	var row store.OVPNStaticIP
 	// A row may already exist carrying only group-networking config
 	// (subnets / push options) with no address allocated yet; such a
 	// row falls through to allocation and is updated in place.
 	haveRow := false
-	if err := s.st.DB.First(&row, "user_id = ? AND inbound_id = ?", userID, inboundID).Error; err == nil {
+	if err := s.st.DB.First(&row, "user_id = ? AND device_id = ? AND inbound_id = ?", userID, deviceID, inboundID).Error; err == nil {
 		if row.IP != "" {
 			return row.IP, nil
 		}
@@ -629,10 +960,10 @@ func (s *Server) ovpnStaticIPFor(userID, inboundID, poolCIDR string) (string, er
 				}
 				return ip.String(), nil
 			}
-			row = store.OVPNStaticIP{UserID: userID, InboundID: inboundID, IP: ip.String(), CreatedAt: time.Now()}
+			row = store.OVPNStaticIP{UserID: userID, DeviceID: deviceID, InboundID: inboundID, IP: ip.String(), CreatedAt: time.Now()}
 			if err := s.st.DB.Create(&row).Error; err != nil {
 				// Lost a race: whoever won owns an address; re-read ours.
-				if err2 := s.st.DB.First(&row, "user_id = ? AND inbound_id = ?", userID, inboundID).Error; err2 == nil {
+				if err2 := s.st.DB.First(&row, "user_id = ? AND device_id = ? AND inbound_id = ?", userID, deviceID, inboundID).Error; err2 == nil {
 					return row.IP, nil
 				}
 				return "", err
