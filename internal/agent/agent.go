@@ -87,8 +87,11 @@ type Agent struct {
 	confirmNote   string // last reported upgrade-confirmation blocker
 	client        polarisv1connect.AgentServiceClient
 	installer     *Installer
-	sys           sysSampler
-	ips           *ipDetector
+	// specFetcher pulls a spec revision from the panel; nil means fetchSpec.
+	// A field so tests can stand in for the panel.
+	specFetcher func(ctx context.Context, rev int64) (*model.NodeSpec, error)
+	sys         sysSampler
+	ips         *ipDetector
 
 	applyMu            sync.Mutex
 	diagnosticMu       sync.Mutex
@@ -486,6 +489,30 @@ func (a *Agent) setCore(t model.CoreType, m *managed) {
 // installRetry are the pauses before retrying a failed core download.
 var installRetry = []time.Duration{30 * time.Second, 2 * time.Minute, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute}
 
+// fetchSpec pulls one spec revision from the panel (rev 0 = the panel's
+// current revision).
+func (a *Agent) fetchSpec(ctx context.Context, rev int64) (*model.NodeSpec, error) {
+	req := connect.NewRequest(&polarisv1.GetSpecRequest{Rev: rev})
+	req.Header().Set("X-Polaris-Agent-Features", strings.Join(a.featureSet(), ","))
+	resp, err := a.client.GetSpec(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	var delivery struct {
+		Credentials map[string]json.RawMessage `json:"tunnelCredentials"`
+	}
+	if err := json.Unmarshal(resp.Msg.SpecJson, &delivery); err != nil {
+		return nil, errors.New("decode tunnel delivery")
+	}
+	var spec model.NodeSpec
+	if err := json.Unmarshal(resp.Msg.SpecJson, &spec); err != nil {
+		return nil, fmt.Errorf("decode spec: %w", err)
+	}
+	spec.Rev = resp.Msg.Rev
+	spec.TunnelCredentials = delivery.Credentials
+	return &spec, nil
+}
+
 // reconcileLoop pulls and applies specs as revisions are announced.
 func (a *Agent) reconcileLoop(ctx context.Context) {
 	failed := int64(-1)
@@ -511,27 +538,12 @@ func (a *Agent) reconcileLoop(ctx context.Context) {
 			// asked, not dropped: a panel restored from backup can be behind.
 			rev = 0
 		}
-		req := connect.NewRequest(&polarisv1.GetSpecRequest{Rev: rev})
-		req.Header().Set("X-Polaris-Agent-Features", strings.Join(a.featureSet(), ","))
-		resp, err := a.client.GetSpec(ctx, req)
+		specPtr, err := a.fetchSpec(ctx, rev)
 		if err != nil {
 			a.log.Error("fetch spec", "rev", rev, "err", err)
 			continue
 		}
-		var spec model.NodeSpec
-		var delivery struct {
-			Credentials map[string]json.RawMessage `json:"tunnelCredentials"`
-		}
-		if err := json.Unmarshal(resp.Msg.SpecJson, &delivery); err != nil {
-			a.log.Error("decode tunnel delivery")
-			continue
-		}
-		if err := json.Unmarshal(resp.Msg.SpecJson, &spec); err != nil {
-			a.log.Error("decode spec", "err", err)
-			continue
-		}
-		spec.Rev = resp.Msg.Rev
-		spec.TunnelCredentials = delivery.Credentials
+		spec := *specPtr
 		if spec.Rev == a.appliedRev() {
 			a.confirmUpgrade()
 			continue
@@ -949,20 +961,9 @@ func (a *Agent) handleCommand(ctx context.Context, c *polarisv1.Command) {
 	fail := func(err error) { res.Ok, res.Error = false, err.Error() }
 	switch c.Kind {
 	case "restart_core":
-		a.applyMu.Lock() // held across the restart: no apply may interleave
-		m := a.cores[model.CoreType(c.Args["type"])]
-		if m == nil {
-			a.applyMu.Unlock()
-			fail(errors.New("core is not running on this node"))
-			break
-		}
-		a.collectFrom(ctx, m)
-		if err := m.adapter.Stop(ctx); err != nil {
-			fail(err)
-		} else if err := m.adapter.Start(ctx); err != nil {
+		if err := a.restartCore(ctx, model.CoreType(c.Args["type"])); err != nil {
 			fail(err)
 		}
-		a.applyMu.Unlock()
 	case "reboot_host":
 		// Ack-first: scheduleHostReboot only arranges the reboot (it
 		// fires hostRebootDelay later, from its own goroutine), so the
@@ -1004,7 +1005,13 @@ func (a *Agent) handleCommand(ctx context.Context, c *polarisv1.Command) {
 			n = 200
 		}
 		if m == nil {
-			fail(errors.New("core is not running on this node"))
+			// No adapter, so no log buffer; the recorded start failure is
+			// the useful output (the panel shows it in the log pane).
+			if e := a.idleError(model.CoreType(c.Args["type"])); e != "" {
+				res.Output = "core is not running; last start error: " + e
+			} else {
+				fail(errors.New("core is not running on this node"))
+			}
 			break
 		}
 		if l, ok := m.adapter.(interface{ Logs(int) []string }); ok {
@@ -1080,6 +1087,73 @@ func (a *Agent) handleCommand(ctx context.Context, c *polarisv1.Command) {
 		fail(fmt.Errorf("unknown command %q", c.Kind))
 	}
 	_ = a.send(&polarisv1.AgentMessage{Msg: &polarisv1.AgentMessage_CommandResult{CommandResult: res}})
+}
+
+// idleError returns the last recorded reason a wanted core has no adapter
+// (install or start failure), or "" when none was recorded.
+func (a *Agent) idleError(t model.CoreType) string {
+	a.coresMu.RLock()
+	defer a.coresMu.RUnlock()
+	return a.idle[t].err
+}
+
+// restartCore implements the panel's Restart action. A running core is
+// stopped and started again in place; a core that is not running — it
+// failed to start, its revision was never applied, or the agent restarted
+// onto an older saved spec — is converged from the node's current desired
+// spec (Render→Start through the normal apply path) instead of being a
+// dead end, and a failure there surfaces the adapter's real start error.
+func (a *Agent) restartCore(ctx context.Context, t model.CoreType) error {
+	if m := a.coreSnapshot()[t]; m != nil && m.adapter.Health(ctx).Running {
+		done, err := a.restartRunning(ctx, m)
+		if done {
+			return err
+		}
+		// The core stopped between the check and the lock: converge below.
+	}
+	fetch := a.specFetcher
+	if fetch == nil {
+		fetch = a.fetchSpec
+	}
+	spec, err := fetch(ctx, 0)
+	if err != nil {
+		return fmt.Errorf("fetch current spec: %w", err)
+	}
+	r := a.Apply(ctx, spec)
+	if m := a.coreSnapshot()[t]; m != nil {
+		if st := m.adapter.Health(ctx); st.Running {
+			return nil
+		} else if r.err == nil && st.Error != "" {
+			return fmt.Errorf("core %s did not start: %s", t, st.Error)
+		}
+	}
+	if r.err != nil {
+		return r.err
+	}
+	if e := a.idleError(t); e != "" {
+		return errors.New(e)
+	}
+	return fmt.Errorf("core %s is not part of the node's current configuration", t)
+}
+
+// restartRunning restarts a core whose process is up: collect final
+// counters, stop, start, and verify it came back. done=false means the
+// core turned out to be stopped after all and the caller should take the
+// converge path instead.
+func (a *Agent) restartRunning(ctx context.Context, m *managed) (done bool, err error) {
+	a.applyMu.Lock() // held across the restart: no apply may interleave
+	defer a.applyMu.Unlock()
+	if !m.adapter.Health(ctx).Running {
+		return false, nil
+	}
+	a.collectFrom(ctx, m)
+	if err := m.adapter.Stop(ctx); err != nil {
+		return true, err
+	}
+	if err := m.adapter.Start(ctx); err != nil {
+		return true, err
+	}
+	return true, waitHealthy(ctx, m.adapter)
 }
 
 // probeSample is one agent-side loss sample: several rapid dials against one
