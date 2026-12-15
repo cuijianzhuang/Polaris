@@ -12,6 +12,12 @@ set -euo pipefail
 
 VERSION="${1:?usage: build-openssl.sh <version> <prefix>}"
 PREFIX="${2:?usage: build-openssl.sh <version> <prefix>}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Downloads go through the shared hardened helper (HTTP/1.1 + retry;
+# see download.sh).
+# shellcheck source=download.sh
+. "$SCRIPT_DIR/download.sh"
 
 sha256_for() {
   case "$1" in
@@ -30,7 +36,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 cd "$WORK"
 
-curl -fsSL -o openssl.tar.gz \
+download openssl.tar.gz \
   "https://github.com/openssl/openssl/releases/download/openssl-$VERSION/openssl-$VERSION.tar.gz"
 echo "$SHA  openssl.tar.gz" | sha256sum -c -
 tar -xzf openssl.tar.gz
