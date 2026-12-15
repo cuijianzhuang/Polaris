@@ -768,7 +768,7 @@ func (a *Agent) collectFrom(ctx context.Context, ms ...*managed) {
 	}
 	b := &polarisv1.TrafficBatch{BatchId: store.NewID(), CollectedAt: time.Now().Unix()}
 	for _, d := range merged {
-		b.Users = append(b.Users, &polarisv1.UserTraffic{UserId: d.UserID, Up: d.Up, Down: d.Down})
+		b.Users = append(b.Users, &polarisv1.UserTraffic{UserId: d.UserID, InboundId: d.InboundID, Up: d.Up, Down: d.Down})
 	}
 	b.GameSessions = sessionDeltas
 	a.queueMu.Lock()

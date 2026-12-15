@@ -64,7 +64,7 @@ func TestSettlementReadFailureRetainsBillingForRetry(t *testing.T) {
 			}
 			pending, err := s.traffic.Drain()
 			must(err)
-			if pending["n"]["u"] != [2]int64{10, 20} || pending["n"]["inbound>>>fwd-f"] != [2]int64{5, 7} {
+			if pending["n"][trafficKey{UserID: "u"}] != [2]int64{10, 20} || pending["n"][trafficKey{UserID: "inbound>>>fwd-f"}] != [2]int64{5, 7} {
 				t.Fatalf("pending traffic lost: %+v", pending)
 			}
 			var u store.User

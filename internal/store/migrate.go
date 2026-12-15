@@ -107,6 +107,116 @@ var migrations = []Migration{
 				Update("fwd_source", "plan").Error
 		},
 	},
+	{
+		Version: 4,
+		Name:    "traffic tables gain the inbound dimension in their primary key",
+		// TrafficHourly / TrafficDaily / TrafficInbox gained InboundID
+		// as a fourth primary-key column (OpenVPN per-inbound metering).
+		// AutoMigrate adds the column but never widens an existing
+		// primary key, and the settlement upserts conflict on the full
+		// key — so a database whose tables predate the column needs its
+		// keys rebuilt here, with every existing row kept and attributed
+		// to "" (unattributed). Fresh databases and databases restored
+		// from a post-migration backup already have the column (Probe
+		// false) and skip the rebuild.
+		Probe: func(db *gorm.DB) any {
+			need := map[string]bool{}
+			for table, model := range map[string]any{
+				"traffic_hourlies": &TrafficHourly{},
+				"traffic_dailies":  &TrafficDaily{},
+				"traffic_inboxes":  &TrafficInbox{},
+			} {
+				need[table] = db.Migrator().HasTable(model) && !db.Migrator().HasColumn(model, "InboundID")
+			}
+			return need
+		},
+		Up: func(tx *gorm.DB, probe any) error {
+			need, _ := probe.(map[string]bool)
+			for _, table := range []string{"traffic_hourlies", "traffic_dailies", "traffic_inboxes"} {
+				if !need[table] {
+					continue
+				}
+				if err := rebuildTrafficPK(tx, table); err != nil {
+					return fmt.Errorf("rebuild %s primary key: %w", table, err)
+				}
+			}
+			return nil
+		},
+	},
+}
+
+// trafficPKRebuild describes one traffic table whose primary key gains
+// inbound_id (migration 4): the full key, every column (for the SQLite
+// copy), the replacement table definition (SQLite rebuilds the table;
+// PostgreSQL only swaps the constraint), and the secondary index to
+// recreate after a rebuild.
+type trafficPKRebuild struct {
+	keyCols string // full primary key, in order
+	columns string // every column, for INSERT ... SELECT
+	create  string // CREATE TABLE for the replacement (SQLite)
+	index   string // secondary index DDL, "" when none
+}
+
+var trafficPKRebuilds = map[string]trafficPKRebuild{
+	"traffic_hourlies": {
+		keyCols: "user_id, node_id, hour, inbound_id",
+		columns: "user_id, node_id, hour, inbound_id, up, down, raw_recorded, raw_up, raw_down, recorded_up, recorded_down, account_up, account_down, rate_min, rate_max",
+		create:  "CREATE TABLE `traffic_hourlies_new` (`user_id` text,`node_id` text,`hour` datetime,`inbound_id` text NOT NULL DEFAULT '',`up` integer,`down` integer,`raw_recorded` numeric NOT NULL DEFAULT false,`raw_up` integer NOT NULL DEFAULT 0,`raw_down` integer NOT NULL DEFAULT 0,`recorded_up` integer NOT NULL DEFAULT 0,`recorded_down` integer NOT NULL DEFAULT 0,`account_up` integer NOT NULL DEFAULT 0,`account_down` integer NOT NULL DEFAULT 0,`rate_min` real NOT NULL DEFAULT 0,`rate_max` real NOT NULL DEFAULT 0,PRIMARY KEY (`user_id`,`node_id`,`hour`,`inbound_id`))",
+		index:   "CREATE INDEX `idx_traffic_hourlies_hour` ON `traffic_hourlies`(`hour`)",
+	},
+	"traffic_dailies": {
+		keyCols: "user_id, node_id, day, inbound_id",
+		columns: "user_id, node_id, day, inbound_id, up, down",
+		create:  "CREATE TABLE `traffic_dailies_new` (`user_id` text,`node_id` text,`day` text,`inbound_id` text NOT NULL DEFAULT '',`up` integer,`down` integer,PRIMARY KEY (`user_id`,`node_id`,`day`,`inbound_id`))",
+		index:   "CREATE INDEX `idx_traffic_dailies_day` ON `traffic_dailies`(`day`)",
+	},
+	"traffic_inboxes": {
+		keyCols: "node_id, user_id, inbound_id",
+		columns: "node_id, user_id, inbound_id, up, down",
+		create:  "CREATE TABLE `traffic_inboxes_new` (`node_id` text,`user_id` text,`inbound_id` text NOT NULL DEFAULT '',`up` integer NOT NULL DEFAULT 0,`down` integer NOT NULL DEFAULT 0,PRIMARY KEY (`node_id`,`user_id`,`inbound_id`))",
+	},
+}
+
+// rebuildTrafficPK widens one traffic table's primary key with
+// inbound_id, keeping every row (AutoMigrate has already added the
+// column, filled with the ” default). PostgreSQL swaps the constraint
+// in place; SQLite has no ALTER for primary keys, so the table is
+// rebuilt: copy into a replacement, drop, rename, recreate the index.
+func rebuildTrafficPK(tx *gorm.DB, table string) error {
+	spec, ok := trafficPKRebuilds[table]
+	if !ok {
+		return fmt.Errorf("no rebuild spec for %s", table)
+	}
+	if tx.Dialector.Name() == "postgres" {
+		for _, stmt := range []string{
+			"ALTER TABLE " + table + " ALTER COLUMN inbound_id SET DEFAULT ''",
+			"UPDATE " + table + " SET inbound_id = '' WHERE inbound_id IS NULL",
+			"ALTER TABLE " + table + " ALTER COLUMN inbound_id SET NOT NULL",
+			"ALTER TABLE " + table + " DROP CONSTRAINT " + table + "_pkey",
+			"ALTER TABLE " + table + " ADD PRIMARY KEY (" + spec.keyCols + ")",
+		} {
+			if err := tx.Exec(stmt).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	for _, stmt := range []string{
+		spec.create,
+		"INSERT INTO " + table + "_new (" + spec.columns + ") SELECT " + spec.columns + " FROM " + table,
+		"DROP TABLE " + table,
+		"ALTER TABLE " + table + "_new RENAME TO " + table,
+	} {
+		if err := tx.Exec(stmt).Error; err != nil {
+			return err
+		}
+	}
+	if spec.index != "" {
+		if err := tx.Exec(spec.index).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // migrationLock is the PostgreSQL advisory lock key ("polaris" in ASCII).

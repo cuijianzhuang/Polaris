@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 
 	"github.com/cuijianzhuang/polaris/internal/model"
 	"github.com/cuijianzhuang/polaris/internal/store"
@@ -246,4 +247,170 @@ func (s *Server) listOVPNCertsHandler(c *gin.Context) {
 		})
 	}
 	c.JSON(http.StatusOK, out)
+}
+
+// ovpnTrafficHandler aggregates the per-inbound traffic dimension for
+// the OpenVPN module page: GET /openvpn/traffic?days=30&user=&inbound=.
+//
+// Only attributed rows (inbound_id <> ”) can appear here: they are
+// exactly the OpenVPN rows, since OpenVPN is the only per-inbound
+// metering core. Traffic settled before the dimension existed — and
+// every other core's traffic — sits in unattributed rows and stays
+// visible per user on the stats pages; it is NOT missing, it simply
+// has no inbound split. The page says so next to the chart.
+//
+//   - daily: per-day totals over the window, zero-filled, honouring
+//     both filters.
+//   - inbounds: per-inbound totals over the window, honouring the user
+//     filter only, so the admin can compare inbounds and switch.
+//   - topUsers: the biggest users over the window, honouring the
+//     inbound filter (all attributed traffic when unset).
+//   - users: everyone with attributed traffic in the window, for the
+//     user picker.
+func (s *Server) ovpnTrafficHandler(c *gin.Context) {
+	days, ok := positiveQuery(c, "days", 30, 90)
+	if !ok {
+		return
+	}
+	userID, inboundID := c.Query("user"), c.Query("inbound")
+	now := time.Now().In(s.cfg.Location())
+	to := now.Format(dayLayout)
+	fromDay := now.AddDate(0, 0, -(days - 1))
+	from := fromDay.Format(dayLayout)
+
+	base := func() *gorm.DB {
+		return realUsers(s.st.DB.Model(&store.TrafficDaily{}).
+			Where("day >= ? AND day <= ? AND inbound_id <> ''", from, to))
+	}
+	type sumRow struct {
+		Key  string
+		Up   int64
+		Down int64
+	}
+	grouped := func(q *gorm.DB, keyCol string) ([]sumRow, error) {
+		var rows []sumRow
+		err := q.Select(keyCol + " AS key, COALESCE(SUM(up), 0) AS up, COALESCE(SUM(down), 0) AS down").
+			Group(keyCol).Scan(&rows).Error
+		return rows, err
+	}
+
+	// Daily series, both filters, zero-filled.
+	dailyByDay := map[string]sumRow{}
+	{
+		q := base()
+		if userID != "" {
+			q = q.Where("user_id = ?", userID)
+		}
+		if inboundID != "" {
+			q = q.Where("inbound_id = ?", inboundID)
+		}
+		rows, err := grouped(q, "day")
+		if err != nil {
+			serverError(c, err)
+			return
+		}
+		for _, r := range rows {
+			dailyByDay[r.Key] = r
+		}
+	}
+	daily := make([]gin.H, 0, days)
+	for i := 0; i < days; i++ {
+		d := fromDay.AddDate(0, 0, i).Format(dayLayout)
+		r := dailyByDay[d]
+		daily = append(daily, gin.H{"day": d, "up": r.Up, "down": r.Down})
+	}
+
+	// Inbound metadata for labels (deleted inbounds fall back to their
+	// id: their historical rows keep counting).
+	inboundMeta := map[string]store.Inbound{}
+	nodeNames := map[string]string{}
+	{
+		var ins []store.Inbound
+		s.st.DB.Find(&ins)
+		for _, in := range ins {
+			inboundMeta[in.ID] = in
+		}
+		var ns []store.Node
+		s.st.DB.Select("id", "name").Find(&ns)
+		for _, n := range ns {
+			nodeNames[n.ID] = n.Name
+		}
+	}
+
+	// Per-inbound totals, user filter only.
+	inbounds := make([]gin.H, 0)
+	{
+		q := base()
+		if userID != "" {
+			q = q.Where("user_id = ?", userID)
+		}
+		rows, err := grouped(q, "inbound_id")
+		if err != nil {
+			serverError(c, err)
+			return
+		}
+		sort.Slice(rows, func(i, j int) bool { return rows[i].Up+rows[i].Down > rows[j].Up+rows[j].Down })
+		for _, r := range rows {
+			meta := inboundMeta[r.Key]
+			inbounds = append(inbounds, gin.H{
+				"inboundId": r.Key, "tag": meta.Tag, "nodeId": meta.NodeID, "nodeName": nodeNames[meta.NodeID],
+				"up": r.Up, "down": r.Down,
+			})
+		}
+	}
+
+	// User names for the picker and the ranking.
+	userNames := map[string]string{}
+	{
+		var rows []sumRow
+		if err := base().Select("user_id AS key, 0 AS up, 0 AS down").Group("user_id").Scan(&rows).Error; err != nil {
+			serverError(c, err)
+			return
+		}
+		ids := make([]string, 0, len(rows))
+		for _, r := range rows {
+			ids = append(ids, r.Key)
+		}
+		if len(ids) > 0 {
+			var us []store.User
+			if err := s.st.DB.Select("id", "username").Where("id IN ?", ids).Find(&us).Error; err != nil {
+				serverError(c, err)
+				return
+			}
+			for _, u := range us {
+				userNames[u.ID] = u.Username
+			}
+		}
+	}
+	users := make([]gin.H, 0, len(userNames))
+	for id, name := range userNames {
+		users = append(users, gin.H{"userId": id, "username": name})
+	}
+	sort.Slice(users, func(i, j int) bool { return users[i]["username"].(string) < users[j]["username"].(string) })
+
+	// Top users, inbound filter only.
+	topUsers := make([]gin.H, 0)
+	{
+		q := base()
+		if inboundID != "" {
+			q = q.Where("inbound_id = ?", inboundID)
+		}
+		rows, err := grouped(q, "user_id")
+		if err != nil {
+			serverError(c, err)
+			return
+		}
+		sort.Slice(rows, func(i, j int) bool { return rows[i].Up+rows[i].Down > rows[j].Up+rows[j].Down })
+		if len(rows) > 10 {
+			rows = rows[:10]
+		}
+		for _, r := range rows {
+			topUsers = append(topUsers, gin.H{"userId": r.Key, "username": userNames[r.Key], "up": r.Up, "down": r.Down})
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"days": days, "from": from, "to": to,
+		"daily": daily, "inbounds": inbounds, "topUsers": topUsers, "users": users,
+	})
 }

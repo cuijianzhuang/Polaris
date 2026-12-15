@@ -605,12 +605,19 @@ UNION SELECT ug.user_id, i.id FROM user_groups ug JOIN group_nodes gn ON gn.grou
 UNION SELECT ug.user_id, i.id FROM user_groups ug JOIN "groups" g ON g.id = ug.group_id JOIN nodes n ON COALESCE(n.level, 0) > 0 AND COALESCE(n.level, 0) <= COALESCE(g.level, 0) JOIN inbounds i ON i.node_id = n.id WHERE COALESCE(n.owner_id, '') = '' OR (n.owner_id = ug.user_id AND n.review_state = 'approved')`
 
 // TrafficHourly keeps hourly traffic per user and node (90 days).
+// InboundID attributes the row to one inbound on the node when the
+// metering core is per-inbound (OpenVPN); "" is unattributed — every
+// row written before the inbound dimension existed, and every other
+// core's rows. It joined the primary key in schema migration 4, which
+// rebuilt the key on existing databases (AutoMigrate never changes a
+// primary key on its own).
 type TrafficHourly struct {
-	UserID string    `gorm:"primaryKey;size:32"`
-	NodeID string    `gorm:"primaryKey;size:32"`
-	Hour   time.Time `gorm:"primaryKey;index:idx_traffic_hourlies_hour"`
-	Up     int64
-	Down   int64
+	UserID    string    `gorm:"primaryKey;size:32"`
+	NodeID    string    `gorm:"primaryKey;size:32"`
+	Hour      time.Time `gorm:"primaryKey;index:idx_traffic_hourlies_hour"`
+	InboundID string    `gorm:"primaryKey;size:32;not null;default:''"`
+	Up        int64
+	Down      int64
 	// Older rows have no raw/account evidence. RecordedUp/Down track only
 	// the portion captured after this schema, including mixed upgrade hours.
 	RawRecorded  bool    `gorm:"not null;default:false"`
@@ -1377,8 +1384,11 @@ type TrafficDaily struct {
 	UserID string `gorm:"primaryKey;size:32"`
 	NodeID string `gorm:"primaryKey;size:32"`
 	Day    string `gorm:"primaryKey;size:10;index"` // YYYY-MM-DD
-	Up     int64
-	Down   int64
+	// InboundID: see TrafficHourly — "" is unattributed (pre-dimension
+	// history and non-per-inbound cores).
+	InboundID string `gorm:"primaryKey;size:32;not null;default:''"`
+	Up        int64
+	Down      int64
 }
 
 // ClusterMember is one running panel instance, refreshed every few seconds;
@@ -1462,8 +1472,11 @@ type HAPeer struct {
 type TrafficInbox struct {
 	NodeID string `gorm:"primaryKey;size:32"`
 	UserID string `gorm:"primaryKey;size:200"`
-	Up     int64  `gorm:"not null;default:0"`
-	Down   int64  `gorm:"not null;default:0"`
+	// InboundID carries a delta's inbound attribution (see
+	// TrafficHourly) through settlement; "" is unattributed.
+	InboundID string `gorm:"primaryKey;size:32;not null;default:''"`
+	Up        int64  `gorm:"not null;default:0"`
+	Down      int64  `gorm:"not null;default:0"`
 }
 
 // TrafficCursor is the highest batch sequence number accepted from an
