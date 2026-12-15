@@ -257,3 +257,79 @@ func TestRenderIPSecRequiresPSK(t *testing.T) {
 		t.Fatal("IPsec without a group PSK must fail closed")
 	}
 }
+
+// includePatterns extracts the include targets from a strongswan.conf
+// body.
+func includePatterns(conf string) []string {
+	var out []string
+	for _, line := range strings.Split(conf, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "include ") {
+			out = append(out, strings.TrimSpace(strings.TrimPrefix(line, "include ")))
+		}
+	}
+	return out
+}
+
+// TestRenderPreparesCharonIncludeDirs guards the production failure
+// where charon exited 66 during startup: strongswan.conf includes
+// strongswan.d/*.conf and strongswan.d/charon/*.conf, but nothing
+// created those directories, and the config rollback — which shares
+// the Render/Start preparation path — died the same way. After
+// Render, every include pattern in the staged strongswan.conf must
+// match at least one real file.
+func TestRenderPreparesCharonIncludeDirs(t *testing.T) {
+	o := testOpts(t)
+	a := New(o)
+	if _, err := a.Render(ikeSpec()); err != nil {
+		t.Fatal(err)
+	}
+	conf, err := os.ReadFile(filepath.Join(o.WorkDir, "strongswan.conf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	patterns := includePatterns(string(conf))
+	if len(patterns) == 0 {
+		t.Fatal("strongswan.conf carries no include patterns; test is stale")
+	}
+	for _, pat := range patterns {
+		matches, err := filepath.Glob(filepath.Join(o.WorkDir, pat))
+		if err != nil || len(matches) == 0 {
+			t.Errorf("include pattern %q matches %v (err %v) after Render", pat, matches, err)
+		}
+	}
+	// The swanctl credential directories must exist too: they are
+	// otherwise only created by staging a certificate.
+	for _, dir := range []string{"swanctl/x509", "swanctl/private"} {
+		if st, err := os.Stat(filepath.Join(o.WorkDir, dir)); err != nil || !st.IsDir() {
+			t.Errorf("%s: %v", dir, err)
+		}
+	}
+}
+
+// TestPrepareRuntimeSelfHeals: a node already broken by the missing
+// directories recovers on the next prepare (Render, Start and Reload
+// all call it) without manual surgery.
+func TestPrepareRuntimeSelfHeals(t *testing.T) {
+	o := testOpts(t)
+	a := New(o)
+	if err := a.prepareRuntime(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(o.WorkDir, "strongswan.d")); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.prepareRuntime(); err != nil {
+		t.Fatal(err)
+	}
+	patterns := includePatterns(charonConf)
+	if len(patterns) == 0 {
+		t.Fatal("charonConf carries no include patterns; test is stale")
+	}
+	for _, pat := range patterns {
+		matches, _ := filepath.Glob(filepath.Join(o.WorkDir, pat))
+		if len(matches) == 0 {
+			t.Errorf("include pattern %q still unmatched after re-prepare", pat)
+		}
+	}
+}

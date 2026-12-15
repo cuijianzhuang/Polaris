@@ -1449,6 +1449,7 @@ PostgreSQL 地址可以写成 `postgres://` / `postgresql://` URL，也可以写
 | VPN 客户端一直连不上、节点无连接日志 | 专线白名单（省白 / IP 白名单）、入口地址、防火墙与安全组 | 先确认客户端连的是入口地址；放行 UDP 500 / 4500（L2TP 另需 1701、OpenVPN 为其入站端口）；strongSwan 日志（charon）里没有 IKE_SA_INIT 说明数据包没到节点，不要先查证书与账号 |
 | IKEv2 手动填参数连不上（自签入站） | 入站是否勾了「面板自签证书」 | 自签入站必须用用户中心的描述文件安装（含证书钉扎），或先手动导入服务器证书；改用域名证书则不受此限 |
 | OpenVPN 提示证书错误或突然断开 | 证书是否被吊销、重签、过期或 CA 已轮换 | 回用户中心重新下载 .ovpn；管理员在 OpenVPN 模块页的证书名册核对状态，到期前在用户抽屉重签 |
+| strongSwan 内核启动失败，日志有 `charon exited during startup: exit status 66` 与 `expanding file pattern '.../strongswan.d/...' failed` | strongswan.conf 引用的 strongswan.d 包含目录缺失（旧版 Agent 未创建） | 升级 Agent 后自动修复（启动前自动建目录）；旧版临时恢复：在节点执行 `mkdir -p /var/lib/polaris-agent/run/strongswan/strongswan.d/charon && touch /var/lib/polaris-agent/run/strongswan/strongswan.d/polaris.conf /var/lib/polaris-agent/run/strongswan/strongswan.d/charon/polaris.conf` 后重启该内核 |
 
 一键安装的主控可收集：
 
