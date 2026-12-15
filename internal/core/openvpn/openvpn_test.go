@@ -75,7 +75,7 @@ func TestRenderOpenVPN(t *testing.T) {
 		"push \"redirect-gateway def1 bypass-dhcp\"",
 		"push \"route 192.168.0.0 255.255.255.0\"",
 		"push \"dhcp-option DNS 1.1.1.1\"",
-		"max-clients 50", "dh none",
+		"max-clients 50", "dh none", "mssfix 1400",
 	} {
 		if !strings.Contains(string(conf), want) {
 			t.Fatalf("conf missing %q:\n%s", want, conf)
@@ -159,6 +159,9 @@ func TestRenderOpenVPNTCPAndStaticIP(t *testing.T) {
 	conf, _ := os.ReadFile(filepath.Join(dir, "server.conf"))
 	if !strings.Contains(string(conf), "proto tcp-server") || strings.Contains(string(conf), "explicit-exit-notify") {
 		t.Fatalf("tcp conf wrong:\n%s", conf)
+	}
+	if strings.Contains(string(conf), "mssfix") {
+		t.Fatalf("mssfix is UDP-only and must not render for TCP:\n%s", conf)
 	}
 	if !strings.Contains(string(conf), "client-config-dir") {
 		t.Fatalf("static conf missing ccd:\n%s", conf)
