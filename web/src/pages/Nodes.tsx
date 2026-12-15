@@ -651,12 +651,25 @@ export default function Nodes() {
                   const cap = caps.data?.find((x) => x.core === c.type)
                   const running = c.status === 'running'
                   const working = !!sel.progress?.active && sel.progress.stage.includes(c.type)
+                  // The card itself carries the node's live activity while
+                  // this core is the one being installed or switched (and
+                  // when that attempt just failed, so the error is visible
+                  // here too). The node-level activity bar sits several
+                  // cards above the core section; without this the card
+                  // only ever showed the status pill and there was no
+                  // download progress anywhere near the install button.
+                  // Before the agent's first step lands, fall back to the
+                  // waiting state NodeActivity renders for a pending rev.
+                  const showActivity = sel.progress && sel.progress.stage.includes(c.type)
+                    ? sel.progress.active || !!sel.progress.error
+                    : coreInstalling(c, sel) && sel.connected && sel.appliedRev < sel.desiredRev && !sel.progress?.active
                   return (
                     <article key={c.id} className="core">
                       <div className="row" style={{ justifyContent: 'space-between' }}>
                         <div className="cname"><span className="swatch" style={{ background: coreColor[c.type] }} />{coreLabel[c.type]}{c.isDefault && <span className="tag">{t('默认')}</span>}{c.destStats && <span className="tag">{t('目标统计')}</span>}</div>
                         <span className={'st ' + (working ? 'warn' : running ? 'ok' : coreInstalling(c, sel) ? 'warn' : 'off')}>{working ? t('处理中…') : running ? '● ' + t('运行中') : coreInstalling(c, sel) ? t('安装中') : c.inbounds ? t('已停止') : t('空闲')}</span>
                       </div>
+                      {showActivity && <div style={{ marginTop: 8 }}><NodeActivity n={sel} compact /></div>}
                       <div className="meta">
                         <div><span>{t('版本')}</span>{scoped ? <span className="mono" style={{ color: 'var(--ink)', fontSize: 13 }}>v{c.version}</span> : <button className="link mono" type="button" onClick={() => setCoreForm({ core: c })}>v{c.version}</button>}
                           {c.runningVersion && c.runningVersion !== c.version && <div className="small" style={{ color: 'var(--warn)' }}>{t('切换中 · 运行 v{v}', { v: c.runningVersion })}</div>}</div>
