@@ -39,8 +39,13 @@ SHA="$(pinned_sha256 openvpn "$VERSION")"
 [ -n "$SHA" ] || { echo "no pinned SHA-256 for OpenVPN $VERSION; add it to hashes.sh first" >&2; exit 1; }
 prepare_apt_sources
 apt-get update -qq
+# libnl-genl-3-dev / libnl-3-dev: OpenVPN's sitnl backend is a hard
+# configure requirement (pkg-config must find libnl-genl-3.0). The
+# runtime .so files are not a node dependency — pack-flat.sh's ldd
+# closure bundles them into the product tarball.
 apt-get install -y -qq --no-install-recommends \
   build-essential pkg-config perl patchelf file curl ca-certificates jq \
+  libnl-genl-3-dev libnl-3-dev \
   > /dev/null
 
 # 1. Pinned static OpenSSL (shared recipe with strongSwan).
