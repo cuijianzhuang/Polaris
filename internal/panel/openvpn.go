@@ -532,9 +532,66 @@ func (s *Server) revokeOVPNCertByID(u *store.User, certID string) (*store.UserOV
 
 func ovpnCertView(row *store.UserOVPNCert) gin.H {
 	return gin.H{
+		"id":     row.ID,
 		"serial": row.Serial, "issuedAt": row.IssuedAt, "expiresAt": row.ExpiresAt,
 		"revokedAt": row.RevokedAt, "deviceId": row.DeviceID, "deviceName": row.DeviceName,
 	}
+}
+
+// renameOVPNDevice sets the display name of one device of the user.
+// The name is presentation only — it never enters the certificate
+// CN (design openvpn-devices §2.1) — so renaming touches no
+// certificate material: every row of the device is updated (the
+// live row drives the UI, retired rows keep the name for a later
+// reissue, which reads it back). An unknown device is an error.
+func (s *Server) renameOVPNDevice(userID, deviceID, name string) error {
+	name = strings.TrimSpace(name)
+	if len([]rune(name)) > 128 {
+		return fmt.Errorf("设备名过长（最多 128 个字符）")
+	}
+	res := s.st.DB.Model(&store.UserOVPNCert{}).
+		Where("user_id = ? AND device_id = ?", userID, deviceID).
+		Update("device_name", name)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return fmt.Errorf("该用户没有这台设备")
+	}
+	return nil
+}
+
+// renameOVPNDeviceHandler is PUT /users/:id/ovpn-cert/device-name
+// {deviceId, deviceName}: the admin drawer's per-device rename.
+func (s *Server) renameOVPNDeviceHandler(c *gin.Context) {
+	var u store.User
+	if err := s.st.DB.First(&u, "id = ?", c.Param("id")).Error; err != nil {
+		dbError(c, err)
+		return
+	}
+	var req struct {
+		DeviceID   string `json:"deviceId"`
+		DeviceName string `json:"deviceName"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, err)
+		return
+	}
+	deviceID := strings.TrimSpace(req.DeviceID)
+	if deviceID != "" && !ovpnDeviceIDRe.MatchString(deviceID) {
+		badRequest(c, fmt.Errorf("deviceId %q 不是 8 位小写 hex 设备 ID", deviceID))
+		return
+	}
+	if err := s.renameOVPNDevice(u.ID, deviceID, req.DeviceName); err != nil {
+		badRequest(c, err)
+		return
+	}
+	detail := "设备 " + deviceID
+	if deviceID == "" {
+		detail = "默认设备"
+	}
+	s.auditCtx(c, "user.ovpn_device_rename", u.Username, detail+" 改名为 "+strings.TrimSpace(req.DeviceName))
+	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
 // ovpnCertTarget carries the optional device selectors of the
@@ -725,11 +782,27 @@ func (s *Server) getOVPNCertHandler(c *gin.Context) {
 		serverError(c, err)
 		return
 	}
-	if active == nil {
-		c.JSON(http.StatusOK, gin.H{"ovpnCert": nil})
+	// Batch 2: the drawer renders the full device list, so the same
+	// endpoint also returns every certificate row of the user (all
+	// devices, all states, newest first per device) as ovpnCerts.
+	var rows []store.UserOVPNCert
+	if err := s.st.DB.Where("user_id = ?", u.ID).
+		Order("device_id ASC, issued_at DESC").Find(&rows).Error; err != nil {
+		serverError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"ovpnCert": ovpnCertView(active)})
+	views := make([]gin.H, 0, len(rows))
+	now := time.Now()
+	for i := range rows {
+		v := ovpnCertView(&rows[i])
+		v["status"] = ovpnCertStatus(&rows[i], now)
+		views = append(views, v)
+	}
+	if active == nil {
+		c.JSON(http.StatusOK, gin.H{"ovpnCert": nil, "ovpnCerts": views})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ovpnCert": ovpnCertView(active), "ovpnCerts": views})
 }
 
 // hasOpenVPNInbound reports whether any of the node's inbounds uses

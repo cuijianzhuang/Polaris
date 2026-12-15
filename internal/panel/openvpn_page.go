@@ -349,6 +349,7 @@ func (s *Server) listOVPNCertsHandler(c *gin.Context) {
 		u := users[r.UserID]
 		nb, na := certTimes(r)
 		out = append(out, gin.H{
+			"id":     r.ID,
 			"userId": r.UserID, "username": u.Username, "email": u.Email,
 			"vpnUsername": u.VPNUsername,
 			"serial":      r.Serial, "status": ovpnCertStatus(r, now),
