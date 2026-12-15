@@ -28,7 +28,26 @@ export function VPNCASettings() {
     setBusy(true)
     try { await fn(); toast(ok); data.reload() } catch (e) { toast(e instanceof Error ? e.message : String(e), true) } finally { setBusy(false) }
   }
-  if (!info) return null
+  if (!info) {
+    if (data.error) return (
+      <div className="note bad" role="alert">{t('CA 状态加载失败，请重试')} <button className="link" type="button" disabled={data.loading} onClick={data.reload}>{t('重试')}</button></div>
+    )
+    // Same shape as the loaded block: the CA field with its
+    // key/value rows as shimmer bars, so the card does not jump
+    // when the data lands.
+    return (
+      <div style={{ display: 'grid', gap: 12 }} aria-busy="true" aria-label={t('加载中')}>
+        <Field label={t('OpenVPN CA')} full hint={t('面板统一的 VPN CA：所有 OpenVPN 用户证书与入站服务端证书都由它签发。CA 私钥只保存在面板内，永不下发节点。')}>
+          <div className="kv">
+            <dt>{t('指纹')}</dt><dd><span className="skeleton" style={{ width: 280, maxWidth: '100%' }} /></dd>
+            <dt>{t('创建时间')}</dt><dd><span className="skeleton" style={{ width: 110 }} /></dd>
+            <dt>{t('到期')}</dt><dd><span className="skeleton" style={{ width: 110 }} /></dd>
+            <dt>{t('证书')}</dt><dd><span className="skeleton" style={{ width: 170 }} /></dd>
+          </div>
+        </Field>
+      </div>
+    )
+  }
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <Field label={t('OpenVPN CA')} full hint={t('面板统一的 VPN CA：所有 OpenVPN 用户证书与入站服务端证书都由它签发。CA 私钥只保存在面板内，永不下发节点。')}>

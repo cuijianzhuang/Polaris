@@ -3,9 +3,11 @@ package panel
 import (
 	"crypto/x509"
 	"encoding/pem"
+	"fmt"
 	"net/http"
 	"net/netip"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -172,6 +174,105 @@ func (s *Server) listOVPNSessionsHandler(c *gin.Context) {
 		return out[i]["virtualIp"].(string) < out[j]["virtualIp"].(string)
 	})
 	c.JSON(http.StatusOK, out)
+}
+
+// batchOVPNCertsHandler applies one roster action (revoke or
+// reissue) to many users in a single request, so the module page
+// does not fan out into one HTTP call per selected certificate.
+// Each user is processed independently: a failure for one (already
+// revoked, no VPN username, unknown id) is reported in that user's
+// result row and never aborts the rest of the batch. The response
+// always carries one result per requested user id, in request order.
+const ovpnBatchMaxUsers = 200
+
+type ovpnBatchResult struct {
+	UserID   string `json:"userId"`
+	Username string `json:"username,omitempty"`
+	OK       bool   `json:"ok"`
+	Serial   string `json:"serial,omitempty"`
+	Error    string `json:"error,omitempty"`
+}
+
+func (s *Server) batchOVPNCertsHandler(c *gin.Context) {
+	var req struct {
+		Action  string   `json:"action"`
+		UserIDs []string `json:"userIds"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, err)
+		return
+	}
+	if req.Action != "revoke" && req.Action != "reissue" {
+		badRequest(c, fmt.Errorf("未知批量操作 %q，仅支持 revoke / reissue", req.Action))
+		return
+	}
+	// Dedupe while keeping request order; an empty selection is a
+	// client bug, not a no-op success.
+	ids := make([]string, 0, len(req.UserIDs))
+	seen := map[string]bool{}
+	for _, id := range req.UserIDs {
+		id = strings.TrimSpace(id)
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 {
+		badRequest(c, fmt.Errorf("未选择任何证书"))
+		return
+	}
+	if len(ids) > ovpnBatchMaxUsers {
+		badRequest(c, fmt.Errorf("单次批量操作最多 %d 张证书", ovpnBatchMaxUsers))
+		return
+	}
+	results := make([]ovpnBatchResult, 0, len(ids))
+	succeeded := 0
+	for _, id := range ids {
+		res := ovpnBatchResult{UserID: id}
+		var u store.User
+		if err := s.st.DB.First(&u, "id = ?", id).Error; err != nil {
+			res.Error = "用户不存在"
+			results = append(results, res)
+			continue
+		}
+		res.Username = u.Username
+		var row *store.UserOVPNCert
+		var err error
+		if req.Action == "revoke" {
+			row, err = s.revokeOVPNCert(&u)
+		} else {
+			row, err = s.reissueOVPNCertFor(&u)
+		}
+		if err != nil {
+			res.Error = err.Error()
+		} else {
+			res.OK = true
+			res.Serial = row.Serial
+			succeeded++
+		}
+		results = append(results, res)
+	}
+	action := "user.ovpn_cert_batch_revoke"
+	if req.Action == "reissue" {
+		action = "user.ovpn_cert_batch_reissue"
+	}
+	s.auditCtx(c, action, "openvpn-certs",
+		fmt.Sprintf("共 %d 张，成功 %d，失败 %d", len(ids), succeeded, len(ids)-succeeded))
+	c.JSON(http.StatusOK, gin.H{
+		"results": results, "succeeded": succeeded, "failed": len(ids) - succeeded,
+	})
+}
+
+// reissueOVPNCertFor revokes the user's live certificate (when one
+// exists) and issues a fresh one — the same degrade-to-issue
+// semantics as the single-certificate reissue handler.
+func (s *Server) reissueOVPNCertFor(u *store.User) (*store.UserOVPNCert, error) {
+	if _, err := s.revokeOVPNCert(u); err != nil {
+		// No live certificate: reissue degrades to a plain issue.
+		return s.issueOVPNCert(u)
+	}
+	return s.issueOVPNCert(u)
 }
 
 // listOVPNCertsHandler returns every issued OpenVPN client

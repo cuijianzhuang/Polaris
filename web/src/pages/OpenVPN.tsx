@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { del, get, post } from '../api'
+import { del, get, post, put } from '../api'
 import { useNodes } from '../App'
+import { GlassButton } from '../components/glass'
 import { StackedBars } from '../components/Charts'
 import { VPNCASettings } from '../components/VPNCASettings'
-import { Empty, PageHeader, Toolbar, useAction, useConfirm, useLoad } from '../components/ui'
+import { Empty, Modal, PageHeader, Switch, Toolbar, useAction, useConfirm, useLoad, useToast } from '../components/ui'
 import { ago, bytes, date, daysLeft } from '../format'
 import { t } from '../i18n'
 import type { Inbound } from '../types'
@@ -28,6 +29,24 @@ const statusLabel: Record<RosterRow['status'], string> = {
   expired: t('已过期'),
 }
 
+// Table-shaped loading placeholder: the section keeps its real
+// table header and the body rows become shimmer bars (the site's
+// .skeleton language, cf. SkeletonRows in components/ui), so a
+// section's shape does not change when its data lands.
+function SkelRows({ rows, cols }: { rows: number; cols: number }) {
+  return Array.from({ length: rows }, (_, i) => (
+    <tr key={i} aria-hidden="true">
+      {Array.from({ length: cols }, (_, j) => (
+        <td key={j}><span className="skeleton" style={{ width: j === 0 ? '72%' : '52%', opacity: 1 - i * 0.12 }} /></td>
+      ))}
+    </tr>
+  ))
+}
+
+type BatchResult = {
+  userId: string; username?: string; ok: boolean; serial?: string; error?: string
+}
+
 type SessionRow = {
   userId: string; username: string; email: string; vpnUsername: string
   inboundId: string; inboundTag: string; nodeId: string; nodeName: string
@@ -49,6 +68,7 @@ export default function OpenVPN() {
   const sessions = useLoad((signal) => get<SessionRow[]>('/openvpn/sessions', signal))
   const { busy, run } = useAction()
   const confirm = useConfirm()
+  const toast = useToast()
   const [q, setQ] = useState('')
   // Traffic section: per-inbound dimension, 30 days by default.
   const [tDays, setTDays] = useState(30)
@@ -65,18 +85,84 @@ export default function OpenVPN() {
   // Remount the CA block after roster mutations so its active /
   // revoked counters refresh with the roster.
   const [caEpoch, setCaEpoch] = useState(0)
+  // Roster view state: status filter + sort (both client-side — the
+  // roster is fetched whole), and the multi-select behind the batch
+  // actions. Selection is keyed by user id and only offered on
+  // active rows, matching the per-row actions.
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'revoked' | 'expiring'>('all')
+  const [sortBy, setSortBy] = useState<'issued' | 'expiry'>('issued')
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const [batchResults, setBatchResults] = useState<BatchResult[] | null>(null)
+  // Per-inbound enabled overrides so a toggle refreshes just that
+  // row instead of reloading the whole table.
+  const [enabledOverride, setEnabledOverride] = useState<Record<string, boolean>>({})
+  const [logView, setLogView] = useState<{ title: string; text: string } | null>(null)
 
   const nodeHost = (id: string) => {
     const n = nodes.find((x) => x.id === id)
     return n?.domain || n?.publicIpv4 || n?.address || ''
   }
   const needle = q.trim().toLowerCase()
-  const rows = (roster.data ?? []).filter((r) => !needle ||
-    r.username.toLowerCase().includes(needle) ||
-    r.vpnUsername.toLowerCase().includes(needle) ||
-    r.serial.toLowerCase().includes(needle))
+  const rows = (roster.data ?? [])
+    .filter((r) => !needle ||
+      r.username.toLowerCase().includes(needle) ||
+      r.vpnUsername.toLowerCase().includes(needle) ||
+      r.serial.toLowerCase().includes(needle))
+    .filter((r) => {
+      if (statusFilter === 'all') return true
+      if (statusFilter === 'expiring') {
+        if (r.status !== 'active') return false
+        const d = daysLeft(r.expiresAt)
+        return d !== null && d <= 30
+      }
+      return r.status === statusFilter
+    })
+    .sort((a, b) => sortBy === 'expiry'
+      ? a.expiresAt.localeCompare(b.expiresAt)
+      : b.issuedAt.localeCompare(a.issuedAt))
+  const selectable = rows.filter((r) => r.status === 'active')
 
-  const afterMutation = () => { roster.reload(); setCaEpoch((e) => e + 1) }
+  const afterMutation = () => { roster.reload(); setSel(new Set()); setCaEpoch((e) => e + 1) }
+
+  const toggleSel = (userId: string, on: boolean) =>
+    setSel((s) => { const n = new Set(s); if (on) n.add(userId); else n.delete(userId); return n })
+
+  // Batch revoke / reissue go through the single batch endpoint
+  // (one request, per-user results) instead of looping the
+  // per-user endpoints from the browser.
+  const runBatch = async (action: 'revoke' | 'reissue') => {
+    const ids = (roster.data ?? []).filter((r) => r.status === 'active' && sel.has(r.userId)).map((r) => r.userId)
+    if (!ids.length) return
+    if (action === 'revoke') {
+      if (!(await confirm(t('批量吊销选中的 {n} 张证书？这些用户的客户端将立即断开，吊销不可恢复，只能重新签发证书后才能再次连接。', { n: ids.length }), { danger: true, ok: t('批量吊销') }))) return
+    } else if (!(await confirm(t('批量重签选中的 {n} 张证书？旧证书立即吊销，用户需重新下载 .ovpn。', { n: ids.length }), { ok: t('批量重签') }))) return
+    const res = await run(
+      () => post<{ results: BatchResult[]; succeeded: number; failed: number }>('/openvpn/certs/batch', { action, userIds: ids }))
+    if (res) {
+      toast(t('批量操作完成：成功 {ok} 张，失败 {fail} 张', { ok: res.succeeded, fail: res.failed }), res.failed > 0)
+      setBatchResults(res.results)
+      setSel(new Set())
+      afterMutation()
+    }
+  }
+
+  const toggleInbound = async (inb: Inbound) => {
+    const next = !(enabledOverride[inb.id] ?? inb.enabled)
+    try {
+      await put('/inbounds/' + inb.id, { ...inb, enabled: next, groupIds: undefined })
+      setEnabledOverride((m) => ({ ...m, [inb.id]: next }))
+    } catch (e) { toast(String(e), true) }
+  }
+
+  // Logs reuse the node-dimension core log endpoint: an openvpn
+  // inbound's daemon is the openvpn core installed on its node.
+  const openLogs = (inb: Inbound) => run(async () => {
+    const node = nodes.find((n) => n.id === inb.nodeId)
+    const core = node?.cores.find((c) => c.type === 'openvpn')
+    if (!core) throw new Error(t('该节点未安装 OpenVPN 内核'))
+    const r = await get<{ logs: string; error: string }>(`/cores/${core.id}/logs?lines=300`)
+    setLogView({ title: `${inb.tag} · OpenVPN ${t('日志')}`, text: r.logs || r.error || t('（暂无日志）') })
+  })
 
   // Certificates inside the 30-day warning window (design §11 Q7:
   // warn ahead, never silently auto-renew).
@@ -110,16 +196,20 @@ export default function OpenVPN() {
 
       <section className="card flush scroll">
         <h2 style={{ padding: '16px 20px 0' }}>{t('OpenVPN 入站')}</h2>
+        {inbounds.error && <div style={{ padding: '12px 20px 0' }}><div className="note bad" role="alert">{t('OpenVPN 入站加载失败，请重试')} <button className="link" type="button" disabled={inbounds.loading} onClick={inbounds.reload}>{t('重试')}</button></div></div>}
         {inbounds.data?.length === 0 ? <Empty>{t('还没有 OpenVPN 入站。在入站页新建入站时选择 OpenVPN 内核（节点需先安装 OpenVPN）。')}</Empty> : (
           <table className="rtable">
-            <thead><tr><th>{t('名称')}</th><th>{t('节点')}</th><th>{t('端点')}</th><th>{t('协议')}</th><th>{t('认证')}</th><th>{t('静态 IP')}</th><th>{t('用户')}</th><th>{t('状态')}</th></tr></thead>
+            <thead><tr><th>{t('名称')}</th><th>{t('节点')}</th><th>{t('端点')}</th><th>{t('协议')}</th><th>{t('认证')}</th><th>{t('静态 IP')}</th><th>{t('用户')}</th><th>{t('状态')}</th><th></th></tr></thead>
             <tbody>
-              {(inbounds.data ?? []).map((inb) => {
+              {inbounds.loading && !inbounds.data ? <SkelRows rows={4} cols={9} /> : (inbounds.data ?? []).map((inb) => {
                 const host = nodeHost(inb.nodeId)
+                const node = nodes.find((n) => n.id === inb.nodeId)
+                const enabled = enabledOverride[inb.id] ?? inb.enabled
+                const editTo = `/inbounds?node=${encodeURIComponent(inb.nodeId)}&inbound=${encodeURIComponent(inb.id)}`
                 return (
                   <tr key={inb.id}>
                     <td className="rt-head" style={{ fontWeight: 500 }}>
-                      <Link to={`/inbounds?node=${encodeURIComponent(inb.nodeId)}&inbound=${encodeURIComponent(inb.id)}`}>{inb.tag}</Link>
+                      <Link to={editTo}>{inb.tag}</Link>
                       {inb.remark && <span className="small mute"> {inb.remark}</span>}
                     </td>
                     <td data-label={t('节点')}>{inb.nodeName}</td>
@@ -128,7 +218,16 @@ export default function OpenVPN() {
                     <td data-label={t('认证')}>{inb.protocol?.ovpnMode === 'certpass' ? t('证书 + 密码') : t('纯证书')}</td>
                     <td data-label={t('静态 IP')}>{inb.protocol?.ovpnStaticIp ? t('开') : t('关')}</td>
                     <td data-label={t('用户')} className="mono">{inb.userCount}</td>
-                    <td data-label={t('状态')}>{inb.enabled ? <span className="tag">{t('启用')}</span> : <span className="tag off">{t('禁用')}</span>}</td>
+                    <td data-label={t('状态')}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                        <Switch label={t('启用')} on={enabled} disabled={busy} onChange={() => toggleInbound(inb)} />
+                        {enabled ? <span className="tag">{t('启用')}</span> : <span className="tag off">{t('禁用')}</span>}
+                      </span>
+                    </td>
+                    <td className="rt-actions" style={{ textAlign: 'right' }}>
+                      <Link className="link" to={editTo}>{t('编辑')}</Link>
+                      <button className="link" type="button" style={{ marginLeft: 12 }} disabled={busy || !node?.connected} onClick={() => openLogs(inb)}>{t('日志')}</button>
+                    </td>
                   </tr>
                 )
               })}
@@ -139,11 +238,12 @@ export default function OpenVPN() {
 
       <section className="card flush scroll">
         <h2 style={{ padding: '16px 20px 0' }}>{t('在线会话')}</h2>
+        {sessions.error && <div style={{ padding: '12px 20px 0' }}><div className="note bad" role="alert">{t('在线会话加载失败，请重试')} <button className="link" type="button" disabled={sessions.loading} onClick={sessions.reload}>{t('重试')}</button></div></div>}
         {sessions.data?.length === 0 ? <Empty>{t('当前没有用户连接 OpenVPN 入站。')}</Empty> : (
           <table className="rtable">
             <thead><tr><th>{t('用户')}</th><th>{t('入站')}</th><th>{t('节点')}</th><th>{t('虚拟 IP')}</th><th>{t('最近活跃')}</th></tr></thead>
             <tbody>
-              {(sessions.data ?? []).map((r) => (
+              {sessions.loading && !sessions.data ? <SkelRows rows={3} cols={5} /> : (sessions.data ?? []).map((r) => (
                 <tr key={r.userId + r.inboundId + r.virtualIp}>
                   <td className="rt-head" style={{ fontWeight: 500 }}>{r.username}
                     {r.email && <span className="small mute"> {r.email}</span>}
@@ -228,15 +328,37 @@ export default function OpenVPN() {
         <div style={{ padding: '0 20px' }}>
           <Toolbar label={t('证书名册')}>
             <input className="input search" style={{ width: 'auto' }} placeholder={t('搜索用户 / VPN 用户名 / 序列号')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('搜索证书')} />
+            <select className="input" style={{ width: 'auto', minHeight: 34 }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)} aria-label={t('状态')}>
+              <option value="all">{t('全部状态')}</option>
+              <option value="active">{t('有效')}</option>
+              <option value="revoked">{t('已吊销')}</option>
+              <option value="expiring">{t('即将到期')}</option>
+            </select>
+            <select className="input" style={{ width: 'auto', minHeight: 34 }} value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} aria-label={t('排序')}>
+              <option value="issued">{t('按签发日排序')}</option>
+              <option value="expiry">{t('按到期日排序')}</option>
+            </select>
             <span className="small mute">{t('共 {n} 张', { n: rows.length })}</span>
+            {sel.size > 0 && <span className="small mute">{t('已选 {n} 张', { n: sel.size })}</span>}
+            <button className="btn sm" type="button" disabled={busy || sel.size === 0} onClick={() => runBatch('reissue')}>{t('批量重签')}</button>
+            <button className="btn sm danger" type="button" disabled={busy || sel.size === 0} onClick={() => runBatch('revoke')}>{t('批量吊销')}</button>
           </Toolbar>
         </div>
+        {roster.error && <div style={{ padding: '12px 20px 0' }}><div className="note bad" role="alert">{t('证书名册加载失败，请重试')} <button className="link" type="button" disabled={roster.loading} onClick={roster.reload}>{t('重试')}</button></div></div>}
         {roster.data?.length === 0 ? <Empty>{t('还没有签发过 OpenVPN 证书。在用户抽屉里给用户签发，或让用户在用户中心下载 .ovpn（首次下载自动签发）。')}</Empty> : (
           <table className="rtable">
-            <thead><tr><th>{t('用户')}</th><th>{t('VPN 用户名')}</th><th>{t('序列号')}</th><th>{t('状态')}</th><th>{t('签发')}</th><th>{t('到期')}</th><th>{t('可用入站')}</th><th></th></tr></thead>
+            <thead><tr>
+              <th style={{ width: 32 }}>
+                <input type="checkbox" aria-label={t('全选')} checked={selectable.length > 0 && selectable.every((r) => sel.has(r.userId))}
+                  onChange={(e) => setSel(e.target.checked ? new Set(selectable.map((r) => r.userId)) : new Set())} />
+              </th>
+              <th>{t('用户')}</th><th>{t('VPN 用户名')}</th><th>{t('序列号')}</th><th>{t('状态')}</th><th>{t('签发')}</th><th>{t('到期')}</th><th>{t('可用入站')}</th><th></th></tr></thead>
             <tbody>
-              {rows.map((r) => (
+              {roster.loading && !roster.data ? <SkelRows rows={5} cols={9} /> : rows.map((r) => (
                 <tr key={r.serial + r.userId}>
+                  <td className="rt-check">
+                    {r.status === 'active' && <input type="checkbox" aria-label={t('选择 {name} 的证书', { name: r.username })} checked={sel.has(r.userId)} onChange={(e) => toggleSel(r.userId, e.target.checked)} />}
+                  </td>
                   <td className="rt-head" style={{ fontWeight: 500 }}>{r.username}
                     {r.email && <span className="small mute"> {r.email}</span>}
                     {r.deviceName && <span className="small mute"> · {r.deviceName}</span>}
@@ -265,6 +387,26 @@ export default function OpenVPN() {
           </table>
         )}
       </section>
+
+      {logView && (
+        <Modal wide title={logView.title} onClose={() => setLogView(null)} footer={<GlassButton size="md" onClick={() => setLogView(null)}>{t('关闭')}</GlassButton>}>
+          <pre className="mono" style={{ maxHeight: '60vh', overflow: 'auto', margin: 0, fontSize: 12, whiteSpace: 'pre-wrap' }}>{logView.text}</pre>
+        </Modal>
+      )}
+
+      {batchResults && (
+        <Modal title={t('批量操作结果')} onClose={() => setBatchResults(null)} footer={<GlassButton size="md" onClick={() => setBatchResults(null)}>{t('关闭')}</GlassButton>}>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>
+            {batchResults.map((r) => (
+              <li key={r.userId}>
+                {r.username || r.userId}：{r.ok
+                  ? <span className="tag">{t('处理成功')}</span>
+                  : <span style={{ color: 'var(--bad)' }}>{r.error || t('失败')}</span>}
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
     </>
   )
 }

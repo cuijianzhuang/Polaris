@@ -1,6 +1,7 @@
 package panel
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"testing"
@@ -96,6 +97,154 @@ func TestOVPNCertRoster(t *testing.T) {
 	rows = getOVPNRoster(t, c)
 	if len(rows) != 1 || rows[0].Status != "revoked" || rows[0].RevokedAt == nil {
 		t.Fatalf("roster after revoke = %+v, want one revoked row", rows)
+	}
+}
+
+type ovpnBatchResp struct {
+	Results []struct {
+		UserID   string `json:"userId"`
+		Username string `json:"username"`
+		OK       bool   `json:"ok"`
+		Serial   string `json:"serial"`
+		Error    string `json:"error"`
+	} `json:"results"`
+	Succeeded int `json:"succeeded"`
+	Failed    int `json:"failed"`
+}
+
+func postOVPNBatch(t *testing.T, c *apiClient, body map[string]any) (int, ovpnBatchResp) {
+	t.Helper()
+	raw, _ := json.Marshal(body)
+	req, _ := http.NewRequest("POST", c.base+"/openvpn/certs/batch", bytes.NewReader(raw))
+	req.Header.Set("Authorization", "Bearer "+c.tok)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var out ovpnBatchResp
+	if resp.StatusCode == 200 {
+		if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+			t.Fatalf("batch decode: %v", err)
+		}
+	}
+	return resp.StatusCode, out
+}
+
+// issueForTestUser creates a user with a VPN identity and an issued
+// certificate, returning the user id and the certificate serial.
+func issueForTestUser(t *testing.T, c *apiClient, name string) (string, string) {
+	t.Helper()
+	_, u := c.do("POST", "/users", map[string]any{"username": name, "nodeIds": []string{"n1"}})
+	id := u["id"].(string)
+	if code, out := c.do("PUT", "/users/"+id, map[string]any{
+		"username": name, "vpnUsername": name + "-vpn", "vpnPassword": "secret-1",
+	}); code != 200 {
+		t.Fatalf("set %s VPN credentials: %d %v", name, code, out)
+	}
+	code, out := c.do("POST", "/users/"+id+"/ovpn-cert", nil)
+	if code != 200 {
+		t.Fatalf("issue %s: %d %v", name, code, out)
+	}
+	return id, out["ovpnCert"].(map[string]any)["serial"].(string)
+}
+
+// Batch revoke over a mixed selection: the live certificate is
+// revoked, the already-revoked one and the unknown id report
+// per-row failures, and the batch as a whole still succeeds.
+func TestOVPNBatchRevokeMixed(t *testing.T) {
+	_, c, aliceID := ovpnFixture(t, []string{model.VPNOpenVPNFeature})
+	if code, out := c.do("POST", "/users/"+aliceID+"/ovpn-cert", nil); code != 200 {
+		t.Fatalf("issue alice: %d %v", code, out)
+	}
+	bobID, _ := issueForTestUser(t, c, "bob")
+
+	// Alice is revoked before the batch runs: her row must fail
+	// without stopping bob's revocation.
+	if code, _ := c.do("DELETE", "/users/"+aliceID+"/ovpn-cert", nil); code != 200 {
+		t.Fatalf("pre-revoke alice: %d", code)
+	}
+	code, out := postOVPNBatch(t, c, map[string]any{
+		"action": "revoke", "userIds": []string{aliceID, bobID, "no-such-user"},
+	})
+	if code != 200 {
+		t.Fatalf("batch revoke: %d", code)
+	}
+	if out.Succeeded != 1 || out.Failed != 2 || len(out.Results) != 3 {
+		t.Fatalf("batch summary = %+v", out)
+	}
+	byID := map[string]int{}
+	for i, r := range out.Results {
+		byID[r.UserID] = i
+	}
+	if out.Results[byID[aliceID]].OK || out.Results[byID[aliceID]].Error == "" {
+		t.Fatalf("already-revoked row = %+v, want failure with reason", out.Results[byID[aliceID]])
+	}
+	if !out.Results[byID[bobID]].OK || out.Results[byID[bobID]].Serial == "" {
+		t.Fatalf("live row = %+v, want ok with serial", out.Results[byID[bobID]])
+	}
+	if out.Results[byID["no-such-user"]].OK || out.Results[byID["no-such-user"]].Error == "" {
+		t.Fatalf("unknown-id row = %+v, want failure with reason", out.Results[byID["no-such-user"]])
+	}
+	for _, r := range getOVPNRoster(t, c) {
+		if r.Status != "revoked" {
+			t.Fatalf("roster after batch revoke has non-revoked row: %+v", r)
+		}
+	}
+}
+
+// Batch reissue replaces the live certificate: the old serial ends
+// up revoked and a new active certificate with a different serial
+// appears.
+func TestOVPNBatchReissue(t *testing.T) {
+	_, c, aliceID := ovpnFixture(t, []string{model.VPNOpenVPNFeature})
+	_, out0 := c.do("POST", "/users/"+aliceID+"/ovpn-cert", nil)
+	oldSerial := out0["ovpnCert"].(map[string]any)["serial"].(string)
+
+	code, out := postOVPNBatch(t, c, map[string]any{
+		"action": "reissue", "userIds": []string{aliceID},
+	})
+	if code != 200 || out.Succeeded != 1 || len(out.Results) != 1 {
+		t.Fatalf("batch reissue: %d %+v", code, out)
+	}
+	newSerial := out.Results[0].Serial
+	if !out.Results[0].OK || newSerial == "" || newSerial == oldSerial {
+		t.Fatalf("reissue result = %+v, want ok with a fresh serial", out.Results[0])
+	}
+	rows := getOVPNRoster(t, c)
+	if len(rows) != 2 {
+		t.Fatalf("roster after reissue = %+v, want old + new rows", rows)
+	}
+	for _, r := range rows {
+		if r.Serial == oldSerial && r.Status != "revoked" {
+			t.Fatalf("old cert not revoked: %+v", r)
+		}
+		if r.Serial == newSerial && r.Status != "active" {
+			t.Fatalf("new cert not active: %+v", r)
+		}
+	}
+}
+
+// An empty selection and an unknown action are client errors, not
+// silent no-ops.
+func TestOVPNBatchRejectsEmptyAndBadAction(t *testing.T) {
+	_, c, _ := ovpnFixture(t, []string{model.VPNOpenVPNFeature})
+	if code, _ := postOVPNBatch(t, c, map[string]any{"action": "revoke", "userIds": []string{}}); code != 400 {
+		t.Fatalf("empty selection: %d, want 400", code)
+	}
+	if code, _ := postOVPNBatch(t, c, map[string]any{"action": "delete", "userIds": []string{"x"}}); code != 400 {
+		t.Fatalf("bad action: %d, want 400", code)
+	}
+}
+
+// The batch endpoint is owner-only like the rest of the roster
+// mutations: a read-only staff role is rejected by the role guard.
+func TestOVPNBatchForbiddenForViewerStaff(t *testing.T) {
+	_, owner, _ := ovpnFixture(t, []string{model.VPNOpenVPNFeature})
+	viewer, _ := staffLogin(t, owner, "staff-viewer", "viewer", []string{"n1"})
+	if code, _ := postOVPNBatch(t, viewer, map[string]any{"action": "revoke", "userIds": []string{"x"}}); code != 403 {
+		t.Fatalf("viewer batch revoke: %d, want 403", code)
 	}
 }
 
