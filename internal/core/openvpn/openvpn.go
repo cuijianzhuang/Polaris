@@ -39,6 +39,24 @@ type instance struct {
 
 	meter      *meterState
 	feedCancel context.CancelFunc
+
+	// sess is the feed's live management session (nil while the
+	// feed is down); status polls and kills ride it instead of
+	// dialling a second connection the daemon would never greet.
+	sessMu sync.RWMutex
+	sess   *mgmtSession
+}
+
+func (in *instance) session() *mgmtSession {
+	in.sessMu.RLock()
+	defer in.sessMu.RUnlock()
+	return in.sess
+}
+
+func (in *instance) setSession(s *mgmtSession) {
+	in.sessMu.Lock()
+	in.sess = s
+	in.sessMu.Unlock()
 }
 
 type Adapter struct {
