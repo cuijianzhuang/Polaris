@@ -271,14 +271,18 @@ func includePatterns(conf string) []string {
 	return out
 }
 
-// TestRenderPreparesCharonIncludeDirs guards the production failure
-// where charon exited 66 during startup: strongswan.conf includes
-// strongswan.d/*.conf and strongswan.d/charon/*.conf, but nothing
-// created those directories, and the config rollback — which shares
-// the Render/Start preparation path — died the same way. After
-// Render, every include pattern in the staged strongswan.conf must
-// match at least one real file.
-func TestRenderPreparesCharonIncludeDirs(t *testing.T) {
+// TestRenderStagesSelfContainedCharonConf guards the production
+// failure where charon exited 66 during startup even after its
+// include directories were created: the staged strongswan.conf used
+// load_modular with includes of strongswan.d/charon/*.conf, but in
+// modular mode the plugin set is enumerated from the per-plugin
+// sections those drop-ins carry — the workdir copies had none, so
+// nonce/sha1 never loaded, critical features (NONCE_GEN, HASH_SHA1)
+// stayed unmet and charon aborted initialization (exit 66). The
+// staged config must stay self-contained: no load_modular, no
+// includes, so charon falls back to its compiled-in default plugin
+// list.
+func TestRenderStagesSelfContainedCharonConf(t *testing.T) {
 	o := testOpts(t)
 	a := New(o)
 	if _, err := a.Render(ikeSpec()); err != nil {
@@ -288,15 +292,14 @@ func TestRenderPreparesCharonIncludeDirs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	patterns := includePatterns(string(conf))
-	if len(patterns) == 0 {
-		t.Fatal("strongswan.conf carries no include patterns; test is stale")
+	if string(conf) != charonConf {
+		t.Fatalf("staged strongswan.conf = %q, want the adapter's charonConf", conf)
 	}
-	for _, pat := range patterns {
-		matches, err := filepath.Glob(filepath.Join(o.WorkDir, pat))
-		if err != nil || len(matches) == 0 {
-			t.Errorf("include pattern %q matches %v (err %v) after Render", pat, matches, err)
-		}
+	if strings.Contains(string(conf), "load_modular") {
+		t.Error("strongswan.conf must not enable load_modular (plugin set would come from drop-in files the workdir does not have)")
+	}
+	if patterns := includePatterns(string(conf)); len(patterns) != 0 {
+		t.Errorf("strongswan.conf must not include external files, got %v", patterns)
 	}
 	// The swanctl credential directories must exist too: they are
 	// otherwise only created by staging a certificate.
@@ -307,29 +310,24 @@ func TestRenderPreparesCharonIncludeDirs(t *testing.T) {
 	}
 }
 
-// TestPrepareRuntimeSelfHeals: a node already broken by the missing
-// directories recovers on the next prepare (Render, Start and Reload
-// all call it) without manual surgery.
+// TestPrepareRuntimeSelfHeals: a node whose runtime directories were
+// wiped recovers on the next prepare (Render, Start and Reload all
+// call it) without manual surgery.
 func TestPrepareRuntimeSelfHeals(t *testing.T) {
 	o := testOpts(t)
 	a := New(o)
 	if err := a.prepareRuntime(); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.RemoveAll(filepath.Join(o.WorkDir, "strongswan.d")); err != nil {
+	if err := os.RemoveAll(filepath.Join(o.WorkDir, "swanctl")); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.prepareRuntime(); err != nil {
 		t.Fatal(err)
 	}
-	patterns := includePatterns(charonConf)
-	if len(patterns) == 0 {
-		t.Fatal("charonConf carries no include patterns; test is stale")
-	}
-	for _, pat := range patterns {
-		matches, _ := filepath.Glob(filepath.Join(o.WorkDir, pat))
-		if len(matches) == 0 {
-			t.Errorf("include pattern %q still unmatched after re-prepare", pat)
+	for _, dir := range []string{"swanctl/x509", "swanctl/private"} {
+		if st, err := os.Stat(filepath.Join(o.WorkDir, dir)); err != nil || !st.IsDir() {
+			t.Errorf("%s: %v", dir, err)
 		}
 	}
 }

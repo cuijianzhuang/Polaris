@@ -235,7 +235,35 @@ func (a *Adapter) procFor(inst *instance) *core.Process {
 	return inst.proc
 }
 
+// statTun reports whether the node's tun device is usable. A
+// variable so tests can substitute a fake.
+var statTun = func() bool {
+	st, err := os.Stat("/dev/net/tun")
+	return err == nil && !st.IsDir()
+}
+
+// checkStartPreconditions fails loudly, before any daemon is spawned,
+// on the node conditions that otherwise surface as an opaque
+// "exited during startup" from the daemon: no binary configured, and
+// no tun device (the classic container-without-tun-passthrough node,
+// where openvpn dies with "Cannot open TUN/TAP dev" buried in its
+// output). The capability gate checks the same conditions for the
+// panel's feature list, but a core can still be started by a spec
+// rendered earlier, so Start re-checks.
+func (a *Adapter) checkStartPreconditions() error {
+	if a.opt.BinPath == "" {
+		return fmt.Errorf("openvpn: no openvpn binary configured")
+	}
+	if !statTun() {
+		return fmt.Errorf("openvpn: /dev/net/tun is not available on this node — OpenVPN cannot serve tunnels without a tun device (on a container node, enable tun passthrough)")
+	}
+	return nil
+}
+
 func (a *Adapter) Start(ctx context.Context) error {
+	if err := a.checkStartPreconditions(); err != nil {
+		return err
+	}
 	a.mu.Lock()
 	insts := make([]*instance, 0, len(a.insts))
 	for _, in := range a.insts {
@@ -273,6 +301,9 @@ func (a *Adapter) Stop(ctx context.Context) error {
 // new server certificate, pool changes) all want a fresh daemon in
 // batch 1; finer-grained hot paths arrive with batch 2.
 func (a *Adapter) Reload(ctx context.Context) error {
+	if err := a.checkStartPreconditions(); err != nil {
+		return err
+	}
 	a.mu.Lock()
 	insts := make([]*instance, 0, len(a.insts))
 	for _, in := range a.insts {
