@@ -31,26 +31,33 @@ var statFile = func(p string) bool {
 	return err == nil && !st.IsDir()
 }
 
-// charonCandidates are the places distributions put the charon daemon
-// outside PATH: Debian / Ubuntu install it into the ipsec libexec dir
-// (/usr/lib/ipsec/charon), so a PATH lookup alone misses a perfectly good
-// system install.
-var charonCandidates = []string{
+// charonClassicCandidates are the places distributions put the classic
+// charon daemon outside PATH: Debian / Ubuntu install it into the ipsec
+// libexec dir (/usr/lib/ipsec/charon), so a PATH lookup alone misses a
+// perfectly good system install.
+var charonClassicCandidates = []string{
 	"/usr/lib/ipsec/charon",
 	"/usr/libexec/ipsec/charon",
 	"/usr/local/lib/ipsec/charon",
 	"/usr/local/libexec/ipsec/charon",
-	"/usr/sbin/charon-systemd",
 	"/usr/sbin/charon",
 }
 
-// charonPath resolves the charon binary from PATH or a known libexec
-// location.
-func charonPath() (string, error) {
+// charonSystemdPath is the charon-systemd binary. It is a last-resort
+// fallback only: charon-systemd logs exclusively to the systemd journal,
+// so the agent's captured process output (what the panel shows as the
+// core log and the "last log" of a startup failure) stays empty and a
+// failed start is undiagnosable from the panel. The classic charon logs
+// to stdout in the familiar 00[LIB] format, which the agent captures.
+const charonSystemdPath = "/usr/sbin/charon-systemd"
+
+// classicCharonPath resolves the classic charon binary from PATH or a
+// known libexec location.
+func classicCharonPath() (string, error) {
 	if p, err := lookPath("charon"); err == nil {
 		return p, nil
 	}
-	for _, p := range charonCandidates {
+	for _, p := range charonClassicCandidates {
 		if statFile(p) {
 			return p, nil
 		}
@@ -58,29 +65,65 @@ func charonPath() (string, error) {
 	return "", errors.New("charon not found in PATH or known libexec locations")
 }
 
+// charonPath resolves any charon-family daemon: the classic charon
+// first, charon-systemd only when no classic binary exists.
+func charonPath() (string, error) {
+	if p, err := classicCharonPath(); err == nil {
+		return p, nil
+	}
+	if statFile(charonSystemdPath) {
+		return charonSystemdPath, nil
+	}
+	return "", errors.New("charon not found in PATH or known libexec locations")
+}
+
 // strongswanInstallPlan returns the package-install command sequence for
-// the package managers we automate, or nil when none is available.
+// the package managers we automate, or nil when none is available. Only
+// apt (Debian / Ubuntu) is automated; other package managers get the
+// manual hint from ensureStrongswan.
+//
+// The set must provide the CLASSIC charon (strongswan-charon): the
+// previous set installed charon-systemd instead, which no dependency of
+// strongswan-swanctl pulls in as a classic binary — nodes ended up with
+// only /usr/sbin/charon-systemd, whose journal-only logging hides every
+// startup failure from the panel. libcharon-extra-plugins carries the
+// EAP identity side of the plugin set the compiled-in default load list
+// expects.
 func strongswanInstallPlan() [][]string {
 	if _, err := lookPath("apt-get"); err == nil {
 		return [][]string{
 			{"apt-get", "update"},
-			{"apt-get", "install", "-y", "strongswan-swanctl", "charon-systemd", "xl2tpd", "ppp"},
+			{"apt-get", "install", "-y", "strongswan-charon", "strongswan-swanctl", "libcharon-extra-plugins", "xl2tpd", "ppp"},
 		}
 	}
 	return nil
 }
 
-// ensureStrongswan resolves the system charon, installing the distro
-// packages first when it is missing. After a package install it also stops
-// the distro's own strongSwan units (best effort): the agent runs its own
-// charon from the workdir, and a system instance would fight it for UDP
-// 500/4500.
+// swanctlPresent reports whether the swanctl client charon is driven
+// through is on PATH. A node with charon but no swanctl is a partial
+// install: charon would start but load nothing.
+func swanctlPresent() bool {
+	_, err := lookPath("swanctl")
+	return err == nil
+}
+
+// ensureStrongswan resolves the classic system charon, installing the
+// distro packages first when it (or swanctl) is missing. A lone
+// charon-systemd does not satisfy the check: the install still runs so
+// the node gains the classic binary, and charon-systemd is returned
+// only as a fallback when no package manager can fix the set. After a
+// package install it also stops the distro's own strongSwan units (best
+// effort): the agent runs its own charon from the workdir, and a system
+// instance would fight it for UDP 500/4500.
 func ensureStrongswan(ctx context.Context) (string, error) {
-	if p, err := charonPath(); err == nil {
+	if p, err := classicCharonPath(); err == nil && swanctlPresent() {
 		return p, nil
 	}
 	plan := strongswanInstallPlan()
 	if plan == nil {
+		if p, err := charonPath(); err == nil {
+			return p, nil
+		}
 		return "", fmt.Errorf("strongswan: charon not found on this node and no supported package manager (apt) is available — install the strongSwan system packages manually")
 	}
 	ictx, cancel := context.WithTimeout(ctx, 5*time.Minute)
@@ -95,11 +138,16 @@ func ensureStrongswan(ctx context.Context) (string, error) {
 	for _, unit := range []string{"strongswan.service", "strongswan-starter.service", "charon-systemd.service", "ipsec.service", "xl2tpd.service"} {
 		_, _ = cmdRunner(ictx, "systemctl", "disable", "--now", unit)
 	}
-	p, err := charonPath()
-	if err != nil {
-		return "", fmt.Errorf("strongswan: packages installed but charon was not found (looked in PATH and the ipsec libexec dirs)")
+	if p, err := classicCharonPath(); err == nil {
+		if !swanctlPresent() {
+			return "", fmt.Errorf("strongswan: packages installed but swanctl was not found in PATH (partial install)")
+		}
+		return p, nil
 	}
-	return p, nil
+	if p, err := charonPath(); err == nil {
+		return p, nil // charon-systemd fallback: starts, but logs go to the journal only
+	}
+	return "", fmt.Errorf("strongswan: packages installed but charon was not found (looked in PATH and the ipsec libexec dirs)")
 }
 
 // runWithEnv is cmdRunner with extra environment; kept separate so the

@@ -394,7 +394,12 @@ func versionDir(v string) string {
 // Installed lists installed versions of a core.
 func (i *Installer) Installed(t model.CoreType) []string {
 	if t == model.CoreStrongswan {
-		if _, err := charonPath(); err == nil {
+		// "Installed" must mean usable: a charon daemon plus the
+		// swanctl client that drives it. A partial package set (the
+		// old plan shipped charon-systemd without strongswan-charon)
+		// otherwise reported a healthy system install that could
+		// never start.
+		if _, err := charonPath(); err == nil && swanctlPresent() {
 			return []string{"system"}
 		}
 		return nil

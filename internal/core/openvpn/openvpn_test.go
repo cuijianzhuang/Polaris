@@ -28,6 +28,30 @@ func ovpnSpec() *model.NodeSpec {
 	}
 }
 
+// TestStartPreconditions: a missing tun device must fail Start with
+// an explicit, actionable error instead of the daemon's opaque
+// startup exit; with tun present and no instances, Start is a no-op.
+func TestStartPreconditions(t *testing.T) {
+	old := statTun
+	t.Cleanup(func() { statTun = old })
+
+	statTun = func() bool { return false }
+	a := New(core.Options{WorkDir: t.TempDir(), BinPath: "/usr/sbin/openvpn"})
+	if err := a.Start(context.Background()); err == nil || !strings.Contains(err.Error(), "/dev/net/tun") {
+		t.Fatalf("err=%v, want the explicit tun error", err)
+	}
+
+	statTun = func() bool { return true }
+	if err := a.Start(context.Background()); err != nil {
+		t.Fatalf("err=%v, want a clean no-op start with no instances", err)
+	}
+
+	noBin := New(core.Options{WorkDir: t.TempDir()})
+	if err := noBin.Start(context.Background()); err == nil || !strings.Contains(err.Error(), "no openvpn binary") {
+		t.Fatalf("err=%v, want the missing-binary error", err)
+	}
+}
+
 func TestRenderOpenVPN(t *testing.T) {
 	dir := t.TempDir()
 	a := New(core.Options{WorkDir: dir})
