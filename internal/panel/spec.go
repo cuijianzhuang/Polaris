@@ -245,9 +245,23 @@ func (s *Server) buildSpec(nodeID string) (*model.NodeSpec, map[string]string, e
 		return nil, nil, err
 	}
 	ovpnCNs := map[string]string{}
+	// Per-user OpenVPN client network config (announced subnets +
+	// push options), keyed inbound -> user.
+	ovpnNet := map[string]map[string]store.OVPNStaticIP{}
 	if hasOpenVPNInbound(ins) {
 		if m, err := s.activeOVPNCNs(); err == nil {
 			ovpnCNs = m
+		}
+		var rows []store.OVPNStaticIP
+		if err := s.st.DB.Find(&rows).Error; err == nil {
+			for _, r := range rows {
+				byUser := ovpnNet[r.InboundID]
+				if byUser == nil {
+					byUser = map[string]store.OVPNStaticIP{}
+					ovpnNet[r.InboundID] = byUser
+				}
+				byUser[r.UserID] = r
+			}
 		}
 	}
 	// blocks collects the VPN dispatch verdicts of this build
@@ -354,6 +368,9 @@ func (s *Server) buildSpec(nodeID string) (*model.NodeSpec, map[string]string, e
 						return nil, nil, err
 					}
 					mu.VPNStaticIP = ip
+				}
+				if row, ok := ovpnNet[m.ID][u.ID]; ok {
+					mu.OVPNSubnets, mu.OVPNPushRoutes, mu.OVPNPushDNS = ovpnNetLists(row)
 				}
 				if m.Protocol.OVPNMode == "certpass" {
 					// Certificate+password mode also needs the VPN

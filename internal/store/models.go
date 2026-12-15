@@ -1876,13 +1876,25 @@ type UserOVPNCert struct {
 // OVPNServerCert is the per-inbound OpenVPN server certificate the
 // panel signs once and reuses across spec builds, so nodes are not
 // restarted by certificate churn.
-// OVPNStaticIP is a panel-allocated fixed tunnel address for one
-// user on one OpenVPN inbound (stable across rebuilds and reissues).
+// OVPNStaticIP is the per-user, per-OpenVPN-inbound client network
+// configuration row: the panel-allocated fixed tunnel address (IP,
+// stable across rebuilds and reissues; empty until the inbound's
+// static-IP switch allocates one) plus the user's announced subnets
+// and per-user push options (JSON-encoded CIDR / IP lists, validated
+// by the panel on write). One row per user × inbound keeps the
+// group-networking config next to the static address it shares the
+// ccd entry with.
 type OVPNStaticIP struct {
 	UserID    string `gorm:"primaryKey;size:64"`
 	InboundID string `gorm:"primaryKey;size:64;index"`
 	IP        string `gorm:"size:45"`
-	CreatedAt time.Time
+	// Subnets are the LAN CIDRs behind this user's client announced
+	// into the tunnel (iroute). PushRoutes / PushDNS are extra
+	// per-user push options rendered into the user's ccd entry.
+	Subnets    string `gorm:"type:text" json:"-"`
+	PushRoutes string `gorm:"type:text" json:"-"`
+	PushDNS    string `gorm:"type:text" json:"-"`
+	CreatedAt  time.Time
 }
 
 type OVPNServerCert struct {

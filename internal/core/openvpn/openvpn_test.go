@@ -174,3 +174,84 @@ func TestRenderOpenVPNTCPAndStaticIP(t *testing.T) {
 		t.Fatal("user without a static address must not get a ccd entry")
 	}
 }
+
+// Group networking (batch A1): client-to-client renders only when
+// the inbound switch is on; a user's announced subnets produce a
+// server-side route + a route pushed to all clients + the ccd
+// iroute, and per-user push options land in that user's ccd entry
+// only — including for users without a static address.
+func TestRenderOpenVPNClientNet(t *testing.T) {
+	a := New(core.Options{WorkDir: t.TempDir()})
+	spec := ovpnSpec()
+	spec.Inbounds[0].Protocol.OVPNClientToClient = true
+	spec.Inbounds[0].Users = []model.User{
+		{ID: "u1", VPNUsername: "alice",
+			OVPNSubnets:    []string{"192.168.1.0/24"},
+			OVPNPushRoutes: []string{"10.20.0.0/16"},
+			OVPNPushDNS:    []string{"192.168.1.1"}},
+		{ID: "u2", VPNUsername: "bob", OVPNSubnets: []string{"192.168.2.0/24", "192.168.1.0/24"}},
+	}
+	if _, err := a.Render(spec); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(a.opt.WorkDir, "ovpn-ovpn-jp")
+	conf, _ := os.ReadFile(filepath.Join(dir, "server.conf"))
+	for _, want := range []string{
+		"client-to-client\n",
+		"client-config-dir ",
+		// iroute needs the matching server-side route, and clients
+		// need the subnet pushed or they never send it into the tunnel.
+		"route 192.168.1.0 255.255.255.0\n",
+		"push \"route 192.168.1.0 255.255.255.0\"\n",
+		"route 192.168.2.0 255.255.255.0\n",
+	} {
+		if !strings.Contains(string(conf), want) {
+			t.Fatalf("conf missing %q:\n%s", want, conf)
+		}
+	}
+	if n := strings.Count(string(conf), "\nroute 192.168.1.0"); n != 1 {
+		t.Fatalf("shared subnet rendered %d server routes, want 1 (deduped):\n%s", n, conf)
+	}
+	ccd, err := os.ReadFile(filepath.Join(dir, "ccd", "alice"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"iroute 192.168.1.0 255.255.255.0\n",
+		"push \"route 10.20.0.0 255.255.0.0\"\n",
+		"push \"dhcp-option DNS 192.168.1.1\"\n",
+	} {
+		if !strings.Contains(string(ccd), want) {
+			t.Fatalf("ccd alice missing %q:\n%s", want, ccd)
+		}
+	}
+	if strings.Contains(string(ccd), "ifconfig-push") {
+		t.Fatalf("ccd alice must not pin an address she does not have:\n%s", ccd)
+	}
+	bob, err := os.ReadFile(filepath.Join(dir, "ccd", "bob"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(bob), "iroute 192.168.2.0 255.255.255.0\n") || strings.Contains(string(bob), "10.20.0.0") {
+		t.Fatalf("ccd bob wrong (own iroute only, no alice push options):\n%s", bob)
+	}
+}
+
+// With the switch off and no per-user config, neither
+// client-to-client nor ccd / route lines may appear.
+func TestRenderOpenVPNClientNetOff(t *testing.T) {
+	a := New(core.Options{WorkDir: t.TempDir()})
+	if _, err := a.Render(ovpnSpec()); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(a.opt.WorkDir, "ovpn-ovpn-jp")
+	conf, _ := os.ReadFile(filepath.Join(dir, "server.conf"))
+	for _, unwanted := range []string{"client-to-client", "client-config-dir", "iroute", "\nroute "} {
+		if strings.Contains(string(conf), unwanted) {
+			t.Fatalf("conf must not contain %q by default:\n%s", unwanted, conf)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "ccd")); !os.IsNotExist(err) {
+		t.Fatal("ccd dir must not be created without per-user config")
+	}
+}

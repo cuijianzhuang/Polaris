@@ -24,6 +24,14 @@ type User struct {
 	// VPNStaticIP pins the client's tunnel address on OpenVPN inbounds
 	// with static allocation enabled (allocated by the panel).
 	VPNStaticIP string `json:"vpnStaticIp,omitempty"`
+	// OVPNSubnets are the LAN subnets behind this user's client that
+	// the user announces into the tunnel (ccd iroute + server route).
+	// OVPNPushRoutes / OVPNPushDNS are per-user push options rendered
+	// into the same ccd entry. All three are panel-validated (CIDR /
+	// IP syntax, no overlap with the pool or other users' subnets).
+	OVPNSubnets    []string `json:"ovpnSubnets,omitempty"`
+	OVPNPushRoutes []string `json:"ovpnPushRoutes,omitempty"`
+	OVPNPushDNS    []string `json:"ovpnPushDns,omitempty"`
 	// SSSeed is a per-user random secret; SS 2022 PSKs are derived from it so
 	// that every cipher gets a key of the right length.
 	SSSeed string `json:"ssSeed,omitempty"`
