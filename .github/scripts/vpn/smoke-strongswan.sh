@@ -48,7 +48,11 @@ apt-get update -qq
 apt-get install -y -qq --no-install-recommends openssl ca-certificates > /dev/null
 
 RUN="$WORK/run"
-mkdir -p "$RUN/swanctl/x509" "$RUN/swanctl/private"
+# Credential directories sit directly next to swanctl.conf: swanctl
+# locates them relative to the file loaded via --file (there is no
+# --directory option; an earlier revision passed one and every real
+# swanctl rejected it). Mirrors the adapter's work-directory layout.
+mkdir -p "$RUN/x509" "$RUN/private"
 cd "$WORK"
 openssl req -x509 -newkey rsa:2048 -keyout ca-key.pem -out ca.pem \
   -days 3650 -nodes -subj "/CN=Polaris Smoke CA" 2>/dev/null
@@ -57,8 +61,8 @@ openssl req -newkey rsa:2048 -keyout server-key.pem -out server.csr \
 openssl x509 -req -in server.csr -CA ca.pem -CAkey ca-key.pem \
   -CAcreateserial -out server.pem -days 825 -sha256 2>/dev/null
 # Staged exactly like the adapter stages them (renderIKEv2).
-cp server.pem "$RUN/swanctl/x509/smoke-ikev2.pem"
-cp server-key.pem "$RUN/swanctl/private/smoke-ikev2-key.pem"
+cp server.pem "$RUN/x509/smoke-ikev2.pem"
+cp server-key.pem "$RUN/private/smoke-ikev2-key.pem"
 
 # Sample swanctl.conf: the adapter's render formats for IKEv2
 # (renderIKEv2), L2TP (renderL2TP) and XAUTH (renderIPSec), plus the
@@ -196,7 +200,7 @@ if ! start_charon "$RUN/strongswan.conf" "$WORK/charon-a.log"; then
   cat "$WORK/charon-a.log" >&2 || true
   exit 1
 fi
-STRONGSWAN_CONF="$RUN/strongswan.conf" "$PRODUCT/swanctl" --load-all --file "$RUN/swanctl.conf" --directory "$RUN/swanctl"
+STRONGSWAN_CONF="$RUN/strongswan.conf" "$PRODUCT/swanctl" --load-all --file "$RUN/swanctl.conf"
 STRONGSWAN_CONF="$RUN/strongswan.conf" "$PRODUCT/swanctl" --list-conns > "$WORK/conns.txt"
 for name in smoke-ikev2 smoke-l2tp smoke-xauth; do
   grep -q "$name" "$WORK/conns.txt" || {

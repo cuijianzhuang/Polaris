@@ -2,6 +2,7 @@ package strongswan
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -92,13 +93,16 @@ func TestCapabilities(t *testing.T) {
 	}
 }
 
-func TestRenderStagesCertsUnderSwanctlDirs(t *testing.T) {
+// swanctl locates credential directories relative to the swanctl.conf
+// loaded via --file, so the staged cert/key must sit in x509/ and
+// private/ directly next to that file in the work directory.
+func TestRenderStagesCertsNextToSwanctlConf(t *testing.T) {
 	o := testOpts(t)
 	a := New(o)
 	if _, err := a.Render(ikeSpec()); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{"swanctl/x509/ikev2-jp.pem", "swanctl/private/ikev2-jp-key.pem"} {
+	for _, p := range []string{"x509/ikev2-jp.pem", "private/ikev2-jp-key.pem"} {
 		b, err := os.ReadFile(filepath.Join(o.WorkDir, p))
 		if err != nil || len(b) == 0 {
 			t.Fatalf("%s: err=%v", p, err)
@@ -125,6 +129,39 @@ func TestPoolNATRules(t *testing.T) {
 	}
 }
 
+// swanctlArgsError mimics a real swanctl's option parser for the
+// --load-all invocation: the command accepts only --help/--clear/
+// --noprompt/--raw/--pretty/--file (plus the global --uri); anything
+// else is refused with "unrecognized option". The adapter once passed
+// a made-up --directory flag that every real swanctl rejects — the
+// previously lenient stub accepted any arguments, so the bug survived
+// until the binary-distribution smoke gate ran a real swanctl. Every
+// fake swanctl in this file validates through this helper.
+func swanctlArgsError(args []string) error {
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--load-all", "--clear", "--noprompt", "--raw", "--pretty", "--help":
+		case "--file", "--uri":
+			i++ // takes a value
+		default:
+			return fmt.Errorf("swanctl: unrecognized option '%s'", args[i])
+		}
+	}
+	return nil
+}
+
+// The strict fake itself is pinned: --directory (the flag that broke
+// production) must be rejected, the adapter's real argument set must
+// be accepted.
+func TestFakeSwanctlRejectsUnknownOptions(t *testing.T) {
+	if err := swanctlArgsError([]string{"--load-all", "--file", "/x/swanctl.conf", "--directory", "/x"}); err == nil {
+		t.Fatal("--directory must be rejected like a real swanctl rejects it")
+	}
+	if err := swanctlArgsError([]string{"--load-all", "--file", "/x/swanctl.conf"}); err != nil {
+		t.Fatalf("the adapter's argument set must be accepted: %v", err)
+	}
+}
+
 func TestLoadAllCommand(t *testing.T) {
 	oldRun, oldLook := runCmdEnv, lookPath
 	t.Cleanup(func() { runCmdEnv, lookPath = oldRun, oldLook })
@@ -132,6 +169,9 @@ func TestLoadAllCommand(t *testing.T) {
 	var got []string
 	var gotEnv []string
 	runCmdEnv = func(ctx context.Context, env []string, name string, args ...string) (string, error) {
+		if err := swanctlArgsError(args); err != nil {
+			return err.Error(), err
+		}
 		got = append([]string{name}, args...)
 		gotEnv = env
 		return "", nil
@@ -141,7 +181,7 @@ func TestLoadAllCommand(t *testing.T) {
 	if err := a.loadAll(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	want := "/usr/sbin/swanctl --load-all --file " + filepath.Join(o.WorkDir, "swanctl.conf") + " --directory " + filepath.Join(o.WorkDir, "swanctl")
+	want := "/usr/sbin/swanctl --load-all --file " + filepath.Join(o.WorkDir, "swanctl.conf")
 	if strings.Join(got, " ") != want {
 		t.Fatalf("cmd=%v\nwant %s", got, want)
 	}
@@ -163,6 +203,9 @@ func TestLoadAllSwanctlResolution(t *testing.T) {
 	lookPath = func(n string) (string, error) { return "/usr/sbin/" + n, nil }
 	var got string
 	runCmdEnv = func(ctx context.Context, env []string, name string, args ...string) (string, error) {
+		if err := swanctlArgsError(args); err != nil {
+			return err.Error(), err
+		}
 		got = name
 		return "", nil
 	}
@@ -345,7 +388,7 @@ func TestRenderStagesSelfContainedCharonConf(t *testing.T) {
 	}
 	// The swanctl credential directories must exist too: they are
 	// otherwise only created by staging a certificate.
-	for _, dir := range []string{"swanctl/x509", "swanctl/private"} {
+	for _, dir := range []string{"x509", "private"} {
 		if st, err := os.Stat(filepath.Join(o.WorkDir, dir)); err != nil || !st.IsDir() {
 			t.Errorf("%s: %v", dir, err)
 		}
@@ -361,13 +404,15 @@ func TestPrepareRuntimeSelfHeals(t *testing.T) {
 	if err := a.prepareRuntime(); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.RemoveAll(filepath.Join(o.WorkDir, "swanctl")); err != nil {
-		t.Fatal(err)
+	for _, dir := range []string{"x509", "private"} {
+		if err := os.RemoveAll(filepath.Join(o.WorkDir, dir)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := a.prepareRuntime(); err != nil {
 		t.Fatal(err)
 	}
-	for _, dir := range []string{"swanctl/x509", "swanctl/private"} {
+	for _, dir := range []string{"x509", "private"} {
 		if st, err := os.Stat(filepath.Join(o.WorkDir, dir)); err != nil || !st.IsDir() {
 			t.Errorf("%s: %v", dir, err)
 		}
