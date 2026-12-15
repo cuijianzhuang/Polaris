@@ -143,6 +143,28 @@ var migrations = []Migration{
 			return nil
 		},
 	},
+	{
+		Version: 5,
+		Name:    "ovpn static ip rows gain the device dimension in their primary key",
+		// OVPNStaticIP gained DeviceID as the middle primary-key
+		// column (design openvpn-devices). AutoMigrate adds the
+		// column but never widens an existing primary key, and the
+		// panel addresses rows by the full key — so a database whose
+		// table predates the column needs its key rebuilt here, with
+		// every existing row kept and attributed to "" (the default
+		// device). Fresh databases and databases restored from a
+		// post-migration backup already have the column (Probe
+		// false) and skip the rebuild.
+		Probe: func(db *gorm.DB) any {
+			return db.Migrator().HasTable(&OVPNStaticIP{}) && !db.Migrator().HasColumn(&OVPNStaticIP{}, "DeviceID")
+		},
+		Up: func(tx *gorm.DB, probe any) error {
+			if need, _ := probe.(bool); !need {
+				return nil
+			}
+			return rebuildOVPNStaticIPPK(tx)
+		},
+	},
 }
 
 // trafficPKRebuild describes one traffic table whose primary key gains
@@ -213,6 +235,43 @@ func rebuildTrafficPK(tx *gorm.DB, table string) error {
 	}
 	if spec.index != "" {
 		if err := tx.Exec(spec.index).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// rebuildOVPNStaticIPPK widens the ovpn_static_ips primary key with
+// device_id (migration 5), keeping every row (AutoMigrate has already
+// added the column, filled with the ” default — the default device).
+// PostgreSQL swaps the constraint in place; SQLite has no ALTER for
+// primary keys, so the table is rebuilt: copy into a replacement,
+// drop, rename, recreate the index. Same shape as rebuildTrafficPK.
+func rebuildOVPNStaticIPPK(tx *gorm.DB) error {
+	const table = "ovpn_static_ips"
+	const columns = "user_id, device_id, inbound_id, ip, subnets, push_routes, push_dns, created_at"
+	if tx.Dialector.Name() == "postgres" {
+		for _, stmt := range []string{
+			"ALTER TABLE " + table + " ALTER COLUMN device_id SET DEFAULT ''",
+			"UPDATE " + table + " SET device_id = '' WHERE device_id IS NULL",
+			"ALTER TABLE " + table + " ALTER COLUMN device_id SET NOT NULL",
+			"ALTER TABLE " + table + " DROP CONSTRAINT " + table + "_pkey",
+			"ALTER TABLE " + table + " ADD PRIMARY KEY (user_id, device_id, inbound_id)",
+		} {
+			if err := tx.Exec(stmt).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	for _, stmt := range []string{
+		"CREATE TABLE `ovpn_static_ips_new` (`user_id` text,`device_id` text NOT NULL DEFAULT '',`inbound_id` text,`ip` text,`subnets` text,`push_routes` text,`push_dns` text,`created_at` datetime,PRIMARY KEY (`user_id`,`device_id`,`inbound_id`))",
+		"INSERT INTO " + table + "_new (" + columns + ") SELECT " + columns + " FROM " + table,
+		"DROP TABLE " + table,
+		"ALTER TABLE " + table + "_new RENAME TO " + table,
+		"CREATE INDEX `idx_ovpn_static_ips_inbound_id` ON `ovpn_static_ips`(`inbound_id`)",
+	} {
+		if err := tx.Exec(stmt).Error; err != nil {
 			return err
 		}
 	}

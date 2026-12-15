@@ -223,10 +223,17 @@ func (s *Server) putOVPNClientNetHandler(c *gin.Context) {
 			return
 		}
 	}
-	row.Subnets = ovpnMarshalList(req.Subnets)
-	row.PushRoutes = ovpnMarshalList(req.PushRoutes)
-	row.PushDNS = ovpnMarshalList(req.PushDNS)
-	if err := s.st.DB.Save(&row).Error; err != nil {
+	// A keyed update, not Save: the row's DeviceID is "" (the
+	// default device), and GORM's Save treats a composite key with
+	// a zero component as unset and inserts, colliding with the
+	// very row being updated.
+	if err := s.st.DB.Model(&store.OVPNStaticIP{}).
+		Where("user_id = ? AND device_id = ? AND inbound_id = ?", row.UserID, row.DeviceID, row.InboundID).
+		Updates(map[string]any{
+			"subnets":     ovpnMarshalList(req.Subnets),
+			"push_routes": ovpnMarshalList(req.PushRoutes),
+			"push_dns":    ovpnMarshalList(req.PushDNS),
+		}).Error; err != nil {
 		serverError(c, err)
 		return
 	}

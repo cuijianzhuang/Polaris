@@ -35,6 +35,21 @@ const ovpnCertValidityDays = 825
 const ovpnCAID = "default"
 const ovpnCAPreviousID = "previous"
 
+// ovpnMaxDevicesSetting caps how many OpenVPN devices (the default
+// device plus named devices, design openvpn-devices) one user may
+// hold certificates for. Seeded by defaultSettings; 0 or a negative
+// value means unlimited. Batch 0 only registers the setting — the
+// issuance path starts enforcing it in batch 1.
+const ovpnMaxDevicesSetting = "ovpn_max_devices_per_user"
+const ovpnMaxDevicesDefault = 5
+
+// ovpnMaxDevicesPerUser resolves the device cap: the seeded default
+// when the setting is missing or unparsable. A return value <= 0
+// means unlimited.
+func (s *Server) ovpnMaxDevicesPerUser() int {
+	return atoiDefault(s.st.GetSetting(ovpnMaxDevicesSetting, "5"), ovpnMaxDevicesDefault)
+}
+
 // ovpnCA loads the VPN CA, creating it on first use.
 func (s *Server) ovpnCA() (*pki.VPNCa, *store.VPNCa, error) {
 	var row store.VPNCa
@@ -602,12 +617,17 @@ func (s *Server) ovpnStaticIPFor(userID, inboundID, poolCIDR string) (string, er
 		if !used[ip.String()] {
 			if haveRow {
 				// Config-only row: fill in the address, keep the
-				// group-networking fields untouched.
-				row.IP = ip.String()
-				if err := s.st.DB.Save(&row).Error; err != nil {
+				// group-networking fields untouched. A keyed update,
+				// not Save: the row's DeviceID is "" (the default
+				// device), and GORM's Save treats a composite key
+				// with a zero component as unset and inserts,
+				// colliding with the very row being updated.
+				if err := s.st.DB.Model(&store.OVPNStaticIP{}).
+					Where("user_id = ? AND device_id = ? AND inbound_id = ?", row.UserID, row.DeviceID, row.InboundID).
+					Update("ip", ip.String()).Error; err != nil {
 					return "", err
 				}
-				return row.IP, nil
+				return ip.String(), nil
 			}
 			row = store.OVPNStaticIP{UserID: userID, InboundID: inboundID, IP: ip.String(), CreatedAt: time.Now()}
 			if err := s.st.DB.Create(&row).Error; err != nil {
