@@ -21,6 +21,7 @@ var defaultSettings = map[string]string{
 	"default_xray":           "latest",
 	"default_singbox":        "latest",
 	"default_strongswan":     "6.2.0",
+	"default_openvpn":        "2.6.22",
 	"converter_mode":         "builtin",
 	"converter_backend":      "",
 	"converter_config":       "",

@@ -1,10 +1,12 @@
 package agent
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"github.com/cuijianzhuang/polaris/internal/model"
 )
@@ -48,6 +50,53 @@ func selfBuiltStrongswanUsable(coresDir string) bool {
 		}
 	}
 	return false
+}
+
+// vpnOpenVPNSupported gates the vpn-openvpn-v1 advertisement (design
+// openvpn-module D9, vpn-binary-distribution §5): the capability is
+// advertised only when a usable openvpn (>= 2.5) and a tun device are
+// present on a Linux node — the binary coming either from a self-built
+// version directory (checked with the same --version parse as the
+// system track) or, during the coexistence phase, from the node's
+// system package.
+func vpnOpenVPNSupported(coresDir string) bool {
+	if runtime.GOOS != "linux" {
+		return false
+	}
+	if bin, ok := selfBuiltOpenVPNBinary(coresDir); ok && statTun() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		major, minor, err := openvpnVersion(ctx, bin)
+		cancel()
+		if err == nil && (major > 2 || major == 2 && minor >= 5) {
+			return true
+		}
+	}
+	return openvpnSupported()
+}
+
+// selfBuiltOpenVPNBinary returns the openvpn binary of an installed
+// self-built version directory: the "current" link target first,
+// then any installed version directory.
+func selfBuiltOpenVPNBinary(coresDir string) (string, bool) {
+	if coresDir == "" {
+		return "", false
+	}
+	base := filepath.Join(coresDir, string(model.CoreOpenVPN))
+	if p := filepath.Join(base, "current", "openvpn"); statFile(p) {
+		return p, true
+	}
+	ents, err := os.ReadDir(base)
+	if err != nil {
+		return "", false
+	}
+	for _, e := range ents {
+		if e.IsDir() {
+			if p := filepath.Join(base, e.Name(), "openvpn"); statFile(p) {
+				return p, true
+			}
+		}
+	}
+	return "", false
 }
 
 // vpnL2TPSupported gates the vpn-l2tp-v1 advertisement: on top of the

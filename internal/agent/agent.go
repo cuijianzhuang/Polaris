@@ -386,8 +386,10 @@ func (a *Agent) featureSet() []string {
 			}
 		case model.VPNOpenVPNFeature:
 			// Advertised only when a usable openvpn (>= 2.5) and a
-			// tun device are present (design openvpn-module D9).
-			if !openvpnSupported() {
+			// tun device are present: a self-built version directory,
+			// or the node's system package during coexistence
+			// (design openvpn-module D9, vpn-binary-distribution §5).
+			if !vpnOpenVPNSupported(a.coresDir()) {
 				continue
 			}
 		}

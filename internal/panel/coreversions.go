@@ -202,6 +202,8 @@ var coreRepos = map[model.CoreType]struct{ repo, tagPrefix string }{
 	// vpn-binary-distribution): the repo is agent.StatsBuildRepo and
 	// the tags are strongswan-v<version>.
 	model.CoreStrongswan: {"cuijianzhuang/Polaris", "strongswan-v"},
+	// OpenVPN likewise: tags are openvpn-v<version> in the same repo.
+	model.CoreOpenVPN: {"cuijianzhuang/Polaris", "openvpn-v"},
 }
 
 type latestCache struct {
@@ -244,11 +246,12 @@ var fallbackVersions = map[model.CoreType]string{
 	model.CoreCloudflared: model.CloudflaredVersion,
 	model.CoreXray:        "26.3.27", model.CoreSingbox: "1.13.5", model.CoreHysteria: "2.6.1",
 	model.CoreForwarder: "2.7.0", model.CoreMihomo: "1.19.15", model.CoreCaddy: "2.10.2", model.CoreGost: "3.2.6",
-	model.CoreStrongswan: "6.2.0", // first self-built release (design vpn-binary-distribution Q2)
+	model.CoreStrongswan: "6.2.0",  // first self-built release (design vpn-binary-distribution Q2)
+	model.CoreOpenVPN:    "2.6.22", // first self-built release (design vpn-binary-distribution Q3)
 }
 
 var coreDefaultKeys = map[model.CoreType]string{model.CoreXray: "default_xray", model.CoreSingbox: "default_singbox",
-	model.CoreStrongswan: "default_strongswan"}
+	model.CoreStrongswan: "default_strongswan", model.CoreOpenVPN: "default_openvpn"}
 
 // defaultCoreVersion is the version new cores get: the configured default,
 // or the newest stable release when it is "latest" (or unset).
