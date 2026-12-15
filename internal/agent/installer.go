@@ -584,6 +584,32 @@ func openvpnVersionDirUsable(dir string) bool {
 	return statFile(filepath.Join(dir, "openvpn"))
 }
 
+// fellBackToSystem reports whether a core spec asks for a pinned
+// self-built VPN version (strongSwan / OpenVPN) but the binary the
+// running adapter was built with does not live in that version's
+// directory — the coexistence fallback in ensureStrongswanBinary /
+// ensureOpenVPNBinary resolved it to the node's system packages
+// instead (design vpn-binary-distribution §7). binDir is the
+// directory of the running binary. Batch 4 puts the predicate to two
+// uses: ensureCore re-attempts the switch on a later apply instead
+// of leaving the node on the system packages until the agent
+// restarts, and the heartbeat reports the effective version so the
+// panel does not claim the pinned version is running when it is
+// not. A nil installer (tests) never fell back.
+func (i *Installer) fellBackToSystem(t model.CoreType, ver, binDir string) bool {
+	if i == nil {
+		return false
+	}
+	if t != model.CoreStrongswan && t != model.CoreOpenVPN {
+		return false
+	}
+	v := strings.TrimPrefix(ver, "v")
+	if v == "" || v == "system" {
+		return false
+	}
+	return binDir != filepath.Dir(i.BinPath(t, ver))
+}
+
 // errGlibcTooOld marks an install rejected by the glibc baseline
 // pre-check, so callers can word the fallback accordingly.
 var errGlibcTooOld = errors.New("glibc below build baseline")

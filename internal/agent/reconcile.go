@@ -346,7 +346,14 @@ func (a *Agent) Apply(ctx context.Context, spec *model.NodeSpec) applyResult {
 // running until the new binary is installed, for revertVersion.
 func (a *Agent) ensureCore(ctx context.Context, cs model.CoreSpec, active bool) (*managed, *managed, error) {
 	m := a.cores[cs.Type]
-	if m != nil && m.spec.Version == cs.Version {
+	// A VPN core whose pinned self-built version fell back to the
+	// system packages (batches 2/3 coexistence) carries a matching
+	// spec version but is not actually running it. Re-attempt the
+	// switch on this apply instead of keeping the fallback until the
+	// agent restarts (design vpn-binary-distribution batch 4).
+	retrySwitch := m != nil && m.spec.Version == cs.Version &&
+		a.installer.fellBackToSystem(cs.Type, cs.Version, m.binDir)
+	if m != nil && m.spec.Version == cs.Version && !retrySwitch {
 		return m, nil, nil
 	}
 	if !active && m == nil {
@@ -362,6 +369,12 @@ func (a *Agent) ensureCore(ctx context.Context, cs model.CoreSpec, active bool) 
 			return nil, nil, fmt.Errorf("%w %s，继续运行 %s：%w", errInstall, cs.Version, m.spec.Version, err)
 		}
 		return nil, nil, fmt.Errorf("%w：%w", errInstall, err)
+	}
+	if retrySwitch && filepath.Dir(bin) == m.binDir {
+		// The re-attempt resolved to the binary already running
+		// (the fallback picked the system packages again): keep the
+		// running core rather than restarting it onto the same path.
+		return m, nil, nil
 	}
 	work := filepath.Join(a.cfg.DataDir, "run", string(cs.Type))
 	if err := os.MkdirAll(work, 0o700); err != nil {

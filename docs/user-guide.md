@@ -408,6 +408,7 @@ Polaris 会根据客户端请求自动选择格式，也可以使用 `format` �
 - 历史内核版本保存在节点上，可切换版本或回退。新内核启动失败时 Agent 会尝试恢复旧版本及配置，并上报原因。
 - 内核、Agent 和主控是三个不同组件，升级其中一个不代表另外两个已经升级。
 - 「安装内核」里还有 **strongSwan** 与 **OpenVPN** 两项传统 VPN 内核：**两者都已改为自建二进制分发**——与其它内核一样从 GitHub 下载版本化产物，面板显示真实版本号（如 strongSwan 6.2.0、OpenVPN 2.6.22）；自建版本装不上时自动回退节点系统包，版本处填 `system` 也可直接使用系统包。装好前节点不广告对应能力、VPN 入站不下发。用法见[传统 VPN](user-guide/vpn.md)。
+- **存量节点从系统包迁移到自建版本**：不需要卸载或重装。在内核行把 strongSwan / OpenVPN 的版本选为自建版本（如 6.2.0 / 2.6.22），保存后等 Agent 对账——下载校验、glibc 预检（低于 2.31 直接报错并保持旧状态）、切换版本目录、按新二进制重启内核，一条龙完成。切换会重启内核进程，**存量 VPN 隧道会断开一次**（与平时升内核版本一致，客户端自动重连即可）。成功后运行版本显示为真实版本号；若自建版本装不上，Agent 自动回退系统包继续服务，运行版本显示 `system`、安装步骤里写明回退原因，网络恢复后下一次配置下发会自动重试切换，不会一直卡在系统包上。想退回系统包时把版本选回 `system` 即可（逃生口）。
 
 主控升级后，可按节点页提示升级 Agent。Agent 升级会重启内核，现有连接可能短暂中断，建议先选一个节点验证。
 
@@ -1450,7 +1451,7 @@ PostgreSQL 地址可以写成 `postgres://` / `postgresql://` URL，也可以写
 | IKEv2 手动填参数连不上（自签入站） | 入站是否勾了「面板自签证书」 | 自签入站必须用用户中心的描述文件安装（含证书钉扎），或先手动导入服务器证书；改用域名证书则不受此限 |
 | OpenVPN 提示证书错误或突然断开 | 证书是否被吊销、重签、过期或 CA 已轮换 | 回用户中心重新下载 .ovpn；管理员在 OpenVPN 模块页的证书名册核对状态，到期前在用户抽屉重签 |
 | OpenVPN 内核启动失败，日志有 `/dev/net/tun is not available` | 节点没有可用的 tun 设备（容器节点未透传 tun 最常见） | 给容器开启 tun 透传，或换 KVM 等完整虚拟化节点；新版 Agent 会在启动前直接报这个错，不再只给一条守护进程退出信息 |
-| strongSwan 内核启动失败，`charon exited during startup: exit status 66`（last log 可能为空，也可能带 `expanding file pattern '.../strongswan.d/...' failed`） | exit 66 是 charon 初始化失败的统一退出码（SS_RC_INITIALIZATION_FAILED）。旧版 Agent 有两个叠加问题：①自动安装的包集只有 charon-systemd、缺经典 charon（strongswan-charon），而 charon-systemd 只往 systemd journal 写日志，面板抓不到任何输出（last log 为空）；②生成的 strongswan.conf 用 load_modular 并 include 工作目录的 strongswan.d 插件片段，而模块化加载靠这些片段里的逐插件 `load = yes` 枚举插件集，工作目录里没有 → nonce/sha1 等关键插件不加载、关键特性（NONCE_GEN/HASH_SHA1）不满足而初始化中止 | 升级 Agent 后自动修复（安装包集补齐 strongswan-charon 并改用经典 charon 启动、strongswan.conf 改为自包含配置）；未升级前临时恢复：在节点执行 `apt-get install -y strongswan-charon strongswan-swanctl` 后重启该内核。仍失败时点内核卡片「日志」看 charon 的具体报错 |
+| strongSwan / OpenVPN 自建版本装不上或内核启动失败 | 先点内核卡片「日志」分清类别：glibc 预检报错、下载 / 校验失败，还是守护进程自身退出（已停止的内核也能看记录下来的失败原因） | 两者已是自建二进制分发，按三类处理：①报 **glibc 过低**（低于构建基线 2.31）——节点系统太老，自建版本不可用，Agent 已自动回退系统包，运行版本显示 `system` 即已在系统包上服务，想用自建版本只能升级节点系统；②**下载 / 校验失败**——查节点到 GitHub 的连通（直连、镜像前缀、面板 Relay 三条通道），同样会自动回退系统包，网络恢复后下一次配置下发会自动重试切换；③**守护进程自身退出**——按日志原文处理后在卡片点「重启」按当前配置重新拉起。历史注记：旧版 apt 口径下出现过 `charon exited during startup: exit status 66` 且 last log 为空，是发行版包集缺经典 charon（只有 charon-systemd）叠加插件模块化加载片段缺失所致，已由自建分发根除；仍在旧 Agent 上遇到时先升级 Agent |
 | 内核显示「已停止」（如 strongSwan / OpenVPN 此前启动失败） | 内核进程未运行 | 直接在内核卡片点「重启」：运行中的内核是原地重启，已停止的内核会按当前配置完整重新拉起（重新渲染并启动）；若仍失败，报错即为内核本次启动失败的真实原因，按原因处理后再次点重启即可，不必靠重新下发入站绕行 |
 
 一键安装的主控可收集：

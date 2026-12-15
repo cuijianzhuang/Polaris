@@ -427,7 +427,7 @@ export function CoreForm({ node, core, onClose, onSaved }: { node: Node; core?: 
         <VersionPicker type={type} value={version} onChange={setVersion} current={core?.version} installed={installed}
           hint={installed.length ? t('已安装：{list}（切回旧版本可秒级回滚）', { list: installed.join(t('、')) }) : undefined} />
         {type === 'strongswan' && (
-          <div className="note">{t('strongSwan 自建版本从 GitHub 下载安装（charon 与 swanctl 同版本配套）；自建版本装不上时自动回退节点系统包。也可以填 system 直接使用节点系统包（Debian / Ubuntu 由 Agent 自动 apt 安装）。装好前节点不会广告 IKEv2 能力，VPN 入站不会下发。')}</div>
+          <div className="note">{t('strongSwan 自建版本从 GitHub 下载安装（charon 与 swanctl 同版本配套）；自建版本装不上时自动回退节点系统包。也可以填 system 直接使用节点系统包（Debian / Ubuntu 由 Agent 自动 apt 安装）。装好前节点不会广告 IKEv2 能力，VPN 入站不会下发。注意：L2TP 的附属程序 xl2tpd / pppd 仍为节点系统包（Debian / Ubuntu 由 Agent 随 strongSwan 一并 apt 安装），节点上没有它们时不会广告 L2TP 能力。')}</div>
         )}
         {type === 'openvpn' && (
           <div className="note">{t('OpenVPN 自建版本从 GitHub 下载安装；自建版本装不上时自动回退节点系统包。也可以填 system 直接使用节点系统包（Debian / Ubuntu 由 Agent 自动 apt 安装）。节点需要有 /dev/net/tun（KVM/独服没问题，OpenVZ/LXC 需宿主机放行 tun）。装好前节点不会广告 OpenVPN 能力，入站不会下发。')}</div>
