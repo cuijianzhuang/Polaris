@@ -5,8 +5,8 @@ import { useNodes } from '../App'
 import { GlassButton } from '../components/glass'
 import { StackedBars } from '../components/Charts'
 import { VPNCASettings } from '../components/VPNCASettings'
-import { Empty, Modal, PageHeader, Switch, Toolbar, useAction, useConfirm, useLoad, useToast } from '../components/ui'
-import { ago, bytes, date, daysLeft } from '../format'
+import { Empty, Modal, PageHeader, Switch, Toolbar, useAction, useConfirm, useLoad, usePoll, useToast } from '../components/ui'
+import { ago, bytes, date, datetime, daysLeft, uptime } from '../format'
 import { t } from '../i18n'
 import type { Inbound } from '../types'
 
@@ -51,6 +51,10 @@ type SessionRow = {
   userId: string; username: string; email: string; vpnUsername: string
   inboundId: string; inboundTag: string; nodeId: string; nodeName: string
   virtualIp: string; lastSeen: string
+  // Rich fields from the daemon's management status (newer agents);
+  // absent on rows derived from an old agent's IP-only report.
+  cn?: string; realAddr?: string; bytesIn?: number; bytesOut?: number
+  connectedSince?: string; durationSec?: number
 }
 
 type TrafficResp = {
@@ -66,6 +70,12 @@ export default function OpenVPN() {
   const inbounds = useLoad((signal) => get<Inbound[]>('/inbounds?core=openvpn', signal))
   const roster = useLoad((signal) => get<RosterRow[]>('/openvpn/certs', signal))
   const sessions = useLoad((signal) => get<SessionRow[]>('/openvpn/sessions', signal))
+  // Live blocks poll on the site's usual live cadence (15s, cf.
+  // TagTraffic / UserNotices): usePoll pauses while the tab is
+  // hidden and refreshes on return; a failed poll keeps the data
+  // already on screen (useLoad only swaps data on success).
+  usePoll(sessions.reload, 15000)
+  usePoll(inbounds.reload, 15000)
   const { busy, run } = useAction()
   const confirm = useConfirm()
   const toast = useToast()
@@ -144,6 +154,19 @@ export default function OpenVPN() {
       setSel(new Set())
       afterMutation()
     }
+  }
+
+  // Disconnect one live session: the panel forwards the kill to the
+  // node's openvpn daemon by (inbound, CN). Rows from old agents
+  // carry no CN — there is nothing precise to kill, so they get no
+  // button instead of a guess.
+  const killSession = async (r: SessionRow) => {
+    if (!r.cn) return
+    if (!(await confirm(t('断开 {name} 在入站 {tag} 上的 OpenVPN 会话？该用户会立即掉线，之后可以重新连接。', { name: r.username || r.cn, tag: r.inboundTag }), { danger: true, ok: t('断开会话') }))) return
+    await run(async () => {
+      await post('/openvpn/sessions/kill', { nodeId: r.nodeId, inboundId: r.inboundId, cn: r.cn })
+      sessions.reload()
+    }, t('会话已断开'))
   }
 
   const toggleInbound = async (inb: Inbound) => {
@@ -238,20 +261,29 @@ export default function OpenVPN() {
 
       <section className="card flush scroll">
         <h2 style={{ padding: '16px 20px 0' }}>{t('在线会话')}</h2>
+        <div className="hint" style={{ padding: '0 20px' }}>{t('每 15 秒自动刷新；真实地址、连接时长与实时流量来自节点守护进程，旧版 Agent 的会话只显示虚拟 IP。')}</div>
         {sessions.error && <div style={{ padding: '12px 20px 0' }}><div className="note bad" role="alert">{t('在线会话加载失败，请重试')} <button className="link" type="button" disabled={sessions.loading} onClick={sessions.reload}>{t('重试')}</button></div></div>}
         {sessions.data?.length === 0 ? <Empty>{t('当前没有用户连接 OpenVPN 入站。')}</Empty> : (
           <table className="rtable">
-            <thead><tr><th>{t('用户')}</th><th>{t('入站')}</th><th>{t('节点')}</th><th>{t('虚拟 IP')}</th><th>{t('最近活跃')}</th></tr></thead>
+            <thead><tr><th>{t('用户')}</th><th>{t('入站')}</th><th>{t('节点')}</th><th>{t('虚拟 IP')}</th><th>{t('真实地址')}</th><th>{t('连接时长')}</th><th>{t('上行')}</th><th>{t('下行')}</th><th>{t('最近活跃')}</th><th></th></tr></thead>
             <tbody>
-              {sessions.loading && !sessions.data ? <SkelRows rows={3} cols={5} /> : (sessions.data ?? []).map((r) => (
+              {sessions.loading && !sessions.data ? <SkelRows rows={3} cols={10} /> : (sessions.data ?? []).map((r) => (
                 <tr key={r.userId + r.inboundId + r.virtualIp}>
                   <td className="rt-head" style={{ fontWeight: 500 }}>{r.username}
                     {r.email && <span className="small mute"> {r.email}</span>}
+                    {r.cn && r.cn !== r.vpnUsername && <span className="small mute"> · {r.cn}</span>}
                   </td>
                   <td data-label={t('入站')}>{r.inboundTag}</td>
                   <td data-label={t('节点')}>{r.nodeName}</td>
                   <td data-label={t('虚拟 IP')} className="mono">{r.virtualIp}</td>
+                  <td data-label={t('真实地址')} className="mono">{r.realAddr || '—'}</td>
+                  <td data-label={t('连接时长')} className="mono">{r.durationSec !== undefined ? <span title={r.connectedSince ? datetime(r.connectedSince) : undefined}>{uptime(r.durationSec)}</span> : '—'}</td>
+                  <td data-label={t('上行')} className="mono">{r.bytesIn !== undefined ? bytes(r.bytesIn) : '—'}</td>
+                  <td data-label={t('下行')} className="mono">{r.bytesOut !== undefined ? bytes(r.bytesOut) : '—'}</td>
                   <td data-label={t('最近活跃')} className="mono">{ago(r.lastSeen)}</td>
+                  <td className="rt-actions" style={{ textAlign: 'right' }}>
+                    {r.cn && <button className="link" type="button" style={{ color: 'var(--bad)' }} disabled={busy} onClick={() => killSession(r)}>{t('断开')}</button>}
+                  </td>
                 </tr>
               ))}
             </tbody>

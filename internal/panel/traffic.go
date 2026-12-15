@@ -1256,6 +1256,28 @@ func (s *Server) handleOnlineIPs(nodeID string, m *polarisv1.OnlineIPs) {
 		if len(u.Ips) > 0 && len(ips) == 0 {
 			continue
 		}
+		// Rich OpenVPN session rows ride this same report (newer
+		// agents only); keep the latest set per node for the module
+		// page's session view. A report without them (old agent)
+		// leaves any previous rows to age out on the online window.
+		if u.OvpnSessions != nil {
+			rows := make([]ovpnRichSession, 0, len(u.OvpnSessions))
+			for _, rs := range u.OvpnSessions {
+				if rs == nil || rs.VirtualIp == "" {
+					continue
+				}
+				row := ovpnRichSession{
+					InboundID: rs.InboundId, CN: rs.Cn, VirtualIP: rs.VirtualIp,
+					RealAddr: rs.RealAddr, BytesIn: rs.BytesIn, BytesOut: rs.BytesOut,
+					LastSeen: time.Now(),
+				}
+				if rs.ConnectedSince > 0 {
+					row.ConnectedSince = time.Unix(rs.ConnectedSince, 0)
+				}
+				rows = append(rows, row)
+			}
+			s.setOVPNSessions(u.UserId, nodeID, rows, time.Now())
+		}
 		list := s.shared.setNodeIPs(u.UserId, nodeID, ips, time.Now())
 		list = normalizedOnlineIPs(list)
 		sort.Strings(list)
