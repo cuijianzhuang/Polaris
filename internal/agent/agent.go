@@ -405,7 +405,16 @@ func (a *Agent) sendHeartbeat() error {
 	}
 	for t, m := range a.coreSnapshot() {
 		st := m.adapter.Health(context.Background())
-		cs := &polarisv1.CoreState{Type: string(t), Version: m.spec.Version, Running: st.Running, Pid: int32(st.PID),
+		ver := m.spec.Version
+		if a.installer.fellBackToSystem(t, ver, m.binDir) {
+			// The spec asks for a pinned self-built VPN version but
+			// the coexistence fallback is serving the node's system
+			// packages: report what is actually running so the
+			// panel's version column stays truthful (design
+			// vpn-binary-distribution batch 4).
+			ver = "system"
+		}
+		cs := &polarisv1.CoreState{Type: string(t), Version: ver, Running: st.Running, Pid: int32(st.PID),
 			Error: st.Error, Inbounds: int32(st.Inbounds), InstalledVersions: a.installer.Installed(t)}
 		if r, ok := m.adapter.(interface{ PerUserTraffic() bool }); ok {
 			cs.NoUserTraffic = !r.PerUserTraffic()
