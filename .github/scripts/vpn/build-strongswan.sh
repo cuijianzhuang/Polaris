@@ -24,15 +24,6 @@ OSSL_VERSION="${2:?usage: build-strongswan.sh <version> <openssl-version> <dist-
 DIST="$(mkdir -p "${3:?usage: build-strongswan.sh <version> <openssl-version> <dist-dir>}" && cd "$3" && pwd)"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-sha256_for() {
-  case "$1" in
-    6.2.0) echo "d67e527b9d5c4293e5f018e58736e2617f51a2c1761665ca1b6ff34cf3a0421c" ;;
-    *) echo "" ;;
-  esac
-}
-SHA="$(sha256_for "$VERSION")"
-[ -n "$SHA" ] || { echo "no pinned SHA-256 for strongSwan $VERSION" >&2; exit 1; }
-
 case "$(uname -m)" in
   x86_64) ARCH=amd64 ;;
   aarch64|arm64) ARCH=arm64 ;;
@@ -46,6 +37,12 @@ export DEBIAN_FRONTEND=noninteractive
 . "$SCRIPT_DIR/apt-archive.sh"
 # shellcheck source=download.sh
 . "$SCRIPT_DIR/download.sh"
+# shellcheck source=hashes.sh
+. "$SCRIPT_DIR/hashes.sh"
+# The pinned SHA-256 lives in hashes.sh, the single source shared
+# with vendor-fetch.sh.
+SHA="$(pinned_sha256 strongswan "$VERSION")"
+[ -n "$SHA" ] || { echo "no pinned SHA-256 for strongSwan $VERSION; add it to hashes.sh first" >&2; exit 1; }
 prepare_apt_sources
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
@@ -57,12 +54,13 @@ OSSL=/tmp/polaris-ossl
 "$SCRIPT_DIR/build-openssl.sh" "$OSSL_VERSION" "$OSSL"
 if [ -f "$OSSL/lib/libcrypto.a" ]; then OSSL_LIB="$OSSL/lib"; else OSSL_LIB="$OSSL/lib64"; fi
 
-# 2. strongSwan from the official tarball, hash pinned above.
+# 2. strongSwan from the official tarball, hash pinned in hashes.sh.
+# fetch() prefers the host-pre-fetched copy from $VPN_VENDOR_DIR.
 WORK="$(mktemp -d)"
 cd "$WORK"
-download strongswan.tar.bz2 "https://download.strongswan.org/strongswan-$VERSION.tar.bz2"
-echo "$SHA  strongswan.tar.bz2" | sha256sum -c -
-tar -xjf strongswan.tar.bz2
+fetch "$(tarball_file strongswan)" "$(tarball_url strongswan "$VERSION")"
+echo "$SHA  $(tarball_file strongswan)" | sha256sum -c -
+tar -xjf "$(tarball_file strongswan)"
 cd "strongswan-$VERSION"
 
 STAGE=/tmp/polaris-stage

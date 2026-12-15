@@ -6,29 +6,26 @@
 #
 # Usage: build-openssl.sh <version> <prefix>
 # Runs inside the Debian bullseye baseline container. The tarball SHA-256
-# is pinned below (taken from the official openssl.org .sha256 file);
-# an unknown version is refused rather than fetched unverified.
+# is pinned in hashes.sh (taken from the official openssl.org .sha256
+# file); an unknown version is refused rather than fetched unverified.
 set -euo pipefail
 
 VERSION="${1:?usage: build-openssl.sh <version> <prefix>}"
 PREFIX="${2:?usage: build-openssl.sh <version> <prefix>}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Downloads go through the shared hardened helper (HTTP/1.1 + retry;
-# see download.sh).
+# Fetches go through the shared helper (host-pre-fetched tarball when
+# the workflow provided one, HTTP/1.1 + retry download otherwise; see
+# download.sh). The pinned SHA-256 lives in hashes.sh, the single
+# source shared with vendor-fetch.sh.
 # shellcheck source=download.sh
 . "$SCRIPT_DIR/download.sh"
+# shellcheck source=hashes.sh
+. "$SCRIPT_DIR/hashes.sh"
 
-sha256_for() {
-  case "$1" in
-    3.5.4) echo "967311f84955316969bdb1d8d4b983718ef42338639c621ec4c34fddef355e99" ;;
-    *) echo "" ;;
-  esac
-}
-
-SHA="$(sha256_for "$VERSION")"
+SHA="$(pinned_sha256 openssl "$VERSION")"
 if [ -z "$SHA" ]; then
-  echo "no pinned SHA-256 for OpenSSL $VERSION; add it to build-openssl.sh first" >&2
+  echo "no pinned SHA-256 for OpenSSL $VERSION; add it to hashes.sh first" >&2
   exit 1
 fi
 
@@ -36,10 +33,9 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 cd "$WORK"
 
-download openssl.tar.gz \
-  "https://github.com/openssl/openssl/releases/download/openssl-$VERSION/openssl-$VERSION.tar.gz"
-echo "$SHA  openssl.tar.gz" | sha256sum -c -
-tar -xzf openssl.tar.gz
+fetch "$(tarball_file openssl)" "$(tarball_url openssl "$VERSION")"
+echo "$SHA  $(tarball_file openssl)" | sha256sum -c -
+tar -xzf "$(tarball_file openssl)"
 cd "openssl-$VERSION"
 
 # no-shared + -fPIC: the static archives are linked both into executables
