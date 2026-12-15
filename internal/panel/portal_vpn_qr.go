@@ -37,16 +37,20 @@ const ovpnProfileTokenTTL = 5 * time.Minute
 const ovpnQRSymbolPx = 600
 
 // mintOVPNProfileToken stores a fresh one-time download token for
-// (user, inbound) and returns the plaintext (only the hash is
-// kept). Minting voids every still-unused token for the same pair —
-// regenerating the QR code kills the previous code — and sweeps
-// expired tokens opportunistically, so the table stays tiny without
-// a dedicated scheduler.
-func (s *Server) mintOVPNProfileToken(userID, inboundID string) (string, error) {
+// (user, inbound, cert) and returns the plaintext (only the hash is
+// kept). certID binds the token to one device certificate (batch
+// 2): the token download serves exactly that certificate's
+// profile, so every device's QR code downloads its own .ovpn; an
+// empty certID keeps the pre-device default-device binding.
+// Minting voids every still-unused token for the same triple —
+// regenerating the QR code kills the previous code (other devices'
+// codes survive) — and sweeps expired tokens opportunistically, so
+// the table stays tiny without a dedicated scheduler.
+func (s *Server) mintOVPNProfileToken(userID, inboundID, certID string) (string, error) {
 	tok := pki.Token(24) // 192 bits of crypto-random, base64url
 	now := time.Now().UTC()
 	err := s.st.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("user_id = ? AND inbound_id = ? AND used_at IS NULL", userID, inboundID).
+		if err := tx.Where("user_id = ? AND inbound_id = ? AND cert_id = ? AND used_at IS NULL", userID, inboundID, certID).
 			Delete(&store.OVPNProfileToken{}).Error; err != nil {
 			return err
 		}
@@ -55,7 +59,7 @@ func (s *Server) mintOVPNProfileToken(userID, inboundID string) (string, error) 
 		}
 		return tx.Create(&store.OVPNProfileToken{
 			ID: store.NewID(), TokenHash: hashToken(tok),
-			UserID: userID, InboundID: inboundID,
+			UserID: userID, InboundID: inboundID, CertID: certID,
 			CreatedAt: now, ExpiresAt: now.Add(ovpnProfileTokenTTL),
 		}).Error
 	})
@@ -114,7 +118,24 @@ func (s *Server) portalVPNOVPNQR(c *gin.Context) {
 	if !ok {
 		return
 	}
-	tok, err := s.mintOVPNProfileToken(u.ID, in.ID)
+	// ?certId= binds the token to that device certificate, so the
+	// code downloads that device's own profile; without it the
+	// token stays bound to the default device (resolved at download
+	// time, auto-issued on first use as before).
+	certID := ""
+	if v := c.Query("certId"); v != "" {
+		cert, err := s.activeOVPNCertByID(u.ID, v)
+		if err != nil {
+			serverError(c, err)
+			return
+		}
+		if cert == nil {
+			c.String(http.StatusNotFound, "这台设备的证书已失效，请回用户中心刷新后重试")
+			return
+		}
+		certID = cert.ID
+	}
+	tok, err := s.mintOVPNProfileToken(u.ID, in.ID, certID)
 	if err != nil {
 		serverError(c, err)
 		return
@@ -167,7 +188,26 @@ func (s *Server) portalVPNDownloadByToken(c *gin.Context) {
 		fail()
 		return
 	}
-	in, profile, ok := s.ovpnProfileFor(c, &u, row.InboundID)
+	// A cert-bound token serves exactly that device certificate;
+	// if it has since been revoked or replaced, the link is dead —
+	// the same indistinguishable 404 as any other dead token.
+	var in *store.Inbound
+	var profile string
+	var ok bool
+	if row.CertID != "" {
+		cert, err := s.activeOVPNCertByID(u.ID, row.CertID)
+		if err != nil {
+			serverError(c, err)
+			return
+		}
+		if cert == nil {
+			fail()
+			return
+		}
+		in, profile, ok = s.ovpnProfileForCert(c, &u, row.InboundID, cert)
+	} else {
+		in, profile, ok = s.ovpnProfileFor(c, &u, row.InboundID)
+	}
 	if !ok {
 		return
 	}

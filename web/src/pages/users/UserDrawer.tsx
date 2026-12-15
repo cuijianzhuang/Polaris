@@ -574,32 +574,67 @@ export function OVPNClientNetSection({ userId }: { userId: string }) {
   )
 }
 
-type OVPNCertInfo = { hasCert: boolean; serial?: string; issuedAt?: string; expiresAt?: string; daysLeft?: number }
+type OVPNDeviceRow = {
+  id: string; serial: string; issuedAt: string; expiresAt: string
+  revokedAt?: string | null; deviceId?: string; deviceName?: string
+  status: 'active' | 'revoked' | 'expired'
+}
 
+// OVPNCertSection lists the user's OpenVPN devices (batch 2): one
+// row per device certificate from GET /users/:id/ovpn-cert's
+// ovpnCerts, with per-device reissue / revoke (by certId, so only
+// that device is touched) and rename (display name only). Adding a
+// device and issuing the default device stay on the same endpoint.
 export function OVPNCertSection({ userId }: { userId: string }) {
-  const data = useLoad((signal) => get<OVPNCertInfo>(`/users/${userId}/ovpn-cert`, signal), [userId])
-  const info = data.data ?? null
+  const data = useLoad((signal) => get<{ ovpnCerts?: OVPNDeviceRow[] }>(`/users/${userId}/ovpn-cert`, signal), [userId])
+  const rows = data.data?.ovpnCerts ?? []
+  // One row per device: the endpoint returns every certificate row,
+  // so keep the newest row of each device.
+  const devices: OVPNDeviceRow[] = []
+  const seenDevice = new Set<string>()
+  for (const r of rows) {
+    const k = r.deviceId ?? ''
+    if (seenDevice.has(k)) continue
+    seenDevice.add(k)
+    devices.push(r)
+  }
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [newName, setNewName] = useState('')
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true); setErr('')
     try { await fn(); data.reload() } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
+  const label = (r: OVPNDeviceRow) => r.deviceId ? (r.deviceName || t('未命名设备')) : t('默认设备')
+  const statusText = (r: OVPNDeviceRow) => r.status === 'active' ? t('有效') : r.status === 'revoked' ? t('已吊销') : t('已过期')
   return (
-    <details className="more">
-      <summary>{t('OpenVPN 证书')}</summary>
+    <details className="more" open={devices.length > 0}>
+      <summary>{t('OpenVPN 设备（{n}）', { n: devices.length })}</summary>
       <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
-        {info?.hasCert ? <>
-          <div className="sub">{t('有效 · 序列号')} <span className="mono">{info.serial}</span></div>
-          <div className="sub">{t('到期')} {info.expiresAt ? date(info.expiresAt) : ''}{info.daysLeft != null ? ` · ${t('剩余 {n} 天', { n: info.daysLeft })}` : ''}</div>
-          <div className="row">
-            <GlassButton size="sm" disabled={busy} onClick={() => act(() => post(`/users/${userId}/ovpn-cert/reissue`, {}))}>{t('重签（旧证书立即吊销）')}</GlassButton>
-            <GlassButton size="sm" danger disabled={busy} onClick={() => act(() => del(`/users/${userId}/ovpn-cert`))}>{t('吊销')}</GlassButton>
-          </div>
-        </> : <>
+        {devices.length === 0 && <>
           <div className="sub">{t('尚未签发。签发后用户可在用户中心下载 .ovpn 配置；签发需要先设置 VPN 用户名。')}</div>
           <div className="row"><GlassButton size="sm" material="tinted" disabled={busy} onClick={() => act(() => post(`/users/${userId}/ovpn-cert`, {}))}>{t('签发证书')}</GlassButton></div>
         </>}
+        {devices.map((r) => (
+          <div key={r.deviceId ?? ''} className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="small" style={{ fontWeight: 500 }}>{label(r)}{r.deviceId && <span className="mute mono"> · ~{r.deviceId}</span>}</div>
+              <div className="hint">{statusText(r)} · {t('序列号')} <span className="mono">{r.serial.slice(0, 12)}…</span> · {t('到期')} {r.expiresAt ? date(r.expiresAt) : ''}</div>
+            </div>
+            <GlassButton size="sm" disabled={busy} onClick={() => {
+              const name = window.prompt(t('设备名'), r.deviceName ?? '')
+              if (name !== null) act(() => put(`/users/${userId}/ovpn-cert/device-name`, { deviceId: r.deviceId ?? '', deviceName: name }))
+            }}>{t('改名')}</GlassButton>
+            {r.status === 'active' && <>
+              <GlassButton size="sm" disabled={busy} onClick={() => act(() => post(`/users/${userId}/ovpn-cert/reissue`, { certId: r.id }))}>{t('重签')}</GlassButton>
+              <GlassButton size="sm" danger disabled={busy} onClick={() => act(() => del(`/users/${userId}/ovpn-cert`, { certId: r.id }))}>{t('吊销')}</GlassButton>
+            </>}
+          </div>
+        ))}
+        {devices.length > 0 && <div className="row">
+          <GlassFieldInput value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t('新设备名，如 我的 iPhone')} />
+          <GlassButton size="sm" material="tinted" disabled={busy} onClick={() => act(async () => { await post(`/users/${userId}/ovpn-cert`, { deviceName: newName }); setNewName('') })}>{t('新增设备')}</GlassButton>
+        </div>}
         {err && <div className="sub" style={{ color: 'var(--danger, #c0392b)' }}>{err}</div>}
       </div>
     </details>

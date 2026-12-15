@@ -11,6 +11,7 @@ import (
 
 	"github.com/cuijianzhuang/polaris/internal/model"
 	"github.com/cuijianzhuang/polaris/internal/store"
+	"github.com/cuijianzhuang/polaris/internal/sub"
 )
 
 // VPN section of the user center (design vpn-protocols batch 4 +
@@ -22,7 +23,7 @@ import (
 //go:embed assets/portal-vpn.html
 var portalVPNHTML string
 
-var portalVPNTpl = template.Must(template.New("vpn").Parse(portalVPNHTML))
+var portalVPNTpl = template.Must(template.New("vpn").Funcs(template.FuncMap{"t": sub.PortalText}).Parse(portalVPNHTML))
 
 type portalVPNRow struct {
 	NodeName, Proto, Host string
@@ -146,10 +147,15 @@ func (s *Server) portalVPNVisible(u *store.User) bool {
 
 type portalVPNView struct {
 	Title       string
+	Lang        string
 	Username    string
 	HasPassword bool
 	IKE         []portalVPNRow
 	OVPN        []portalOVPNRow
+	Devices     []portalOVPNDevice
+	DeviceCount int    // live devices (cap accounting)
+	DeviceCap   int    // ovpn_max_devices_per_user; <= 0 = unlimited
+	CapText     string // "3 / 5" style summary, empty when unlimited
 }
 
 // portalVPN is GET /u/vpn.
@@ -161,12 +167,23 @@ func (s *Server) portalVPN(c *gin.Context) {
 		return
 	}
 	ike, ovpn := s.portalVPNAccess(u)
+	lang := portalLang(c)
+	devices := s.portalOVPNDevices(c, u, ovpn)
+	count, _ := s.ovpnDeviceCount(u.ID)
+	cap := s.ovpnMaxDevicesPerUser()
 	data := portalVPNView{
 		Title:       s.subTitle(s.st.GetSetting("site_title", "Polaris")),
+		Lang:        lang,
 		Username:    u.VPNUsername,
 		HasPassword: u.VPNPasswordEnc != "",
 		IKE:         ike,
 		OVPN:        ovpn,
+		Devices:     devices,
+		DeviceCount: count,
+		DeviceCap:   cap,
+	}
+	if cap > 0 {
+		data.CapText = fmt.Sprintf("%d / %d", count, cap)
 	}
 	s.renderPortalSection(c, http.StatusOK, "vpn", "VPN 接入", portalVPNTpl, data, u)
 }
@@ -210,19 +227,44 @@ func (s *Server) ovpnInboundFor(c *gin.Context, u *store.User, inboundID string)
 // On any failure it has already written the response and ok is
 // false.
 func (s *Server) ovpnProfileFor(c *gin.Context, u *store.User, inboundID string) (in *store.Inbound, profile string, ok bool) {
+	return s.ovpnProfileForCert(c, u, inboundID, nil)
+}
+
+// ovpnProfileForCert is ovpnProfileFor for one specific device
+// certificate (batch 2 per-device downloads): cert must be a live
+// row of this user and is used as-is — no auto-issuance, so a
+// revoked or replaced certificate fails instead of silently
+// serving another device's profile. A nil cert keeps the default
+// device behaviour of ovpnProfileFor (auto-issue on first use).
+func (s *Server) ovpnProfileForCert(c *gin.Context, u *store.User, inboundID string, want *store.UserOVPNCert) (in *store.Inbound, profile string, ok bool) {
 	in, ok = s.ovpnInboundFor(c, u, inboundID)
 	if !ok {
 		return nil, "", false
 	}
-	cert, err := s.activeOVPNCert(u.ID)
-	if err != nil {
-		serverError(c, err)
-		return nil, "", false
-	}
-	if cert == nil {
-		if cert, err = s.issueOVPNCert(u); err != nil {
-			c.String(http.StatusBadRequest, err.Error())
+	cert := want
+	if cert != nil {
+		live, err := s.activeOVPNCertByID(u.ID, cert.ID)
+		if err != nil {
+			serverError(c, err)
 			return nil, "", false
+		}
+		if live == nil {
+			c.String(http.StatusNotFound, "这台设备的证书已失效，请回用户中心刷新后重试")
+			return nil, "", false
+		}
+		cert = live
+	} else {
+		var err error
+		cert, err = s.activeOVPNCert(u.ID)
+		if err != nil {
+			serverError(c, err)
+			return nil, "", false
+		}
+		if cert == nil {
+			if cert, err = s.issueOVPNCert(u); err != nil {
+				c.String(http.StatusBadRequest, err.Error())
+				return nil, "", false
+			}
 		}
 	}
 	var node store.Node
@@ -230,7 +272,7 @@ func (s *Server) ovpnProfileFor(c *gin.Context, u *store.User, inboundID string)
 		serverError(c, err)
 		return nil, "", false
 	}
-	profile, err = s.assembleOVPN(u, in, &node, cert)
+	profile, err := s.assembleOVPN(u, in, &node, cert)
 	if err != nil {
 		serverError(c, err)
 		return nil, "", false
@@ -239,12 +281,28 @@ func (s *Server) ovpnProfileFor(c *gin.Context, u *store.User, inboundID string)
 }
 
 // portalOVPNProfile resolves the portal user and assembles their
-// .ovpn profile for :inboundID (see ovpnProfileFor).
+// .ovpn profile for :inboundID (see ovpnProfileFor). A ?certId=
+// query selects one device certificate (batch 2 per-device
+// download); without it the default device is served, with the
+// historical auto-issue on first use.
 func (s *Server) portalOVPNProfile(c *gin.Context) (u *store.User, in *store.Inbound, profile string, ok bool) {
 	u = s.portalUser(c)
 	if u == nil {
 		c.Redirect(http.StatusFound, portalPath)
 		return nil, nil, "", false
+	}
+	if certID := c.Query("certId"); certID != "" {
+		cert, err := s.activeOVPNCertByID(u.ID, certID)
+		if err != nil {
+			serverError(c, err)
+			return nil, nil, "", false
+		}
+		if cert == nil {
+			c.String(http.StatusNotFound, "这台设备的证书已失效，请回用户中心刷新后重试")
+			return nil, nil, "", false
+		}
+		in, profile, ok = s.ovpnProfileForCert(c, u, c.Param("inboundID"), cert)
+		return u, in, profile, ok
 	}
 	in, profile, ok = s.ovpnProfileFor(c, u, c.Param("inboundID"))
 	return u, in, profile, ok

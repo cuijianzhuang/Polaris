@@ -139,6 +139,14 @@ OpenVPN 的 `--duplicate-cn` 允许多个连接共用同一 CN。本模块明确
 - **e2e 顺带抓出并修复一个存量适配器 bug**：`parseStatus`（`internal/core/openvpn/mgmt.go`）曾把 CLIENT LIST 行的指针存进 map，ROUTING TABLE 回填虚拟 IP 时写进被 append 扩容孤立的旧切片副本——**任何入站只要同时连着 ≥2 个客户端，CLIENT LIST 里排第一的那个永远拿不到虚拟 IP**，被 OnlineSessions / OnlineIPs 丢弃（与设备维度无关，一人一证多连接同样中招）。已改为按下标回填并加双客户端解析回归测试。
 - **管理 handler 的可选参数形状**：签发 / 重签 / 吊销三端点接受 JSON body 或 query 的 `certId` / `deviceId` / `deviceName` / `newDevice`；不带参数行为与旧版等价（默认设备）。组网配置 PUT 接受 `deviceId` 指定设备行（不带 = 默认设备）。
 
+## 11.6 批 2 实现注记（2026-12-16）
+
+- **门户设备管理**：`/u/vpn` 新增「OpenVPN 设备」区（`portal_vpn_devices.go`）：按设备列出全部证书（每台设备取最新一行定名与状态，默认设备排第一），有效设备按入站给出带 `?certId=` 的下载与二维码；新增设备 / 改名 / 按 certId 吊销走三个门户 POST（`devices` / `devices/rename` / `devices/revoke`，CSRF 头 + 审计齐全）。上限错误由签发层原文回传、页面在表单旁呈现。用户无任何有效证书时仍走原「下载自动签发默认设备」路径，未改动。
+- **二维码按设备绑定（未回退）**：一次性令牌表加 `cert_id` 列（AutoMigrate 加列，无编号迁移），签发时按 (用户, 入站, 证书) 作废旧令牌，下载时按令牌绑定的证书组装——每台设备的二维码只下自己那张；证书已被吊销 / 替换时链接按死令牌同口径 404。无 `certId` 的旧路径保持默认设备语义。
+- **改名服务层**：`renameOVPNDevice` 只更新证书行的 `device_name`（该设备全部行，含已吊销行，使重签后名字不丢），CN 与证书材料零改动；管理端 `PUT /users/:id/ovpn-cert/device-name` 与门户共用。
+- **管理端名册**：名册行补 `id`（证书行 ID）与「设备」列（默认设备 / 设备名 + `~DeviceID` / 未命名设备）；行内重签 / 吊销改带 `certId` 只作用于该行。批量端点是按用户口径（只作用于默认设备），故批量勾选只开放默认设备行，避免勾中命名设备行却动了默认证书。
+- **用户抽屉**：`GET /users/:id/ovpn-cert` 响应新增 `ovpnCerts`（该用户全部证书行 + 状态），抽屉「OpenVPN 设备」段据此逐设备展示并提供改名 / 重签 / 吊销 / 新增设备；原 `ovpnCert`（默认设备）字段保留兼容。
+
 ## 12. 决策记录（2026-12-16 用户批准）
 
 - **Q1 设备身份怎么编码？** **已定：CN 后缀 `~` + 8 位小写 hex DeviceID，默认设备 CN 保持裸用户名。** 存量零改动是硬约束，任何「全体换证换 CN」的方案都不接受。
