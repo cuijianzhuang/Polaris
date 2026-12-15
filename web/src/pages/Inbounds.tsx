@@ -12,7 +12,7 @@ import { del, download, get, post, put } from '../api'
 import { useNodes } from '../App'
 import InboundFields, { normalizeDraft, type InboundDraft } from '../components/InboundFields'
 import { Drawer, Empty, Field, Modal, PageHeader, Switch, Toolbar, useAction, useConfirm, useLoad, useToast, Section, useUndo } from '../components/ui'
-import { bytes, coreLabel, coreShort, coreTagClass, errMsg, inboundSummary, portLabel } from '../format'
+import { bytes, coreLabel, coreShort, coreTagClass, dispatchBlockText, errMsg, inboundSummary, portLabel } from '../format'
 import type { TagTrafficRow } from '../components/TagTraffic'
 import type { CapSet, CDNCheck, CDNProfile, Certificate, Chain, CoreType, Endpoint, Fallback, Group, Inbound, InboundHealth, MuxGroup, Node, Outbound } from '../types'
 import { t, tr } from '../i18n'
@@ -924,7 +924,8 @@ export default function Inbounds() {
                     {(i.protocol.fallbacks?.length ?? 0) > 0 && <span className="tag xray" style={{ marginLeft: 6 }}>{t('{n} 个回落', { n: i.protocol.fallbacks!.length })}</span>}
                     {i.muxGroupId && <span className="tag" style={{ marginLeft: 6 }}>{t('复用组 {name}', { name: muxNameOf.get(i.muxGroupId) ?? '' })}</span>}
                     {masterOf[i.id] && <span className="tag" style={{ marginLeft: 6 }}>{t('经 {tag} 回落', { tag: masterOf[i.id] })}</span>}
-                    {i.speedLimitMbps > 0 && <span className="tag" style={{ marginLeft: 6 }}>{t('限速 {n}M', { n: i.speedLimitMbps })}</span>}</td>
+                    {i.speedLimitMbps > 0 && <span className="tag" style={{ marginLeft: 6 }}>{t('限速 {n}M', { n: i.speedLimitMbps })}</span>}
+                    {i.dispatchBlock && <div className="small" style={{ color: 'var(--bad)', marginTop: 3 }}>⚠ {t('未下发：{reason}', { reason: dispatchBlockText(i.dispatchBlock) })}</div>}</td>
                   <td data-label={t('节点')}><div>{i.nodeName} <span className={coreTagClass(i.core)}>{coreShort[i.core]}</span></div></td>
                   <td data-label={t('协议')}>{inboundSummary(i).split(' · ')[0]}</td>
                   <td data-label={t('传输 · 安全')}>{inboundSummary(i).split(' · ').slice(1).join(' · ')}</td>

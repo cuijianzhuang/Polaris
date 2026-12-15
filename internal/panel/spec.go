@@ -74,9 +74,17 @@ func (s *Server) runReconciler(ctx context.Context) {
 func (s *Server) Publish(nodeID, reason string, force bool) (int64, bool, error) {
 	s.pubMu.Lock()
 	defer s.pubMu.Unlock()
-	spec, err := s.BuildSpec(nodeID)
+	spec, blocks, err := s.buildSpec(nodeID)
 	if err != nil {
 		return 0, false, err
+	}
+	if blocks != nil {
+		// Persist why each VPN inbound was held back ("" once it is
+		// dispatched again) so the admin can see it in the panel.
+		// Done before the unchanged-spec early return below: the
+		// reason can change while the spec does not (one gate fixed,
+		// another still closed).
+		s.recordDispatchBlocks(nodeID, blocks)
 	}
 	var node store.Node
 	if err := s.st.DB.First(&node, "id = ?", nodeID).Error; err != nil {
@@ -168,16 +176,26 @@ func sameSpec(a, b *model.NodeSpec) bool {
 
 // BuildSpec assembles the complete desired state of a node from the database.
 func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
+	spec, _, err := s.buildSpec(nodeID)
+	return spec, err
+}
+
+// buildSpec is BuildSpec plus the VPN dispatch blocks it computed on
+// the way: inbound id -> block code (see vpnDispatchBlock) for every
+// VPN inbound it refused to dispatch. The map is nil when the gates
+// were never evaluated (an unapproved user node short-circuits with
+// an empty spec), non-nil otherwise.
+func (s *Server) buildSpec(nodeID string) (*model.NodeSpec, map[string]string, error) {
 	var node store.Node
 	if err := s.st.DB.First(&node, "id = ?", nodeID).Error; err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	spec := &model.NodeSpec{NodeID: node.ID, DefaultCore: node.DefaultCore, Inbounds: []model.Inbound{}, AutoFirewall: !node.NoFirewall,
 		XrayAccessLog: node.XrayAccessLog, Geodata: s.geodataSpec(), DNS: s.dnsSpecWithUnlock(nodeID)}
 
 	cores, err := s.nodeCores(node.ID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, c := range cores {
 		spec.Cores = append(spec.Cores, model.CoreSpec{Type: c.Type, Version: c.Version})
@@ -191,12 +209,12 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 		// §6/§8). Admin nodes (OwnerID "") and pre-existing rows
 		// (ReviewState "") never take this branch in practice — user nodes
 		// always carry a review state from creation.
-		return spec, nil
+		return spec, nil, nil
 	}
 
 	var ins []store.Inbound
 	if err := s.st.DB.Where("node_id = ?", node.ID).Order("port, tag").Find(&ins).Error; err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	inIDs := make([]string, 0, len(ins))
 	for _, i := range ins {
@@ -205,7 +223,7 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 	capped, packIDs := s.nodeQuotaUsers(node.ID)
 	users, err := s.inboundUsers(inIDs, packIDs...)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// Game acceleration (design game-acceleration D3): the game
 	// inbound's user set is assembled separately — shadow identities
@@ -213,18 +231,18 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 	// shadows). At most one inbound per node is substituted.
 	gameUsers, err := s.gameSpecUsers(&node, ins)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	certCache := map[string]*store.Certificate{}
 	var tunnelInbounds []string
 	if err := s.st.DB.Table("endpoints").Joins("JOIN cdn_profiles ON cdn_profiles.id = endpoints.cdn_profile_id JOIN inbounds ON inbounds.id = endpoints.inbound_id").Where("inbounds.node_id = ? AND cdn_profiles.origin_mode = ?", node.ID, "tunnel").Distinct().Pluck("endpoints.inbound_id", &tunnelInbounds).Error; err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	spec.IPLimits = map[string]int{}
 	limited := map[string]store.User{} // candidates for per-user speed limits
 	l4Landings, err := s.l4ProxyLandings()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	ovpnCNs := map[string]string{}
 	if hasOpenVPNInbound(ins) {
@@ -232,6 +250,10 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 			ovpnCNs = m
 		}
 	}
+	// blocks collects the VPN dispatch verdicts of this build
+	// (inbound id -> block code, see vpnDispatchBlock); Publish
+	// persists them so a held-back inbound explains itself in the UI.
+	blocks := map[string]string{}
 	for i := range ins {
 		m := s.toModelInbound(&ins[i])
 		if ins[i].RelayAccess.V.Enabled && ins[i].RelayAccess.V.ProxyProtocol > 0 {
@@ -266,51 +288,35 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 				m.Security.KeyPEM = s.st.Box.MustOpen(c.Key)
 			}
 		}
-		if m.Core == model.CoreStrongswan {
-			// VPN inbounds (design vpn-protocols D2/D4) fail closed:
-			// never dispatched to a node whose agent does not advertise
-			// the per-protocol capability, and an inbound missing its
-			// key material (certificate for IKEv2, PSK for L2TP) is
-			// dropped rather than rendered broken on the node.
-			switch m.Protocol.Type {
-			case model.ProtoIKEv2:
-				if !slices.Contains(node.AgentFeatures.V, model.VPNIKEv2Feature) || m.Security.CertPEM == "" {
-					continue
-				}
-			case model.ProtoL2TP:
-				if !slices.Contains(node.AgentFeatures.V, model.VPNL2TPFeature) || m.Protocol.VPNPSK == "" {
-					continue
-				}
-			case model.ProtoIPSec:
-				// XAUTH rides the same charon + swanctl binaries as
-				// IKEv2, so it gates on the same capability.
-				if !slices.Contains(node.AgentFeatures.V, model.VPNIKEv2Feature) || m.Protocol.VPNPSK == "" {
-					continue
-				}
-			default:
+		if m.Core == model.CoreStrongswan || m.Core == model.CoreOpenVPN {
+			// VPN inbounds (design vpn-protocols D2/D4, openvpn-module)
+			// fail closed: never dispatched to a node whose agent does
+			// not advertise the per-protocol capability, and an inbound
+			// missing its key material (certificate for IKEv2, PSK for
+			// L2TP/XAUTH, tls-crypt server key for OpenVPN) is dropped
+			// rather than rendered broken on the node. The block code
+			// is recorded so the drop is visible in the panel, not
+			// silent (see vpnDispatchBlock).
+			if code := vpnDispatchBlock(node.AgentFeatures.V, &m); code != "" {
+				blocks[m.ID] = code
 				continue
 			}
 		}
 		if m.Core == model.CoreOpenVPN {
-			// OpenVPN inbounds (design openvpn-module) fail closed the
-			// same way: no capability or no tls-crypt server key, no
-			// dispatch. CA / server cert / CRL material is resolved
-			// here from the panel PKI; any failure drops the inbound
-			// rather than rendering a broken daemon.
-			if m.Protocol.Type != model.ProtoOpenVPN || !slices.Contains(node.AgentFeatures.V, model.VPNOpenVPNFeature) || m.Protocol.OVPNTLSServerKey == "" {
-				continue
-			}
+			// CA / server cert / CRL material is resolved here from
+			// the panel PKI; any failure drops the inbound rather
+			// than rendering a broken daemon.
 			ca, caRow, err := s.ovpnCA()
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			certPEM, keyPEM, err := s.ovpnServerCert(ca, &ins[i], &node)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			crlPEM, err := s.ovpnCRLCombined()
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			_ = caRow
 			m.Security.CACertPEM = s.ovpnTrustBundlePEM()
@@ -318,7 +324,7 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 		}
 		if slices.Contains(tunnelInbounds, m.ID) {
 			if tunnel, err := s.inboundTunnel(&m, m.ID); err != nil {
-				return nil, err
+				return nil, nil, err
 			} else if tunnel {
 				// cloudflared runs on this host and the origin is loopback-only.
 				// Cloudflare overwrites this visitor header at its edge.
@@ -345,7 +351,7 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 				if m.Protocol.OVPNStaticIP {
 					ip, err := s.ovpnStaticIPFor(u.ID, m.ID, m.Protocol.VPNPoolV4)
 					if err != nil {
-						return nil, err
+						return nil, nil, err
 					}
 					mu.VPNStaticIP = ip
 				}
@@ -391,19 +397,19 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 	}
 	resolveFallbacks(spec.Inbounds)
 	if spec.AccessRules, err = s.buildAccessRules(node.ID); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	spec.UserLimits = s.userLimits(limited)
 
 	if spec.Outbounds, err = s.buildOutbounds(node.ID); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if spec.Routes, err = s.buildRoutes(node.ID); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	collapseBlockedSourcePaths(spec)
 	if spec.Forwards, err = s.buildForwards(node.ID); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(spec.GostForwards()) > 0 && !spec.HasCore(model.CoreGost) {
 		spec.Cores = append(spec.Cores, model.CoreSpec{Type: model.CoreGost})
@@ -418,15 +424,15 @@ func (s *Server) BuildSpec(nodeID string) (*model.NodeSpec, error) {
 	spec.Unlock = s.buildUnlock(spec)
 	s.applyUnlockProxy(spec)
 	if err := s.buildWebsites(spec); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := s.buildManagedTunnels(spec); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if spec.HasWebFront() && !spec.HasCore(model.CoreCaddy) {
 		spec.Cores = append(spec.Cores, model.CoreSpec{Type: model.CoreCaddy})
 	}
-	return spec, nil
+	return spec, blocks, nil
 }
 
 // inboundUsers maps inbound id -> authorised users: active users granted via

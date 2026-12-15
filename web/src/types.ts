@@ -44,8 +44,12 @@ export interface Core {
   destStats?: boolean // this core produces destination-shape aggregates (P2P detection coverage)
   trafficMeter?: { mode: string; intervalSeconds: number; lastSuccess?: string; lastAttempt?: string; consecutiveFailures: number }
 }
+// An inbound the spec builder is holding back from a node (VPN gates),
+// with the machine-readable block code (see dispatchBlockText).
+export interface DispatchBlockNote { inboundId: string; core: CoreType; tag: string; block: string }
 export interface Node {
   id: string; name: string; address: string; domain: string; region: string; flag: string; lat?: number | null; lng?: number | null; labels: string[]
+  dispatchBlocks?: DispatchBlockNote[]
   agentFeatures?: string[]; agentVersion: string; status: string; lastSeen?: string; desiredRev: number; appliedRev: number; lastError: string; relayFor?: string[]
   defaultCore: CoreType; trafficRate: number; system: SystemInfo; revoked: boolean; sortOrder: number
   // User-brought nodes (user-nodes feature): ownerId "" = the admin's node.
@@ -79,6 +83,7 @@ export interface Inbound {
   outboundTag: string; speedLimitMbps: number; outboundIPStrategy?: OutboundIPStrategy; relayOnly?: boolean; relayAccess?: { enabled: boolean; proxyProtocol: number; sourceOverrides?: Record<string, string[]> }
   muxGroupId?: string // SNI mux group this inbound belongs to (shares the group's port)
   health?: InboundHealth
+  dispatchBlock?: string // spec builder is holding this inbound back; a block code (see dispatchBlockText)
 }
 export interface MuxGroup {
   id: string; nodeId: string; name: string; listen: string; port: number
