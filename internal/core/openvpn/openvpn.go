@@ -29,13 +29,17 @@ func init() {
 }
 
 type instance struct {
-	tag     string
-	dir     string
-	cfgPath string
-	hash    string
-	proc    *core.Process
-	users   map[string]string // cert CN -> panel user ID
-	pool    string
+	tag string
+	// inboundID is the panel-side store ID of this inbound (the tag is
+	// only node-local); traffic deltas carry it so the panel can book
+	// the per-inbound dimension.
+	inboundID string
+	dir       string
+	cfgPath   string
+	hash      string
+	proc      *core.Process
+	users     map[string]string // cert CN -> panel user ID
+	pool      string
 
 	meter      *meterState
 	feedCancel context.CancelFunc
@@ -140,7 +144,7 @@ func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
 				users[u.VPNUsername] = u.ID
 			}
 		}
-		next[in.Tag] = &instance{tag: in.Tag, dir: dir, cfgPath: cfgPath, hash: hash, users: users, pool: in.Protocol.VPNPoolV4}
+		next[in.Tag] = &instance{tag: in.Tag, inboundID: in.ID, dir: dir, cfgPath: cfgPath, hash: hash, users: users, pool: in.Protocol.VPNPoolV4}
 		pools = append(pools, in.Protocol.VPNPoolV4)
 		if in.Protocol.VPNPoolV6 != "" {
 			pools = append(pools, in.Protocol.VPNPoolV6)

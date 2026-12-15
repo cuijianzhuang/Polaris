@@ -255,17 +255,21 @@ func (a *Adapter) collectInstance(ctx context.Context, inst *instance, add func(
 	}
 }
 
-// CollectTraffic returns per-user deltas across all instances.
+// CollectTraffic returns per-user deltas across all instances. Each
+// instance is one inbound's daemon, so its deltas keep that inbound's
+// identity instead of being merged across inbounds.
 func (a *Adapter) CollectTraffic(ctx context.Context) ([]model.TrafficDelta, error) {
-	totals := map[string]*model.TrafficDelta{}
-	add := func(uid string, up, down uint64) {
+	type key struct{ uid, inbound string }
+	totals := map[key]*model.TrafficDelta{}
+	add := func(uid, inbound string, up, down uint64) {
 		if uid == "" || (up == 0 && down == 0) {
 			return
 		}
-		d := totals[uid]
+		k := key{uid, inbound}
+		d := totals[k]
 		if d == nil {
-			d = &model.TrafficDelta{UserID: uid}
-			totals[uid] = d
+			d = &model.TrafficDelta{UserID: uid, InboundID: inbound}
+			totals[k] = d
 		}
 		d.Up += int64(up)
 		d.Down += int64(down)
@@ -277,7 +281,8 @@ func (a *Adapter) CollectTraffic(ctx context.Context) ([]model.TrafficDelta, err
 	}
 	a.mu.Unlock()
 	for _, in := range insts {
-		a.collectInstance(ctx, in, add)
+		inbound := in.inboundID
+		a.collectInstance(ctx, in, func(uid string, up, down uint64) { add(uid, inbound, up, down) })
 	}
 	out := make([]model.TrafficDelta, 0, len(totals))
 	for _, d := range totals {

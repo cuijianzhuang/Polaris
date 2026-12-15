@@ -287,6 +287,11 @@ message UserTraffic {
   string user_id = 1;
   int64 up = 2;
   int64 down = 3;
+  // inbound_id attributes the delta to one inbound on the reporting
+  // node (panel-side store Inbound ID). Only cores whose metering is
+  // per-inbound (OpenVPN: one daemon per inbound) set it; absent from
+  // older agents and unattributed cores, treated as "" (unattributed).
+  string inbound_id = 4;
 }
 
 message ReportTrafficResponse {
