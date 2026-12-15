@@ -198,6 +198,10 @@ var coreRepos = map[model.CoreType]struct{ repo, tagPrefix string }{
 	model.CoreHysteria: {"apernet/hysteria", "app/v"}, model.CoreMihomo: {"MetaCubeX/mihomo", "v"},
 	model.CoreCaddy: {"caddyserver/caddy", "v"}, model.CoreForwarder: {"zhboner/realm", "v"},
 	model.CoreGost: {"go-gost/gost", "v"},
+	// strongSwan is a Polaris self-built binary distribution (design
+	// vpn-binary-distribution): the repo is agent.StatsBuildRepo and
+	// the tags are strongswan-v<version>.
+	model.CoreStrongswan: {"cuijianzhuang/Polaris", "strongswan-v"},
 }
 
 type latestCache struct {
@@ -240,9 +244,11 @@ var fallbackVersions = map[model.CoreType]string{
 	model.CoreCloudflared: model.CloudflaredVersion,
 	model.CoreXray:        "26.3.27", model.CoreSingbox: "1.13.5", model.CoreHysteria: "2.6.1",
 	model.CoreForwarder: "2.7.0", model.CoreMihomo: "1.19.15", model.CoreCaddy: "2.10.2", model.CoreGost: "3.2.6",
+	model.CoreStrongswan: "6.2.0", // first self-built release (design vpn-binary-distribution Q2)
 }
 
-var coreDefaultKeys = map[model.CoreType]string{model.CoreXray: "default_xray", model.CoreSingbox: "default_singbox"}
+var coreDefaultKeys = map[model.CoreType]string{model.CoreXray: "default_xray", model.CoreSingbox: "default_singbox",
+	model.CoreStrongswan: "default_strongswan"}
 
 // defaultCoreVersion is the version new cores get: the configured default,
 // or the newest stable release when it is "latest" (or unset).
@@ -370,8 +376,12 @@ func (s *Server) latestRelease(ctx context.Context, repo, prefix string) (string
 
 // flagsEveryRelease lists repositories that mark every build as a GitHub
 // "pre-release" (Xray since 26.7): there, only the tag tells a test build
-// ("-beta", "+…") from a regular one.
-var flagsEveryRelease = map[string]bool{"XTLS/Xray-core": true}
+// ("-beta", "+…") from a regular one. The Polaris repo itself qualifies
+// for its self-built core tags (sing-box-v…, strongswan-v…): they are
+// published as prereleases, and their per-core tag prefixes keep the
+// namespaces disjoint, so the prefix + stableVersion's shape check is
+// the stability test.
+var flagsEveryRelease = map[string]bool{"XTLS/Xray-core": true, "cuijianzhuang/Polaris": true}
 
 // releaseVersions lists recent stable versions, newest first: from the
 // GitHub API, else the releases Atom feed, else the "latest" redirect (all

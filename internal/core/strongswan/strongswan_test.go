@@ -145,6 +145,39 @@ func TestLoadAllCommand(t *testing.T) {
 	}
 }
 
+// The swanctl shipped next to a self-built charon (same version
+// directory) wins over the system PATH one; without a sibling, the
+// PATH lookup is the fallback (system-package installs).
+func TestLoadAllSwanctlResolution(t *testing.T) {
+	oldRun, oldLook := runCmd, lookPath
+	t.Cleanup(func() { runCmd, lookPath = oldRun, oldLook })
+	lookPath = func(n string) (string, error) { return "/usr/sbin/" + n, nil }
+	var got string
+	runCmd = func(ctx context.Context, name string, args ...string) (string, error) {
+		got = name
+		return "", nil
+	}
+	o := testOpts(t)
+	binDir := t.TempDir()
+	o.BinPath = filepath.Join(binDir, "charon")
+	a := New(o)
+	if err := a.loadAll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got != "/usr/sbin/swanctl" {
+		t.Fatalf("no sibling: cmd=%q, want the PATH swanctl", got)
+	}
+	if err := os.WriteFile(filepath.Join(binDir, "swanctl"), []byte("x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.loadAll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(binDir, "swanctl"); got != want {
+		t.Fatalf("sibling present: cmd=%q, want %q", got, want)
+	}
+}
+
 func l2tpSpec() *model.NodeSpec {
 	return &model.NodeSpec{
 		NodeID: "n1",

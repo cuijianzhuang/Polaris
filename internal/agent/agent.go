@@ -332,6 +332,15 @@ func (a *Agent) send(m *polarisv1.AgentMessage) error {
 
 func (a *Agent) appliedRev() int64 { return a.rev.Load() }
 
+// coresDir is the installer's core directory, or "" before the
+// installer exists (feature probes on a bare Agent in tests).
+func (a *Agent) coresDir() string {
+	if a.installer == nil {
+		return ""
+	}
+	return a.installer.Dir
+}
+
 // featureSet lists the agent-level features this build advertises, derived
 // from the single table in model.AgentFeatures so the panel allowlist and the
 // agent advertisement stay in sync. Gated features are skipped on builds that
@@ -362,15 +371,17 @@ func (a *Agent) featureSet() []string {
 				continue
 			}
 		case model.VPNIKEv2Feature:
-			// Advertised only when the node's strongSwan system
-			// packages are installed (design vpn-protocols D2).
-			if !vpnIKEv2Supported() {
+			// Advertised only when a usable strongSwan is present:
+			// a self-built version directory, or the node's system
+			// packages during coexistence (design vpn-binary-
+			// distribution §5).
+			if !vpnIKEv2Supported(a.coresDir()) {
 				continue
 			}
 		case model.VPNL2TPFeature:
 			// Advertised only when strongSwan plus the xl2tpd / pppd
 			// pair are installed (design vpn-protocols batch 3).
-			if !vpnL2TPSupported() {
+			if !vpnL2TPSupported(a.coresDir()) {
 				continue
 			}
 		case model.VPNOpenVPNFeature:

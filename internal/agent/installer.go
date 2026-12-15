@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -178,6 +179,18 @@ func releaseFor(t model.CoreType, ver string) (*release, error) {
 		return &release{
 			url: "https://github.com/go-gost/gost/releases/download/v" + v + "/" + asset, binary: "gost",
 			repo: "go-gost/gost", tag: "v" + v, digest: githubDigest,
+		}, nil
+	case model.CoreStrongswan:
+		// Self-built binary distribution (design vpn-binary-distribution
+		// §3/§5): the flat tarball ships charon + swanctl + bundled
+		// libraries, published by this repo's strongswan.yml workflow
+		// under the strongswan-v<version> tag. Upstream strongSwan
+		// publishes no directly usable binary of this shape, so there
+		// is deliberately no upstream fallback.
+		asset := fmt.Sprintf("strongswan-%s-linux-%s.tar.gz", v, arch)
+		return &release{
+			url:    "https://github.com/" + StatsBuildRepo + "/releases/download/strongswan-v" + v + "/" + asset,
+			binary: "charon", repo: StatsBuildRepo, tag: "strongswan-v" + v, digest: githubDigest,
 		}, nil
 	case model.CoreForwarder:
 		if v == "" {
@@ -394,15 +407,20 @@ func versionDir(v string) string {
 // Installed lists installed versions of a core.
 func (i *Installer) Installed(t model.CoreType) []string {
 	if t == model.CoreStrongswan {
-		// "Installed" must mean usable: a charon daemon plus the
+		// Self-built version directories come first; "system" is
+		// appended while the node's distribution packages are also
+		// usable, so the panel can offer switching back to them during
+		// the coexistence phase (design vpn-binary-distribution §7).
+		out := i.installedDirs(t)
+		// A usable system install means a charon daemon plus the
 		// swanctl client that drives it. A partial package set (the
 		// old plan shipped charon-systemd without strongswan-charon)
 		// otherwise reported a healthy system install that could
 		// never start.
-		if _, err := charonPath(); err == nil && swanctlPresent() {
-			return []string{"system"}
+		if _, err := charonPath(); err == nil && swanctlPresent() && !slices.Contains(out, "system") {
+			out = append(out, "system")
 		}
-		return nil
+		return out
 	}
 	if t == model.CoreOpenVPN {
 		if _, err := lookPath("openvpn"); err == nil {
@@ -410,6 +428,12 @@ func (i *Installer) Installed(t model.CoreType) []string {
 		}
 		return nil
 	}
+	return i.installedDirs(t)
+}
+
+// installedDirs lists the version directories present under
+// cores/{type}/ (the "current" symlink is not a directory entry).
+func (i *Installer) installedDirs(t model.CoreType) []string {
 	ents, _ := os.ReadDir(filepath.Join(i.Dir, string(t)))
 	var out []string
 	for _, e := range ents {
@@ -426,11 +450,7 @@ func (i *Installer) Installed(t model.CoreType) []string {
 // run when one exists, so per-user traffic starts working on old installs.
 func (i *Installer) Ensure(ctx context.Context, cs model.CoreSpec) (string, error) {
 	if cs.Type == model.CoreStrongswan {
-		// strongSwan is a node system package, not a downloaded binary
-		// (design vpn-protocols D2): resolve the system charon, letting
-		// the agent install the packages itself when they are missing so
-		// the panel's Install Core action works end to end.
-		return ensureStrongswan(ctx)
+		return i.ensureStrongswanBinary(ctx, cs)
 	}
 	if cs.Type == model.CoreOpenVPN {
 		// OpenVPN is likewise a node system package (design
@@ -461,6 +481,142 @@ func (i *Installer) Ensure(ctx context.Context, cs model.CoreSpec) (string, erro
 		return "", err
 	}
 	return bin, i.link(cs)
+}
+
+// ensureStrongswanBinary resolves the charon binary for a strongSwan
+// core spec (design vpn-binary-distribution §5/§7). An explicit
+// "system" version (or none) keeps the distribution-package path of
+// design vpn-protocols D2. A pinned version prefers the self-built
+// binary distribution; when the self-built install cannot complete
+// (download, verification, or the glibc baseline pre-check), it falls
+// back to the system packages so a node that already serves VPN is
+// never stranded by a failed switch — the fallback is announced as an
+// install step so it is visible in the panel, not silent.
+func (i *Installer) ensureStrongswanBinary(ctx context.Context, cs model.CoreSpec) (string, error) {
+	v := strings.TrimPrefix(cs.Version, "v")
+	if v == "" || v == "system" {
+		return ensureStrongswan(ctx)
+	}
+	bin := i.BinPath(cs.Type, cs.Version)
+	if strongswanVersionDirUsable(filepath.Dir(bin)) {
+		return bin, i.link(cs)
+	}
+	rel, err := releaseFor(cs.Type, cs.Version)
+	if err != nil {
+		return "", err
+	}
+	if err := i.install(ctx, cs, rel, bin); err != nil {
+		if errors.Is(err, errGlibcTooOld) {
+			i.step(fmt.Sprintf("节点 glibc 过低（系统过旧），strongSwan %s 自建版本不可用，已回退节点系统包", v), 0, 0)
+		} else {
+			i.step(fmt.Sprintf("strongSwan %s 自建版本安装失败（%v），已回退节点系统包", v, err), 0, 0)
+		}
+		if p, serr := ensureStrongswan(ctx); serr == nil {
+			return p, nil
+		} else {
+			return "", fmt.Errorf("%w；回退系统包也失败：%v", err, serr)
+		}
+	}
+	return bin, i.link(cs)
+}
+
+// strongswanVersionDirUsable reports whether a self-built strongSwan
+// version directory is complete: charon alone is a partial install
+// (it would start but load nothing without its swanctl).
+func strongswanVersionDirUsable(dir string) bool {
+	return statFile(filepath.Join(dir, "charon")) && statFile(filepath.Join(dir, "swanctl"))
+}
+
+// errGlibcTooOld marks an install rejected by the glibc baseline
+// pre-check, so callers can word the fallback accordingly.
+var errGlibcTooOld = errors.New("glibc below build baseline")
+
+// buildManifest mirrors the polaris-build.json the VPN binary build
+// lines pack next to the executables (design §3).
+type buildManifest struct {
+	Name     string `json:"name"`
+	Version  string `json:"version"`
+	MinGlibc string `json:"min_glibc"`
+}
+
+// hostGlibcVersion reports the node's glibc version ("2.31"), parsed
+// from `ldd --version`; a variable so tests can substitute a node.
+// The second result is false when the version cannot be determined.
+var hostGlibcVersion = func() (string, bool) {
+	out, err := cmdRunner(context.Background(), "ldd", "--version")
+	if err != nil {
+		return "", false
+	}
+	fields := strings.Fields(strings.SplitN(out, "\n", 2)[0])
+	if len(fields) == 0 {
+		return "", false
+	}
+	v := fields[len(fields)-1]
+	if !dottedVersion(v) {
+		return "", false
+	}
+	return v, true
+}
+
+func dottedVersion(v string) bool {
+	for _, p := range strings.Split(v, ".") {
+		if p == "" {
+			return false
+		}
+		for _, r := range p {
+			if r < '0' || r > '9' {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// dottedVersionLess compares dotted numeric versions ("2.17" < "2.31").
+func dottedVersionLess(a, b string) bool {
+	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
+	for n := 0; n < len(pa) || n < len(pb); n++ {
+		var x, y int
+		if n < len(pa) {
+			fmt.Sscanf(pa[n], "%d", &x)
+		}
+		if n < len(pb) {
+			fmt.Sscanf(pb[n], "%d", &y)
+		}
+		if x != y {
+			return x < y
+		}
+	}
+	return false
+}
+
+// checkGlibcBaseline enforces the build baseline of an extracted
+// self-built tarball (design §5): when the unpacked directory carries
+// a polaris-build.json with a minimum glibc, a node below it is
+// rejected here — before the version directory is swapped in and
+// "current" flips — with a message that names the actual problem,
+// instead of the dynamic loader refusing to start charon later. When
+// the host glibc cannot be determined the check is skipped: the
+// install proceeds and a genuinely too-old system still fails loudly
+// at process start.
+func checkGlibcBaseline(cs model.CoreSpec, dir string) error {
+	b, err := os.ReadFile(filepath.Join(dir, "polaris-build.json"))
+	if err != nil {
+		return nil // not a self-built VPN tarball: nothing to check
+	}
+	var mf buildManifest
+	if err := json.Unmarshal(b, &mf); err != nil || mf.MinGlibc == "" {
+		return nil
+	}
+	host, ok := hostGlibcVersion()
+	if !ok {
+		return nil
+	}
+	if dottedVersionLess(host, mf.MinGlibc) {
+		return fmt.Errorf("%w：strongSwan %s 自建产物要求 glibc ≥ %s，本机 glibc 为 %s（系统过旧）",
+			errGlibcTooOld, strings.TrimPrefix(cs.Version, "v"), mf.MinGlibc, host)
+	}
+	return nil
 }
 
 func (i *Installer) firstTry(cs model.CoreSpec) bool {
@@ -505,6 +661,10 @@ func (i *Installer) install(ctx context.Context, cs model.CoreSpec, rel *release
 		return err
 	}
 	if err := extract(rel.url, data, tmp, rel.binary, filepath.Base(bin)); err != nil {
+		os.RemoveAll(tmp)
+		return err
+	}
+	if err := checkGlibcBaseline(cs, tmp); err != nil {
 		os.RemoveAll(tmp)
 		return err
 	}
@@ -560,6 +720,8 @@ func extract(url string, data []byte, dst, inner, binName string) error {
 		if filepath.Clean(name) == filepath.Clean(inner) || filepath.Base(name) == filepath.Base(inner) {
 			p = filepath.Join(dst, binName)
 			mode = 0o755
+		} else if mode == 0 {
+			mode = 0o644
 		}
 		f, err := os.OpenFile(p, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
 		if err != nil {
@@ -583,7 +745,7 @@ func extract(url string, data []byte, dst, inner, binName string) error {
 			if err != nil {
 				return err
 			}
-			err = writeFile(f.Name, rc, 0o644)
+			err = writeFile(f.Name, rc, f.FileInfo().Mode().Perm())
 			rc.Close()
 			if err != nil {
 				return err
@@ -612,7 +774,10 @@ func extract(url string, data []byte, dst, inner, binName string) error {
 			if h.Typeflag != tar.TypeReg {
 				continue
 			}
-			if err := writeFile(h.Name, tr, 0o644); err != nil {
+			// Honor the archived mode: multi-executable tarballs
+			// (strongSwan ships charon + swanctl) need the helper
+			// binaries executable too, not just the main one.
+			if err := writeFile(h.Name, tr, h.FileInfo().Mode().Perm()); err != nil {
 				return err
 			}
 		}
