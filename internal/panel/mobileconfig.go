@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/base64"
-	"encoding/pem"
 	"fmt"
 	"net/http"
 	"strings"
@@ -53,11 +52,17 @@ type mobileconfigParams struct {
 	Proto     model.Protocol
 	Host      string
 	RemoteID  string
+	Port      int
 	Username  string
 	PSK       string // L2TP / XAUTH shared secret
 	Group     string // XAUTH group name
-	SelfCert  *x509.Certificate
-	SelfDER   []byte
+	DNS       []string
+	// Password is the user's recovered VPN password. Only the
+	// vpnexport formats that are credential files by design (.sswan,
+	// .txt) may use it; buildMobileconfig must never embed it.
+	Password string
+	SelfCert *x509.Certificate
+	SelfDER  []byte
 }
 
 func buildMobileconfig(p mobileconfigParams) string {
@@ -180,27 +185,7 @@ func (s *Server) portalVPNMobileconfig(c *gin.Context) {
 		serverError(c, err)
 		return
 	}
-	m := s.toModelInbound(&in)
-	params := mobileconfigParams{
-		NodeName: node.Name, Tag: in.Tag, InboundID: in.ID,
-		Proto: m.Protocol.Type, Host: nodeHost(&node), Username: u.VPNUsername,
-		PSK: m.Protocol.VPNPSK, Group: m.Protocol.VPNGroup,
-	}
-	params.RemoteID = m.Security.ServerName
-	if params.RemoteID == "" {
-		params.RemoteID = params.Host
-	}
-	if m.Protocol.Type == model.ProtoIKEv2 && m.Protocol.VPNSelfSigned && m.Security.CertificateID != "" {
-		var cert store.Certificate
-		if err := s.st.DB.First(&cert, "id = ?", m.Security.CertificateID).Error; err == nil {
-			if block, _ := pem.Decode([]byte(cert.Cert)); block != nil {
-				if parsed, err := x509.ParseCertificate(block.Bytes); err == nil {
-					params.SelfCert, params.SelfDER = parsed, block.Bytes
-				}
-			}
-		}
-	}
-	profile := buildMobileconfig(params)
+	profile := buildMobileconfig(s.vpnProfileParams(&in, &node, u))
 	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s.mobileconfig\"", in.Tag))
 	c.Data(http.StatusOK, "application/x-apple-aspen-config", []byte(profile))
 }

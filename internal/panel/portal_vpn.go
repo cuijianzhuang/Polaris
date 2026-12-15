@@ -31,6 +31,12 @@ type portalVPNRow struct {
 	Group                 string // XAUTH group name
 	SelfSigned            bool   // IKEv2 with a panel self-signed cert: profile pins it
 	ProfileURL            string
+	Exports               []portalExportLink // extra formats beyond the profile (sswan / ps1 / txt)
+}
+
+type portalExportLink struct {
+	Label string
+	URL   string
 }
 
 type portalOVPNRow struct {
@@ -86,12 +92,27 @@ func (s *Server) portalVPNAccess(u *store.User) (ike []portalVPNRow, ovpn []port
 			if m.Protocol.Type != model.ProtoIKEv2 {
 				port = m.Port
 			}
-			ike = append(ike, portalVPNRow{
+			row := portalVPNRow{
 				NodeName: node.Name, Proto: label, Host: host, Port: port,
 				PSK: m.Protocol.VPNPSK, Group: m.Protocol.VPNGroup,
 				SelfSigned: m.Protocol.Type == model.ProtoIKEv2 && m.Protocol.VPNSelfSigned,
 				ProfileURL: fmt.Sprintf("%s/vpn/mobileconfig/%s", portalPath, ins[i].ID),
-			})
+			}
+			for _, f := range vpnExportFormats(m.Protocol.Type) {
+				label, ok := map[string]string{
+					vpnFormatSSWAN: "Android 配置 (.sswan)",
+					vpnFormatPS1:   "Windows 脚本 (.ps1)",
+					vpnFormatTXT:   "参数卡 (.txt)",
+				}[f]
+				if !ok {
+					continue
+				}
+				row.Exports = append(row.Exports, portalExportLink{
+					Label: label,
+					URL:   fmt.Sprintf("%s/vpn/export/%s?format=%s", portalPath, ins[i].ID, f),
+				})
+			}
+			ike = append(ike, row)
 		case model.ProtoOpenVPN:
 			row := portalOVPNRow{
 				NodeName:    node.Name,

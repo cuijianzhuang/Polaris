@@ -506,6 +506,16 @@ const m: Record<string, string> = {
   "当前没有用户连接 OpenVPN 入站。": "No users are connected to an OpenVPN inbound right now.",
   "虚拟 IP": "Virtual IP",
   "最近活跃": "Last active",
+  '客户端配置': 'Client config',
+  '导出客户端配置': 'Export client config',
+  '导出格式': 'Export format',
+  '该入站暂无有权使用的用户': 'No user is entitled to this inbound yet',
+  '为有权使用该入站的用户导出其专属客户端配置；.sswan 与参数卡含该用户的 VPN 密码明文，请妥善交付。': 'Export the client configuration of a user entitled to this inbound. The .sswan file and the parameter card contain that user\'s VPN password in plain text — hand them over with care.',
+  'Apple 描述文件 (.mobileconfig)': 'Apple profile (.mobileconfig)',
+  'Android 配置 (.sswan)': 'Android profile (.sswan)',
+  'Windows 脚本 (.ps1)': 'Windows script (.ps1)',
+  '参数卡 (.txt)': 'Parameter card (.txt)',
+  'OpenVPN 配置 (.ovpn)': 'OpenVPN profile (.ovpn)',
 }
 
 export default m

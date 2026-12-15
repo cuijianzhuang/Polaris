@@ -8,7 +8,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Icon } from '../components/Icons'
 import { CloneModal, ImportInboundModal } from '../components/InboundTools'
 import { downloadJSON } from '../components/UserTools'
-import { del, get, post, put } from '../api'
+import { del, download, get, post, put } from '../api'
 import { useNodes } from '../App'
 import InboundFields, { normalizeDraft, type InboundDraft } from '../components/InboundFields'
 import { Drawer, Empty, Field, Modal, PageHeader, Switch, Toolbar, useAction, useConfirm, useLoad, useToast, Section, useUndo } from '../components/ui'
@@ -306,6 +306,58 @@ function BulkModal({ kind, ids, onClose, onDone }: { kind: 'port' | 'speed'; ids
           <div className="hint">{t('与同节点其他入站冲突的会跳过并列出原因。改端口后用户需要更新订阅（客户端自动更新时无需操作）。')}</div>
         </div>
       )}
+    </Modal>
+  )
+}
+
+type VPNExportInfo = { users: { id: string; username: string; vpnUsername: string }[]; formats: string[]; protocol: string }
+const vpnFormatLabel = (f: string) => {
+  switch (f) {
+    case 'mobileconfig': return t('Apple 描述文件 (.mobileconfig)')
+    case 'sswan': return t('Android 配置 (.sswan)')
+    case 'ps1': return t('Windows 脚本 (.ps1)')
+    case 'txt': return t('参数卡 (.txt)')
+    case 'ovpn': return t('OpenVPN 配置 (.ovpn)')
+    default: return f
+  }
+}
+const VPN_FORMAT_EXT: Record<string, string> = { mobileconfig: 'mobileconfig', sswan: 'sswan', ps1: 'ps1', txt: 'txt', ovpn: 'ovpn' }
+const isVPNInbound = (i: Inbound) => ['ikev2', 'l2tp', 'ipsec', 'openvpn'].includes(i.protocol.type)
+
+// VPNExportModal: download a per-user client configuration (profile /
+// script / parameter card) for a VPN inbound, on behalf of one of
+// its entitled users.
+function VPNExportModal({ inbound, onClose }: { inbound: Inbound; onClose: () => void }) {
+  const info = useLoad((signal) => get<VPNExportInfo>(`/inbounds/${inbound.id}/vpn-export/users`, signal), [inbound.id])
+  const [userId, setUserId] = useState('')
+  const [format, setFormat] = useState('')
+  const { busy, run } = useAction()
+  const users = info.data?.users ?? []
+  const formats = info.data?.formats ?? []
+  const effUser = userId || users[0]?.id || ''
+  const effFormat = format || formats[0] || ''
+  const go = () => run(async () => {
+    await download(`/inbounds/${inbound.id}/vpn-export?userId=${encodeURIComponent(effUser)}&format=${encodeURIComponent(effFormat)}`, `${inbound.tag}.${VPN_FORMAT_EXT[effFormat] ?? 'txt'}`)
+  }, t('已导出'))
+  return (
+    <Modal title={t('导出客户端配置')} onClose={onClose} footer={<>
+      <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
+      <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !effUser || !effFormat} onClick={go}>{t('下载')}</GlassButton>
+    </>}>
+      <div style={{ display: 'grid', gap: 12 }}>
+        <div className="hint">{t('为有权使用该入站的用户导出其专属客户端配置；.sswan 与参数卡含该用户的 VPN 密码明文，请妥善交付。')}</div>
+        <Field label={t('用户')}>
+          <GlassSelectField value={effUser} onChange={(e) => setUserId(e.target.value)}>
+            {users.map((u) => <option key={u.id} value={u.id}>{u.username}{u.vpnUsername ? ` · VPN ${u.vpnUsername}` : ''}</option>)}
+          </GlassSelectField>
+        </Field>
+        {!info.loading && !users.length && <div className="note warn">{t('该入站暂无有权使用的用户')}</div>}
+        <Field label={t('导出格式')}>
+          <GlassSelectField value={effFormat} onChange={(e) => setFormat(e.target.value)}>
+            {formats.map((f) => <option key={f} value={f}>{vpnFormatLabel(f)}</option>)}
+          </GlassSelectField>
+        </Field>
+      </div>
     </Modal>
   )
 }
@@ -775,6 +827,7 @@ export default function Inbounds() {
   const [snellSetup,setSnellSetup] = useState(false)
   const [snellNode,setSnellNode] = useState<string>()
   const [relayInbound, setRelayInbound] = useState<Inbound>()
+  const [vpnExport, setVPNExport] = useState<Inbound>()
   const [cloning, setCloning] = useState<Inbound | null>(null)
   const [importing, setImporting] = useState(false)
   const [q, setQ] = useState('')
@@ -882,6 +935,7 @@ export default function Inbounds() {
                     <div className="row" style={{ flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
                       <Switch label={t('启用')} on={i.enabled} onChange={() => toggle(i)} />
                       <GlassButton size="sm" onClick={() => setRelayInbound(i)}>{t('中转')}</GlassButton>
+                      {isVPNInbound(i) && <GlassButton size="sm" onClick={() => setVPNExport(i)}>{t('客户端配置')}</GlassButton>}
                       <button className="icon-btn" type="button" title={t('复制到…（同节点或其他节点）')} aria-label={t('复制入站')} onClick={() => setCloning(i)}><Icon.Copy /></button>
                       <button className="icon-btn" type="button" title={t('导出 JSON')} aria-label={t('导出入站')} onClick={() => exportOne(i)}><Icon.Download /></button>
                       <button className="icon-btn" type="button" title={t('清零流量统计')} aria-label={t('清零流量')} onClick={() => resetTraffic(i)}><Icon.Reset /></button>
@@ -895,6 +949,7 @@ export default function Inbounds() {
       </div>
       <MuxGroupsPanel nodes={nodes} inbounds={list.data ?? []} groups={muxList.data ?? []} presetNode={filter.node} onChanged={() => { muxList.reload(); list.reload() }} />
       {relayInbound && <RelayManager inbound={relayInbound} nodes={nodes} onClose={() => setRelayInbound(undefined)} onChanged={list.reload} />}
+      {vpnExport && <VPNExportModal inbound={vpnExport} onClose={() => setVPNExport(undefined)} />}
       {bulk && <BulkModal kind={bulk} ids={[...sel]} onClose={() => setBulk(null)} onDone={() => list.reload()} />}
       {cloning && <CloneModal inbound={cloning} nodes={nodes} onClose={() => setCloning(null)} onDone={() => { setCloning(null); list.reload() }} />}
       {importing && <ImportInboundModal nodes={nodes} onClose={() => setImporting(false)} onDone={() => { setImporting(false); list.reload() }} />}
