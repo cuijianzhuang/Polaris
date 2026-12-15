@@ -56,6 +56,21 @@ type SessionRow = {
   // absent on rows derived from an old agent's IP-only report.
   cn?: string; realAddr?: string; bytesIn?: number; bytesOut?: number
   connectedSince?: string; durationSec?: number
+  // Device attribution (batch 3): both keys are present only when
+  // the panel could attribute the session to a device — deviceId ""
+  // is the default device, so presence, not value, is the signal;
+  // unattributed rows render "—".
+  deviceId?: string; deviceName?: string
+}
+
+// Session device label, same wording as the roster column: the
+// default device reads 默认设备, a named device shows its name (or
+// 未命名设备) plus the ~DeviceID suffix, and an unattributed row
+// shows "—".
+function sessionDeviceLabel(r: SessionRow): string {
+  if (r.deviceId === undefined) return '—'
+  if (!r.deviceId) return t('默认设备')
+  return `${r.deviceName || t('未命名设备')} · ~${r.deviceId}`
 }
 
 type TrafficResp = {
@@ -168,7 +183,7 @@ export default function OpenVPN() {
   // button instead of a guess.
   const killSession = async (r: SessionRow) => {
     if (!r.cn) return
-    if (!(await confirm(t('断开 {name} 在入站 {tag} 上的 OpenVPN 会话？该用户会立即掉线，之后可以重新连接。', { name: r.username || r.cn, tag: r.inboundTag }), { danger: true, ok: t('断开会话') }))) return
+    if (!(await confirm(t('断开 {name} 的设备「{device}」（CN {cn}）在入站 {tag} 上的 OpenVPN 会话？只有这台设备会立即掉线，该用户的其他设备不受影响，之后可以重新连接。', { name: r.username || r.cn, device: sessionDeviceLabel(r), cn: r.cn, tag: r.inboundTag }), { danger: true, ok: t('断开会话') }))) return
     await run(async () => {
       await post('/openvpn/sessions/kill', { nodeId: r.nodeId, inboundId: r.inboundId, cn: r.cn })
       sessions.reload()
@@ -271,14 +286,15 @@ export default function OpenVPN() {
         {sessions.error && <div style={{ padding: '12px 20px 0' }}><div className="note bad" role="alert">{t('在线会话加载失败，请重试')} <button className="link" type="button" disabled={sessions.loading} onClick={sessions.reload}>{t('重试')}</button></div></div>}
         {sessions.data?.length === 0 ? <Empty>{t('当前没有用户连接 OpenVPN 入站。')}</Empty> : (
           <table className="rtable">
-            <thead><tr><th>{t('用户')}</th><th>{t('入站')}</th><th>{t('节点')}</th><th>{t('虚拟 IP')}</th><th>{t('真实地址')}</th><th>{t('连接时长')}</th><th>{t('上行')}</th><th>{t('下行')}</th><th>{t('最近活跃')}</th><th></th></tr></thead>
+            <thead><tr><th>{t('用户')}</th><th>{t('设备')}</th><th>{t('入站')}</th><th>{t('节点')}</th><th>{t('虚拟 IP')}</th><th>{t('真实地址')}</th><th>{t('连接时长')}</th><th>{t('上行')}</th><th>{t('下行')}</th><th>{t('最近活跃')}</th><th></th></tr></thead>
             <tbody>
-              {sessions.loading && !sessions.data ? <SkelRows rows={3} cols={10} /> : (sessions.data ?? []).map((r) => (
+              {sessions.loading && !sessions.data ? <SkelRows rows={3} cols={11} /> : (sessions.data ?? []).map((r) => (
                 <tr key={r.userId + r.inboundId + r.virtualIp}>
                   <td className="rt-head" style={{ fontWeight: 500 }}>{r.username}
                     {r.email && <span className="small mute"> {r.email}</span>}
                     {r.cn && r.cn !== r.vpnUsername && <span className="small mute"> · {r.cn}</span>}
                   </td>
+                  <td data-label={t('设备')}>{sessionDeviceLabel(r)}</td>
                   <td data-label={t('入站')}>{r.inboundTag}</td>
                   <td data-label={t('节点')}>{r.nodeName}</td>
                   <td data-label={t('虚拟 IP')} className="mono">{r.virtualIp}</td>

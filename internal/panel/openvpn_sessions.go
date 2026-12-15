@@ -68,6 +68,64 @@ func (s *Server) ovpnRichFor(userID, nodeID, virtualIP string, now time.Time) *o
 	return nil
 }
 
+// --- Session device attribution (device-dimension batch 3) ---
+
+// ovpnSessionDevice is the device a live session is attributed to.
+// DeviceID "" is the user's default device; DeviceName is the
+// certificate row's display name ("" for the default device and for
+// a named device nobody named).
+type ovpnSessionDevice struct {
+	DeviceID   string
+	DeviceName string
+}
+
+// ovpnStaticIPKey indexes pinned static addresses: a session whose
+// only identity is its virtual IP may be attributed to a device
+// ONLY when that IP is exactly the address pinned to the device on
+// that inbound — never by guessing from the user alone.
+type ovpnStaticIPKey struct {
+	UserID    string
+	InboundID string
+	IP        string
+}
+
+// attributeOVPNSessionDevice resolves one session row's device
+// (design openvpn-devices §6, batch 3). Pure: all inputs are
+// pre-built tables, so the rules are unit-testable without a DB.
+//
+//   - Rich row (cn != ""): the CN is looked up in the live
+//     certificate table (activeOVPNCNs — exact match, never string
+//     splitting). A CN that resolves to a DIFFERENT user, or to no
+//     live certificate at all (e.g. a revoked device's lingering
+//     session), is an unknown identity: no attribution, and no
+//     fallback to the static-IP rule — the daemon told us the CN,
+//     and it is not a live device.
+//   - IP-only row (old agent, cn == ""): attributed only when the
+//     virtual IP equals a device's pinned static IP for this user
+//     on this inbound; the device name is then taken from that
+//     device's live certificate when one exists.
+func attributeOVPNSessionDevice(cn, userID, inboundID, virtualIP string, cnMap map[string]ovpnCNRef, staticDeviceByIP map[ovpnStaticIPKey]string) (ovpnSessionDevice, bool) {
+	if cn != "" {
+		ref, ok := cnMap[cn]
+		if !ok || ref.Cert == nil || ref.UserID != userID {
+			return ovpnSessionDevice{}, false
+		}
+		return ovpnSessionDevice{DeviceID: ref.Cert.DeviceID, DeviceName: ref.Cert.DeviceName}, true
+	}
+	deviceID, ok := staticDeviceByIP[ovpnStaticIPKey{UserID: userID, InboundID: inboundID, IP: virtualIP}]
+	if !ok {
+		return ovpnSessionDevice{}, false
+	}
+	dev := ovpnSessionDevice{DeviceID: deviceID}
+	for _, ref := range cnMap {
+		if ref.Cert != nil && ref.UserID == userID && ref.Cert.DeviceID == deviceID {
+			dev.DeviceName = ref.Cert.DeviceName
+			break
+		}
+	}
+	return dev, true
+}
+
 // killOVPNSessionHandler disconnects exactly one live OpenVPN
 // session: POST /openvpn/sessions/kill {nodeId, inboundId, cn}. The
 // command rides the existing panel->agent command channel to the

@@ -549,6 +549,7 @@ const m: Record<string, string> = {
   "断开会话": "Disconnect session",
   "会话已断开": "Session disconnected",
   "断开 {name} 在入站 {tag} 上的 OpenVPN 会话？该用户会立即掉线，之后可以重新连接。": "Disconnect {name}'s OpenVPN session on inbound {tag}? The user will drop immediately and can reconnect afterwards.",
+  "断开 {name} 的设备「{device}」（CN {cn}）在入站 {tag} 上的 OpenVPN 会话？只有这台设备会立即掉线，该用户的其他设备不受影响，之后可以重新连接。": "Disconnect {name}'s device \"{device}\" (CN {cn}) from its OpenVPN session on inbound {tag}? Only this device will drop immediately; the user's other devices are unaffected and it can reconnect afterwards.",
   "每 15 秒自动刷新；真实地址、连接时长与实时流量来自节点守护进程，旧版 Agent 的会话只显示虚拟 IP。": "Refreshes automatically every 15 seconds. Real address, connection duration and live traffic come from the node's daemon; sessions from older agents show only the virtual IP.",
   '客户端配置': 'Client config',
   '导出客户端配置': 'Export client config',
