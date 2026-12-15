@@ -342,17 +342,22 @@ jobs:
           generate_release_notes: true
           prerelease: ${{ needs.version.outputs.prerelease == 'true' }}
 
-      - name: Prune old releases (keep latest 10)
+      - name: Prune old panel releases (keep latest 10)
         if: steps.latest.outputs.stale != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
-          # Housekeeping: only the newest 10 release entries stay
-          # (tags are untouched). Best-effort: a failed delete warns
-          # but never fails the release itself.
+          # Housekeeping: only the newest 10 *panel* releases stay
+          # (tags are untouched). The filter matches panel version tags
+          # (v<semver>) only: self-built core artifacts share this
+          # release namespace (sing-box-v*, strongswan-v*, openvpn-v*,
+          # mihomo-v*) and must never be counted or deleted here —
+          # pruning them once broke sing-box upgrades repo-wide.
+          # Best-effort: a failed delete warns but never fails the
+          # release itself.
           gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --paginate --slurp |
-          jq -r '[.[][]] | sort_by(.created_at) | reverse | .[10:][] | .id' |
+          jq -r '[.[][]] | map(select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))) | sort_by(.created_at) | reverse | .[10:][] | .id' |
           while read -r id; do
             [ -z "$id" ] && continue
             gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/$id" \
