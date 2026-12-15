@@ -115,8 +115,8 @@ func TestRenderStagesCertsNextToSwanctlConf(t *testing.T) {
 
 func TestPoolNATRules(t *testing.T) {
 	rules := poolNATRules([]string{"10.9.0.0/24", "fd00:9::/64"})
-	if len(rules) != 6 {
-		t.Fatalf("rules=%d, want 6", len(rules))
+	if len(rules) != 10 {
+		t.Fatalf("rules=%d, want 10", len(rules))
 	}
 	if got := rules[0].withVerb("-A"); strings.Join(got, " ") != "-t nat -A POSTROUTING -s 10.9.0.0/24 -j MASQUERADE" {
 		t.Fatalf("nat rule: %v", got)
@@ -124,8 +124,105 @@ func TestPoolNATRules(t *testing.T) {
 	if got := rules[1].withVerb("-D"); strings.Join(got, " ") != "-D FORWARD -s 10.9.0.0/24 -j ACCEPT" {
 		t.Fatalf("fwd rule: %v", got)
 	}
-	if rules[3].bin != "ip6tables" {
-		t.Fatalf("v6 rule bin=%s", rules[3].bin)
+	// MSS clamp: both directions, mangle table, SYN-only.
+	if got := rules[3].withVerb("-A"); strings.Join(got, " ") != "-t mangle -A FORWARD -s 10.9.0.0/24 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1360" {
+		t.Fatalf("mss out rule: %v", got)
+	}
+	if got := rules[4].withVerb("-A"); strings.Join(got, " ") != "-t mangle -A FORWARD -d 10.9.0.0/24 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1360" {
+		t.Fatalf("mss in rule: %v", got)
+	}
+	if rules[5].bin != "ip6tables" {
+		t.Fatalf("v6 rule bin=%s", rules[5].bin)
+	}
+	if got := rules[8].withVerb("-A"); rules[8].bin != "ip6tables" || !strings.Contains(strings.Join(got, " "), "-j TCPMSS --set-mss 1360") {
+		t.Fatalf("v6 mss rule: %v", got)
+	}
+}
+
+// ruleKey identifies an iptables invocation independently of its
+// verb (-C/-A/-D), the way the fake firewall below tracks state.
+func ruleKey(name string, args []string) string {
+	out := []string{name}
+	for _, a := range args {
+		if a == "-C" || a == "-A" || a == "-D" {
+			continue
+		}
+		out = append(out, a)
+	}
+	return strings.Join(out, " ")
+}
+
+// The NAT/MSS rule lifecycle against a stateful fake iptables:
+// applying installs every rule of every pool exactly once (a second
+// apply stacks nothing), and removal deletes the full set.
+func TestNATRuleLifecycle(t *testing.T) {
+	old := runCmd
+	t.Cleanup(func() { runCmd = old })
+	installed := map[string]bool{}
+	var appends int
+	runCmd = func(_ context.Context, name string, args ...string) (string, error) {
+		key := ruleKey(name, args)
+		for _, a := range args {
+			switch a {
+			case "-C":
+				if installed[key] {
+					return "", nil
+				}
+				return "", fmt.Errorf("exit status 1")
+			case "-A":
+				installed[key] = true
+				appends++
+				return "", nil
+			case "-D":
+				if !installed[key] {
+					return "", fmt.Errorf("exit status 1")
+				}
+				delete(installed, key)
+				return "", nil
+			}
+		}
+		return "", nil
+	}
+
+	a := New(testOpts(t))
+	// The three production pools: IKEv2, L2TP, XAUTH.
+	a.pools = []string{"10.9.0.0/24", "10.10.0.0/24", "10.11.0.0/24"}
+	ctx := context.Background()
+	want := poolNATRules(a.pools)
+
+	a.applyNAT(ctx)
+	if appends != len(want) || len(installed) != len(want) {
+		t.Fatalf("after apply: appends=%d installed=%d, want %d", appends, len(installed), len(want))
+	}
+	for _, r := range want {
+		if !installed[ruleKey(r.bin, r.withVerb("-A"))] {
+			t.Fatalf("rule not installed: %s", r.String())
+		}
+	}
+	// Every pool carries both MSS directions.
+	for _, pool := range a.pools {
+		for _, dir := range []string{"-s", "-d"} {
+			found := false
+			for _, r := range want {
+				s := r.String()
+				if strings.Contains(s, "TCPMSS") && strings.Contains(s, dir+" "+pool) {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("pool %s missing MSS rule %s", pool, dir)
+			}
+		}
+	}
+
+	a.applyNAT(ctx)
+	if appends != len(want) {
+		t.Fatalf("second apply stacked rules: appends=%d, want %d", appends, len(want))
+	}
+
+	a.removeNAT(ctx)
+	if len(installed) != 0 {
+		t.Fatalf("after remove: %d rules left: %v", len(installed), installed)
 	}
 }
 

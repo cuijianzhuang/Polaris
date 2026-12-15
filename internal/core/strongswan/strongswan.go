@@ -20,6 +20,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -533,8 +534,25 @@ type natRule struct {
 	rest  []string
 }
 
-// poolNATRules builds the forwarding + masquerade rules that let pool
-// clients reach the internet through this node.
+// poolMSSClamp is the TCP MSS ceiling clamped onto forwarded pool
+// traffic (the TCPMSS rules in poolNATRules): inner TCP segments are
+// capped at 1360 bytes, so an inner packet stays within 1400 bytes
+// (IPv4) before ESP encapsulation. The budget starts from the worst
+// realistic access MTU — 1492 for PPPoE, 1500 for plain Ethernet —
+// deducts ESP tunnel-mode overhead (≈70 bytes: outer IP + UDP NAT-T
+// + ESP header/IV/ICV) and leaves slack for dedicated-line (IEPL)
+// encapsulation further along the path. A fixed value is used rather
+// than clamp-mss-to-pmtu: PMTU discovery depends on ICMP
+// packet-too-big messages that carrier paths routinely filter — the
+// black hole behind the production "IKEv2 connects but crawls"
+// report — and the forwarding route's PMTU would not deduct the ESP
+// overhead charon adds in any case. 1360 is the value common
+// strongSwan road-warrior deployments converge on; on a clean
+// 1500-byte path it costs only a few percent of peak throughput.
+const poolMSSClamp = 1360
+
+// poolNATRules builds the forwarding + masquerade + MSS-clamp rules
+// that let pool clients reach the internet through this node.
 func poolNATRules(pools []string) []natRule {
 	var out []natRule
 	for _, cidr := range pools {
@@ -542,10 +560,20 @@ func poolNATRules(pools []string) []natRule {
 		if strings.Contains(cidr, ":") {
 			bin = "ip6tables"
 		}
+		mss := strconv.Itoa(poolMSSClamp)
 		out = append(out,
 			natRule{bin, "nat", "POSTROUTING", []string{"-s", cidr, "-j", "MASQUERADE"}},
 			natRule{bin, "", "FORWARD", []string{"-s", cidr, "-j", "ACCEPT"}},
 			natRule{bin, "", "FORWARD", []string{"-d", cidr, "-j", "ACCEPT"}},
+			// MSS clamp in the mangle table, both directions: the
+			// -s rule rewrites SYNs leaving the pool (capping what
+			// the peer sends back), the -d rule rewrites SYNs
+			// arriving for the pool — the SYN,RST mask also matches
+			// SYN-ACKs, capping what the client sends. Without it,
+			// full-size segments are encapsulated past the path MTU
+			// and fragmented or black-holed.
+			natRule{bin, "mangle", "FORWARD", []string{"-s", cidr, "-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--set-mss", mss}},
+			natRule{bin, "mangle", "FORWARD", []string{"-d", cidr, "-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--set-mss", mss}},
 		)
 	}
 	return out

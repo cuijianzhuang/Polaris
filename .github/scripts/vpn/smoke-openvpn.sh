@@ -112,6 +112,7 @@ dh none
 crl-verify $SRV/crl.pem
 tls-crypt-v2 $SRV/tls-server.key
 server 10.12.0.0 255.255.255.0
+mssfix 1400
 push "dhcp-option DNS 1.1.1.1"
 management $SRV/mgmt.sock unix
 data-ciphers AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305
