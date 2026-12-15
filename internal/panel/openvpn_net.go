@@ -123,6 +123,7 @@ type ovpnClientNetView struct {
 	InboundID  string   `json:"inboundId"`
 	InboundTag string   `json:"inboundTag"`
 	NodeID     string   `json:"nodeId"`
+	DeviceID   string   `json:"deviceId"`
 	StaticIP   string   `json:"staticIp,omitempty"`
 	Subnets    []string `json:"subnets"`
 	PushRoutes []string `json:"pushRoutes"`
@@ -140,7 +141,7 @@ func (s *Server) ovpnClientNetViews(userID string) ([]ovpnClientNetView, error) 
 		if r.IP == "" && len(subnets) == 0 && len(pushRoutes) == 0 && len(pushDNS) == 0 {
 			continue
 		}
-		v := ovpnClientNetView{InboundID: r.InboundID, StaticIP: r.IP,
+		v := ovpnClientNetView{InboundID: r.InboundID, DeviceID: r.DeviceID, StaticIP: r.IP,
 			Subnets: subnets, PushRoutes: pushRoutes, PushDNS: pushDNS}
 		var in store.Inbound
 		if err := s.st.DB.First(&in, "id = ?", r.InboundID).Error; err == nil {
@@ -182,12 +183,20 @@ func (s *Server) putOVPNClientNetHandler(c *gin.Context) {
 	}
 	var req struct {
 		InboundID  string   `json:"inboundId"`
+		DeviceID   string   `json:"deviceId"`
 		Subnets    []string `json:"subnets"`
 		PushRoutes []string `json:"pushRoutes"`
 		PushDNS    []string `json:"pushDns"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		badRequest(c, err)
+		return
+	}
+	if v := c.Query("deviceId"); v != "" {
+		req.DeviceID = v
+	}
+	if req.DeviceID != "" && !ovpnDeviceIDRe.MatchString(req.DeviceID) {
+		badRequest(c, fmt.Errorf("deviceId %q 不是 8 位小写 hex 设备 ID", req.DeviceID))
 		return
 	}
 	var in store.Inbound
@@ -199,9 +208,15 @@ func (s *Server) putOVPNClientNetHandler(c *gin.Context) {
 		badRequest(c, fmt.Errorf("入站 %s 不是 OpenVPN 入站", in.Tag))
 		return
 	}
-	// Every other user's announced subnets on this inbound.
+	// Every OTHER row's announced subnets on this inbound: other
+	// users' rows AND this user's other devices' rows. Two devices
+	// of the same user announcing overlapping LANs would leave the
+	// daemon's internal routing just as ambiguous as two users
+	// would (design openvpn-devices §4, batch 1 widens the check
+	// from per-user to per-device). Only the row being written —
+	// (user, this device, inbound) — is excluded.
 	var rows []store.OVPNStaticIP
-	if err := s.st.DB.Where("inbound_id = ? AND user_id <> ?", in.ID, u.ID).Find(&rows).Error; err != nil {
+	if err := s.st.DB.Where("inbound_id = ? AND NOT (user_id = ? AND device_id = ?)", in.ID, u.ID, req.DeviceID).Find(&rows).Error; err != nil {
 		serverError(c, err)
 		return
 	}
@@ -215,9 +230,9 @@ func (s *Server) putOVPNClientNetHandler(c *gin.Context) {
 		badRequest(c, err)
 		return
 	}
-	row := store.OVPNStaticIP{UserID: u.ID, InboundID: in.ID}
-	if err := s.st.DB.First(&row, "user_id = ? AND inbound_id = ?", u.ID, in.ID).Error; err != nil {
-		row = store.OVPNStaticIP{UserID: u.ID, InboundID: in.ID, CreatedAt: time.Now()}
+	row := store.OVPNStaticIP{UserID: u.ID, DeviceID: req.DeviceID, InboundID: in.ID}
+	if err := s.st.DB.First(&row, "user_id = ? AND device_id = ? AND inbound_id = ?", u.ID, req.DeviceID, in.ID).Error; err != nil {
+		row = store.OVPNStaticIP{UserID: u.ID, DeviceID: req.DeviceID, InboundID: in.ID, CreatedAt: time.Now()}
 		if err := s.st.DB.Create(&row).Error; err != nil {
 			serverError(c, err)
 			return

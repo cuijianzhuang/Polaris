@@ -18,8 +18,16 @@ var vpnUsernameRe = regexp.MustCompile(`^[A-Za-z0-9_.\-]{1,64}$`)
 
 // validateVPNUsername checks the shape of a VPN username: it becomes
 // an EAP identity and a chap-secrets key, so it stays in the safe
-// ASCII set and can never contain the '#' identity separator.
+// ASCII set and can never contain the '#' identity separator. It
+// also rejects '~' explicitly: OpenVPN device certificates encode
+// the device as CN = username + "~" + DeviceID (design
+// openvpn-devices §2.2), so a username carrying '~' would make CNs
+// ambiguous — the charset below already excludes it, this check
+// names the reason.
 func validateVPNUsername(name string) error {
+	if strings.Contains(name, "~") {
+		return fmt.Errorf("VPN 用户名不得包含 ~（OpenVPN 设备证书的 CN 分隔符）")
+	}
 	if !vpnUsernameRe.MatchString(name) {
 		return fmt.Errorf("VPN 用户名只能用 1–64 位字母、数字、_ . -")
 	}

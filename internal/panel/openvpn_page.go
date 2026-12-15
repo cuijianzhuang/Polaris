@@ -278,15 +278,12 @@ func (s *Server) batchOVPNCertsHandler(c *gin.Context) {
 	})
 }
 
-// reissueOVPNCertFor revokes the user's live certificate (when one
-// exists) and issues a fresh one — the same degrade-to-issue
-// semantics as the single-certificate reissue handler.
+// reissueOVPNCertFor reissues the user's DEFAULT-device
+// certificate (revoke + fresh issue under the same DeviceID, the
+// degrade-to-issue semantics of the single-certificate reissue
+// handler). Batch callers act per user, i.e. on the default device.
 func (s *Server) reissueOVPNCertFor(u *store.User) (*store.UserOVPNCert, error) {
-	if _, err := s.revokeOVPNCert(u); err != nil {
-		// No live certificate: reissue degrades to a plain issue.
-		return s.issueOVPNCert(u)
-	}
-	return s.issueOVPNCert(u)
+	return s.reissueOVPNCertForDevice(u, "")
 }
 
 // listOVPNCertsHandler returns every issued OpenVPN client

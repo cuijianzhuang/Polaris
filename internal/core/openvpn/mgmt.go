@@ -95,7 +95,15 @@ type mgmtClientConn struct {
 // 2.6.22 daemon, not a paraphrase.
 func parseStatus(lines []string) []mgmtClientConn {
 	var out []mgmtClientConn
-	byCN := map[string]*mgmtClientConn{}
+	// byCN maps a Common Name to its index in out — NOT a pointer
+	// into the slice: append may reallocate the backing array, and
+	// a pointer taken before a later append keeps writing into the
+	// orphaned copy, so the routing pass would silently lose the
+	// virtual IP of every client but the last (found by the
+	// multi-device e2e: with two clients connected, the first one
+	// in the CLIENT LIST never got its virtual IP and vanished
+	// from OnlineSessions / OnlineIPs).
+	byCN := map[string]int{}
 	section := ""
 	for _, line := range lines {
 		switch line {
@@ -115,14 +123,13 @@ func parseStatus(lines []string) []mgmtClientConn {
 			if len(f) >= 5 && f[0] != "Common Name" && !strings.HasPrefix(line, "Updated") {
 				rx, _ := strconv.ParseUint(f[2], 10, 64)
 				tx, _ := strconv.ParseUint(f[3], 10, 64)
-				cc := mgmtClientConn{CN: f[0], RealAddr: f[1], BytesIn: rx, BytesOut: tx, Since: f[4]}
-				out = append(out, cc)
-				byCN[cc.CN] = &out[len(out)-1]
+				byCN[f[0]] = len(out)
+				out = append(out, mgmtClientConn{CN: f[0], RealAddr: f[1], BytesIn: rx, BytesOut: tx, Since: f[4]})
 			}
 		case "routing":
 			if len(f) >= 2 && f[1] != "Common Name" {
-				if cc, ok := byCN[f[1]]; ok {
-					cc.VirtualIP = f[0]
+				if idx, ok := byCN[f[1]]; ok {
+					out[idx].VirtualIP = f[0]
 				}
 			}
 		}

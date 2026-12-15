@@ -133,6 +133,12 @@ OpenVPN 的 `--duplicate-cn` 允许多个连接共用同一 CN。本模块明确
 - **批 2**：门户与抽屉的设备动作 API 测试（改名不换证、删设备释放名额与静态 IP 行）。
 - **批 3**：会话 rows 的 CN → 设备名映射测试；按设备 kill 只断目标设备。
 
+## 11.5 批 1 实现注记（2026-12-16）
+
+- **真机 e2e 已通过**：真实 openvpn 2.6.22 二进制 + 真实适配器渲染，同一用户默认设备与一台命名设备（钉静态 IP）同时连同一入站——两条会话同时在线、虚拟 IP 分别为钉住的 .2 / .3、按设备 CN kill 后仅该设备掉线。沙箱外层命名空间无 CAP_NET_ADMIN 且过滤出站 UDP，e2e 在 `unshare -rn` 的 user+net 命名空间内、入站走 TCP 完成（断言与传输无关）；测试为 opt-in（`POLARIS_OVPN_E2E_BIN`），代码在 `internal/panel/openvpn_e2e_test.go`。
+- **e2e 顺带抓出并修复一个存量适配器 bug**：`parseStatus`（`internal/core/openvpn/mgmt.go`）曾把 CLIENT LIST 行的指针存进 map，ROUTING TABLE 回填虚拟 IP 时写进被 append 扩容孤立的旧切片副本——**任何入站只要同时连着 ≥2 个客户端，CLIENT LIST 里排第一的那个永远拿不到虚拟 IP**，被 OnlineSessions / OnlineIPs 丢弃（与设备维度无关，一人一证多连接同样中招）。已改为按下标回填并加双客户端解析回归测试。
+- **管理 handler 的可选参数形状**：签发 / 重签 / 吊销三端点接受 JSON body 或 query 的 `certId` / `deviceId` / `deviceName` / `newDevice`；不带参数行为与旧版等价（默认设备）。组网配置 PUT 接受 `deviceId` 指定设备行（不带 = 默认设备）。
+
 ## 12. 决策记录（2026-12-16 用户批准）
 
 - **Q1 设备身份怎么编码？** **已定：CN 后缀 `~` + 8 位小写 hex DeviceID，默认设备 CN 保持裸用户名。** 存量零改动是硬约束，任何「全体换证换 CN」的方案都不接受。
