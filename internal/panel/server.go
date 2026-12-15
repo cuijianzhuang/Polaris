@@ -633,6 +633,7 @@ func (s *Server) cleanup() {
 	prune("route traces", &store.NodeRouteTrace{}, "started_at < ?", now.Add(-routeTraceKeep))
 	prune("notification states", &store.NotificationState{}, "open = ? AND updated_at < ?", false, now.AddDate(0, 0, -30))
 	prune("ovpn cert alerts", &store.OVPNCertAlert{}, "expires_at < ?", now.AddDate(0, 0, -30))
+	prune("ovpn profile tokens", &store.OVPNProfileToken{}, "expires_at < ?", now.AddDate(0, 0, -7))
 	prune("webhook deliveries", &store.WebhookDelivery{}, "status = ? AND created_at < ?", "success", now.AddDate(0, 0, -7))
 	// Failed deliveries stay a month for troubleshooting, then go too.
 	prune("failed webhook deliveries", &store.WebhookDelivery{}, "status = ? AND created_at < ?", "failed", now.AddDate(0, 0, -30))

@@ -11,10 +11,35 @@
 <p class="mute">iOS / macOS：优先用每个入站的「描述文件」一键安装；也可手动在设置 → VPN → 添加 VPN 配置，类型选 IKEv2（或 L2TP / IPSec），服务器与远程 ID 填上面的服务器地址，账号填 VPN 用户名与密码。Android：IKEv2 可导入 strongSwan 的 .sswan 配置，L2TP / XAUTH 用系统自带客户端照「参数卡」填写。Windows：下载 .ps1 脚本以管理员 PowerShell 运行一次即可创建连接（XAUTH 无 Windows 原生客户端）。参数卡 (.txt) 含服务器、账号、密码与 PSK，供路由器等其他设备手动填写——文件含密码明文，请妥善保管。</p>
 </section>
 <section class="card"><h2>OpenVPN</h2>
-{{range .OVPN}}<article class="p-forward-row"><div><b>{{.NodeName}}</b><p class="mute">{{.Host}}:{{.Port}} · {{if .Transport}}{{.Transport}}{{else}}UDP{{end}}{{if .Certpass}} · 证书 + 密码（密码为你的 VPN 密码）{{end}}<br>证书：{{if .HasCert}}有效，到期 {{.CertExpiry}}{{else}}尚未签发（首次下载时自动签发）{{end}}</p><p><button type="button" class="btn alt ovpn-qr-btn" data-qr="{{.QRURL}}">二维码</button></p><div class="ovpn-qr-box" hidden><img alt="OpenVPN 配置二维码" style="max-width:100%;height:auto"><p class="mute ovpn-qr-err"></p><p class="mute">配置较长，二维码共多张：请用手机扫码工具按从左到右、从上到下的顺序扫完全部二维码，拼接内容与 .ovpn 文件完全相同。二维码含私钥，请勿截图外传或在公共设备上展示。</p></div></div><a class="btn pri" href="{{.DownloadURL}}">下载 .ovpn</a></article>{{else}}<p class="mute p-empty">暂无可用的 OpenVPN 入站。</p>{{end}}
+{{range .OVPN}}<article class="p-forward-row"><div><b>{{.NodeName}}</b><p class="mute">{{.Host}}:{{.Port}} · {{if .Transport}}{{.Transport}}{{else}}UDP{{end}}{{if .Certpass}} · 证书 + 密码（密码为你的 VPN 密码）{{end}}<br>证书：{{if .HasCert}}有效，到期 {{.CertExpiry}}{{else}}尚未签发（首次下载时自动签发）{{end}}</p><p><button type="button" class="btn alt ovpn-qr-btn" data-qr="{{.QRURL}}">二维码</button></p><div class="ovpn-qr-box" hidden><img alt="OpenVPN 配置下载二维码" style="max-width:280px;height:auto"><p class="mute ovpn-qr-err"></p><p class="mute">用手机扫码后会在浏览器打开一次性下载链接、直接下载 .ovpn，导入 OpenVPN Connect 即可。链接 <span class="ovpn-qr-count">5:00</span> 内有效且只能下载一次；过期或已下载后点「重新生成」换一张（旧码同时作废）。二维码就是下载凭证：请勿截图外传或在公共设备上展示。</p><p><button type="button" class="btn alt ovpn-qr-regen" hidden>重新生成</button></p></div></div><a class="btn pri" href="{{.DownloadURL}}">下载 .ovpn</a></article>{{else}}<p class="mute p-empty">暂无可用的 OpenVPN 入站。</p>{{end}}
 <p class="mute">把下载的 .ovpn 导入 OpenVPN Connect（iOS / Android / Windows / macOS 均可）后连接。证书被吊销或重签后，旧 .ovpn 立即失效，回到本页重新下载即可。</p>
 </section>
 </section>
 <script>
-document.querySelectorAll('.ovpn-qr-btn').forEach(function(b){b.addEventListener('click',function(){var box=b.parentElement.nextElementSibling;if(!box.hidden){box.hidden=true;b.textContent='二维码';return}box.hidden=false;b.textContent='隐藏二维码';var img=box.querySelector('img');if(img&&!img.getAttribute('src')){img.onerror=function(){img.remove();box.querySelector('.ovpn-qr-err').textContent='二维码生成失败（配置过长时无法生成），请改用下载 .ovpn 文件导入。'};img.src=b.dataset.qr}})});
+document.querySelectorAll('.ovpn-qr-btn').forEach(function(b){
+  var box=b.parentElement.nextElementSibling;
+  var img=box.querySelector('img');
+  var err=box.querySelector('.ovpn-qr-err');
+  var count=box.querySelector('.ovpn-qr-count');
+  var regen=box.querySelector('.ovpn-qr-regen');
+  var timer=null,left=0;
+  function stop(){if(timer){clearInterval(timer);timer=null}}
+  function tick(){
+    left--;
+    if(left<=0){left=0;stop();img.style.opacity='0.25';regen.hidden=false}
+    count.textContent=Math.floor(left/60)+':'+('0'+(left%60)).slice(-2);
+  }
+  function load(){
+    stop();left=300;img.style.opacity='';regen.hidden=true;err.textContent='';
+    count.textContent='5:00';
+    img.onerror=function(){err.textContent='二维码生成失败，请改用下载 .ovpn 文件导入。';regen.hidden=false;stop()};
+    img.src=b.dataset.qr+(b.dataset.qr.indexOf('?')<0?'?':'&')+'r='+Date.now();
+    timer=setInterval(tick,1000);
+  }
+  regen.addEventListener('click',load);
+  b.addEventListener('click',function(){
+    if(!box.hidden){box.hidden=true;b.textContent='二维码';stop();return}
+    box.hidden=false;b.textContent='隐藏二维码';load();
+  });
+});
 </script>

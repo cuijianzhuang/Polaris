@@ -7,20 +7,23 @@ import (
 	"image/draw"
 	"image/png"
 	"io"
-	"math"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/makiuchi-d/gozxing"
 	"github.com/makiuchi-d/gozxing/qrcode"
+
+	"github.com/cuijianzhuang/polaris/internal/store"
 )
 
-// OpenVPN QR delivery (batch A3): the QR endpoint serves the same
-// profile as the download, split over a grid of symbols — a real
-// profile is ~5.1 KB and a single QR symbol caps at 2,953 bytes, so
-// the tests decode every tile and require the concatenation, in
-// reading order, to reproduce the downloaded .ovpn byte for byte.
+// OpenVPN QR delivery (one-time link scheme): the QR code carries
+// only a one-time download URL — the token is stored hashed, bound
+// to the user and inbound, lives five minutes and is consumed by
+// the first download. The tests decode the served symbol and walk
+// the whole flow over HTTP, including the anonymous token download.
 
 func qrRaw(t *testing.T, p *portalClient, path string) (int, http.Header, []byte) {
 	t.Helper()
@@ -58,7 +61,7 @@ func rotate90(img image.Image, k int) image.Image {
 	return img
 }
 
-func tryDecodeTile(img image.Image) (string, error) {
+func tryDecodeQR(img image.Image) (string, error) {
 	src := gozxing.NewLuminanceSourceFromImage(img)
 	harder := map[gozxing.DecodeHintType]interface{}{
 		gozxing.DecodeHintType_TRY_HARDER: true,
@@ -86,57 +89,64 @@ func tryDecodeTile(img image.Image) (string, error) {
 	return "", lastErr
 }
 
-func decodeQRTile(t *testing.T, img image.Image) string {
+// decodeQRSymbol decodes the single QR symbol in a PNG response.
+// gozxing is a much weaker decoder than a phone scanner, so verify
+// the way a resilient scanner would — extra quiet zone and
+// rotations — before declaring the symbol unreadable.
+func decodeQRSymbol(t *testing.T, pngBytes []byte) string {
 	t.Helper()
-	// gozxing is a much weaker decoder than a phone scanner (ML
-	// Kit / AVFoundation): on some payloads its finder-pattern
-	// detector mislocates a corner of the pristine symbol. The
-	// symbol itself is standards-valid, so verify it the way a
-	// resilient scanner would — extra quiet zone and rotations —
-	// before declaring a tile unreadable.
+	img, err := png.Decode(bytes.NewReader(pngBytes))
+	if err != nil {
+		t.Fatalf("QR response is not a PNG: %v", err)
+	}
 	variants := []image.Image{img, padWhite(img, 90)}
 	for k := 1; k <= 3; k++ {
 		variants = append(variants, rotate90(img, k))
 	}
 	var lastErr error
 	for _, v := range variants {
-		txt, err := tryDecodeTile(v)
+		txt, err := tryDecodeQR(v)
 		if err == nil {
 			return txt
 		}
 		lastErr = err
 	}
-	t.Fatalf("decode QR tile: %v", lastErr)
+	t.Fatalf("decode QR symbol: %v", lastErr)
 	return ""
 }
 
-// decodeOVPNQR decodes every tile of a QR grid PNG in reading order
-// and returns the concatenated payload.
-func decodeOVPNQR(t *testing.T, pngBytes []byte, wantTiles int) string {
+// mintQRPath runs the QR endpoint for alice's o1 inbound and
+// returns the path of the one-time download URL the symbol carries.
+func mintQRPath(t *testing.T, c *portalClient) string {
 	t.Helper()
-	img, err := png.Decode(bytes.NewReader(pngBytes))
+	code, hdr, pngBytes := qrRaw(t, c, "/u/vpn/ovpn/o1/qr")
+	if code != http.StatusOK {
+		t.Fatalf("qr: %d %s", code, pngBytes)
+	}
+	if ct := hdr.Get("Content-Type"); ct != "image/png" {
+		t.Fatalf("qr content type = %q", ct)
+	}
+	if cc := hdr.Get("Cache-Control"); cc != "no-store" {
+		t.Fatalf("qr cache control = %q, want no-store (the code carries a live credential)", cc)
+	}
+	raw := decodeQRSymbol(t, pngBytes)
+	u, err := url.Parse(raw)
 	if err != nil {
-		t.Fatalf("QR response is not a PNG: %v", err)
+		t.Fatalf("QR payload is not a URL: %q", raw)
 	}
-	cols := int(math.Ceil(math.Sqrt(float64(wantTiles))))
-	sub, ok := img.(interface {
-		SubImage(image.Rectangle) image.Image
-	})
-	if !ok {
-		t.Fatal("decoded PNG has no SubImage")
+	if !strings.HasPrefix(u.Path, "/u/vpn/ovpn-dl/") {
+		t.Fatalf("QR payload path = %q, want a one-time download URL", u.Path)
 	}
-	var out strings.Builder
-	for i := 0; i < wantTiles; i++ {
-		rect := image.Rect((i%cols)*ovpnQRTilePx, (i/cols)*ovpnQRTilePx,
-			(i%cols+1)*ovpnQRTilePx, (i/cols+1)*ovpnQRTilePx)
-		out.WriteString(decodeQRTile(t, sub.SubImage(rect)))
+	if strings.Contains(raw, "BEGIN") || strings.Contains(raw, "<key>") {
+		t.Fatal("QR payload must carry only the URL, never profile material")
 	}
-	return out.String()
+	return u.Path
 }
 
-func TestOVPNPortalQRMatchesDownload(t *testing.T) {
+func TestOVPNPortalQRTokenFlow(t *testing.T) {
 	s, base, alice, _ := ovpnBatch3Fixture(t)
 	c := portalGameClient(t, base, s, alice)
+	anon := newShopClient(t, base)
 
 	// The portal page offers the QR next to the download.
 	code, page := c.req("GET", "/u/vpn", nil, false)
@@ -148,23 +158,127 @@ func TestOVPNPortalQRMatchesDownload(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("download: %d", code)
 	}
-	chunks := ovpnQRChunks(profile)
-	if len(chunks) < 2 {
-		t.Fatalf("real profile (%d bytes) should need multiple QR symbols, got %d chunk(s)", len(profile), len(chunks))
+
+	// Mint through the QR endpoint and download anonymously: the
+	// token is the only credential the phone needs.
+	path := mintQRPath(t, c)
+	code, hdr, body := qrRaw(t, anon, path)
+	if code != http.StatusOK {
+		t.Fatalf("token download: %d %s", code, body)
+	}
+	if string(body) != profile {
+		t.Fatal("token download must serve the same profile as the session download")
+	}
+	if cd := hdr.Get("Content-Disposition"); !strings.Contains(cd, "ovpn-jp.ovpn") {
+		t.Fatalf("token download disposition = %q", cd)
+	}
+	// The token row is consumed exactly once.
+	var row store.OVPNProfileToken
+	if err := s.st.DB.First(&row, "user_id = ?", alice.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if row.UsedAt == nil {
+		t.Fatal("token not marked used after download")
+	}
+	if row.InboundID != "o1" || time.Until(row.ExpiresAt) > ovpnProfileTokenTTL {
+		t.Fatalf("token binding/TTL wrong: %+v", row)
 	}
 
-	code, hdr, pngBytes := qrRaw(t, c, "/u/vpn/ovpn/o1/qr")
+	// Second use of the same link: refused, indistinguishable 404.
+	if code, _, _ := qrRaw(t, anon, path); code != http.StatusNotFound {
+		t.Fatalf("second token download: %d, want 404", code)
+	}
+	// A fabricated token gets the same 404.
+	if code, _, _ := qrRaw(t, anon, "/u/vpn/ovpn-dl/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"); code != http.StatusNotFound {
+		t.Fatalf("fabricated token: %d, want 404", code)
+	}
+}
+
+func TestOVPNPortalQRTokenExpiry(t *testing.T) {
+	s, base, alice, _ := ovpnBatch3Fixture(t)
+	c := portalGameClient(t, base, s, alice)
+	anon := newShopClient(t, base)
+
+	path := mintQRPath(t, c)
+	if err := s.st.DB.Model(&store.OVPNProfileToken{}).
+		Where("used_at IS NULL").Update("expires_at", time.Now().Add(-time.Minute)).Error; err != nil {
+		t.Fatal(err)
+	}
+	if code, _, _ := qrRaw(t, anon, path); code != http.StatusNotFound {
+		t.Fatalf("expired token download: %d, want 404", code)
+	}
+}
+
+func TestOVPNPortalQRReissueVoidsPrevious(t *testing.T) {
+	s, base, alice, _ := ovpnBatch3Fixture(t)
+	c := portalGameClient(t, base, s, alice)
+	anon := newShopClient(t, base)
+
+	first := mintQRPath(t, c)
+	second := mintQRPath(t, c)
+	if first == second {
+		t.Fatal("reissue must mint a fresh token")
+	}
+	if code, _, _ := qrRaw(t, anon, first); code != http.StatusNotFound {
+		t.Fatalf("superseded token download: %d, want 404", code)
+	}
+	if code, _, _ := qrRaw(t, anon, second); code != http.StatusOK {
+		t.Fatalf("fresh token download: %d", code)
+	}
+	// Only the fresh token's row survives for this user + inbound.
+	var n int64
+	if err := s.st.DB.Model(&store.OVPNProfileToken{}).Where("user_id = ?", alice.ID).Count(&n).Error; err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("token rows for alice = %d, want 1 (reissue voids the unused one)", n)
+	}
+}
+
+func TestOVPNPortalQRTokenBoundToUser(t *testing.T) {
+	s, base, alice, _ := ovpnBatch3Fixture(t)
+
+	// A second entitled user, created the same way as alice.
+	ac := &apiClient{t: t, base: base + s.cfg.APIBase()}
+	code, out := ac.do("POST", "/auth/login", map[string]string{"username": "root", "password": "old-password"})
+	if code != 200 {
+		t.Fatalf("admin login: %d %v", code, out)
+	}
+	ac.tok = out["token"].(string)
+	_, carol := ac.do("POST", "/users", map[string]any{"username": "carol", "email": "carol@example.com", "nodeIds": []string{"n1"}})
+	carolID := carol["id"].(string)
+	if code, out := ac.do("PUT", "/users/"+carolID, map[string]any{
+		"username": "carol", "vpnUsername": "carol-vpn", "vpnPassword": "secret-3",
+	}); code != 200 {
+		t.Fatalf("carol credentials: %d %v", code, out)
+	}
+	var carolU store.User
+	if err := s.st.DB.First(&carolU, "id = ?", carolID).Error; err != nil {
+		t.Fatal(err)
+	}
+	cc := portalGameClient(t, base, s, &carolU)
+	code, carolProfile := cc.req("GET", "/u/vpn/ovpn/o1", nil, false)
 	if code != http.StatusOK {
-		t.Fatalf("qr: %d %s", code, pngBytes)
+		t.Fatalf("carol download: %d", code)
 	}
-	if ct := hdr.Get("Content-Type"); ct != "image/png" {
-		t.Fatalf("qr content type = %q", ct)
+
+	// Alice's token serves alice's profile — never carol's.
+	c := portalGameClient(t, base, s, alice)
+	path := mintQRPath(t, c)
+	anon := newShopClient(t, base)
+	code, _, body := qrRaw(t, anon, path)
+	if code != http.StatusOK {
+		t.Fatalf("alice token download: %d", code)
 	}
-	if cc := hdr.Get("Cache-Control"); cc != "no-store" {
-		t.Fatalf("qr cache control = %q, want no-store (the image carries a private key)", cc)
+	code, aliceProfile := c.req("GET", "/u/vpn/ovpn/o1", nil, false)
+	if code != http.StatusOK {
+		t.Fatalf("alice download: %d", code)
 	}
-	if got := decodeOVPNQR(t, pngBytes, len(chunks)); got != profile {
-		t.Fatalf("QR payload does not reproduce the profile:\n got %d bytes\nwant %d bytes", len(got), len(profile))
+	if string(body) != aliceProfile {
+		t.Fatal("token download does not serve the token owner's profile")
+	}
+	if string(body) == carolProfile {
+		t.Fatal("alice's token served carol's profile")
 	}
 }
 
@@ -202,17 +316,13 @@ func TestOVPNPortalQRGateAndEntitlement(t *testing.T) {
 	}
 }
 
-func TestOVPNQRPNGTooLong(t *testing.T) {
-	// Small payload: a single tile that decodes back to the input.
-	pngBytes, err := ovpnQRPNG("client\ndev tun\n")
+func TestOVPNQRSinglePNGRoundTrip(t *testing.T) {
+	const payload = "https://panel.example.com/u/vpn/ovpn-dl/AbC_dEf-0123456789"
+	pngBytes, err := ovpnQRSinglePNG(payload)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := decodeOVPNQR(t, pngBytes, 1); got != "client\ndev tun\n" {
-		t.Fatalf("single tile round trip = %q", got)
-	}
-	// Beyond the grid bound: an explicit error, never a broken PNG.
-	if _, err := ovpnQRPNG(strings.Repeat("x", ovpnQRChunkBytes*ovpnQRMaxChunks+1)); err == nil {
-		t.Fatal("oversized profile must be refused")
+	if got := decodeQRSymbol(t, pngBytes); got != payload {
+		t.Fatalf("single symbol round trip = %q", got)
 	}
 }
