@@ -55,7 +55,11 @@ func ovpnCertStatus(row *store.UserOVPNCert, now time.Time) string {
 // report (CN, real address, byte counters, connect time); those are
 // joined onto the derived rows by (user, node, virtual IP). Agents
 // that report IPs only keep their rows — the rich fields are simply
-// absent, never a reason to drop the session.
+// absent, never a reason to drop the session. Each row is also
+// attributed to a device (deviceId / deviceName) via
+// attributeOVPNSessionDevice: rich rows by CN lookup in the live
+// certificate table, IP-only rows only by an exact pinned-static-IP
+// match; unattributed rows carry neither field.
 func (s *Server) listOVPNSessionsHandler(c *gin.Context) {
 	var ins []store.Inbound
 	if err := s.st.DB.Where("core = ?", model.CoreOpenVPN).Find(&ins).Error; err != nil {
@@ -106,6 +110,25 @@ func (s *Server) listOVPNSessionsHandler(c *gin.Context) {
 		s.st.DB.Select("id", "name").Find(&ns)
 		for _, n := range ns {
 			nodeNames[n.ID] = n.Name
+		}
+	}
+	// Device attribution tables (batch 3): the live-certificate CN
+	// map (the same table spec building uses — no second copy) and
+	// the pinned static IPs, for IP-only rows from old agents.
+	cnMap, err := s.activeOVPNCNs()
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	staticDeviceByIP := map[ovpnStaticIPKey]string{}
+	{
+		var rows []store.OVPNStaticIP
+		if err := s.st.DB.Where("inbound_id IN ? AND ip <> ''", inIDs).Find(&rows).Error; err != nil {
+			serverError(c, err)
+			return
+		}
+		for _, r := range rows {
+			staticDeviceByIP[ovpnStaticIPKey{UserID: r.UserID, InboundID: r.InboundID, IP: r.IP}] = r.DeviceID
 		}
 	}
 	ids := make([]string, 0, len(users))
@@ -163,16 +186,30 @@ func (s *Server) listOVPNSessionsHandler(c *gin.Context) {
 					"nodeId": in.NodeID, "nodeName": nodeNames[in.NodeID],
 					"virtualIp": ip, "lastSeen": at,
 				}
+				cn := ""
 				if rich := s.ovpnRichFor(u.ID, in.NodeID, ip, now); rich != nil &&
 					(rich.InboundID == "" || rich.InboundID == in.ID) {
+					cn = rich.CN
 					row["cn"] = rich.CN
 					row["realAddr"] = rich.RealAddr
+					// Byte counters are the daemon's per-connection
+					// (per-CN, i.e. per-device) figures, passed through
+					// row by row — never a per-user aggregate.
 					row["bytesIn"] = rich.BytesIn
 					row["bytesOut"] = rich.BytesOut
 					if !rich.ConnectedSince.IsZero() {
 						row["connectedSince"] = rich.ConnectedSince
 						row["durationSec"] = int64(now.Sub(rich.ConnectedSince).Seconds())
 					}
+				}
+				// Device fields are set ONLY when attribution
+				// succeeds: an unattributed row carries neither key,
+				// which the page renders as "—". (The default device
+				// attributes with deviceId "" present, so presence of
+				// the key — not its value — is the signal.)
+				if dev, ok := attributeOVPNSessionDevice(cn, u.ID, in.ID, ip, cnMap, staticDeviceByIP); ok {
+					row["deviceId"] = dev.DeviceID
+					row["deviceName"] = dev.DeviceName
 				}
 				out = append(out, row)
 			}
