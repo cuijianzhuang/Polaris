@@ -74,6 +74,20 @@ tar -xjf "$(tarball_file strongswan)"
 cd "strongswan-$VERSION"
 
 STAGE=/tmp/polaris-stage
+
+# When configure fails, its stdout only names the failed check — the
+# actual compiler/linker error is buried in config.log. Surface the
+# key sections before exiting so the CI log carries the evidence
+# (same diagnostic as build-openvpn.sh; added after round 7, where an
+# OpenVPN link failure was invisible in CI output without this).
+dump_config_log() {
+  [ -f config.log ] || return 0
+  echo "===== config.log: error lines =====" >&2
+  grep -n -E 'error:|undefined reference|cannot find|No such file' config.log | tail -n 40 >&2 || true
+  echo "===== config.log: last 80 lines =====" >&2
+  tail -n 80 config.log >&2 || true
+}
+
 # Plugins explicitly enabled beyond the compiled-in defaults (defaults
 # already carry vici, kernel-netlink, socket-default, pubkey, x509, pem,
 # pkcs1, pkcs8, xauth-generic, nonce, random, kdf, openssl, attr,
@@ -81,7 +95,7 @@ STAGE=/tmp/polaris-stage
 # ones the panel's rendered configuration cannot live without and that
 # upstream leaves opt-in: the crypto factory pieces (aes/gcm/sha/hmac/
 # mgf1), MD4+DES (MS-CHAPv2, 3DES tail), the EAP pair, and GMP math.
-./configure \
+if ! ./configure \
   --prefix="$STAGE" \
   --sysconfdir=/etc \
   --with-piddir=/var/run \
@@ -94,7 +108,10 @@ STAGE=/tmp/polaris-stage
   CPPFLAGS="-I$OSSL/include" \
   LDFLAGS="-L$OSSL_LIB" \
   PKG_CONFIG_PATH="$OSSL_LIB/pkgconfig" \
-  LIBS="-ldl -pthread"
+  LIBS="-ldl -pthread"; then
+  dump_config_log
+  exit 1
+fi
 make -j"$(nproc)"
 make install
 

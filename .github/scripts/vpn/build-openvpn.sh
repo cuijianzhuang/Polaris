@@ -73,14 +73,39 @@ tar -xzf "$(tarball_file openvpn)"
 cd "openvpn-$VERSION"
 
 STAGE=/tmp/polaris-stage
-OPENSSL_CFLAGS="-I$OSSL/include" \
-OPENSSL_LIBS="-L$OSSL_LIB -lssl -lcrypto" \
-PKG_CONFIG_PATH="$OSSL_LIB/pkgconfig" \
-./configure \
-  --prefix="$STAGE" \
-  --disable-lzo --disable-lz4 \
-  --disable-plugin-auth-pam --disable-plugin-down-root \
-  LIBS="-ldl -pthread"
+
+# When configure fails, its stdout only names the failed check — the
+# actual compiler/linker error is buried in config.log. Surface the
+# key sections before exiting so the CI log carries the evidence
+# (round 7 post-mortem: the SSL_CTX_new link failure below was
+# invisible in CI output without this).
+dump_config_log() {
+  [ -f config.log ] || return 0
+  echo "===== config.log: error lines =====" >&2
+  grep -n -E 'error:|undefined reference|cannot find|No such file' config.log | tail -n 40 >&2 || true
+  echo "===== config.log: last 80 lines =====" >&2
+  tail -n 80 config.log >&2 || true
+}
+
+# -ldl -pthread ride at the END of OPENSSL_LIBS, after -lssl -lcrypto.
+# configure.ac prepends our LIBS to OPENSSL_LIBS for its link checks
+# (LIBS="${LIBS} ${OPENSSL_LIBS}"), and static archives resolve
+# strictly left-to-right: on glibc < 2.34 (the bullseye baseline has
+# 2.31) dlopen/dlsym/dladdr live in a separate libdl, so the -ldl in
+# LIBS is consumed before libcrypto.a introduces those references and
+# the SSL_CTX_new check fails with undefined references. glibc >= 2.34
+# merged libdl into libc, which is why this only bites on bullseye.
+if ! OPENSSL_CFLAGS="-I$OSSL/include" \
+  OPENSSL_LIBS="-L$OSSL_LIB -lssl -lcrypto -ldl -pthread" \
+  PKG_CONFIG_PATH="$OSSL_LIB/pkgconfig" \
+  ./configure \
+    --prefix="$STAGE" \
+    --disable-lzo --disable-lz4 \
+    --disable-plugin-auth-pam --disable-plugin-down-root \
+    LIBS="-ldl -pthread"; then
+  dump_config_log
+  exit 1
+fi
 make -j"$(nproc)"
 make install
 
