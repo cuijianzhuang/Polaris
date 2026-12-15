@@ -53,6 +53,11 @@ var defaultSettings = map[string]string{
 	"sub_scheme":             "",
 	"sub_skip_cert":          "false",
 	"sub_force_udp":          "false",
+	// OpenVPN per-device certificates (design openvpn-devices):
+	// the default device plus named devices, per user. 0 or a
+	// negative value means unlimited. Registered in batch 0;
+	// enforcement lands with multi-device issuance in batch 1.
+	"ovpn_max_devices_per_user": "5",
 }
 
 func (s *Server) seed() error {

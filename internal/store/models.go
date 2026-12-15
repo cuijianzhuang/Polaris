@@ -1870,8 +1870,13 @@ type VPNCa struct {
 }
 
 // UserOVPNCert is one issued OpenVPN client certificate (design
-// openvpn-module §6). DeviceID/DeviceName are reserved for the future
-// per-device model: empty means the user's single default device.
+// openvpn-module §6). DeviceID/DeviceName carry the per-device model
+// (design openvpn-devices): empty DeviceID means the user's default
+// device, whose certificate CN is the bare VPN username; a non-empty
+// DeviceID (8 lowercase hex) is encoded into the CN as
+// "<VPNUsername>~<DeviceID>". DeviceName is display-only and never
+// enters the CN. Batch 0 of that design only fixes the model —
+// issuance still creates default-device certificates only.
 type UserOVPNCert struct {
 	ID             string     `gorm:"primaryKey;size:32" json:"id"`
 	UserID         string     `gorm:"size:32;index" json:"userId"`
@@ -1889,16 +1894,29 @@ type UserOVPNCert struct {
 // OVPNServerCert is the per-inbound OpenVPN server certificate the
 // panel signs once and reuses across spec builds, so nodes are not
 // restarted by certificate churn.
-// OVPNStaticIP is the per-user, per-OpenVPN-inbound client network
-// configuration row: the panel-allocated fixed tunnel address (IP,
-// stable across rebuilds and reissues; empty until the inbound's
-// static-IP switch allocates one) plus the user's announced subnets
-// and per-user push options (JSON-encoded CIDR / IP lists, validated
-// by the panel on write). One row per user × inbound keeps the
-// group-networking config next to the static address it shares the
-// ccd entry with.
+// OVPNStaticIP is the per-user, per-device, per-OpenVPN-inbound
+// client network configuration row: the panel-allocated fixed tunnel
+// address (IP, stable across rebuilds and reissues; empty until the
+// inbound's static-IP switch allocates one) plus the device's
+// announced subnets and per-user push options (JSON-encoded CIDR /
+// IP lists, validated by the panel on write). One row per user ×
+// device × inbound keeps the group-networking config next to the
+// static address it shares the ccd entry with.
+//
+// DeviceID is the OpenVPN device dimension (design
+// openvpn-devices): "" is the user's default device — every row
+// written before the dimension existed belongs to it — and a
+// non-empty DeviceID is the 8-hex device identifier carried in the
+// device certificate's CN suffix. The key is (UserID, DeviceID),
+// never a certificate row ID: reissuing a device's certificate
+// replaces its UserOVPNCert row, while the device identity — and
+// with it the pinned address — must survive. DeviceID joined the
+// primary key in schema migration 5, which rebuilt the key on
+// existing databases (AutoMigrate never changes a primary key on
+// its own).
 type OVPNStaticIP struct {
 	UserID    string `gorm:"primaryKey;size:64"`
+	DeviceID  string `gorm:"primaryKey;size:64;not null;default:''"`
 	InboundID string `gorm:"primaryKey;size:64;index"`
 	IP        string `gorm:"size:45"`
 	// Subnets are the LAN CIDRs behind this user's client announced
