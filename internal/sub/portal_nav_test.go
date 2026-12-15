@@ -69,7 +69,7 @@ func TestRenderPageSidebarFeatureEntries(t *testing.T) {
 		t.Errorf("mobile more toggle/sheet missing")
 	}
 	more := page[strings.Index(page, `id="p-more"`):]
-	if i := strings.Index(more, "</div>"); i >= 0 {
+	if i := strings.Index(more, "</nav>"); i >= 0 {
 		more = more[:i]
 	}
 	for _, want := range []string{`href="/u/game"`, `href="/u/shares"`, `href="/u#orders"`} {

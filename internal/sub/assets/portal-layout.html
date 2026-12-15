@@ -55,7 +55,11 @@
 {{define "portal-end"}}
 </main><footer class="p-footer">{{.Title}} {{t .Lang "userCenter"}}</footer>
 </div></div>
-{{if not .PortalGuest}}<div class="p-more" id="p-more" hidden>
+{{if not .PortalGuest}}<div class="p-more-backdrop" id="p-more-backdrop" hidden></div>
+<div class="p-more" id="p-more" role="dialog" aria-modal="true" aria-label="{{t .Lang "more"}}" hidden>
+<div class="p-more-grab" aria-hidden="true"></div>
+<div class="p-more-head"><b>{{t .Lang "more"}}</b><button type="button" class="p-more-close" data-more-close aria-label="{{t .Lang "close"}}">×</button></div>
+<nav class="p-more-links" aria-label="{{t .Lang "more"}}">
 <a href="/u#overview" data-view-link="overview"><svg><use href="#pi-home"/></svg>{{t .Lang "overview"}}</a>
 <a href="/u#subscription" data-view-link="subscription"><svg><use href="#pi-link"/></svg>{{t .Lang "subscription"}}</a>
 <a href="/u#nodes" data-view-link="nodes"><svg><use href="#pi-nodes"/></svg>{{t .Lang "nodes"}}</a>
@@ -71,6 +75,7 @@
 {{if .PortalAIURL}}<a href="{{.PortalAIURL}}"><svg><use href="#pi-help"/></svg>{{t .Lang "assistant"}}</a>{{end}}
 <a href="/u#help" data-view-link="help"><svg><use href="#pi-book"/></svg>{{t .Lang "help"}}</a>
 <a href="/u#account" data-view-link="account"><svg><use href="#pi-user"/></svg>{{t .Lang "account"}}</a>
+</nav>
 </div>{{end}}
 <nav class="p-bottom{{if .PortalGuest}} p-guest-bottom{{end}}" aria-label="{{t .Lang "mobileNav"}}">
 {{if .PortalGuest}}
@@ -85,7 +90,7 @@
 <a href="/u#account" data-view-link="account"{{if eq .PortalActive "account"}} aria-current="page"{{end}}><svg><use href="#pi-user"/></svg>{{t .Lang "mobileMine"}}</a>
 {{end}}
 </nav>
-<script>(function(){var s=document.getElementById('p-language');if(!s)return;s.addEventListener('change',function(){fetch('/u/language',{method:'POST',headers:{'Content-Type':'application/json','X-Polaris-Portal':'1'},body:JSON.stringify({lang:s.value}),credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error();location.reload()}).catch(function(){s.value='{{.Lang}}'})})})()</script><script>(function(){var b=document.querySelector('[data-more-toggle]'),m=document.getElementById('p-more');if(!b||!m)return;function close(){m.hidden=true;b.setAttribute('aria-expanded','false')}b.addEventListener('click',function(e){e.stopPropagation();var open=m.hidden;close();if(open){m.hidden=false;b.setAttribute('aria-expanded','true')}});m.addEventListener('click',function(e){if(e.target.closest('a'))close()});document.addEventListener('click',function(e){if(!m.hidden&&!m.contains(e.target))close()});document.addEventListener('keydown',function(e){if(e.key==='Escape')close()})})()</script>{{if not .PortalGuest}}<p class="p-session-error" id="p-session-error" role="alert" hidden></p><script>{{portalAccountScript}}</script><script>{{portalBindingScript}}</script>{{end}}
+<script>(function(){var s=document.getElementById('p-language');if(!s)return;s.addEventListener('change',function(){fetch('/u/language',{method:'POST',headers:{'Content-Type':'application/json','X-Polaris-Portal':'1'},body:JSON.stringify({lang:s.value}),credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error();location.reload()}).catch(function(){s.value='{{.Lang}}'})})})()</script><script>(function(){var b=document.querySelector('[data-more-toggle]'),m=document.getElementById('p-more');if(!b||!m)return;var bd=document.getElementById('p-more-backdrop'),nav=document.querySelector('.p-bottom'),cb=m.querySelector('[data-more-close]');function close(){m.hidden=true;if(bd)bd.hidden=true;b.setAttribute('aria-expanded','false');if(nav)nav.classList.remove('p-more-open')}function open(){m.hidden=false;if(bd)bd.hidden=false;b.setAttribute('aria-expanded','true');if(nav)nav.classList.add('p-more-open')}b.addEventListener('click',function(e){e.stopPropagation();if(m.hidden)open();else close()});if(bd)bd.addEventListener('click',close);if(cb)cb.addEventListener('click',close);m.addEventListener('click',function(e){if(e.target.closest('a'))close()});document.addEventListener('click',function(e){if(!m.hidden&&!m.contains(e.target))close()});document.addEventListener('keydown',function(e){if(e.key==='Escape')close()})})()</script>{{if not .PortalGuest}}<p class="p-session-error" id="p-session-error" role="alert" hidden></p><script>{{portalAccountScript}}</script><script>{{portalBindingScript}}</script>{{end}}
 {{end}}
 
 {{define "portal-document"}}<!doctype html>
