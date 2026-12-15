@@ -32,8 +32,13 @@ tar -xzf "$TARBALL" -C "$PRODUCT"
 # exercised by the workflow running this script in both images).
 check_product "$PRODUCT" charon swanctl
 
-# Fixture tooling only (certificate generation).
+# Fixture tooling only (certificate generation). On the bullseye
+# legs apt must use archive.debian.org (EOL); on newer legs this is a
+# no-op (see apt-archive.sh).
 export DEBIAN_FRONTEND=noninteractive
+# shellcheck source=apt-archive.sh
+. "$SCRIPT_DIR/apt-archive.sh"
+prepare_apt_sources
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends openssl ca-certificates > /dev/null
 

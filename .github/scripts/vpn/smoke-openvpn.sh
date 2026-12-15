@@ -39,8 +39,13 @@ if [ "$(printf '2.5\n%s\n' "$MAJMIN" | sort -V | tail -1)" != "$MAJMIN" ]; then
   exit 1
 fi
 
-# Fixture tooling only (certificates, CRL, management client).
+# Fixture tooling only (certificates, CRL, management client). On
+# the bullseye legs apt must use archive.debian.org (EOL); on newer
+# legs this is a no-op (see apt-archive.sh).
 export DEBIAN_FRONTEND=noninteractive
+# shellcheck source=apt-archive.sh
+. "$SCRIPT_DIR/apt-archive.sh"
+prepare_apt_sources
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends openssl ca-certificates python3 > /dev/null
 

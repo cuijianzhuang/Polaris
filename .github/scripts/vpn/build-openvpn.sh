@@ -33,7 +33,12 @@ case "$(uname -m)" in
   *) echo "unsupported build arch $(uname -m)" >&2; exit 1 ;;
 esac
 
+# Bullseye is EOL, so point apt at archive.debian.org first
+# (see apt-archive.sh).
 export DEBIAN_FRONTEND=noninteractive
+# shellcheck source=apt-archive.sh
+. "$SCRIPT_DIR/apt-archive.sh"
+prepare_apt_sources
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
   build-essential pkg-config perl patchelf file curl ca-certificates jq \
