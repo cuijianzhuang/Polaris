@@ -40,7 +40,7 @@ func (a *Adapter) renderL2TP(b *strings.Builder, in model.Inbound) error {
 	if _, _, err := net.ParseCIDR(in.Protocol.VPNPoolV4); err != nil {
 		return fmt.Errorf("strongswan: L2TP inbound %s: bad IPv4 pool %q", in.Tag, in.Protocol.VPNPoolV4)
 	}
-	fmt.Fprintf(b, "connections {\n  %s {\n    version = 1\n    proposals = %s\n    encap = yes\n    local {\n      auth = psk\n    }\n    remote {\n      auth = psk\n    }\n    children {\n      l2tp {\n        mode = transport\n        local_ts = dynamic[udp/1701]\n        esp_proposals = %s\n      }\n    }\n  }\n}\n",
+	fmt.Fprintf(b, "connections {\n  %s {\n    version = 1\n    proposals = %s\n    encap = yes\n    local {\n      auth = psk\n    }\n    remote {\n      auth = psk\n    }\n    children {\n      l2tp {\n        mode = transport\n        local_ts = dynamic[17/1701]\n        esp_proposals = %s\n      }\n    }\n  }\n}\n",
 		in.Tag, l2tpIKEProposals, l2tpESPProposals)
 	fmt.Fprintf(b, "secrets {\n  ike-%s {\n    secret = %s\n  }\n}\n", in.Tag, quote(in.Protocol.VPNPSK))
 	return nil

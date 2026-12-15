@@ -255,7 +255,7 @@ func TestRenderL2TP(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(cfg)
-	for _, want := range []string{"version = 1", "mode = transport", "local_ts = dynamic[udp/1701]", "ike-l2tp-jp", `"sharedsecret"`, "eap-alice"} {
+	for _, want := range []string{"version = 1", "mode = transport", "local_ts = dynamic[17/1701]", "ike-l2tp-jp", `"sharedsecret"`, "eap-alice"} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("config missing %q:\n%s", want, s)
 		}
