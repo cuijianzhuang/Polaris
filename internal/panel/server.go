@@ -564,6 +564,7 @@ func (s *Server) startJobs() func() {
 	add("0 37 * * * *", "traffic-spikes", s.checkTrafficSpikes)
 	add("0 47 * * * *", "abuse-checks", s.checkAbuse)
 	add("10 */5 * * * *", "resource-alerts", s.checkResourceAlerts)
+	add("0 43 * * * *", "ovpn-cert-alerts", s.checkOVPNCertAlerts)
 	add(jobCronSpec(s.cfg.Jobs.InboundProbe, 30), "inbound-probe", s.probeInbounds)
 	add("0 20 4 * * *", "rule-sets", s.refreshRemoteRuleSets)
 	add("0 3 * * * *", "node-traffic-cycles", s.resetNodeCycles)
@@ -624,6 +625,7 @@ func (s *Server) cleanup() {
 	s.pruneIdempotency()
 	prune("route traces", &store.NodeRouteTrace{}, "started_at < ?", now.Add(-routeTraceKeep))
 	prune("notification states", &store.NotificationState{}, "open = ? AND updated_at < ?", false, now.AddDate(0, 0, -30))
+	prune("ovpn cert alerts", &store.OVPNCertAlert{}, "expires_at < ?", now.AddDate(0, 0, -30))
 	prune("webhook deliveries", &store.WebhookDelivery{}, "status = ? AND created_at < ?", "success", now.AddDate(0, 0, -7))
 	// Failed deliveries stay a month for troubleshooting, then go too.
 	prune("failed webhook deliveries", &store.WebhookDelivery{}, "status = ? AND created_at < ?", "failed", now.AddDate(0, 0, -30))

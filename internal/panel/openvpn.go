@@ -568,8 +568,15 @@ func (s *Server) vpnCARetireHandler(c *gin.Context) {
 // so a user's address is stable across rebuilds and cert reissues.
 func (s *Server) ovpnStaticIPFor(userID, inboundID, poolCIDR string) (string, error) {
 	var row store.OVPNStaticIP
+	// A row may already exist carrying only group-networking config
+	// (subnets / push options) with no address allocated yet; such a
+	// row falls through to allocation and is updated in place.
+	haveRow := false
 	if err := s.st.DB.First(&row, "user_id = ? AND inbound_id = ?", userID, inboundID).Error; err == nil {
-		return row.IP, nil
+		if row.IP != "" {
+			return row.IP, nil
+		}
+		haveRow = true
 	}
 	_, ipnet, err := net.ParseCIDR(poolCIDR)
 	if err != nil {
@@ -593,6 +600,15 @@ func (s *Server) ovpnStaticIPFor(userID, inboundID, poolCIDR string) (string, er
 		ip := make(net.IP, 4)
 		binary.BigEndian.PutUint32(ip, binary.BigEndian.Uint32(base)+uint32(i))
 		if !used[ip.String()] {
+			if haveRow {
+				// Config-only row: fill in the address, keep the
+				// group-networking fields untouched.
+				row.IP = ip.String()
+				if err := s.st.DB.Save(&row).Error; err != nil {
+					return "", err
+				}
+				return row.IP, nil
+			}
 			row = store.OVPNStaticIP{UserID: userID, InboundID: inboundID, IP: ip.String(), CreatedAt: time.Now()}
 			if err := s.st.DB.Create(&row).Error; err != nil {
 				// Lost a race: whoever won owns an address; re-read ours.

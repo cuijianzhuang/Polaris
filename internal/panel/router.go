@@ -465,6 +465,8 @@ func (s *Server) Router() http.Handler {
 	p.POST("/users/:id/ovpn-cert", s.issueOVPNCertHandler)
 	p.POST("/users/:id/ovpn-cert/reissue", s.reissueOVPNCertHandler)
 	p.DELETE("/users/:id/ovpn-cert", s.revokeOVPNCertHandler)
+	p.GET("/users/:id/ovpn-client-net", s.getOVPNClientNetHandler)
+	p.PUT("/users/:id/ovpn-client-net", s.putOVPNClientNetHandler)
 	p.POST("/users/:id/reset-game-usage", s.resetUserGameUsage)
 	p.GET("/users/:id/game-usage", s.getUserGameUsage)
 	p.GET("/users/:id/node-quotas", s.listNodeQuotas)
