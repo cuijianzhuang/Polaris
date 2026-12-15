@@ -367,6 +367,97 @@ func builtinTemplates() []store.InboundTemplate {
 	ssAEAD := ss2022
 	ssAEAD.Key, ssAEAD.Protocol, ssAEAD.TagPattern = "ss-aead", model.ProtocolSpec{Type: model.ProtoShadowsocks, Method: "aes-128-gcm"}, "{node.name}-ss-aead"
 
+	// ShadowTLS (sing-box only): borrows a real site's TLS handshake; the
+	// detour (inner inbound tag, usually an SS 2022 inbound) is filled in
+	// per deployment, mirroring the inbound drawer's preset.
+	shadowtls := store.TemplateItem{
+		Key: "shadowtls", Core: model.CoreSingbox,
+		Protocol:   model.ProtocolSpec{Type: model.ProtoShadowTLS, HandshakeServer: "www.microsoft.com:443"},
+		Transport:  model.TransportSpec{Type: model.TransTCP},
+		Security:   model.SecuritySpec{Type: model.SecNone},
+		Sniffing:   model.SniffSpec{Enabled: true},
+		Port:       rnd,
+		TagPattern: "{node.name}-shadowtls", Cert: "none",
+		Endpoints: []store.EndpointTemplate{{Kind: "direct"}},
+	}
+	// NaiveProxy (sing-box only): TLS listener speaking HTTP/2.
+	naive := store.TemplateItem{
+		Key: "naive", Core: model.CoreSingbox,
+		Protocol:   model.ProtocolSpec{Type: model.ProtoNaive},
+		Transport:  model.TransportSpec{Type: model.TransTCP},
+		Security:   model.SecuritySpec{Type: model.SecTLS, ServerName: "{node.domain}"},
+		Sniffing:   model.SniffSpec{Enabled: true},
+		Port:       rnd,
+		TagPattern: "{node.name}-naive", Cert: "acme",
+		Endpoints: []store.EndpointTemplate{{Kind: "direct"}},
+	}
+	// Plain proxy listeners: no transport encryption, so the descriptions
+	// steer admins to restrict the authorised users.
+	socks := store.TemplateItem{
+		Key: "socks", Core: model.CoreAuto,
+		Protocol:   model.ProtocolSpec{Type: model.ProtoSOCKS, UDP: true},
+		Transport:  model.TransportSpec{Type: model.TransTCP},
+		Security:   model.SecuritySpec{Type: model.SecNone},
+		Sniffing:   model.SniffSpec{Enabled: true},
+		Port:       rnd,
+		TagPattern: "{node.name}-socks", Cert: "none",
+		Endpoints: []store.EndpointTemplate{{Kind: "direct"}},
+	}
+	httpProxy := store.TemplateItem{
+		Key: "http", Core: model.CoreAuto,
+		Protocol:   model.ProtocolSpec{Type: model.ProtoHTTP},
+		Transport:  model.TransportSpec{Type: model.TransTCP},
+		Security:   model.SecuritySpec{Type: model.SecNone},
+		Sniffing:   model.SniffSpec{Enabled: true},
+		Port:       rnd,
+		TagPattern: "{node.name}-http", Cert: "none",
+		Endpoints: []store.EndpointTemplate{{Kind: "direct"}},
+	}
+
+	// Remote-access VPN (design vpn-protocols / openvpn-module). One
+	// template per protocol, each on its core's fixed service port; the
+	// virtual-IP pools are disjoint across the four (and avoid the
+	// 10.8.0.0/24 WireGuard range). IKEv2 defaults to a domain (ACME)
+	// certificate — the self-signed IP-SAN path stays a per-inbound
+	// opt-in. The L2TP PSK is node-level and never travels in templates.
+	vpnDNS := []string{"1.1.1.1", "8.8.8.8"}
+	ikev2 := store.TemplateItem{
+		Key: "ikev2", Core: model.CoreStrongswan,
+		Protocol:   model.ProtocolSpec{Type: model.ProtoIKEv2, VPNPoolV4: "10.9.0.0/24", VPNDNS: vpnDNS},
+		Transport:  model.TransportSpec{Type: model.TransUDP},
+		Security:   model.SecuritySpec{Type: model.SecTLS, ServerName: "{node.domain}"},
+		Port:       store.PortPolicy{Mode: "fixed", Fixed: 500},
+		TagPattern: "{node.name}-ikev2", Cert: "acme",
+		Endpoints: []store.EndpointTemplate{{Kind: "direct"}},
+	}
+	l2tp := store.TemplateItem{
+		Key: "l2tp", Core: model.CoreStrongswan,
+		Protocol:   model.ProtocolSpec{Type: model.ProtoL2TP, VPNPoolV4: "10.10.0.0/24", VPNDNS: vpnDNS},
+		Transport:  model.TransportSpec{Type: model.TransUDP},
+		Security:   model.SecuritySpec{Type: model.SecNone},
+		Port:       store.PortPolicy{Mode: "fixed", Fixed: 500},
+		TagPattern: "{node.name}-l2tp", Cert: "none",
+		Endpoints: []store.EndpointTemplate{{Kind: "direct"}},
+	}
+	xauth := store.TemplateItem{
+		Key: "ipsec-xauth", Core: model.CoreStrongswan,
+		Protocol:   model.ProtocolSpec{Type: model.ProtoIPSec, VPNPoolV4: "10.11.0.0/24", VPNDNS: vpnDNS},
+		Transport:  model.TransportSpec{Type: model.TransUDP},
+		Security:   model.SecuritySpec{Type: model.SecNone},
+		Port:       store.PortPolicy{Mode: "fixed", Fixed: 500},
+		TagPattern: "{node.name}-ipsec-xauth", Cert: "none",
+		Endpoints: []store.EndpointTemplate{{Kind: "direct"}},
+	}
+	openvpn := store.TemplateItem{
+		Key: "openvpn", Core: model.CoreOpenVPN,
+		Protocol:   model.ProtocolSpec{Type: model.ProtoOpenVPN, VPNPoolV4: "10.12.0.0/24", VPNDNS: vpnDNS, OVPNMode: "certpass"},
+		Transport:  model.TransportSpec{Type: model.TransUDP},
+		Security:   model.SecuritySpec{Type: model.SecNone},
+		Port:       store.PortPolicy{Mode: "fixed", Fixed: 1194},
+		TagPattern: "{node.name}-openvpn", Cert: "none",
+		Endpoints: []store.EndpointTemplate{{Kind: "direct"}},
+	}
+
 	// OPTIONAL — Xray-examples: VLESS-TLS-SplitHTTP-H3 (XHTTP over QUIC/H3).
 	// Do NOT seed until model.Inbound.Network() treats XHTTP whose TLS ALPN is
 	// only ["h3"] as "udp"; today it reports "tcp", so port-conflict checks and
@@ -402,5 +493,13 @@ func builtinTemplates() []store.InboundTemplate {
 			Transport: model.TransportSpec{Type: model.TransTCP}, Security: model.SecuritySpec{Type: model.SecNone},
 			Port: rnd, TagPattern: "{node.name}-snell", Endpoints: []store.EndpointTemplate{{Kind: "direct"}},
 		}),
+		mk("ShadowTLS", "ShadowTLS 借真实站点（www.microsoft.com）的 TLS 握手伪装，应用后需把内层入站标签填为一个 SS 2022 入站；随机高位端口，仅 sing-box", shadowtls),
+		mk("Naive 直连", "NaiveProxy + TLS（HTTP/2），需要域名与证书，随机高位端口，仅 sing-box", naive),
+		mk("SOCKS5 代理", "SOCKS5 监听（允许 UDP），无传输加密、建议只授权给指定用户，随机高位端口", socks),
+		mk("HTTP 代理", "HTTP 代理监听，无传输加密、建议只授权给指定用户，随机高位端口", httpProxy),
+		mk("IKEv2 远程接入", "IKEv2（strongSwan）：地址池 10.9.0.0/24、下发 DNS 1.1.1.1 / 8.8.8.8，UDP 500，需要域名与证书（ACME）；专线只有 IP 时改用入站里的面板自签证书", ikev2),
+		mk("L2TP/IPsec 远程接入", "L2TP/IPsec（strongSwan）：地址池 10.10.0.0/24、下发 DNS 1.1.1.1 / 8.8.8.8，UDP 500；PSK 是节点级共享密钥、在节点上维护，模板不带密钥", l2tp),
+		mk("IPsec (XAUTH) 远程接入", "IKEv1 + XAUTH（strongSwan，iOS 系统里的「IPSec」类型）：地址池 10.11.0.0/24、下发 DNS 1.1.1.1 / 8.8.8.8，UDP 500；组名留空走主模式，需要组 PSK 时再填", xauth),
+		mk("OpenVPN 远程接入", "OpenVPN（UDP 1194）+ 证书与密码双重认证：地址池 10.12.0.0/24、下发 DNS 1.1.1.1 / 8.8.8.8；用户在用户中心下载 .ovpn 即可连接", openvpn),
 	}
 }
