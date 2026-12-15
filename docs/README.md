@@ -22,6 +22,7 @@
 | 注册用户的注册 / 登录方式与绑定、自带节点、直登面板 | [注册用户身份、自带节点与直登面板](user-guide.md#member-nodes) |
 | 升级（含小批升级）、备份、迁移 | [升级、备份与迁移](user-guide.md#maintenance) |
 | 多主控高可用（主备、见证仲裁、故障切换） | [高可用（主备）](user-guide/ha.md) |
+| 传统 VPN 远程接入（IKEv2 / L2TP / XAUTH / OpenVPN） | [传统 VPN](user-guide/vpn.md) |
 | 专业版与许可证 | [专业版与许可证](user-guide.md#license) |
 | 遇到问题 | [故障排查](user-guide.md#troubleshooting)、[兼容性与功能边界](user-guide.md#compatibility) |
 | 环境变量与命令 | [配置与命令参考](user-guide.md#configuration) |
