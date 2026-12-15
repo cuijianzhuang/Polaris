@@ -22,7 +22,7 @@ function Resource({ value, label, connected }: { value: number; label: string; c
 
 export type NodeReviewAction = 'approve' | 'reject' | 'suspend'
 
-export default function NodeBrowser({ nodes, selected, traffic, open, onOpen, onSelect, badge, owner, onOwnerChange, onReview }: {
+export default function NodeBrowser({ nodes, selected, traffic, open, onOpen, onSelect, badge, owner, onOwnerChange, onReview, variant = 'all', emptyText }: {
   nodes: Node[]; selected?: Node; traffic?: Record<string, NodeTraffic>; open: boolean
   onOpen: (open: boolean) => void; onSelect: (node: Node) => void; badge: (node: Node) => ReactNode
   // Owner filter is controlled by the page so /nodes?owner=<userId> (from
@@ -30,6 +30,15 @@ export default function NodeBrowser({ nodes, selected, traffic, open, onOpen, on
   owner: string; onOwnerChange: (v: string) => void
   // When set, user-brought rows get inline review actions (admin only).
   onReview?: (node: Node, action: NodeReviewAction) => void
+  // The nodes page splits admin fleets into own / user-hosted tabs and
+  // passes the active slice as a variant: 'own' hides every user-node
+  // element (owner column, review actions, owner filter), 'user' shows
+  // them all including card-level review actions. 'all' (scoped and
+  // member views) keeps the combined list exactly as before.
+  variant?: 'all' | 'own' | 'user'
+  // Shown instead of the generic no-match empty state when the slice
+  // itself is empty (e.g. the user-hosted tab before anyone applies).
+  emptyText?: string
 }) {
   const [query, setQuery] = useState(''), [status, setStatus] = useState(''), [region, setRegion] = useState(''), [core, setCore] = useState('')
   const [pendingOnly, setPendingOnly] = useState(false)
@@ -99,20 +108,29 @@ export default function NodeBrowser({ nodes, selected, traffic, open, onOpen, on
         </GlassSelectField>
         <GlassSelectField aria-label={t('节点地区')} value={region} onChange={(e) => setRegion(e.target.value)}><option value="">{t('全部地区')}</option>{regions.map((r) => <option key={r}>{r}</option>)}</GlassSelectField>
         <GlassSelectField aria-label={t('节点内核')} value={core} onChange={(e) => setCore(e.target.value)}><option value="">{t('全部内核')}</option>{cores.map((c) => <option key={c} value={c}>{coreLabel[c] ?? c}</option>)}</GlassSelectField>
-        <GlassSelectField aria-label={t('节点归属')} value={owner} onChange={(e) => onOwnerChange(e.target.value)}>
+        {variant === 'all' && <GlassSelectField aria-label={t('节点归属')} value={owner} onChange={(e) => onOwnerChange(e.target.value)}>
           <option value="">{t('全部归属')}</option><option value="admin">{t('管理员')}</option><option value="user">{t('用户节点')}</option>
           {owners.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-        </GlassSelectField>
+        </GlassSelectField>}
         <GlassSelectField aria-label={t('节点排序')} value={sort} onChange={(e) => setSort(e.target.value)}>
           <option value="default">{t('默认顺序')}</option><option value="name">{t('名称排序')}</option><option value="attention">{t('需关注优先')}</option><option value="cpu">{t('CPU 从高到低')}</option><option value="mem">{t('内存从高到低')}</option><option value="traffic">{t('服务器流量从高到低')}</option>
         </GlassSelectField>
       </div>
       {(active || nodes.length > size) && <div className="node-browser-meta"><span role="status">{t('显示 {from}–{to} / {total} 个节点', { from: filtered.length ? (current - 1) * size + 1 : 0, to: Math.min(current * size, filtered.length), total: filtered.length })}</span>{active && <button className="link" type="button" onClick={clear}>{t('清除筛选')}</button>}{!selectedVisible && <span>{t('当前节点不在筛选结果中')}</span>}</div>}
-      {filtered.length === 0 ? <div className="card"><Empty>{t('没有匹配的节点')}<GlassButton size="sm" onClick={clear}>{t('清除筛选')}</GlassButton></Empty></div> : view === 'cards' ? <div className="nodes" role="group" aria-label={t('选择节点')}>
-        {shown.map((n) => <NodeCard key={n.id} n={n} on={selected?.id === n.id} onClick={() => onSelect(n)} traffic={traffic?.[n.id]} badge={<>{badge(n)}<MediaBadges data={media.data?.nodes[n.id]} /><UnlockBadges data={unlock.data?.nodes[n.id]} names={Object.fromEntries(nodes.map((x) => [x.id, x.name]))} /></>} />)}
+      {filtered.length === 0 ? <div className="card"><Empty>{nodes.length === 0 && emptyText ? emptyText : <>{t('没有匹配的节点')}<GlassButton size="sm" onClick={clear}>{t('清除筛选')}</GlassButton></>}</Empty></div> : view === 'cards' ? <div className="nodes" role="group" aria-label={t('选择节点')}>
+        {shown.map((n) => {
+          const card = <NodeCard key={n.id} n={n} on={selected?.id === n.id} onClick={() => onSelect(n)} traffic={traffic?.[n.id]} ownerKind={variant === 'user'} badge={<>{badge(n)}<MediaBadges data={media.data?.nodes[n.id]} /><UnlockBadges data={unlock.data?.nodes[n.id]} names={Object.fromEntries(nodes.map((x) => [x.id, x.name]))} /></>} />
+          // Card-level review actions live outside the card button (a
+          // button cannot nest buttons), in an actions row under it.
+          if (variant !== 'user' || !onReview || !n.ownerId || (n.reviewState !== 'pending' && n.reviewState !== 'approved')) return card
+          return <div className="ncard-wrap" key={n.id}>{card}<div className="ncard-actions">
+            {n.reviewState === 'pending' && <><GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => onReview(n, 'approve')}>{t('批准')}</GlassButton><GlassButton size="sm" danger onClick={() => onReview(n, 'reject')}>{t('拒绝')}</GlassButton></>}
+            {n.reviewState === 'approved' && <GlassButton size="sm" onClick={() => onReview(n, 'suspend')}>{t('停用')}</GlassButton>}
+          </div></div>
+        })}
       </div> : <div className="card flush node-list"><div className="scroll">
         <table className="rtable" aria-label={t('节点列表')}>
-          <thead><tr><th scope="col">{t('节点')}</th><th scope="col">{t('状态')}</th><th scope="col">{t('归属')}</th><th scope="col">{t('资源')}</th><th scope="col">{t('实时速率')}</th><th scope="col">{t('服务器流量')}</th><th scope="col">{t('内核')}</th>{onReview && <th scope="col">{t('操作')}</th>}</tr></thead>
+          <thead><tr><th scope="col">{t('节点')}</th><th scope="col">{t('状态')}</th>{variant !== 'own' && <th scope="col">{t('归属')}</th>}<th scope="col">{t('资源')}</th><th scope="col">{t('实时速率')}</th><th scope="col">{t('服务器流量')}</th><th scope="col">{t('内核')}</th>{onReview && variant !== 'own' && <th scope="col">{t('操作')}</th>}</tr></thead>
           <tbody>{shown.map((n) => {
             const st = nodeStatus[n.status] ?? nodeStatus.pending
             const problem = n.progress?.error || n.lastError || n.cores.find((c) => c.error)?.error
@@ -121,12 +139,12 @@ export default function NodeBrowser({ nodes, selected, traffic, open, onOpen, on
                 <span className="node-list-name"><i className="dot" style={{ background: st.color }} /><CountryFlag code={n.flag} /> <FlagText>{nodeDisplayName(n)}</FlagText>{n.line && <span className="tag">{n.line}</span>}{badge(n)}</span><span className="node-list-address">{[n.region, n.domain || n.address || n.publicIpv4 || n.publicIpv6].filter(Boolean).join(' · ') || t('无公网地址')}<MediaBadges data={media.data?.nodes[n.id]} /><UnlockBadges data={unlock.data?.nodes[n.id]} names={Object.fromEntries(nodes.map((x) => [x.id, x.name]))} /></span>
               </button></td>
               <td data-label={t('状态')}><div className="node-list-state"><span className={'st ' + st.cls}>{st.label}</span>{n.progress?.active ? <span className="small mute">{t('处理中…')}</span> : problem ? <span className="small node-problem" title={problem}>{t('有错误')}</span> : n.appliedRev < n.desiredRev ? <span className="small mute">{t('等待同步')}</span> : null}</div></td>
-              <td data-label={t('归属')}>{n.ownerId ? <span>{n.ownerName || n.ownerId}<NodeReviewBadge n={n} /></span> : <span className="mute">{t('管理员')}</span>}</td>
+              {variant !== 'own' && <td data-label={t('归属')}>{n.ownerId ? <span>{variant === 'user' ? `${t('用户托管')} · ${n.ownerName || n.ownerId}` : (n.ownerName || n.ownerId)}<NodeReviewBadge n={n} /></span> : <span className="mute">{t('管理员')}</span>}</td>}
               <td data-label={t('资源')}><div className="node-resources"><Resource value={n.system.cpu} label="CPU" connected={n.connected} /><Resource value={n.system.mem} label={t('内存')} connected={n.connected} /></div></td>
               <td data-label={t('实时速率')}><div className="node-list-rates mono">{n.connected ? <><span>↓ {bps(n.system.rxBps)}</span><span>↑ {bps(n.system.txBps)}</span></> : '—'}</div></td>
               <td data-label={t('服务器流量')}>{n.netLimit || netUsed(n) ? <NetUsage n={n} /> : <span className="mute">—</span>}</td>
               <td data-label={t('内核')}><div className="node-list-cores" title={n.cores.map((c) => coreLabel[c.type]).join(' · ')}>{n.cores.slice(0, 3).map((c) => <span key={c.id} className={coreTagClass(c.type)}>{coreShort[c.type]}</span>)}{n.cores.length > 3 && <span className="tag">+{n.cores.length - 3}</span>}{n.cores.length === 0 && <span className="mute">—</span>}</div></td>
-              {onReview && <td data-label={t('操作')}><div className="row" style={{ flexWrap: 'nowrap' }}>
+              {onReview && variant !== 'own' && <td data-label={t('操作')}><div className="row" style={{ flexWrap: 'nowrap' }}>
                 {n.ownerId && n.reviewState === 'pending' && <><GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={() => onReview(n, 'approve')}>{t('批准')}</GlassButton><GlassButton size="sm" danger onClick={() => onReview(n, 'reject')}>{t('拒绝')}</GlassButton></>}
                 {n.ownerId && n.reviewState === 'approved' && <GlassButton size="sm" onClick={() => onReview(n, 'suspend')}>{t('停用')}</GlassButton>}
               </div></td>}

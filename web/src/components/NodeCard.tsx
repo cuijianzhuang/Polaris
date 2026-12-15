@@ -144,7 +144,7 @@ export function NodeReviewBadge({ n }: { n: Node }) {
 
 // NodeCard is one tile of the node wall: status, live rate with a sparkline,
 // CPU and memory rings, today's traffic and cores.
-export default function NodeCard({ n, on, onClick, traffic, badge }: { n: Node; on: boolean; onClick: () => void; traffic?: NodeTraffic; badge?: ReactNode }) {
+export default function NodeCard({ n, on, onClick, traffic, badge, ownerKind }: { n: Node; on: boolean; onClick: () => void; traffic?: NodeTraffic; badge?: ReactNode; ownerKind?: boolean }) {
   const st = nodeStatus[n.status] ?? nodeStatus.pending
   const addr = n.domain || n.address || n.publicIpv4 || n.publicIpv6 // same order as the subscription
   return (
@@ -153,7 +153,7 @@ export default function NodeCard({ n, on, onClick, traffic, badge }: { n: Node; 
         <span className="nc-name"><span className={'dot' + (n.status === 'online' ? ' live' : '')} style={{ background: st.color, color: st.color }} /><CountryFlag code={n.flag} /> <FlagText>{nodeDisplayName(n)}</FlagText>{(n.level ?? 0) > 0 && <span className="tag info-tag" style={{ marginLeft: 6 }}>Lv.{n.level}</span>}<NodeReviewBadge n={n} /></span>
         <span className={'st ' + st.cls}>{st.label}</span>
       </div>
-      <div className="nc-sub">{[n.region, addr].filter(Boolean).join(' · ') || <span style={{ color: 'var(--warn-ink)' }}>{t('无公网地址')}</span>}{n.ownerId && <span className="tag" style={{ marginLeft: 6 }} title={t('归属用户')}>{n.ownerName || n.ownerId}</span>}{badge}</div>
+      <div className="nc-sub">{[n.region, addr].filter(Boolean).join(' · ') || <span style={{ color: 'var(--warn-ink)' }}>{t('无公网地址')}</span>}{n.ownerId && <span className="tag" style={{ marginLeft: 6 }} title={t('归属用户')}>{ownerKind ? `${t('用户托管')} · ${n.ownerName || n.ownerId}` : (n.ownerName || n.ownerId)}</span>}{badge}</div>
       {n.connected ? (
         <div className="nc-body">
           <div className="nc-rate">
