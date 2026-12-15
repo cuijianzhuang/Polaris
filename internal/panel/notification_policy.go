@@ -52,6 +52,7 @@ var notificationKinds = map[string]notificationKind{
 	"operational_alert":  {Group: "operational_alert"},
 	"cdn_ips_stale":      {Group: "cdn_ips", Paired: true},
 	"cdn_ips_fresh":      {Group: "cdn_ips", Paired: true, Recovery: true},
+	"ovpn_cert_expiry":   {Group: "ovpn_cert_expiry"},
 }
 
 type notificationWindow struct {
