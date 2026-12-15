@@ -1253,7 +1253,7 @@ func AllModels() []any {
 		&DNSConfig{}, &RuleSet{}, &APIToken{}, &IdempotencyKey{}, &Webhook{}, &WebhookDelivery{}, &Plugin{},
 		&Order{}, &RedeemCode{}, &TrafficPack{}, &PlanNodeRate{}, &UserNotice{},
 		&ClusterOperation{}, &ClusterDelivery{}, &OperationalStatus{}, &NotificationState{}, &RelayBusinessStatus{}, &PaymentReceipt{}, &ShopBuyerLock{}, &RefundJob{}, &USDTReservation{}, &TrafficInbox{}, &TrafficCursor{}, &TrafficBatchSeen{}, &ClusterLease{}, &ClusterSecret{}, &AgentPresence{}, &BusPayload{}, &EphemeralKV{}, &ClusterMember{}, &Coupon{}, &CouponUse{}, &Ticket{}, &TicketMessage{}, &NodeProvider{}, &ProbeTarget{}, &NodeLatency{}, &NodeRouteTrace{}, &NodeRouteLine{}, &NodeRouteSchedule{}, &NodeRouteScheduleState{}, &NodeMediaCheck{}, &NodeUnlock{}, &UnlockClient{}, &UnlockTrafficDay{}, &NodeGame{}, &GameTrafficDay{}, &GameSession{}, &UpgradeRollout{}, &NodeExternalMetric{}, &CDNIPReport{}, &NodeLineAccess{},
-		&RemotePanel{}, &HAJoinToken{}, &HAPeer{}, &VPNCa{}, &UserOVPNCert{}, &OVPNServerCert{}, &OVPNStaticIP{},
+		&RemotePanel{}, &HAJoinToken{}, &HAPeer{}, &VPNCa{}, &UserOVPNCert{}, &OVPNServerCert{}, &OVPNStaticIP{}, &OVPNCertAlert{},
 	}
 }
 
@@ -1904,4 +1904,17 @@ type OVPNServerCert struct {
 	KeyEnc    string    `gorm:"type:text" json:"-"`
 	ExpiresAt time.Time `json:"expiresAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// OVPNCertAlert records that one expiry warning tier was already sent
+// for one OpenVPN certificate subject, so the hourly scan never sends
+// the same tier twice for the same expiry. Subject is "user:<certID>",
+// "ca:default", "ca:previous" or "server:<inboundID>"; Tier is 30 or 7
+// (days). A reissue changes ExpiresAt, which no longer matches the
+// recorded row, so the new certificate warns on its own schedule.
+type OVPNCertAlert struct {
+	Subject   string    `gorm:"primaryKey;size:80"`
+	Tier      int       `gorm:"primaryKey"`
+	ExpiresAt time.Time // expiry the sent warning referred to
+	SentAt    time.Time
 }
