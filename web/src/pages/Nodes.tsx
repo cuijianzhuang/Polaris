@@ -444,6 +444,17 @@ export default function Nodes() {
   const [params, setParams] = useSearchParams()
   const [ownerFilter, setOwnerFilter] = useState(() => params.get('owner') ?? '')
   useEffect(() => { const v = params.get('owner'); if (v !== null) setOwnerFilter(v) }, [params])
+  // Full admins get two tabs — own fleet and user-hosted nodes — instead
+  // of one mixed list. Scoped operators and members keep the single
+  // combined list they have always had. A /nodes?owner=… link (from the
+  // user list) lands on the tab that contains those nodes.
+  const adminView = !scoped && !member
+  const [nodeTab, setNodeTab] = useState<'own' | 'user'>('own')
+  useEffect(() => { if (adminView && ownerFilter) setNodeTab(ownerFilter === 'admin' ? 'own' : 'user') }, [adminView, ownerFilter])
+  const ownNodes = nodes.filter((n) => !n.ownerId)
+  const userNodes = nodes.filter((n) => !!n.ownerId)
+  const pendingUser = userNodes.filter((n) => n.reviewState === 'pending').length
+  const tabNodes = adminView ? (nodeTab === 'own' ? ownNodes : userNodes) : nodes
   const [selId, setSelId] = useState<string | null>(params.get('id'))
   const [browserOpen, setBrowserOpen] = useState(true)
   const [editing, setEditing] = useState<Node | 'new' | null>(params.get('new') ? 'new' : null)
@@ -555,7 +566,14 @@ export default function Nodes() {
       {!scoped && <RolloutPanel nodes={nodes} refresh={rolloutTick} />}
       {nodes.length === 0 ? <div className="card"><Empty>{member ? t('你还没有自己的节点。点击「添加节点」生成一行安装命令，在你的服务器上执行即可接入。') : scoped ? t('没有分配给你的节点，请联系超级管理员。') : <>{t('还没有节点。')}{t('点击「添加节点」生成一行安装命令，在服务器上执行即可接入。')}</>}</Empty></div> : (
         <>
-          <NodeBrowser nodes={nodes} selected={sel} traffic={traffic.data} open={browserOpen} onOpen={setBrowserOpen} onSelect={selectNode}
+          {adminView && (
+            <div className="tabs" role="tablist" aria-label={t('节点归属')} style={{ marginBottom: 14 }}>
+              <button type="button" role="tab" aria-selected={nodeTab === 'own'} className={'tab' + (nodeTab === 'own' ? ' on' : '')} onClick={() => setNodeTab('own')}>{t('自有节点')}<span className="chip-n">{ownNodes.length}</span></button>
+              <button type="button" role="tab" aria-selected={nodeTab === 'user'} className={'tab' + (nodeTab === 'user' ? ' on' : '')} onClick={() => setNodeTab('user')}>{t('用户托管')}<span className="chip-n">{userNodes.length}</span>{pendingUser > 0 && <span className="tag warn" style={{ marginLeft: 6 }}>{t('待审批 {n}', { n: pendingUser })}</span>}</button>
+            </div>
+          )}
+          <NodeBrowser key={adminView ? nodeTab : 'all'} nodes={tabNodes} selected={sel} traffic={traffic.data} open={browserOpen} onOpen={setBrowserOpen} onSelect={selectNode}
+            variant={adminView ? nodeTab : 'all'} emptyText={adminView ? (nodeTab === 'own' ? t('暂无自有节点') : t('暂无用户托管节点')) : undefined}
             owner={ownerFilter} onOwnerChange={setOwnerFilter} onReview={scoped ? undefined : review}
             badge={(n) => upgrading[n.id] ? <span className="tag info-tag">{t('升级中…')}</span> : outdated(n) ? <span className="tag warn">{t('可升级')}</span> : null} />
           {selId && !sel && <div className="note warn" role="status">{t('所选节点已不存在，请重新选择节点')}</div>}
