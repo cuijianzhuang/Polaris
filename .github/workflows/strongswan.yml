@@ -79,13 +79,25 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      # Fetch upstream tarballs on the host (modern curl) and verify
+      # their pinned hashes here: downloads from inside the bullseye
+      # container kept dying with bare 400s (see scripts/vpn/download.sh).
+      # The container picks the tarballs up from /work/.vpn-vendor.
+      - name: Pre-fetch upstream tarballs on the host
+        env:
+          V: ${{ needs.plan.outputs.version }}
+          OSSL: ${{ needs.plan.outputs.openssl_version }}
+        run: |
+          set -euo pipefail
+          bash .github/scripts/vpn/vendor-fetch.sh strongswan "$V" "$OSSL"
       - name: Build in the bullseye baseline container
         env:
           V: ${{ needs.plan.outputs.version }}
           OSSL: ${{ needs.plan.outputs.openssl_version }}
         run: |
           set -euo pipefail
-          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work debian:bullseye \
+          docker run --rm -e VPN_VENDOR_DIR=/work/.vpn-vendor \
+            -v "$GITHUB_WORKSPACE:/work" -w /work debian:bullseye \
             bash .github/scripts/vpn/build-strongswan.sh "$V" "$OSSL" dist
           ls -la dist/
       - uses: actions/upload-artifact@v4

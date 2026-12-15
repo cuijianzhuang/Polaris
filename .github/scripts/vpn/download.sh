@@ -1,23 +1,69 @@
-# Shared upstream-tarball download for the VPN build scripts.
-# Sourced (not executed) by build-*.sh before their fetches.
+# Shared upstream-tarball fetching for the VPN build scripts.
+# Sourced (not executed) by build-*.sh and vendor-fetch.sh.
 #
-# Both download endpoints used here have been seen killing transfers
-# from the CI containers on both build architectures at once (runs
-# 49494508740 / 49494509004): the OpenVPN GitHub-release fetch died
-# mid-transfer with "curl: (92) HTTP/2 stream 0 was not closed
-# cleanly: PROTOCOL_ERROR", and the strongSwan fetch was rejected
-# with HTTP 400 right after the OpenSSL stage. Forcing HTTP/1.1
-# sidesteps the HTTP/2 negotiation entirely, and the retries ride
-# out transient network failures instead of failing the whole build
-# line on a single dropped connection. The pinned SHA-256 check in
-# each caller still gates whatever bytes land — retries never weaken
+# Round 3 of the build-line download saga (see PR history): fetching
+# inside the bullseye container kept dying even after the round-2
+# hardening below. The first in-container download (OpenSSL, from
+# github.com) succeeded and compiled, then the second one — the
+# strongSwan site on one line, a GitHub release on the other — was
+# rejected with a bare "400 Bad Request" on every retry, on both
+# architectures at once (runs 49500480328 / 49500480406). The same URLs
+# fetch fine from a modern client, so suspicion falls on the
+# container's old curl 7.74 interacting with the CDNs, but the root
+# cause is NOT pinned down — -f hid the response body, so there was
+# nothing to diagnose from. Rather than keep tuning a client we cannot
+# inspect, the workflows now download on the host runner (modern curl)
+# via vendor-fetch.sh and hand the container hash-verified tarballs;
+# fetch() below prefers those. download() remains as the fallback for
+# manual/local builds, now with a response probe on failure so the
+# next rejection leaves evidence.
+#
+# The original round-2 reasoning still applies to download() itself:
+# both endpoints have been seen killing transfers from CI (run
+# 49494509004 died mid-transfer with "curl: (92) HTTP/2 stream 0 was
+# not closed cleanly: PROTOCOL_ERROR"), so HTTP/1.1 is forced and
+# transient failures are retried. The pinned SHA-256 check in each
+# caller still gates whatever bytes land — retries never weaken
 # verification.
 #
 # --retry-all-errors needs curl >= 7.71; the bullseye baseline ships
 # 7.74 and the GitHub-hosted runners are far newer.
 download() {
   local out="$1" url="$2"
-  curl -fsSL --http1.1 \
-    --retry 3 --retry-delay 5 --retry-all-errors \
-    -o "$out" "$url"
+  if curl -fsSL --http1.1 \
+      --retry 3 --retry-delay 5 --retry-all-errors \
+      -o "$out" "$url"; then
+    return 0
+  fi
+  # Retries exhausted. -f swallowed the response, so re-issue the
+  # request once without it and log the headers plus the first bytes
+  # of the body — who rejected us (upstream, CDN, middlebox) and why
+  # is usually written right there. The probe is diagnostics only and
+  # never masks the failure.
+  echo "download: $url failed after retries; response probe follows" >&2
+  local probe_body
+  probe_body="$(mktemp)"
+  curl -sSL --http1.1 --max-time 60 -D - -o "$probe_body" "$url" >&2 || true
+  echo "--- response body (first 2048 bytes) ---" >&2
+  head -c 2048 "$probe_body" >&2 || true
+  echo "" >&2
+  echo "--- end of probe ---" >&2
+  rm -f "$probe_body"
+  return 1
+}
+
+# fetch <out> <url> — prefer a host-pre-fetched tarball from
+# $VPN_VENDOR_DIR (vendor-fetch.sh already verified its pinned
+# SHA-256 on the host; callers re-verify after the copy anyway), and
+# fall back to download() when no vendored copy exists so manual
+# builds outside the workflows keep working.
+fetch() {
+  local out="$1" url="$2"
+  local vendored="${VPN_VENDOR_DIR:-}/$(basename "$out")"
+  if [ -n "${VPN_VENDOR_DIR:-}" ] && [ -f "$vendored" ]; then
+    echo "fetch: using pre-fetched $vendored"
+    cp "$vendored" "$out"
+    return 0
+  fi
+  download "$out" "$url"
 }

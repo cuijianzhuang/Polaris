@@ -18,15 +18,6 @@ OSSL_VERSION="${2:?usage: build-openvpn.sh <version> <openssl-version> <dist-dir
 DIST="$(mkdir -p "${3:?usage: build-openvpn.sh <version> <openssl-version> <dist-dir>}" && cd "$3" && pwd)"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-sha256_for() {
-  case "$1" in
-    2.6.22) echo "f46df740f05f86020137a41cfc8814352391cf861ed57f57b4e815cb97c1d2cf" ;;
-    *) echo "" ;;
-  esac
-}
-SHA="$(sha256_for "$VERSION")"
-[ -n "$SHA" ] || { echo "no pinned SHA-256 for OpenVPN $VERSION" >&2; exit 1; }
-
 case "$(uname -m)" in
   x86_64) ARCH=amd64 ;;
   aarch64|arm64) ARCH=arm64 ;;
@@ -40,6 +31,12 @@ export DEBIAN_FRONTEND=noninteractive
 . "$SCRIPT_DIR/apt-archive.sh"
 # shellcheck source=download.sh
 . "$SCRIPT_DIR/download.sh"
+# shellcheck source=hashes.sh
+. "$SCRIPT_DIR/hashes.sh"
+# The pinned SHA-256 lives in hashes.sh, the single source shared
+# with vendor-fetch.sh.
+SHA="$(pinned_sha256 openvpn "$VERSION")"
+[ -n "$SHA" ] || { echo "no pinned SHA-256 for OpenVPN $VERSION; add it to hashes.sh first" >&2; exit 1; }
 prepare_apt_sources
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
@@ -51,13 +48,14 @@ OSSL=/tmp/polaris-ossl
 "$SCRIPT_DIR/build-openssl.sh" "$OSSL_VERSION" "$OSSL"
 if [ -f "$OSSL/lib/libcrypto.a" ]; then OSSL_LIB="$OSSL/lib"; else OSSL_LIB="$OSSL/lib64"; fi
 
-# 2. OpenVPN from the official GitHub release tarball, hash pinned above.
+# 2. OpenVPN from the official GitHub release tarball, hash pinned in
+# hashes.sh. fetch() prefers the host-pre-fetched copy from
+# $VPN_VENDOR_DIR.
 WORK="$(mktemp -d)"
 cd "$WORK"
-download openvpn.tar.gz \
-  "https://github.com/OpenVPN/openvpn/releases/download/v$VERSION/openvpn-$VERSION.tar.gz"
-echo "$SHA  openvpn.tar.gz" | sha256sum -c -
-tar -xzf openvpn.tar.gz
+fetch "$(tarball_file openvpn)" "$(tarball_url openvpn "$VERSION")"
+echo "$SHA  $(tarball_file openvpn)" | sha256sum -c -
+tar -xzf "$(tarball_file openvpn)"
 cd "openvpn-$VERSION"
 
 STAGE=/tmp/polaris-stage
