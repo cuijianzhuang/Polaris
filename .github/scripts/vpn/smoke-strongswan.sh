@@ -112,7 +112,7 @@ connections {
     children {
       l2tp {
         mode = transport
-        local_ts = dynamic[udp/1701]
+        local_ts = dynamic[17/1701]
         esp_proposals = aes256-sha256,aes256-sha1,aes128-sha1,3des-sha1
       }
     }
