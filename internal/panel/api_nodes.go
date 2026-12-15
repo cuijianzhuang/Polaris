@@ -908,7 +908,10 @@ func (s *Server) restartCore(c *gin.Context) {
 		dbError(c, err)
 		return
 	}
-	res, err := s.hub.Command(c, cur.NodeID, "restart_core", map[string]string{"type": string(cur.Type)}, 30*time.Second)
+	// 120s, not the usual 30: restarting a core that is stopped makes the
+	// agent converge it from the current spec, which can include an
+	// install and a cold start.
+	res, err := s.hub.Command(c, cur.NodeID, "restart_core", map[string]string{"type": string(cur.Type)}, 120*time.Second)
 	if err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 		return

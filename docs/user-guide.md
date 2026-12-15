@@ -1450,6 +1450,7 @@ PostgreSQL 地址可以写成 `postgres://` / `postgresql://` URL，也可以写
 | IKEv2 手动填参数连不上（自签入站） | 入站是否勾了「面板自签证书」 | 自签入站必须用用户中心的描述文件安装（含证书钉扎），或先手动导入服务器证书；改用域名证书则不受此限 |
 | OpenVPN 提示证书错误或突然断开 | 证书是否被吊销、重签、过期或 CA 已轮换 | 回用户中心重新下载 .ovpn；管理员在 OpenVPN 模块页的证书名册核对状态，到期前在用户抽屉重签 |
 | strongSwan 内核启动失败，日志有 `charon exited during startup: exit status 66` 与 `expanding file pattern '.../strongswan.d/...' failed` | strongswan.conf 引用的 strongswan.d 包含目录缺失（旧版 Agent 未创建） | 升级 Agent 后自动修复（启动前自动建目录）；旧版临时恢复：在节点执行 `mkdir -p /var/lib/polaris-agent/run/strongswan/strongswan.d/charon && touch /var/lib/polaris-agent/run/strongswan/strongswan.d/polaris.conf /var/lib/polaris-agent/run/strongswan/strongswan.d/charon/polaris.conf` 后重启该内核 |
+| 内核显示「已停止」（如 strongSwan / OpenVPN 此前启动失败） | 内核进程未运行 | 直接在内核卡片点「重启」：运行中的内核是原地重启，已停止的内核会按当前配置完整重新拉起（重新渲染并启动）；若仍失败，报错即为内核本次启动失败的真实原因，按原因处理后再次点重启即可，不必靠重新下发入站绕行 |
 
 一键安装的主控可收集：
 
