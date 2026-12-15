@@ -70,3 +70,30 @@ func TestOnlineIPsViaMgmt(t *testing.T) {
 		t.Fatalf("online = %v, want u1 at 10.11.0.2", ips)
 	}
 }
+
+// TestParseStatusRealCapture pins the parser to a byte-for-byte
+// capture from the pinned OpenVPN 2.6.22 daemon (real client
+// connected, cert-only auth), so a format drift in either the
+// daemon or a paraphrased fixture breaks loudly here instead of
+// silently emptying the online view in production.
+func TestParseStatusRealCapture(t *testing.T) {
+	lines := []string{
+		"OpenVPN CLIENT LIST",
+		"Updated,2026-12-15 14:27:48",
+		"Common Name,Real Address,Bytes Received,Bytes Sent,Connected Since",
+		"alice,127.0.0.1:35390,5296,4877,2026-12-15 14:27:15",
+		"ROUTING TABLE",
+		"Virtual Address,Common Name,Real Address,Last Ref",
+		"10.12.0.2,alice,127.0.0.1:35390,2026-12-15 14:27:15",
+		"GLOBAL STATS",
+		"Max bcast/mcast queue length,1",
+	}
+	conns := parseStatus(lines)
+	if len(conns) != 1 {
+		t.Fatalf("conns = %v, want exactly alice", conns)
+	}
+	c := conns[0]
+	if c.CN != "alice" || c.VirtualIP != "10.12.0.2" || c.BytesIn != 5296 || c.BytesOut != 4877 {
+		t.Fatalf("conn = %+v, want alice at 10.12.0.2 with 5296/4877", c)
+	}
+}
