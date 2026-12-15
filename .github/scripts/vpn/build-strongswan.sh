@@ -44,6 +44,8 @@ esac
 export DEBIAN_FRONTEND=noninteractive
 # shellcheck source=apt-archive.sh
 . "$SCRIPT_DIR/apt-archive.sh"
+# shellcheck source=download.sh
+. "$SCRIPT_DIR/download.sh"
 prepare_apt_sources
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
@@ -58,7 +60,7 @@ if [ -f "$OSSL/lib/libcrypto.a" ]; then OSSL_LIB="$OSSL/lib"; else OSSL_LIB="$OS
 # 2. strongSwan from the official tarball, hash pinned above.
 WORK="$(mktemp -d)"
 cd "$WORK"
-curl -fsSL -o strongswan.tar.bz2 "https://download.strongswan.org/strongswan-$VERSION.tar.bz2"
+download strongswan.tar.bz2 "https://download.strongswan.org/strongswan-$VERSION.tar.bz2"
 echo "$SHA  strongswan.tar.bz2" | sha256sum -c -
 tar -xjf strongswan.tar.bz2
 cd "strongswan-$VERSION"
