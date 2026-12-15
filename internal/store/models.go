@@ -1260,7 +1260,7 @@ func AllModels() []any {
 		&DNSConfig{}, &RuleSet{}, &APIToken{}, &IdempotencyKey{}, &Webhook{}, &WebhookDelivery{}, &Plugin{},
 		&Order{}, &RedeemCode{}, &TrafficPack{}, &PlanNodeRate{}, &UserNotice{},
 		&ClusterOperation{}, &ClusterDelivery{}, &OperationalStatus{}, &NotificationState{}, &RelayBusinessStatus{}, &PaymentReceipt{}, &ShopBuyerLock{}, &RefundJob{}, &USDTReservation{}, &TrafficInbox{}, &TrafficCursor{}, &TrafficBatchSeen{}, &ClusterLease{}, &ClusterSecret{}, &AgentPresence{}, &BusPayload{}, &EphemeralKV{}, &ClusterMember{}, &Coupon{}, &CouponUse{}, &Ticket{}, &TicketMessage{}, &NodeProvider{}, &ProbeTarget{}, &NodeLatency{}, &NodeRouteTrace{}, &NodeRouteLine{}, &NodeRouteSchedule{}, &NodeRouteScheduleState{}, &NodeMediaCheck{}, &NodeUnlock{}, &UnlockClient{}, &UnlockTrafficDay{}, &NodeGame{}, &GameTrafficDay{}, &GameSession{}, &UpgradeRollout{}, &NodeExternalMetric{}, &CDNIPReport{}, &NodeLineAccess{},
-		&RemotePanel{}, &HAJoinToken{}, &HAPeer{}, &VPNCa{}, &UserOVPNCert{}, &OVPNServerCert{}, &OVPNStaticIP{}, &OVPNCertAlert{},
+		&RemotePanel{}, &HAJoinToken{}, &HAPeer{}, &VPNCa{}, &UserOVPNCert{}, &OVPNProfileToken{}, &OVPNServerCert{}, &OVPNStaticIP{}, &OVPNCertAlert{},
 	}
 }
 
@@ -1889,6 +1889,23 @@ type UserOVPNCert struct {
 	IssuedAt       time.Time  `json:"issuedAt"`
 	ExpiresAt      time.Time  `json:"expiresAt"`
 	RevokedAt      *time.Time `json:"revokedAt,omitempty"`
+}
+
+// OVPNProfileToken is a one-time, short-lived download token for a
+// user's assembled .ovpn profile (portal QR delivery). Only the
+// SHA-256 of the token is stored; the plaintext travels in the
+// download URL the QR code carries. It is bound to one user and one
+// OpenVPN inbound, expires minutes after issue and is consumed by
+// the first successful download, so a photographed QR code is a
+// single-use, five-minute credential — not the profile itself.
+type OVPNProfileToken struct {
+	ID        string     `gorm:"primaryKey;size:32"`
+	TokenHash string     `gorm:"size:64;uniqueIndex"`
+	UserID    string     `gorm:"size:32;not null;index"`
+	InboundID string     `gorm:"size:32;not null;index"`
+	CreatedAt time.Time  `gorm:"not null;index"`
+	ExpiresAt time.Time  `gorm:"not null;index"`
+	UsedAt    *time.Time `gorm:"index"`
 }
 
 // OVPNServerCert is the per-inbound OpenVPN server certificate the

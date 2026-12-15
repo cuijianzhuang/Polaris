@@ -174,6 +174,7 @@ func (s *Server) Router() http.Handler {
 		r.GET(portalPath+"/vpn", s.portalGate(decoy, s.portalVPN))
 		r.GET(portalPath+"/vpn/ovpn/:inboundID", s.portalGate(decoy, s.portalVPNDownload))
 		r.GET(portalPath+"/vpn/ovpn/:inboundID/qr", s.portalGate(decoy, s.portalVPNOVPNQR))
+		r.GET(portalPath+"/vpn/ovpn-dl/:token", s.portalVPNDownloadByToken)
 		r.GET(portalPath+"/vpn/mobileconfig/:inboundID", s.portalGate(decoy, s.portalVPNMobileconfig))
 		r.GET(portalPath+"/vpn/export/:inboundID", s.portalGate(decoy, s.portalVPNExport))
 		r.POST(portalPath+"/game/reset-token", s.portalGate(decoy, s.portalGameResetToken))

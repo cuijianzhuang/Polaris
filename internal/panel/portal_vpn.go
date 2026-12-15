@@ -171,28 +171,22 @@ func (s *Server) portalVPN(c *gin.Context) {
 	s.renderPortalSection(c, http.StatusOK, "vpn", "VPN 接入", portalVPNTpl, data, u)
 }
 
-// portalOVPNProfile resolves the portal user, the OpenVPN inbound
-// from :inboundID and the user's entitlement, issues the certificate
-// on first use and returns the assembled .ovpn text. It is the one
-// assembly path shared by the .ovpn download and the QR endpoint, so
-// the two can never drift apart. On any failure it has already
-// written the response and ok is false.
-func (s *Server) portalOVPNProfile(c *gin.Context) (u *store.User, in *store.Inbound, profile string, ok bool) {
-	u = s.portalUser(c)
-	if u == nil {
-		c.Redirect(http.StatusFound, portalPath)
-		return nil, nil, "", false
-	}
+// ovpnInboundFor resolves one OpenVPN inbound and the user's
+// entitlement to it, writing the error response itself. It is the
+// gate shared by the profile assembly and the QR token issue, so a
+// token can never be minted for an inbound the download would
+// refuse anyway.
+func (s *Server) ovpnInboundFor(c *gin.Context, u *store.User, inboundID string) (in *store.Inbound, ok bool) {
 	in = &store.Inbound{}
-	if err := s.st.DB.First(in, "id = ? AND core = ?", c.Param("inboundID"), model.CoreOpenVPN).Error; err != nil {
+	if err := s.st.DB.First(in, "id = ? AND core = ?", inboundID, model.CoreOpenVPN).Error; err != nil {
 		c.String(http.StatusNotFound, "入站不存在")
-		return nil, nil, "", false
+		return nil, false
 	}
 	// Entitlement: the user must be served on this inbound.
 	users, err := s.inboundUsers([]string{in.ID})
 	if err != nil {
 		serverError(c, err)
-		return nil, nil, "", false
+		return nil, false
 	}
 	entitled := false
 	for _, x := range users[in.ID] {
@@ -202,30 +196,70 @@ func (s *Server) portalOVPNProfile(c *gin.Context) (u *store.User, in *store.Inb
 	}
 	if !entitled {
 		c.String(http.StatusForbidden, "你的账号没有这个入站的使用权")
-		return nil, nil, "", false
+		return nil, false
+	}
+	return in, true
+}
+
+// ovpnProfileFor assembles the .ovpn profile for an already
+// identified user and inbound id: entitlement check, certificate
+// issuance on first use, then the one assembly path
+// (assembleOVPN). The session download, the admin export and the
+// one-time-token download all funnel through here or assembleOVPN
+// itself, so the served file can never drift between entry points.
+// On any failure it has already written the response and ok is
+// false.
+func (s *Server) ovpnProfileFor(c *gin.Context, u *store.User, inboundID string) (in *store.Inbound, profile string, ok bool) {
+	in, ok = s.ovpnInboundFor(c, u, inboundID)
+	if !ok {
+		return nil, "", false
 	}
 	cert, err := s.activeOVPNCert(u.ID)
 	if err != nil {
 		serverError(c, err)
-		return nil, nil, "", false
+		return nil, "", false
 	}
 	if cert == nil {
 		if cert, err = s.issueOVPNCert(u); err != nil {
 			c.String(http.StatusBadRequest, err.Error())
-			return nil, nil, "", false
+			return nil, "", false
 		}
 	}
 	var node store.Node
 	if err := s.st.DB.First(&node, "id = ?", in.NodeID).Error; err != nil {
 		serverError(c, err)
-		return nil, nil, "", false
+		return nil, "", false
 	}
 	profile, err = s.assembleOVPN(u, in, &node, cert)
 	if err != nil {
 		serverError(c, err)
+		return nil, "", false
+	}
+	return in, profile, true
+}
+
+// portalOVPNProfile resolves the portal user and assembles their
+// .ovpn profile for :inboundID (see ovpnProfileFor).
+func (s *Server) portalOVPNProfile(c *gin.Context) (u *store.User, in *store.Inbound, profile string, ok bool) {
+	u = s.portalUser(c)
+	if u == nil {
+		c.Redirect(http.StatusFound, portalPath)
 		return nil, nil, "", false
 	}
-	return u, in, profile, true
+	in, profile, ok = s.ovpnProfileFor(c, u, c.Param("inboundID"))
+	return u, in, profile, ok
+}
+
+// ovpnFileName is the download file name for an inbound's profile,
+// shared by the session download and the one-time-token download.
+func ovpnFileName(in *store.Inbound) string {
+	name := strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' {
+			return r
+		}
+		return '-'
+	}, in.Tag)
+	return name + ".ovpn"
 }
 
 // portalVPNDownload is GET /u/vpn/ovpn/:inboundID: it issues the
@@ -236,12 +270,6 @@ func (s *Server) portalVPNDownload(c *gin.Context) {
 	if !ok {
 		return
 	}
-	name := strings.Map(func(r rune) rune {
-		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' {
-			return r
-		}
-		return '-'
-	}, in.Tag)
-	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s.ovpn\"", name))
+	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", ovpnFileName(in)))
 	c.Data(http.StatusOK, "application/x-openvpn-profile", []byte(profile))
 }
