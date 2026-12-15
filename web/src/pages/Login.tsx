@@ -36,7 +36,11 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
   const [needTotp, setNeedTotp] = useState(false)
   const [adminTrack, setAdminTrack] = useState(false) // the password attempt proved an admin account (TOTP step)
   const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
+  // One in-flight slot shared by every sign-in method: starting any
+  // attempt disables all the others (no double submit), and the key
+  // names the clicked method so only its button shows the spinner.
+  const [pending, setPending] = useState<string | null>(null)
+  const busy = pending !== null
   const [passkey, setPasskey] = useState(!!LOGIN_INFO?.passkeyLogin)
   const [accountRecovery,setAccountRecovery] = useState(false)
   const [accountCode,setAccountCode] = useState('')
@@ -91,74 +95,74 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
 
   // --- unified third-party entries (server resolves admin → member) ---
   const githubAnyLogin = async () => {
-    setBusy(true); setErr('')
-    try { location.href = (await post<{ url: string }>('/auth/github/any/login-url')).url } catch (e) { setErr(e instanceof Error ? e.message : String(e)); setBusy(false) }
+    setPending('github'); setErr('')
+    try { location.href = (await post<{ url: string }>('/auth/github/any/login-url')).url } catch (e) { setErr(e instanceof Error ? e.message : String(e)); setPending(null) }
   }
   const ssoAnyLogin = async (id: string) => {
-    setBusy(true); setErr('')
-    try { location.href = (await post<{ url: string }>('/auth/sso/any/login-url', { providerId: id })).url } catch (e) { setErr(e instanceof Error ? e.message : String(e)); setBusy(false) }
+    setPending('sso:' + id); setErr('')
+    try { location.href = (await post<{ url: string }>('/auth/sso/any/login-url', { providerId: id })).url } catch (e) { setErr(e instanceof Error ? e.message : String(e)); setPending(null) }
   }
   const passkeyAnyLogin = async () => {
-    setBusy(true); setErr('')
+    setPending('passkey'); setErr('')
     try {
       const begin = await post<{ challengeId: string; options: any }>('/auth/passkeys/any/login/begin')
       const credential = await usePasskey(begin.options)
       const r = await post<{ token: string; username: string }>('/auth/passkeys/any/login/finish', { challengeId: begin.challengeId, credential })
       setToken(r.token); onLogin(r.username)
-    } catch (e) { setErr(e instanceof DOMException && e.name === 'NotAllowedError' ? t('设备验证已取消或超时，请重试。') : e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+    } catch (e) { setErr(e instanceof DOMException && e.name === 'NotAllowedError' ? t('设备验证已取消或超时，请重试。') : e instanceof Error ? e.message : String(e)) } finally { setPending(null) }
   }
   const telegramLogin = async () => {
-    setBusy(true); setErr('')
+    setPending('telegram'); setErr('')
     try {
       const r = await post<TGRequest>('/auth/tg/start')
       setTg(r)
-    } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setPending(null) }
   }
   const submitTicket = async (e: FormEvent) => {
     e.preventDefault()
-    setBusy(true); setErr('')
+    setPending('ticket'); setErr('')
     try {
       const r = await post<{ token: string; username: string }>('/auth/github/totp', { ticket, totp })
       setToken(r.token)
       onLogin(r.username)
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e)); setTicket('')
-    } finally { setBusy(false) }
+    } finally { setPending(null) }
   }
 
   // --- e-mail code (sign-in and, with sign-up open, registration) ---
   const sendMailCode = async () => {
-    setBusy(true); setErr('')
+    setPending('sendcode'); setErr('')
     try {
       const r = await post<{ cooldown?: number }>('/auth/mail/code', { email })
       setCooldown(r.cooldown ?? 60)
-    } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setPending(null) }
   }
   const submitMail = async (e: FormEvent) => {
     e.preventDefault()
-    setBusy(true); setErr('')
+    setPending('mail'); setErr('')
     try {
       const r = await post<{ token: string; username: string }>('/auth/mail/verify', { email, code: mailCode })
       setToken(r.token)
       onLogin(r.username)
-    } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setPending(null) }
   }
 
   // --- password reset by e-mail code (member accounts) ---
   const sendResetCode = async () => {
-    setBusy(true); setErr('')
+    setPending('sendcode'); setErr('')
     try {
       const r = await post<{ cooldown?: number }>('/auth/mail/code', { email, purpose: 'reset' })
       setCooldown(r.cooldown ?? 60)
-    } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setPending(null) }
   }
   const submitReset = async (e: FormEvent) => {
     e.preventDefault()
-    setBusy(true); setErr('')
+    setPending('reset'); setErr('')
     try {
       await post('/auth/member/password/reset', { email, code: mailCode, newPassword })
       setStep('password'); setNote(t('密码已重置，请用新密码登录')); setMailCode(''); setNewPassword('')
-    } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setPending(null) }
   }
 
   // --- the account box and the password step ---
@@ -191,7 +195,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
   // endpoints feed the same server-side IP ban pool either way.
   const submitPassword = async (e: FormEvent) => {
     e.preventDefault()
-    setBusy(true); setErr('')
+    setPending('password'); setErr('')
     try {
       const r = await post<{ token: string; username: string }>('/auth/login', { username: account, password, totp })
       setToken(r.token)
@@ -210,18 +214,18 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
       } else {
         setErr(e1 instanceof Error ? e1.message : String(e1))
       }
-    } finally { setBusy(false) }
+    } finally { setPending(null) }
   }
 
   // --- registration (password form; the mail form is submitMail) ---
   const submitRegisterPw = async (e: FormEvent) => {
     e.preventDefault()
-    setBusy(true); setErr('')
+    setPending('register'); setErr('')
     try {
       const r = await post<{ token: string; username: string }>('/auth/member/register', { username: account, password, email: regEmail || undefined })
       setToken(r.token)
       onLogin(r.username)
-    } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setPending(null) }
   }
   const goRegister = () => {
     setView('register'); setErr(''); setNote('')
@@ -237,9 +241,16 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
     : step === 'reset' ? submitReset
     : submitPassword
 
+  // The primary button claims the spinner only for its own submit. A
+  // code send or a third-party attempt still disables it (busy), but
+  // the spinner stays on the button that was actually clicked.
+  const submitKey = view === 'register' ? (regMode === 'mail' ? 'mail' : 'register')
+    : step === 'mail' ? 'mail' : step === 'reset' ? 'reset' : step === 'password' ? 'password' : null
+  const submitBusy = pending !== null && pending === submitKey
+
   if (accountRecovery) return <div className="login"><LoginBg /><GlassCard className="login-mini-card p-8"><form className="login-form" onSubmit={async(e)=>{
-    e.preventDefault();setBusy(true);setErr('')
-    try {await post('/auth/account-recovery',{username,code:accountCode,password:newPassword});setRecovered(true);setAccountCode('');setPassword('');setNewPassword('');setNewPasswordAgain('');setAccountRecovery(false)} catch(e){setErr(e instanceof Error?e.message:String(e))} finally {setBusy(false)}
+    e.preventDefault();setPending('recovery');setErr('')
+    try {await post('/auth/account-recovery',{username,code:accountCode,password:newPassword});setRecovered(true);setAccountCode('');setPassword('');setNewPassword('');setNewPasswordAgain('');setAccountRecovery(false)} catch(e){setErr(e instanceof Error?e.message:String(e))} finally {setPending(null)}
   }}>
     <h1>{t('恢复管理员账号')}</h1>
     <div className="note warn">{t('使用离线账号恢复码重置密码。这将关闭 TOTP、撤销全部通行密钥和登录会话，整组旧恢复码随即失效。')}</div>
@@ -249,7 +260,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
     <label className="lbl" htmlFor="recover-password-again">{t('确认新密码')}</label><GlassFieldInput size="lg" id="recover-password-again" className="w-full" type="password" value={newPasswordAgain} onChange={(e)=>setNewPasswordAgain(e.target.value)} autoComplete="new-password" minLength={8} required />
     {newPasswordAgain && newPasswordAgain!==newPassword && <div className="hint">{t('两次输入的新密码不一致')}</div>}
     {err&&<div className="note bad">{err}</div>}
-    <GlassButton material="tinted" size="lg" className="w-full" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || newPassword.length<8 || newPassword!==newPasswordAgain || !username || !accountCode} type="submit">{t('重置并撤销旧登录凭据')}</GlassButton>
+    <GlassButton material="tinted" size="lg" className="w-full" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || newPassword.length<8 || newPassword!==newPasswordAgain || !username || !accountCode} type="submit">{pending === 'recovery' && <span className="spinner" />}{t('重置并撤销旧登录凭据')}</GlassButton>
     <GlassButton size="lg" className="w-full" disabled={busy} type="button" onClick={()=>{setAccountRecovery(false);setErr('');setAccountCode('');setNewPassword('');setNewPasswordAgain('')}}>{t('返回登录')}</GlassButton>
   </form></GlassCard></div>
 
@@ -271,7 +282,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
             <button className="link small" type="button" style={{ justifySelf: 'start', marginTop: 4 }} onClick={() => { setRecovery(!recovery); setTotp('') }}>{recovery ? t('使用验证器的 6 位验证码') : t('验证器不在身边？使用恢复码')}</button>
           </div>
           {err && <div className="note bad">{err}</div>}
-          <GlassButton material="tinted" size="lg" className="w-full" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" disabled={busy || totp.length < 6}>{busy ? t('登录中…') : t('登录')}</GlassButton>
+          <GlassButton material="tinted" size="lg" className="w-full" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" disabled={busy || totp.length < 6}>{pending === 'ticket' ? <><span className="spinner" />{t('登录中…')}</> : t('登录')}</GlassButton>
         </form>
         </GlassCard>
       </div>
@@ -289,7 +300,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
       <label className="lbl" htmlFor={id}>{t('邮箱验证码')}</label>
       <div className="row">
         <GlassFieldInput size="lg" className="w-full" inputClassName="mono" id={id} inputMode="numeric" autoCapitalize="none" autoComplete="one-time-code" placeholder={t('6 位数字')} value={mailCode} onChange={(e) => setMailCode(e.target.value)} required />
-        <GlassButton size="lg" type="button" disabled={busy || cooldown > 0 || !email} onClick={send}>{cooldown > 0 ? t('{n} 秒后重发', { n: cooldown }) : t('发送验证码')}</GlassButton>
+        <GlassButton size="lg" type="button" disabled={busy || cooldown > 0 || !email} onClick={send}>{cooldown > 0 ? t('{n} 秒后重发', { n: cooldown }) : pending === 'sendcode' ? <><span className="spinner" />{t('发送验证码')}</> : t('发送验证码')}</GlassButton>
       </div>
     </div>
   )
@@ -352,7 +363,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
                 </>
               )}
               {err && <div className="note bad">{err}</div>}
-              <GlassButton material="tinted" size="lg" className="w-full" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" disabled={busy}>{busy ? t('登录中…') : t('注册并登录')}</GlassButton>
+              <GlassButton material="tinted" size="lg" className="w-full" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" disabled={busy}>{submitBusy ? <><span className="spinner" />{t('登录中…')}</> : t('注册并登录')}</GlassButton>
               <div className="hint login-alt">{t('已有账号？')} <button className="link small" type="button" onClick={goLogin}>{t('去登录')}</button></div>
             </>
           ) : (
@@ -360,11 +371,11 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
               <div className="login-form-copy"><h2>{t('欢迎回来')}</h2><p>{t('登录以继续管理节点。')}</p></div>
               {step === 'account' && (
                 <>
-                  {anyGithub && <GlassButton size="lg" className="w-full" type="button" disabled={busy} onClick={githubAnyLogin} icon={<Icon.GitHub />} iconPosition="start">{t('使用 GitHub 登录')}</GlassButton>}
-                  {sso.map((p) => <GlassButton key={p.id} size="lg" className="w-full" type="button" disabled={busy} onClick={() => ssoAnyLogin(p.id)} icon={<Icon.Lock />} iconPosition="start">{t('使用 {name} 登录', { name: p.name })}</GlassButton>)}
-                  {anyPasskey && passkeysSupported() && <GlassButton size="lg" className="w-full" type="button" disabled={busy} onClick={passkeyAnyLogin} icon={<Icon.Lock />} iconPosition="start">{t('使用通行密钥登录')}</GlassButton>}
+                  {anyGithub && <GlassButton size="lg" className="w-full" type="button" disabled={busy} onClick={githubAnyLogin} icon={pending === 'github' ? <span className="spinner" /> : <Icon.GitHub />} iconPosition="start">{t('使用 GitHub 登录')}</GlassButton>}
+                  {sso.map((p) => <GlassButton key={p.id} size="lg" className="w-full" type="button" disabled={busy} onClick={() => ssoAnyLogin(p.id)} icon={pending === 'sso:' + p.id ? <span className="spinner" /> : <Icon.Lock />} iconPosition="start">{t('使用 {name} 登录', { name: p.name })}</GlassButton>)}
+                  {anyPasskey && passkeysSupported() && <GlassButton size="lg" className="w-full" type="button" disabled={busy} onClick={passkeyAnyLogin} icon={pending === 'passkey' ? <span className="spinner" /> : <Icon.Lock />} iconPosition="start">{t('使用通行密钥登录')}</GlassButton>}
                   {passkey && <button className="link small" type="button" disabled={busy} onClick={() => { setAccountRecovery(true); setErr('') }}>{t('无法使用通行密钥？恢复账号')}</button>}
-                  {telegram && <GlassButton size="lg" className="w-full" type="button" disabled={busy} onClick={telegramLogin} icon={<Icon.Telegram />} iconPosition="start">{t('使用 Telegram 登录')}</GlassButton>}
+                  {telegram && <GlassButton size="lg" className="w-full" type="button" disabled={busy} onClick={telegramLogin} icon={pending === 'telegram' ? <span className="spinner" /> : <Icon.Telegram />} iconPosition="start">{t('使用 Telegram 登录')}</GlassButton>}
                   {anyThirdParty && <div className="or"><span>{t('或')}</span></div>}
                   <div className="field">
                     <label className="lbl" htmlFor="acct">{t('账号')}</label>
@@ -422,7 +433,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
                 </>
               )}
               {err && <div className="note bad">{err}</div>}
-              <GlassButton material="tinted" size="lg" className="w-full" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" disabled={busy || (step === 'account' && !account)}>{busy ? t('登录中…') : step === 'account' ? t('下一步') : step === 'reset' ? t('重置密码') : t('登录')}</GlassButton>
+              <GlassButton material="tinted" size="lg" className="w-full" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" disabled={busy || (step === 'account' && !account)}>{submitBusy ? <><span className="spinner" />{t('登录中…')}</> : step === 'account' ? t('下一步') : step === 'reset' ? t('重置密码') : t('登录')}</GlassButton>
               {step === 'account' && anyRegister && (
                 <div className="hint login-alt">{t('没有账号？')} <button className="link small" type="button" onClick={goRegister}>{t('立即注册')}</button></div>
               )}
