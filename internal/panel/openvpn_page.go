@@ -47,13 +47,15 @@ func ovpnCertStatus(row *store.UserOVPNCert, now time.Time) string {
 }
 
 // listOVPNSessionsHandler returns the OpenVPN connections live right
-// now. The panel has no per-connection feed from the daemons: sessions
-// are derived from the agent online-IP reports held in shared state,
-// where the openvpn adapter contributes tunnel addresses — a user
-// reported on an inbound's node with an address inside the inbound's
-// pool is connected to that inbound. The reports carry a last-seen
-// stamp per address, refreshed every report cycle, so a session
-// exposes when it was last confirmed, not when it connected.
+// now. Sessions are derived from the agent online-IP reports held in
+// shared state, where the openvpn adapter contributes tunnel
+// addresses — a user reported on an inbound's node with an address
+// inside the inbound's pool is connected to that inbound. Newer
+// agents also attach the daemon's rich session rows to the same
+// report (CN, real address, byte counters, connect time); those are
+// joined onto the derived rows by (user, node, virtual IP). Agents
+// that report IPs only keep their rows — the rich fields are simply
+// absent, never a reason to drop the session.
 func (s *Server) listOVPNSessionsHandler(c *gin.Context) {
 	var ins []store.Inbound
 	if err := s.st.DB.Where("core = ?", model.CoreOpenVPN).Find(&ins).Error; err != nil {
@@ -154,13 +156,25 @@ func (s *Server) listOVPNSessionsHandler(c *gin.Context) {
 				if !inPool {
 					continue
 				}
-				out = append(out, gin.H{
+				row := gin.H{
 					"userId": u.ID, "username": u.Username, "email": u.Email,
 					"vpnUsername": u.VPNUsername,
 					"inboundId":   in.ID, "inboundTag": in.Tag,
 					"nodeId": in.NodeID, "nodeName": nodeNames[in.NodeID],
 					"virtualIp": ip, "lastSeen": at,
-				})
+				}
+				if rich := s.ovpnRichFor(u.ID, in.NodeID, ip, now); rich != nil &&
+					(rich.InboundID == "" || rich.InboundID == in.ID) {
+					row["cn"] = rich.CN
+					row["realAddr"] = rich.RealAddr
+					row["bytesIn"] = rich.BytesIn
+					row["bytesOut"] = rich.BytesOut
+					if !rich.ConnectedSince.IsZero() {
+						row["connectedSince"] = rich.ConnectedSince
+						row["durationSec"] = int64(now.Sub(rich.ConnectedSince).Seconds())
+					}
+				}
+				out = append(out, row)
 			}
 		}
 	}

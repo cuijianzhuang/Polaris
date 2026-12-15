@@ -105,10 +105,17 @@ type Server struct {
 	// remembers which share expiries already triggered a spec rebuild.
 	shareTouched map[string]time.Time
 	shareSwept   map[string]time.Time
-	pubMu        sync.Mutex
-	relayMu      sync.Mutex // serializes managed relay planning, application and cleanup
-	outboundMu   sync.Mutex // serializes outbound dependency validation and mutations
-	shopMu       sync.Mutex // serializes pending checkout reuse and USDT amount allocation
+	// ovpnSess holds the rich OpenVPN session rows from the latest
+	// agent reports (user -> node -> rows), guarded by ovpnSessMu and
+	// lazily created. Per-instance on purpose: an agent reports to
+	// exactly one panel instance, and rows age out on the same
+	// onlineIPWindow as the IP reports they ride.
+	ovpnSessMu sync.Mutex
+	ovpnSess   map[string]map[string][]ovpnRichSession
+	pubMu      sync.Mutex
+	relayMu    sync.Mutex // serializes managed relay planning, application and cleanup
+	outboundMu sync.Mutex // serializes outbound dependency validation and mutations
+	shopMu     sync.Mutex // serializes pending checkout reuse and USDT amount allocation
 
 	// shared holds online IPs, rate limits and alert de-duplication:
 	// in memory, or in Redis when redis_url is set (several instances).

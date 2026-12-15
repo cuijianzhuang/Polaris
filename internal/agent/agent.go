@@ -903,6 +903,29 @@ func (a *Agent) sendOnlineIPs(ctx context.Context) {
 	if a.game != nil && (events != nil || countsOK) {
 		a.game.observe(events, counts, countsOK, time.Now())
 	}
+	// Rich OpenVPN session rows ride the same report: the adapter's
+	// management status already knows each tunnel IP's real address,
+	// byte counters and connect time, which the plain IP list drops.
+	ovpnSessions := map[string][]*polarisv1.OVPNSession{}
+	for _, m := range a.coreSnapshot() {
+		src, ok := m.adapter.(core.OVPNSessionSource)
+		if !ok {
+			continue
+		}
+		sessions, err := src.OnlineSessions(ctx)
+		if err != nil {
+			continue
+		}
+		for _, s := range sessions {
+			if strings.HasSuffix(s.UserID, model.LimitAlias) || model.IsDiagnosticCounter(s.UserID) {
+				continue
+			}
+			ovpnSessions[s.UserID] = append(ovpnSessions[s.UserID], &polarisv1.OVPNSession{
+				InboundId: s.InboundID, Cn: s.CN, VirtualIp: s.VirtualIP, RealAddr: s.RealAddr,
+				BytesIn: s.BytesIn, BytesOut: s.BytesOut, ConnectedSince: s.ConnectedSince,
+			})
+		}
+	}
 	merged := map[string]map[string]bool{}
 	for _, m := range a.coreSnapshot() {
 		ips, err := m.adapter.OnlineIPs(ctx)
@@ -921,13 +944,20 @@ func (a *Agent) sendOnlineIPs(ctx context.Context) {
 			}
 		}
 	}
-	if len(merged) == 0 {
+	if len(merged) == 0 && len(ovpnSessions) == 0 {
 		return
 	}
 	msg := &polarisv1.OnlineIPs{}
-	for u, set := range merged {
-		x := &polarisv1.UserIPs{UserId: u, Connections: int32(counts[u])}
-		for ip := range set {
+	users := map[string]bool{}
+	for u := range merged {
+		users[u] = true
+	}
+	for u := range ovpnSessions {
+		users[u] = true
+	}
+	for u := range users {
+		x := &polarisv1.UserIPs{UserId: u, Connections: int32(counts[u]), OvpnSessions: ovpnSessions[u]}
+		for ip := range merged[u] {
 			x.Ips = append(x.Ips, ip)
 		}
 		msg.Users = append(msg.Users, x)
@@ -1020,6 +1050,24 @@ func (a *Agent) handleCommand(ctx context.Context, c *polarisv1.Command) {
 		}
 		b, _ := json.Marshal(rs)
 		res.Output = string(b)
+	case "ovpn_kill_session":
+		// Panel-initiated single-session disconnect (module page):
+		// locate the openvpn adapter and kill exactly the one
+		// (inbound, CN) session. A session that is already gone is
+		// an error, not a success — the panel reports it as such.
+		m := a.coreSnapshot()[model.CoreOpenVPN]
+		if m == nil {
+			fail(errors.New("openvpn core is not running on this node"))
+			break
+		}
+		src, ok := m.adapter.(core.OVPNSessionSource)
+		if !ok {
+			fail(errors.New("openvpn adapter does not support session kill"))
+			break
+		}
+		if err := src.KillOVPNSession(ctx, c.Args["inbound_id"], c.Args["cn"]); err != nil {
+			fail(err)
+		}
 	case "core_logs":
 		m := a.coreSnapshot()[model.CoreType(c.Args["type"])]
 		n, _ := strconv.Atoi(c.Args["lines"])

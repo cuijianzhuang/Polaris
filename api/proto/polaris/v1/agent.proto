@@ -205,6 +205,25 @@ message UserIPs {
   // (game session calibration, design game-acceleration D6). 0 from
   // older agents, and from cores that cannot count connections.
   int32 connections = 3;
+  // ovpn_sessions carries the rich OpenVPN session rows (management
+  // status) behind this user's tunnel IPs: real address, byte
+  // counters and connect time the plain IP list cannot express.
+  // Absent from older agents and from every other core; the panel
+  // then derives sessions from the IPs alone, with the rich fields
+  // empty.
+  repeated OVPNSession ovpn_sessions = 4;
+}
+
+// OVPNSession is one live OpenVPN client connection on the reporting
+// node, from the daemon's management-interface status.
+message OVPNSession {
+  string inbound_id = 1; // panel-side store Inbound ID of the daemon instance
+  string cn = 2;         // certificate common name (= VPN username)
+  string virtual_ip = 3;
+  string real_addr = 4;  // client source address, ip:port
+  uint64 bytes_in = 5;   // bytes received from the client
+  uint64 bytes_out = 6;  // bytes sent to the client
+  int64 connected_since = 7; // unix seconds; 0 when unknown
 }
 
 message PanelMessage {
