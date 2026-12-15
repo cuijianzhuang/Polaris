@@ -3,17 +3,28 @@ package openvpn
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
 // Management interface client (design openvpn-module D3): one unix
-// socket per daemon, line-based commands. Batch 1 uses `status` for
-// the online view; batch 2 adds bytecount events and kill.
+// socket per daemon, line-based commands. The metering feed holds
+// the one persistent connection (mgmtSession, in feed.go's loop);
+// status polls and kill commands ride that same connection, and
+// only fall back to a short-lived dial while the feed is down.
+//
+// The single-connection discipline is not a style choice: the real
+// daemon serves ONE management client at a time. While a connection
+// is held, further connections sit in the socket backlog and are
+// never even greeted (verified against the pinned 2.6.22 build), so
+// every extra dial starves — that is exactly how the online-session
+// view and the kill path broke while the bytecount feed was up.
 
 type mgmtClient struct {
 	conn net.Conn
@@ -78,13 +89,11 @@ type mgmtClientConn struct {
 	Since     string
 }
 
-// status parses `status 1` output: the CLIENT LIST gives per-CN byte
-// counters, the ROUTING TABLE maps CNs to virtual addresses.
-func (c *mgmtClient) status() ([]mgmtClientConn, error) {
-	lines, err := c.command("status 1", true)
-	if err != nil {
-		return nil, err
-	}
+// parseStatus parses `status 1` reply lines: the CLIENT LIST gives
+// per-CN byte counters, the ROUTING TABLE maps CNs to virtual
+// addresses. The fixture in mgmt_test.go is a capture from the real
+// 2.6.22 daemon, not a paraphrase.
+func parseStatus(lines []string) []mgmtClientConn {
 	var out []mgmtClientConn
 	byCN := map[string]*mgmtClientConn{}
 	section := ""
@@ -118,12 +127,166 @@ func (c *mgmtClient) status() ([]mgmtClientConn, error) {
 			}
 		}
 	}
-	return out, nil
+	return out
+}
+
+func (c *mgmtClient) status() ([]mgmtClientConn, error) {
+	lines, err := c.command("status 1", true)
+	if err != nil {
+		return nil, err
+	}
+	return parseStatus(lines), nil
+}
+
+// mgmtSession is the one persistent management connection to a
+// daemon, owned by the metering feed. A read pump demultiplexes:
+// lines starting with ">" are asynchronous notifications handed to
+// the sink (bytecount / client events), everything else belongs to
+// the in-flight command's reply. Commands are serialised — the
+// protocol has no request IDs, so two in flight would interleave
+// replies irreparably.
+type mgmtSession struct {
+	conn net.Conn
+	done chan struct{}
+	sink func(string)
+
+	mu   sync.Mutex // serialises commands
+	pmu  sync.Mutex // guards pend
+	pend chan string
+}
+
+func dialSession(dir string, sink func(string)) (*mgmtSession, error) {
+	conn, err := mgmtDial(filepath.Join(dir, "mgmt.sock"))
+	if err != nil {
+		return nil, err
+	}
+	s := &mgmtSession{conn: conn, done: make(chan struct{}), sink: sink}
+	go s.pump()
+	return s, nil
+}
+
+func (s *mgmtSession) pump() {
+	defer close(s.done)
+	defer func() {
+		s.pmu.Lock()
+		if s.pend != nil {
+			close(s.pend)
+			s.pend = nil
+		}
+		s.pmu.Unlock()
+	}()
+	r := bufio.NewReader(s.conn)
+	for {
+		line, err := r.ReadString('\n')
+		if err != nil {
+			return
+		}
+		line = strings.TrimRight(line, "\r\n")
+		if strings.HasPrefix(line, ">") {
+			// Async notification (the >INFO banner lands here too;
+			// the sink ignores what it does not recognise).
+			if s.sink != nil {
+				s.sink(line)
+			}
+			continue
+		}
+		s.pmu.Lock()
+		pend := s.pend
+		s.pmu.Unlock()
+		if pend != nil {
+			// Never block the pump on a waiter that already gave
+			// up; a dropped line corrupts at most that one reply,
+			// whose waiter then fails on its own deadline.
+			select {
+			case pend <- line:
+			default:
+			}
+		}
+	}
+}
+
+// command runs one command on the shared connection and returns its
+// reply lines (without the terminating END for multiline answers).
+func (s *mgmtSession) command(cmd string, multiline bool) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	pend := make(chan string, 1024)
+	s.pmu.Lock()
+	s.pend = pend
+	s.pmu.Unlock()
+	defer func() {
+		s.pmu.Lock()
+		if s.pend == pend {
+			s.pend = nil
+		}
+		s.pmu.Unlock()
+	}()
+	if _, err := fmt.Fprintf(s.conn, "%s\n", cmd); err != nil {
+		return nil, err
+	}
+	var lines []string
+	timer := time.NewTimer(10 * time.Second)
+	defer timer.Stop()
+	for {
+		select {
+		case <-s.done:
+			return lines, errors.New("openvpn mgmt: session closed")
+		case <-timer.C:
+			return lines, errors.New("openvpn mgmt: command timed out")
+		case line, ok := <-pend:
+			if !ok {
+				return lines, errors.New("openvpn mgmt: session closed")
+			}
+			if multiline {
+				if line == "END" {
+					return lines, nil
+				}
+				lines = append(lines, line)
+				continue
+			}
+			return []string{line}, nil
+		}
+	}
+}
+
+func (s *mgmtSession) close() { _ = s.conn.Close() }
+
+// statusFor returns one instance's client list over the management
+// channel: the feed's live session when there is one, a short-lived
+// dial otherwise (the only state in which the socket is free).
+func statusFor(inst *instance) ([]mgmtClientConn, error) {
+	if sess := inst.session(); sess != nil {
+		lines, err := sess.command("status 1", true)
+		if err != nil {
+			return nil, err
+		}
+		return parseStatus(lines), nil
+	}
+	c, err := dialMgmt(inst.dir)
+	if err != nil {
+		return nil, err
+	}
+	defer c.close()
+	return c.status()
+}
+
+// killFor issues a kill for one common name over the management
+// channel, with the same session-first discipline as statusFor.
+func killFor(inst *instance, cn string) ([]string, error) {
+	if sess := inst.session(); sess != nil {
+		return sess.command("kill "+cn, false)
+	}
+	c, err := dialMgmt(inst.dir)
+	if err != nil {
+		return nil, err
+	}
+	defer c.close()
+	return c.command("kill "+cn, false)
 }
 
 // OnlineIPs maps panel user IDs to connected clients' virtual IPs
-// across all instances, via each daemon's management socket. A daemon
-// that cannot be reached contributes nothing (best effort).
+// across all instances, via each daemon's management interface. A
+// daemon that cannot be reached contributes nothing (best effort).
 func (a *Adapter) OnlineIPs(ctx context.Context) (map[string][]string, error) {
 	out := map[string][]string{}
 	a.mu.Lock()
@@ -133,12 +296,7 @@ func (a *Adapter) OnlineIPs(ctx context.Context) (map[string][]string, error) {
 	}
 	a.mu.Unlock()
 	for _, in := range insts {
-		c, err := dialMgmt(in.dir)
-		if err != nil {
-			continue
-		}
-		conns, err := c.status()
-		c.close()
+		conns, err := statusFor(in)
 		if err != nil {
 			continue
 		}

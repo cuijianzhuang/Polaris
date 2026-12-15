@@ -1,11 +1,9 @@
 package openvpn
 
 import (
-	"bufio"
 	"context"
+	"errors"
 	"fmt"
-	"net"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -97,87 +95,111 @@ func (a *Adapter) feedLoop(ctx context.Context, inst *instance) {
 	}
 }
 
-// feedConn runs one management connection until it breaks.
+// feedConn runs one management session until it breaks: it dials
+// the instance's one management connection, subscribes to bytecount
+// events, publishes the session for status polls and kills
+// (statusFor / killFor), and lets the session pump route the async
+// notifications to the metering handler. The connection is held for
+// the session's whole life — the daemon serves no second client
+// meanwhile, which is precisely why everything else must ride this
+// connection instead of dialling.
 func (a *Adapter) feedConn(ctx context.Context, inst *instance) error {
-	d := net.Dialer{Timeout: 3 * time.Second}
-	conn, err := d.DialContext(ctx, "unix", filepath.Join(inst.dir, "mgmt.sock"))
+	h := &notifyHandler{m: inst.meter}
+	sess, err := dialSession(inst.dir, h.handle)
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
-	go func() {
-		<-ctx.Done()
-		_ = conn.Close()
+	inst.setSession(sess)
+	defer func() {
+		inst.setSession(nil)
+		sess.close()
+		inst.meter.mu.Lock()
+		inst.meter.live = false
+		inst.meter.mu.Unlock()
 	}()
-	r := bufio.NewReader(conn)
-	if _, err := r.ReadString('\n'); err != nil { // banner
-		return err
-	}
-	if _, err := fmt.Fprintf(conn, "bytecount 5\n"); err != nil {
+	if _, err := sess.command("bytecount 5", false); err != nil {
 		return err
 	}
 	inst.meter.mu.Lock()
 	inst.meter.live = true
 	inst.meter.mu.Unlock()
+	select {
+	case <-ctx.Done():
+		return nil
+	case <-sess.done:
+		return errors.New("openvpn mgmt: session closed")
+	}
+}
 
-	// ENV capture for the client notification being read.
-	var capCID int
-	var capFinal bool
-	var capEnv map[string]string
-	capturing := false
-	for {
-		line, err := r.ReadString('\n')
-		if err != nil {
-			return err
+// notifyHandler consumes the asynchronous ">" notifications of one
+// management session: per-client bytecount events plus the client
+// connect / disconnect ENV blocks. Only the session pump calls it,
+// always from the same goroutine, so the capture state needs no
+// lock of its own; the meter state it writes is mutex-guarded.
+type notifyHandler struct {
+	m *meterState
+
+	capCID    int
+	capFinal  bool
+	capEnv    map[string]string
+	capturing bool
+}
+
+func (h *notifyHandler) handle(line string) {
+	m := h.m
+	switch {
+	case strings.HasPrefix(line, ">BYTECOUNT_CLI:"):
+		// Server mode reports per-client counters as
+		// >BYTECOUNT_CLI:<cid>,<bytes_in>,<bytes_out>. (The plain
+		// >BYTECOUNT: form is the point-to-point aggregate with no
+		// client id; it cannot be attributed to a user and the
+		// daemon never sends it in server mode — a parser keyed on
+		// it meters nothing, which is how this feed originally
+		// recorded zero traffic against a healthy daemon.)
+		f := strings.Split(strings.TrimPrefix(line, ">BYTECOUNT_CLI:"), ",")
+		if len(f) == 3 {
+			cid, e1 := strconv.Atoi(f[0])
+			inB, e2 := strconv.ParseUint(f[1], 10, 64)
+			outB, e3 := strconv.ParseUint(f[2], 10, 64)
+			if e1 == nil && e2 == nil && e3 == nil {
+				m.mu.Lock()
+				m.cum[cid] = [2]uint64{inB, outB}
+				m.mu.Unlock()
+			}
 		}
-		line = strings.TrimRight(line, "\r\n")
-		switch {
-		case strings.HasPrefix(line, ">BYTECOUNT:"):
-			f := strings.Split(strings.TrimPrefix(line, ">BYTECOUNT:"), ",")
-			if len(f) == 3 {
-				cid, e1 := strconv.Atoi(f[0])
-				inB, e2 := strconv.ParseUint(f[1], 10, 64)
-				outB, e3 := strconv.ParseUint(f[2], 10, 64)
-				if e1 == nil && e2 == nil && e3 == nil {
-					inst.meter.mu.Lock()
-					inst.meter.cum[cid] = [2]uint64{inB, outB}
-					inst.meter.mu.Unlock()
-				}
+	case strings.HasPrefix(line, ">CLIENT:ESTABLISHED,"):
+		h.capCID, _ = strconv.Atoi(strings.Split(strings.TrimPrefix(line, ">CLIENT:ESTABLISHED,"), ",")[0])
+		h.capFinal, h.capEnv, h.capturing = false, map[string]string{}, true
+	case strings.HasPrefix(line, ">CLIENT:DISCONNECT,"):
+		h.capCID, _ = strconv.Atoi(strings.Split(strings.TrimPrefix(line, ">CLIENT:DISCONNECT,"), ",")[0])
+		h.capFinal, h.capEnv, h.capturing = true, map[string]string{}, true
+	case strings.HasPrefix(line, ">CLIENT:ENV,"):
+		if !h.capturing {
+			return
+		}
+		kv := strings.TrimPrefix(line, ">CLIENT:ENV,")
+		if kv == "END" {
+			h.capturing = false
+			cn := h.capEnv["common_name"]
+			if cn == "" {
+				return
 			}
-		case strings.HasPrefix(line, ">CLIENT:ESTABLISHED,"):
-			capCID, _ = strconv.Atoi(strings.Split(strings.TrimPrefix(line, ">CLIENT:ESTABLISHED,"), ",")[0])
-			capFinal, capEnv, capturing = false, map[string]string{}, true
-		case strings.HasPrefix(line, ">CLIENT:DISCONNECT,"):
-			capCID, _ = strconv.Atoi(strings.Split(strings.TrimPrefix(line, ">CLIENT:DISCONNECT,"), ",")[0])
-			capFinal, capEnv, capturing = true, map[string]string{}, true
-		case strings.HasPrefix(line, ">CLIENT:ENV,"):
-			if !capturing {
-				continue
+			m.mu.Lock()
+			if h.capFinal {
+				inB, _ := strconv.ParseUint(h.capEnv["bytes_in"], 10, 64)
+				outB, _ := strconv.ParseUint(h.capEnv["bytes_out"], 10, 64)
+				m.finals = append(m.finals, finalEvent{
+					cn: cn, cum: [2]uint64{inB, outB}, credited: m.credited[h.capCID],
+				})
+				delete(m.cnOf, h.capCID)
+				delete(m.cum, h.capCID)
+				delete(m.credited, h.capCID)
+			} else {
+				m.cnOf[h.capCID] = cn
 			}
-			kv := strings.TrimPrefix(line, ">CLIENT:ENV,")
-			if kv == "END" {
-				capturing = false
-				cn := capEnv["common_name"]
-				if cn == "" {
-					continue
-				}
-				inst.meter.mu.Lock()
-				if capFinal {
-					inB, _ := strconv.ParseUint(capEnv["bytes_in"], 10, 64)
-					outB, _ := strconv.ParseUint(capEnv["bytes_out"], 10, 64)
-					inst.meter.finals = append(inst.meter.finals, finalEvent{
-						cn: cn, cum: [2]uint64{inB, outB}, credited: inst.meter.credited[capCID],
-					})
-					delete(inst.meter.cnOf, capCID)
-					delete(inst.meter.cum, capCID)
-					delete(inst.meter.credited, capCID)
-				} else {
-					inst.meter.cnOf[capCID] = cn
-				}
-				inst.meter.mu.Unlock()
-			} else if k, v, ok := strings.Cut(kv, "="); ok {
-				capEnv[k] = v
-			}
+			m.mu.Unlock()
+		} else if k, v, ok := strings.Cut(kv, "="); ok {
+			h.capEnv[k] = v
 		}
 	}
 }
@@ -228,13 +250,9 @@ func (a *Adapter) collectInstance(ctx context.Context, inst *instance, add func(
 	if live {
 		return
 	}
-	// Feed down: status polling fallback.
-	c, err := dialMgmt(inst.dir)
-	if err != nil {
-		return
-	}
-	conns, err := c.status()
-	c.close()
+	// Feed down: status polling fallback (the socket is free in
+	// this state, so statusFor dials).
+	conns, err := statusFor(inst)
 	if err != nil {
 		return
 	}
@@ -309,15 +327,8 @@ func (a *Adapter) RemoveUsers(ctx context.Context, _ string, ids []string) error
 		if len(targets) == 0 {
 			continue
 		}
-		c, err := dialMgmt(in.dir)
-		if err != nil {
-			if firstErr == nil {
-				firstErr = err
-			}
-			continue
-		}
 		for cn := range targets {
-			lines, err := c.command("kill "+cn, false)
+			lines, err := killFor(in, cn)
 			if err != nil {
 				if firstErr == nil {
 					firstErr = err
@@ -330,7 +341,6 @@ func (a *Adapter) RemoveUsers(ctx context.Context, _ string, ids []string) error
 				firstErr = fmt.Errorf("openvpn kill %s: %s", cn, lines[0])
 			}
 		}
-		c.close()
 	}
 	return firstErr
 }
