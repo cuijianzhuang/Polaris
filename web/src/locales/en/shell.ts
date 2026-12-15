@@ -167,6 +167,7 @@ const m: Record<string, string> = {
   // from g6.ts
   '取消': 'Cancel',
   '外观与语言': 'Appearance and language',
+  '外观切换': 'Switch appearance',
   '节点': 'Nodes',
   '请求超时，请重试': 'The request timed out. Please retry.',
   '账号头像': 'Account avatar',

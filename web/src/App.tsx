@@ -13,6 +13,7 @@ import { useBrand } from './brand'
 import { useFeature } from './components/License'
 import { ensurePageDict, loadRestInBackground, onDictReady, t } from './i18n'
 import LangToggle from './components/LangToggle'
+import AppearanceSwitch from './components/AppearanceSwitch'
 import PanelSwitcher from './components/PanelSwitcher'
 import SidebarAccount from './components/SidebarAccount'
 import { ConfirmProvider, LoadFailures, SkeletonRows, ToastProvider } from './components/ui'
@@ -225,7 +226,9 @@ function NavGroup({ item, folded, onUnfold }: { item: NavItem; folded: boolean; 
   )
 }
 
-// ThemeToggle cycles light → dark → follow system; accents live in 设置.
+// ThemeToggle cycles light → dark → follow system; it is the compact
+// top-bar form of the appearance control — the account menu carries the
+// three-state segmented AppearanceSwitch instead. Accents live in 设置.
 function ThemeToggle({ themesOK }: { themesOK: boolean }) {
   const [th, setTh] = useTheme()
   if (th.style !== 'default' && themesOK) return null // an exclusive theme has its own palette
@@ -412,7 +415,7 @@ function Layout({ user, avatarURL, onLogout, children }: { user: string; avatarU
         <PanelSwitcher inSidebar />
         <SidebarAccount name={accountName} role={accountRole} avatarURL={avatarURL} folded={folded}
           securityURL={scoped ? user.startsWith('tg:') ? undefined : '/account' : '/settings#security'}
-          preferences={<><LangToggle /><ThemeToggle themesOK={themesOK} /></>}
+          preferences={<><LangToggle /><AppearanceSwitch themesOK={themesOK} /></>}
           onLogout={async () => { if (await leave()) await onLogout() }} />
       </nav>
       <main className="main">
