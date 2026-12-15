@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -588,7 +589,7 @@ func userOnlyDiff(prev, next *model.NodeSpec, t model.CoreType) (map[string][]mo
 			o, ok := old[u.ID]
 			if !ok {
 				adds[tag] = append(adds[tag], u)
-			} else if o != u { // credentials changed: re-add
+			} else if !reflect.DeepEqual(o, u) { // credentials changed: re-add
 				removes[tag] = append(removes[tag], u.ID)
 				adds[tag] = append(adds[tag], u)
 			}

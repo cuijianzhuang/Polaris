@@ -1596,3 +1596,16 @@ html[data-style="midnight"] .bar > div { background:var(--pri); }
 .side-account-panel .theme-btn { border: 0; background: transparent; color: var(--mute); min-width: 32px; padding: 6px; border-radius: var(--r-sm); display: inline-flex; align-items: center; justify-content: center; }
 .side-account-panel .theme-btn svg { width: 16px; height: 16px; }
 
+/* Three-state appearance capsule (account menu): grey pill, sun / moon /
+   monitor icon buttons, the active one on a raised round chip — the
+   DHTSearch switcher's shape, in panel tokens. */
+.appearance-switch { display: inline-flex; align-items: center; gap: 2px; flex: none; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); }
+.appearance-switch button { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--mute); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
+.appearance-switch button svg { width: 16px; height: 16px; }
+.appearance-switch button:hover:not(:disabled):not(.on) { background: none; color: var(--ink); }
+.appearance-switch button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(16, 24, 40, .18); }
+.appearance-switch button:disabled { cursor: default; }
+.appearance-switch button:disabled:not(.on) { opacity: .5; }
+html[data-mode="dark"] .appearance-switch button.on { background: var(--ink-2); color: var(--bg); box-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
+.side-account-tools > div { flex-wrap: wrap; justify-content: flex-end; }
+

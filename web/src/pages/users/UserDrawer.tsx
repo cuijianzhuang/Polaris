@@ -455,6 +455,7 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
       </Section>
       {user && <UserLinks userId={user.id} />}
       {user && <OVPNCertSection key={'ovpn-' + user.id} userId={user.id} />}
+      {user && <OVPNClientNetSection key={'ovpnnet-' + user.id} userId={user.id} />}
       {user && <NodeQuotas userId={user.id} />}
       {user && <Devices userId={user.id} limit={user.deviceLimit} />}
       {user && <SubCheck userId={user.id} />}
@@ -513,6 +514,61 @@ export function UserLinks({ userId }: { userId: string }) {
           </div>
         ))}
         {qr && <div style={{ justifySelf: 'center' }}><QR text={qr} size={200} /></div>}
+      </div>
+    </details>
+  )
+}
+
+type OVPNClientNetRow = { inboundId: string; inboundTag: string; nodeId: string; staticIp?: string; subnets: string[]; pushRoutes: string[]; pushDns: string[] }
+
+// OVPNClientNetSection edits the per-user, per-inbound group
+// networking config: subnets the user's client announces into the
+// tunnel (iroute) and extra push options (routes / DNS). The panel
+// validates CIDRs and rejects overlaps with the pool and other
+// users' announced subnets.
+export function OVPNClientNetSection({ userId }: { userId: string }) {
+  const data = useLoad((signal) => get<{ ovpnClientNet: OVPNClientNetRow[] }>(`/users/${userId}/ovpn-client-net`, signal), [userId])
+  const inbounds = useLoad((signal) => get<{ id: string; tag: string }[]>('/inbounds?core=openvpn', signal))
+  const [inboundId, setInboundId] = useState('')
+  const [subnets, setSubnets] = useState('')
+  const [routes, setRoutes] = useState('')
+  const [dns, setDns] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [saved, setSaved] = useState(false)
+  const rows = data.data?.ovpnClientNet ?? []
+  const split = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean)
+  const pick = (id: string) => {
+    setInboundId(id); setSaved(false)
+    const r = rows.find((x) => x.inboundId === id)
+    setSubnets((r?.subnets ?? []).join(','))
+    setRoutes((r?.pushRoutes ?? []).join(','))
+    setDns((r?.pushDns ?? []).join(','))
+  }
+  const save = async () => {
+    setBusy(true); setErr(''); setSaved(false)
+    try {
+      await put(`/users/${userId}/ovpn-client-net`, { inboundId, subnets: split(subnets), pushRoutes: split(routes), pushDns: split(dns) })
+      setSaved(true); data.reload()
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+  }
+  return (
+    <details className="more" open={rows.length > 0}>
+      <summary>{t('OpenVPN 组网（子网宣告 / 用户级推送）')}</summary>
+      <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
+        <div className="hint">{t('子网宣告：该用户客户端背后的局域网段（如家里 192.168.1.0/24），经隧道可被其他客户端访问（需入站开启客户端互访）；不能与地址池或其他用户的宣告重叠。推送路由 / DNS 只对该用户生效。逗号分隔，清空保存即删除。')}</div>
+        <GlassSelectField value={inboundId} onChange={(e) => pick(e.target.value)}>
+          <option value="">{t('选择 OpenVPN 入站')}</option>
+          {(inbounds.data ?? []).map((i) => <option key={i.id} value={i.id}>{i.tag}</option>)}
+        </GlassSelectField>
+        <GlassFieldInput inputClassName="mono" value={subnets} onChange={(e) => setSubnets(e.target.value)} placeholder={t('宣告子网，如 192.168.1.0/24')} disabled={!inboundId} />
+        <GlassFieldInput inputClassName="mono" value={routes} onChange={(e) => setRoutes(e.target.value)} placeholder={t('推送路由 CIDR，如 10.20.0.0/16')} disabled={!inboundId} />
+        <GlassFieldInput inputClassName="mono" value={dns} onChange={(e) => setDns(e.target.value)} placeholder={t('推送 DNS，如 192.168.1.1')} disabled={!inboundId} />
+        <div className="row">
+          <GlassButton size="sm" material="tinted" disabled={busy || !inboundId} onClick={save}>{t('保存组网配置')}</GlassButton>
+          {saved && <span className="sub">{t('已保存')}</span>}
+        </div>
+        {err && <div className="sub" style={{ color: 'var(--danger, #c0392b)' }}>{err}</div>}
       </div>
     </details>
   )

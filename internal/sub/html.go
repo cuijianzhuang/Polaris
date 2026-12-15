@@ -85,6 +85,13 @@ h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 10px}
 .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sp{flex:1}
 .st{font-size:12px;padding:2px 8px;border-radius:6px;border:1px solid currentColor}
 .st.active{color:var(--ok)}.st.limited,.st.expired,.st.disabled{color:var(--bad)}
+.theme-switch{display:inline-flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--bg)}
+.theme-switch button{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--mute);cursor:pointer;transition:color .16s ease,background-color .16s ease,box-shadow .16s ease}
+.theme-switch button:hover{color:var(--ink)}
+.theme-switch button:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.theme-switch button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px color-mix(in srgb,var(--ink) 16%,transparent)}
+.theme-switch svg{width:16px;height:16px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:8px}.bar>div{height:100%;background:var(--pri)}
 .kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
 .kv div{background:var(--bg);border-radius:8px;padding:8px 10px}.kv b{display:block;font-size:15px}
@@ -136,7 +143,7 @@ main:not(.p-main) .qr{border:1px solid var(--line);box-shadow:0 5px 18px #000000
 {{template "portal-cdn" .}}
 {{if .Announce}}<section class="note" role="note">📢 {{.Announce}}</section>{{end}}
 <section class="card">
-<div class="row"><h1>{{.Title}}</h1><span class="sp"></span><button class="btn sm" type="button" data-theme-toggle aria-label="切换到深色模式"><span data-theme-label>深色模式</span></button>{{if .Status}}<span class="st {{.Status}}">{{.StatusLabel}}</span>{{end}}</div>
+<div class="row"><h1>{{.Title}}</h1><span class="sp"></span><div class="theme-switch" role="group" aria-label="{{t .Lang "appearance"}}" data-theme-switch><button type="button" data-theme-mode="light" aria-pressed="false" title="{{t .Lang "lightMode"}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span class="sr-only">{{t .Lang "lightMode"}}</span></button><button type="button" data-theme-mode="dark" aria-pressed="false" title="{{t .Lang "darkMode"}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span class="sr-only">{{t .Lang "darkMode"}}</span></button><button type="button" data-theme-mode="system" aria-pressed="true" title="{{t .Lang "systemMode"}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg><span class="sr-only">{{t .Lang "systemMode"}}</span></button></div>{{if .Status}}<span class="st {{.Status}}">{{.StatusLabel}}</span>{{end}}</div>
 {{if .Username}}<div class="mute">{{.Username}}</div>{{end}}
 <div class="usage"><b>{{bytes .Used}}</b><span class="mute"> / {{if .Total}}{{bytes .Total}}{{else}}不限流量{{end}}</span>{{if .Total}}<span class="pct {{.Level}}">{{.Percent}}%</span>{{end}}</div>
 {{if .Total}}<div class="bar" role="progressbar" aria-valuenow="{{.Percent}}" aria-valuemin="0" aria-valuemax="100"><div class="{{.Level}}" style="width:{{.Percent}}%"></div></div>{{end}}

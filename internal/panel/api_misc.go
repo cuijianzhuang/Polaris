@@ -141,7 +141,7 @@ var editableSettings = map[string]bool{
 	"register_password": true, "user_nodes_mode": true, "panel_member_login": true, "portal_public_url": true, "sso_user_login": true,
 	"remind_expire_days": true, "remind_usage_pct": true, "tg_daily_report": true, "tg_daily_report_hour": true,
 	"unlock_custom_domains": true, "unlock_service_domains": true, "unlock_route_templates": true, "unlock_service_names": true, "unlock_service_probes": true, "sub_enabled": true, "sub_base_url": true, "sub_title": true, "sub_support_url": true, "sub_show_info": true, "sub_announce": true,
-	"sub_routing_enabled": true, "sub_routing_rules": true, "sub_show_bot": true, "portal_enabled": true, "sub_show_rate": true, "traffic_spike_factor": true, "traffic_spike_min_gb": true, "traffic_spike_new_pct": true, "abuse_churn_ips_24h": true, "abuse_geo_countries": true, "abuse_sub_ips_24h": true, "abuse_sub_uas_24h": true, "abuse_p2p_dst_1h": true, "abuse_p2p_hours_24h": true, "resource_alert_enabled": true, "resource_alert_cpu": true, "resource_alert_mem": true, "resource_alert_disk": true, "resource_alert_minutes": true, "login_allowlist": true, "login_ban_failures": true,
+	"sub_routing_enabled": true, "sub_routing_rules": true, "sub_show_bot": true, "portal_enabled": true, "sub_show_rate": true, "traffic_spike_factor": true, "traffic_spike_min_gb": true, "traffic_spike_new_pct": true, "abuse_churn_ips_24h": true, "abuse_geo_countries": true, "abuse_sub_ips_24h": true, "abuse_sub_uas_24h": true, "abuse_p2p_dst_1h": true, "abuse_p2p_hours_24h": true, "resource_alert_enabled": true, "resource_alert_cpu": true, "resource_alert_mem": true, "resource_alert_disk": true, "resource_alert_minutes": true, "ovpn_cert_alert_enabled": true, "login_allowlist": true, "login_ban_failures": true,
 	"inbound_probe": true, "audit_changes": true, "sub_host_strict": true,
 	"tpl_traffic_warn": true, "tpl_expire_warn": true, "tpl_user_limited": true, "tpl_user_expired": true, "tpl_user_active": true,
 	"sub_scheme": true, "github_mirror": true, "sub_skip_cert": true, "sub_force_udp": true,
@@ -167,9 +167,10 @@ var switchSettingDefaults = map[string]string{
 	"sub_update_interval": "1", "sub_enabled": "true", "sub_routing_enabled": "false", "sub_show_bot": "true", "sub_show_rate": "true", "sub_host_strict": "1",
 	"converter_for_users": "false", "sub_apply_ops_users": "false", "allow_private_sources": "false", "sub_skip_cert": "false", "sub_force_udp": "false",
 	"audit_changes": "false", "inbound_probe": "true",
-	"resource_alert_enabled": "true",
-	"usage_stats":            "true",
-	"shop_enabled":           "false", "shop_web_enabled": "false", "shop_auto_create": "true", "shop_user_rename": "true", "shop_stars": "false",
+	"resource_alert_enabled":  "true",
+	"ovpn_cert_alert_enabled": "true",
+	"usage_stats":             "true",
+	"shop_enabled":            "false", "shop_web_enabled": "false", "shop_auto_create": "true", "shop_user_rename": "true", "shop_stars": "false",
 	"shop_epay_enabled": "true", "shop_usdt_enabled": "true", "shop_code_enabled": "true",
 	"ddns_auto_address": "true",
 }
@@ -352,6 +353,10 @@ func (s *Server) putSettings(c *gin.Context) {
 	}
 	if v, ok := req["resource_alert_enabled"]; ok && v != "true" && v != "false" {
 		badRequest(c, errors.New("资源告警开关应为 true 或 false"))
+		return
+	}
+	if v, ok := req["ovpn_cert_alert_enabled"]; ok && v != "true" && v != "false" {
+		badRequest(c, errors.New("OpenVPN 证书到期告警开关应为 true 或 false"))
 		return
 	}
 	for _, k := range []string{"resource_alert_cpu", "resource_alert_mem", "resource_alert_disk"} {

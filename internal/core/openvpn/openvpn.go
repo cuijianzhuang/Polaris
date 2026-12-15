@@ -39,6 +39,24 @@ type instance struct {
 
 	meter      *meterState
 	feedCancel context.CancelFunc
+
+	// sess is the feed's live management session (nil while the
+	// feed is down); status polls and kills ride it instead of
+	// dialling a second connection the daemon would never greet.
+	sessMu sync.RWMutex
+	sess   *mgmtSession
+}
+
+func (in *instance) session() *mgmtSession {
+	in.sessMu.RLock()
+	defer in.sessMu.RUnlock()
+	return in.sess
+}
+
+func (in *instance) setSession(s *mgmtSession) {
+	in.sessMu.Lock()
+	in.sess = s
+	in.sessMu.Unlock()
 }
 
 type Adapter struct {
@@ -220,7 +238,21 @@ func renderServerConf(in model.Inbound, dir string, ipnet *net.IPNet) string {
 	if in.Protocol.OVPNMaxClients > 0 {
 		fmt.Fprintf(&b, "max-clients %d\n", in.Protocol.OVPNMaxClients)
 	}
-	if hasStaticUsers(in) {
+	if in.Protocol.OVPNClientToClient {
+		b.WriteString("client-to-client\n")
+	}
+	// User-announced subnets (ccd iroute): the server needs a
+	// matching route directive per subnet so packets for it enter
+	// the tunnel and OpenVPN's internal routing can hand them to
+	// the announcing client, and every client needs the subnet
+	// pushed as a route or it would send those packets to its own
+	// default gateway instead.
+	for _, rn := range userAnnouncedSubnets(in) {
+		mask := net.IP(rn.Mask).String()
+		fmt.Fprintf(&b, "route %s %s\n", rn.IP.String(), mask)
+		fmt.Fprintf(&b, "push \"route %s %s\"\n", rn.IP.String(), mask)
+	}
+	if hasCCDUsers(in) {
 		fmt.Fprintf(&b, "client-config-dir %s\n", filepath.Join(dir, "ccd"))
 	}
 	fmt.Fprintf(&b, "management %s unix\n", filepath.Join(dir, "mgmt.sock"))
@@ -413,11 +445,54 @@ func hasStaticUsers(in model.Inbound) bool {
 	return false
 }
 
-// writeCCDFiles renders the client-config-dir entries that pin each
-// user's tunnel address (ifconfig-push). Users without a pinned
-// address keep dynamic pool assignment.
+// hasCCDUsers reports whether any served user needs a
+// client-config-dir entry: a pinned tunnel address, announced
+// subnets (iroute) or per-user push options.
+func hasCCDUsers(in model.Inbound) bool {
+	for _, u := range in.Users {
+		if u.VPNUsername == "" {
+			continue
+		}
+		if u.VPNStaticIP != "" || len(u.OVPNSubnets) > 0 || len(u.OVPNPushRoutes) > 0 || len(u.OVPNPushDNS) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// userAnnouncedSubnets returns the distinct, valid IPv4 subnets any
+// served user announces behind their client, sorted for stable
+// rendering. The panel validates on write; invalid entries are
+// dropped here as a fail-safe rather than breaking the daemon.
+func userAnnouncedSubnets(in model.Inbound) []*net.IPNet {
+	seen := map[string]bool{}
+	var out []*net.IPNet
+	for _, u := range in.Users {
+		for _, s := range u.OVPNSubnets {
+			_, rn, err := net.ParseCIDR(s)
+			if err != nil || rn.IP.To4() == nil {
+				continue
+			}
+			key := rn.String()
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, rn)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].String() < out[j].String() })
+	return out
+}
+
+// writeCCDFiles renders the client-config-dir entries: the pinned
+// tunnel address (ifconfig-push), the user's announced subnets
+// (iroute — only meaningful together with the server-side route
+// renderServerConf emits for the same subnet) and the user's extra
+// push options (routes / DNS). Users with none of these keep
+// dynamic pool assignment and no ccd entry.
 func writeCCDFiles(in model.Inbound, dir string, ipnet *net.IPNet) error {
-	if !hasStaticUsers(in) {
+	if !hasCCDUsers(in) {
 		return nil
 	}
 	ccd := filepath.Join(dir, "ccd")
@@ -426,11 +501,32 @@ func writeCCDFiles(in model.Inbound, dir string, ipnet *net.IPNet) error {
 	}
 	mask := net.IP(ipnet.Mask).String()
 	for _, u := range in.Users {
-		if u.VPNStaticIP == "" || u.VPNUsername == "" {
+		if u.VPNUsername == "" {
 			continue
 		}
-		content := fmt.Sprintf("ifconfig-push %s %s\n", u.VPNStaticIP, mask)
-		if err := core.AtomicWrite(filepath.Join(ccd, u.VPNUsername), []byte(content), 0o600); err != nil {
+		var b strings.Builder
+		if u.VPNStaticIP != "" {
+			fmt.Fprintf(&b, "ifconfig-push %s %s\n", u.VPNStaticIP, mask)
+		}
+		for _, s := range u.OVPNSubnets {
+			if _, rn, err := net.ParseCIDR(s); err == nil && rn.IP.To4() != nil {
+				fmt.Fprintf(&b, "iroute %s %s\n", rn.IP.String(), net.IP(rn.Mask).String())
+			}
+		}
+		for _, r := range u.OVPNPushRoutes {
+			if _, rn, err := net.ParseCIDR(r); err == nil && rn.IP.To4() != nil {
+				fmt.Fprintf(&b, "push \"route %s %s\"\n", rn.IP.String(), net.IP(rn.Mask).String())
+			}
+		}
+		for _, d := range u.OVPNPushDNS {
+			if ip := net.ParseIP(d); ip != nil {
+				fmt.Fprintf(&b, "push \"dhcp-option DNS %s\"\n", ip.String())
+			}
+		}
+		if b.Len() == 0 {
+			continue
+		}
+		if err := core.AtomicWrite(filepath.Join(ccd, u.VPNUsername), []byte(b.String()), 0o600); err != nil {
 			return err
 		}
 	}

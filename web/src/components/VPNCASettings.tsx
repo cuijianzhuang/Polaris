@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { del, get, post } from '../api'
+import { del, get, post, put } from '../api'
 import { GlassButton } from './glass'
 import { Field, useConfirm, useLoad, useToast } from './ui'
 import { date } from '../format'
@@ -19,6 +19,7 @@ type CAInfo = {
  * the old one; clients then re-download their profiles. */
 export function VPNCASettings() {
   const data = useLoad((signal) => get<CAInfo>('/settings/vpn-ca', signal))
+  const settings = useLoad((signal) => get<Record<string, any>>('/settings', signal))
   const toast = useToast()
   const confirm = useConfirm()
   const [busy, setBusy] = useState(false)
@@ -72,6 +73,11 @@ export function VPNCASettings() {
           <GlassButton size="sm" disabled={busy} onClick={async () => { if (await confirm(t('开始轮换 CA？新签发的证书将改用新 CA，旧 CA 保持信任直到你手动退役。'))) act(() => post('/settings/vpn-ca/rotate', {}), t('CA 轮换已开始')) }}>{t('开始轮换')}</GlassButton>
         </Field>
       )}
+      <Field label={t('证书到期告警')} full hint={t('开启后每小时扫描：用户证书、CA、轮换中的旧 CA 与入站服务端证书在到期前 30 天、7 天各通过现有通知通道（Telegram / 邮件 / Webhook）提醒一次，同一证书同一档位不重复发送。')}>
+        <label className="chk"><input type="checkbox" disabled={busy || !settings.data}
+          checked={(settings.data?.ovpn_cert_alert_enabled ?? 'true') !== 'false'}
+          onChange={(e) => act(() => put('/settings', { ovpn_cert_alert_enabled: e.target.checked ? 'true' : 'false' }).then(() => settings.reload()), t('到期告警设置已保存'))} />{t('启用 OpenVPN 证书到期告警')}</label>
+      </Field>
     </div>
   )
 }

@@ -33,7 +33,9 @@ const KEY = 'polaris.theme'
 const media = () => window.matchMedia?.('(prefers-color-scheme: dark)')
 
 export function loadTheme(): Theme {
-  const t: Theme = { mode: 'light', accent: 'auto', style: 'default' }
+  // No stored choice defaults to follow-system, matching the portal /
+  // subscription pages, which read the same polaris.theme object.
+  const t: Theme = { mode: 'system', accent: 'auto', style: 'default' }
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || '{}')
     if (v.mode === 'light' || v.mode === 'dark' || v.mode === 'system') t.mode = v.mode

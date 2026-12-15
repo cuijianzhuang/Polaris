@@ -41,7 +41,7 @@ var kindTypes = map[string]string{
 	"device_limit": "user.device_limit", "multi_account": "user.multi_account", "sub_enum": "admin.sub_enum", "p2p_shape": "user.p2p_shape",
 	"expire_warn": "user.expire_warn", "traffic_spike": "user.traffic_spike",
 	"login_ban": "admin.login_banned", "admin_login_new_ip": "admin.login_new_ip", "admin_recovery_code": "admin.recovery_code_used",
-	"backup_failed": "system.backup_failed", "cert_failed": "system.cert_failed", "license": "system.license",
+	"backup_failed": "system.backup_failed", "cert_failed": "system.cert_failed", "license": "system.license", "ovpn_cert_expiry": "vpn.ovpn_cert_expiry",
 	"operational_alert": "system.operational_alert", "panel_update": "system.panel_update", "plugin_offline": "system.plugin_offline", "plugin_online": "system.plugin_online",
 	"cdn_ips_stale": "cdn.ips_stale", "cdn_ips_fresh": "cdn.ips_fresh",
 	"node_review_pending": "node.review_pending", "node_review": "user.node_review",
@@ -59,7 +59,7 @@ var EventTypes = []string{
 	"admin.login_banned", "admin.login_new_ip", "admin.recovery_code_used",
 	"system.backup_failed", "system.cert_failed", "system.license", "system.panel_update", "system.operational_alert",
 	"system.plugin_offline", "system.plugin_online", "cdn.ips_stale", "cdn.ips_fresh",
-	"node.review_pending", "user.node_review",
+	"node.review_pending", "user.node_review", "vpn.ovpn_cert_expiry",
 }
 
 // eventType is the dotted type of an event ("user.expired").

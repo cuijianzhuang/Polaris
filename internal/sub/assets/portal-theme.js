@@ -37,6 +37,14 @@
       button.setAttribute('aria-label', hint);
       button.setAttribute('title', hint);
     });
+    // Segmented appearance switch (subscription page): the pressed button
+    // mirrors the stored preference, not the resolved mode — in system mode
+    // the system button stays pressed while the page follows the OS.
+    document.querySelectorAll('[data-theme-switch]').forEach(function (group) {
+      group.querySelectorAll('[data-theme-mode]').forEach(function (button) {
+        button.setAttribute('aria-pressed', button.getAttribute('data-theme-mode') === preference.mode ? 'true' : 'false');
+      });
+    });
   }
 
   function connectButtons() {
@@ -46,6 +54,18 @@
         preference.mode = root.dataset.mode === 'dark' ? 'light' : 'dark';
         try { localStorage.setItem(key, JSON.stringify(preference)); } catch (_) {}
         applyTheme();
+      });
+    });
+    document.querySelectorAll('[data-theme-switch]').forEach(function (group) {
+      group.querySelectorAll('[data-theme-mode]').forEach(function (button) {
+        button.addEventListener('click', function () {
+          var mode = button.getAttribute('data-theme-mode');
+          if (mode !== 'light' && mode !== 'dark' && mode !== 'system') return;
+          preference = readPreference();
+          preference.mode = mode;
+          try { localStorage.setItem(key, JSON.stringify(preference)); } catch (_) {}
+          applyTheme();
+        });
       });
     });
     applyTheme();
