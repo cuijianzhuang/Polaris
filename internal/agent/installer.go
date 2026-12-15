@@ -192,6 +192,18 @@ func releaseFor(t model.CoreType, ver string) (*release, error) {
 			url:    "https://github.com/" + StatsBuildRepo + "/releases/download/strongswan-v" + v + "/" + asset,
 			binary: "charon", repo: StatsBuildRepo, tag: "strongswan-v" + v, digest: githubDigest,
 		}, nil
+	case model.CoreOpenVPN:
+		// Self-built binary distribution (design vpn-binary-distribution
+		// §3/§5): the flat tarball ships the single openvpn binary (with
+		// OpenSSL statically linked) plus the build manifest, published
+		// by this repo's openvpn.yml workflow under the openvpn-v<version>
+		// tag. Upstream OpenVPN publishes no binary of this shape, so
+		// there is deliberately no upstream fallback.
+		asset := fmt.Sprintf("openvpn-%s-linux-%s.tar.gz", v, arch)
+		return &release{
+			url:    "https://github.com/" + StatsBuildRepo + "/releases/download/openvpn-v" + v + "/" + asset,
+			binary: "openvpn", repo: StatsBuildRepo, tag: "openvpn-v" + v, digest: githubDigest,
+		}, nil
 	case model.CoreForwarder:
 		if v == "" {
 			v = "2.7.0"
@@ -423,10 +435,15 @@ func (i *Installer) Installed(t model.CoreType) []string {
 		return out
 	}
 	if t == model.CoreOpenVPN {
-		if _, err := lookPath("openvpn"); err == nil {
-			return []string{"system"}
+		// Same coexistence shape as strongSwan: self-built version
+		// directories first, "system" appended while the node's
+		// distribution package is also present (design
+		// vpn-binary-distribution §7).
+		out := i.installedDirs(t)
+		if _, err := lookPath("openvpn"); err == nil && !slices.Contains(out, "system") {
+			out = append(out, "system")
 		}
-		return nil
+		return out
 	}
 	return i.installedDirs(t)
 }
@@ -453,9 +470,7 @@ func (i *Installer) Ensure(ctx context.Context, cs model.CoreSpec) (string, erro
 		return i.ensureStrongswanBinary(ctx, cs)
 	}
 	if cs.Type == model.CoreOpenVPN {
-		// OpenVPN is likewise a node system package (design
-		// openvpn-module D9).
-		return ensureOpenVPN(ctx)
+		return i.ensureOpenVPNBinary(ctx, cs)
 	}
 	bin := i.BinPath(cs.Type, cs.Version)
 	rel, relErr := releaseFor(cs.Type, cs.Version)
@@ -525,6 +540,48 @@ func (i *Installer) ensureStrongswanBinary(ctx context.Context, cs model.CoreSpe
 // (it would start but load nothing without its swanctl).
 func strongswanVersionDirUsable(dir string) bool {
 	return statFile(filepath.Join(dir, "charon")) && statFile(filepath.Join(dir, "swanctl"))
+}
+
+// ensureOpenVPNBinary resolves the openvpn binary for an OpenVPN core
+// spec, the OpenVPN mirror of ensureStrongswanBinary (design
+// vpn-binary-distribution §5/§7). An explicit "system" version (or
+// none) keeps the distribution-package path of design openvpn-module
+// D9. A pinned version prefers the self-built binary distribution;
+// when the self-built install cannot complete it falls back to the
+// system package, announced as an install step.
+func (i *Installer) ensureOpenVPNBinary(ctx context.Context, cs model.CoreSpec) (string, error) {
+	v := strings.TrimPrefix(cs.Version, "v")
+	if v == "" || v == "system" {
+		return ensureOpenVPN(ctx)
+	}
+	bin := i.BinPath(cs.Type, cs.Version)
+	if openvpnVersionDirUsable(filepath.Dir(bin)) {
+		return bin, i.link(cs)
+	}
+	rel, err := releaseFor(cs.Type, cs.Version)
+	if err != nil {
+		return "", err
+	}
+	if err := i.install(ctx, cs, rel, bin); err != nil {
+		if errors.Is(err, errGlibcTooOld) {
+			i.step(fmt.Sprintf("节点 glibc 过低（系统过旧），OpenVPN %s 自建版本不可用，已回退节点系统包", v), 0, 0)
+		} else {
+			i.step(fmt.Sprintf("OpenVPN %s 自建版本安装失败（%v），已回退节点系统包", v, err), 0, 0)
+		}
+		if p, serr := ensureOpenVPN(ctx); serr == nil {
+			return p, nil
+		} else {
+			return "", fmt.Errorf("%w；回退系统包也失败：%v", err, serr)
+		}
+	}
+	return bin, i.link(cs)
+}
+
+// openvpnVersionDirUsable reports whether a self-built OpenVPN
+// version directory is complete: the product is a single binary, so
+// its presence is the whole check.
+func openvpnVersionDirUsable(dir string) bool {
+	return statFile(filepath.Join(dir, "openvpn"))
 }
 
 // errGlibcTooOld marks an install rejected by the glibc baseline
@@ -613,10 +670,21 @@ func checkGlibcBaseline(cs model.CoreSpec, dir string) error {
 		return nil
 	}
 	if dottedVersionLess(host, mf.MinGlibc) {
-		return fmt.Errorf("%w：strongSwan %s 自建产物要求 glibc ≥ %s，本机 glibc 为 %s（系统过旧）",
-			errGlibcTooOld, strings.TrimPrefix(cs.Version, "v"), mf.MinGlibc, host)
+		return fmt.Errorf("%w：%s %s 自建产物要求 glibc ≥ %s，本机 glibc 为 %s（系统过旧）",
+			errGlibcTooOld, selfBuiltDisplayName(cs.Type), strings.TrimPrefix(cs.Version, "v"), mf.MinGlibc, host)
 	}
 	return nil
+}
+
+// selfBuiltDisplayName names a self-built VPN core in user-facing
+// messages (the glibc pre-check and its fallback steps).
+func selfBuiltDisplayName(t model.CoreType) string {
+	switch t {
+	case model.CoreOpenVPN:
+		return "OpenVPN"
+	default:
+		return "strongSwan"
+	}
 }
 
 func (i *Installer) firstTry(cs model.CoreSpec) bool {

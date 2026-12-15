@@ -392,7 +392,7 @@ const coreHint: Record<string, string> = {
   xray: t('gRPC 热增删用户'), singbox: t('SIGHUP 重载'), hysteria: t('官方服务端 · 多入站 · HTTP 认证回调'),
   mihomo: t('listeners · 控制器热重载'), caddy: t('CDN 443 端口共享回源（按需自动安装）'), forwarder: t('L4 端口转发 · 中转链路'), gost: t('GOST 转发 · 隧道 / 限速 / 流量统计'),
   strongswan: t('IKEv2 / L2TP VPN · 自建二进制分发'),
-  openvpn: t('OpenVPN · 用节点系统包'),
+  openvpn: t('OpenVPN · 自建二进制分发'),
 }
 
 export function CoreForm({ node, core, onClose, onSaved }: { node: Node; core?: Core; onClose: () => void; onSaved: () => void }) {
@@ -416,23 +416,24 @@ export function CoreForm({ node, core, onClose, onSaved }: { node: Node; core?: 
           <div className="seg">
             {(['xray', 'singbox', 'hysteria', 'mihomo', 'caddy', 'forwarder', 'gost', 'strongswan', 'openvpn'] as CoreType[]).map((c) => (
               <button key={c} type="button" className={'opt' + (type === c ? ' on' : '')}
-                onClick={() => { setType(c); setVersion(c === 'openvpn' ? 'system' : defaults[c] ?? '') }}>
+                onClick={() => { setType(c); setVersion(defaults[c] ?? '') }}>
                 {coreLabel[c]}<small>{coreHint[c]}</small>
               </button>
             ))}
           </div>
         </Field>
       )}
-      {type === 'openvpn' ? (
-        <div className="note warn">{t('OpenVPN 由节点系统包提供、不从 GitHub 下载。Debian / Ubuntu 节点点确定后 Agent 会自动安装（约一分钟）；需要 openvpn ≥ 2.5 且节点有 /dev/net/tun（KVM/独服没问题，OpenVZ/LXC 需宿主机放行 tun）。装好前节点不会广告 OpenVPN 能力，入站不会下发。')}</div>
-      ) : (<>
+      <>
         <VersionPicker type={type} value={version} onChange={setVersion} current={core?.version} installed={installed}
           hint={installed.length ? t('已安装：{list}（切回旧版本可秒级回滚）', { list: installed.join(t('、')) }) : undefined} />
         {type === 'strongswan' && (
           <div className="note">{t('strongSwan 自建版本从 GitHub 下载安装（charon 与 swanctl 同版本配套）；自建版本装不上时自动回退节点系统包。也可以填 system 直接使用节点系统包（Debian / Ubuntu 由 Agent 自动 apt 安装）。装好前节点不会广告 IKEv2 能力，VPN 入站不会下发。')}</div>
         )}
+        {type === 'openvpn' && (
+          <div className="note">{t('OpenVPN 自建版本从 GitHub 下载安装；自建版本装不上时自动回退节点系统包。也可以填 system 直接使用节点系统包（Debian / Ubuntu 由 Agent 自动 apt 安装）。节点需要有 /dev/net/tun（KVM/独服没问题，OpenVZ/LXC 需宿主机放行 tun）。装好前节点不会广告 OpenVPN 能力，入站不会下发。')}</div>
+        )}
         <label className="chk"><input type="checkbox" checked={isDefault} onChange={(e) => setDefault(e.target.checked)} />{t('设为节点默认内核')}</label>
-      </>)}
+      </>
     </Modal>
   )
 }
