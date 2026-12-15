@@ -10,15 +10,33 @@
 # Valid-Until check — but ONLY when the container really is Debian
 # bullseye. The smoke matrix also runs ubuntu:24.04 legs, whose stock
 # sources must stay untouched, so anything else is a no-op.
+#
+# The os-release file is PARSED, never sourced. The first version of
+# this helper did `. /etc/os-release`, which imported every field
+# into the caller's shell — including VERSION="11 (bullseye)", which
+# silently overwrote the build scripts' own VERSION (the product
+# version taken from argv). Download URLs then contained a literal
+# space ("strongswan-11 (bullseye).tar.bz2") and upstream answered
+# 400; once host-side pre-fetching bypassed the download, the same
+# clobbered variable broke `cd "openvpn-$VERSION"` instead. Only the
+# two fields actually needed (ID, VERSION_CODENAME) are extracted,
+# into locals whose names cannot collide with a caller variable.
+#
+# OS_RELEASE_FILE and APT_ETC_DIR default to the real system paths
+# and exist so test-apt-archive.sh can run the whole function —
+# including the bullseye rewrite branch — against fixtures.
 prepare_apt_sources() {
-  [ -r /etc/os-release ] || return 0
-  # shellcheck disable=SC1091
-  . /etc/os-release
-  if [ "${ID:-}" != "debian" ] || [ "${VERSION_CODENAME:-}" != "bullseye" ]; then
+  local osr_file="${OS_RELEASE_FILE:-/etc/os-release}"
+  [ -r "$osr_file" ] || return 0
+  local osr_id osr_codename
+  osr_id="$(sed -n 's/^ID=//p' "$osr_file" | head -n 1 | tr -d '"')"
+  osr_codename="$(sed -n 's/^VERSION_CODENAME=//p' "$osr_file" | head -n 1 | tr -d '"')"
+  if [ "$osr_id" != "debian" ] || [ "$osr_codename" != "bullseye" ]; then
     return 0
   fi
+  local apt_dir="${APT_ETC_DIR:-/etc/apt}"
   local f
-  for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list; do
+  for f in "$apt_dir/sources.list" "$apt_dir"/sources.list.d/*.list; do
     [ -f "$f" ] || continue
     sed -i \
       -e 's|deb\.debian\.org|archive.debian.org|g' \
@@ -26,5 +44,5 @@ prepare_apt_sources() {
       "$f"
   done
   printf 'Acquire::Check-Valid-Until "false";\n' \
-    > /etc/apt/apt.conf.d/99-polaris-archive
+    > "$apt_dir/apt.conf.d/99-polaris-archive"
 }
