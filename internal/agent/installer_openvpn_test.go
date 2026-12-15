@@ -217,6 +217,46 @@ func TestInstalledOpenVPNListsDirsAndSystem(t *testing.T) {
 	}
 }
 
+// featureSet must actually advertise vpn-openvpn-v1 once the gate
+// conditions hold. The gate predicate alone passing is not enough:
+// featureSet iterates model.AgentFeatures, and VPNOpenVPNFeature was
+// missing from that table, which made the advertisement (and with it
+// every OpenVPN dispatch) unreachable in production while this file's
+// gate tests stayed green.
+func TestFeatureSetAdvertisesOpenVPN(t *testing.T) {
+	oldLook, oldRun, oldTun := lookPath, cmdRunner, statTun
+	t.Cleanup(func() { lookPath, cmdRunner, statTun = oldLook, oldRun, oldTun })
+	lookPath = func(name string) (string, error) { return "", errors.New("not found") }
+	cmdRunner = func(ctx context.Context, name string, args ...string) (string, error) {
+		return "OpenVPN 2.6.22 x86_64-pc-linux-gnu [SSL (OpenSSL)]\n", nil
+	}
+	statTun = func() bool { return true }
+	dir := t.TempDir()
+	vdir := filepath.Join(dir, "openvpn", "2.6.22")
+	if err := os.MkdirAll(vdir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(vdir, "openvpn"), []byte("x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	a := &Agent{installer: &Installer{Dir: dir}}
+	advertised := func() bool {
+		for _, f := range a.featureSet() {
+			if f == model.VPNOpenVPNFeature {
+				return true
+			}
+		}
+		return false
+	}
+	if !advertised() {
+		t.Fatal("self-built openvpn + tun present: featureSet does not advertise vpn-openvpn-v1")
+	}
+	statTun = func() bool { return false }
+	if advertised() {
+		t.Fatal("no tun device: featureSet advertises vpn-openvpn-v1")
+	}
+}
+
 // The OpenVPN capability gate accepts a complete self-built directory
 // (binary >= 2.5, tun present) with no system package at all, and
 // rejects a too-old binary or a missing tun device.
