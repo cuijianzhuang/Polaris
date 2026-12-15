@@ -12,6 +12,16 @@
 #    distro drop-in enumeration can never recur).
 #  - --with-piddir=/var/run: the VICI socket stays at the compiled-in
 #    /var/run/charon.vici the adapter dials (design Q8).
+#  - --sysconfdir=/etc (NOT $STAGE/etc): every strongSwan binary runs
+#    library_init() before anything else, and library_init loads
+#    strongswan.conf from $STRONGSWAN_CONF or, failing that, the
+#    compiled-in ${sysconfdir}/strongswan.conf — a missing file aborts
+#    init (exit 64). charon always gets STRONGSWAN_CONF from the
+#    adapter, but swanctl historically did not, so with the build
+#    machine's $STAGE baked in, swanctl --load-all died on every node
+#    (smoke run 49510936060). /etc matches the distro layout as the
+#    fallback path; the adapter passes STRONGSWAN_CONF to swanctl as
+#    well, so the compiled-in path is only a last resort.
 #  - MD4/DES for EAP-MSCHAPv2 and the IKEv1/3DES tail come from
 #    strongSwan's own md4/des plugins, NOT from OpenSSL (whose default
 #    provider lacks both); the smoke gate proves they are present.
@@ -73,7 +83,7 @@ STAGE=/tmp/polaris-stage
 # mgf1), MD4+DES (MS-CHAPv2, 3DES tail), the EAP pair, and GMP math.
 ./configure \
   --prefix="$STAGE" \
-  --sysconfdir="$STAGE/etc" \
+  --sysconfdir=/etc \
   --with-piddir=/var/run \
   --enable-monolithic \
   --enable-ikev1 \
