@@ -1,0 +1,178 @@
+# Builds the pinned strongSwan (monolithic, static OpenSSL) in a Debian
+# bullseye (glibc 2.31) baseline container and publishes it as release
+# "strongswan-v<version>" of this repository, after the smoke gate in
+# .github/scripts/vpn/smoke-strongswan.sh passes on both architectures
+# and in both a baseline and a newer environment.
+# Design: docs/design/vpn-binary-distribution.md §4.
+# The version is pinned in the dispatch input default; upgrading means
+# changing the default in a PR and dispatching — never auto-tracked.
+name: strongSwan builds
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'strongSwan version to build'
+        required: false
+        default: '6.2.0'
+      openssl_version:
+        description: 'OpenSSL version to statically link'
+        required: false
+        default: '3.5.4'
+      force:
+        description: 'Rebuild and republish even if the release exists'
+        type: boolean
+        required: false
+        default: false
+  push:
+    branches: [main]
+    paths: ['.github/workflows/strongswan.yml', '.github/scripts/vpn/**']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: strongswan-builds
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    # Builds are published only from the cuijianzhuang copy, not the mirror.
+    if: github.repository_owner == 'cuijianzhuang'
+    outputs:
+      build: ${{ steps.p.outputs.build }}
+      version: ${{ steps.p.outputs.version }}
+      openssl_version: ${{ steps.p.outputs.openssl_version }}
+    steps:
+      - id: p
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_OSSL: ${{ inputs.openssl_version }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          v="${INPUT_VERSION:-6.2.0}"; v="${v#v}"
+          o="${INPUT_OSSL:-3.5.4}"
+          build=true
+          if [ "$FORCE" != "true" ] && gh release view "strongswan-v$v" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            build=false
+            echo "strongswan-v$v already published; skipping (dispatch with force=true to rebuild)"
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "openssl_version=$o" >> "$GITHUB_OUTPUT"
+          echo "strongSwan $v / OpenSSL $o / build=$build"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build in the bullseye baseline container
+        env:
+          V: ${{ needs.plan.outputs.version }}
+          OSSL: ${{ needs.plan.outputs.openssl_version }}
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work debian:bullseye \
+            bash .github/scripts/vpn/build-strongswan.sh "$V" "$OSSL" dist
+          ls -la dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strongswan-${{ matrix.arch }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  smoke:
+    needs: [plan, build]
+    if: needs.plan.outputs.build == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            image: debian:bullseye
+          - arch: amd64
+            runner: ubuntu-24.04
+            image: ubuntu:24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            image: debian:bullseye
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            image: ubuntu:24.04
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: strongswan-${{ matrix.arch }}
+          path: dist
+      - name: Smoke in a clean ${{ matrix.image }} container
+        env:
+          EXPECTED_VERSION: ${{ needs.plan.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          f="$(ls dist/strongswan-*-linux-"$ARCH".tar.gz)"
+          echo "smoking $f in $IMAGE"
+          docker run --rm --cap-add=NET_ADMIN \
+            -e EXPECTED_VERSION \
+            -v "$GITHUB_WORKSPACE:/work" -w /work "$IMAGE" \
+            bash .github/scripts/vpn/smoke-strongswan.sh "$f"
+
+  publish:
+    needs: [plan, smoke]
+    if: github.repository_owner == 'cuijianzhuang' && needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: strongswan-amd64
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: strongswan-arm64
+          path: dist
+      - name: Verify manifests and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.plan.outputs.version }}
+          OSSL: ${{ needs.plan.outputs.openssl_version }}
+        run: |
+          set -euo pipefail
+          cd dist
+          # Manifest self-consistency (design §4.4 item 4): each
+          # tarball's polaris-build.json must name this build's inputs.
+          for a in amd64 arm64; do
+            f="strongswan-$V-linux-$a.tar.gz"
+            [ -f "$f" ] || { echo "missing $f"; exit 1; }
+            manifest="$(tar -xzOf "$f" polaris-build.json)"
+            mv="$(echo "$manifest" | jq -r .version)"
+            [ "$mv" = "$V" ] || { echo "$f manifest version '$mv' != $V"; exit 1; }
+            ma="$(echo "$manifest" | jq -r .arch)"
+            [ "$ma" = "$a" ] || { echo "$f manifest arch '$ma' != $a"; exit 1; }
+          done
+          sha256sum *.tar.gz > checksums.txt
+          cat checksums.txt
+          notes="strongSwan $V built from the official upstream tarball in a Debian bullseye (glibc 2.31) container: monolithic plugin set, OpenSSL $OSSL statically linked, flat self-contained tarballs (charon + swanctl, \$ORIGIN rpath). Passed the CI smoke gate (charon + swanctl --load-all for IKEv2/L2TP/XAUTH, MD4/DES feature assertions). Installed automatically by Polaris agents; not a Polaris panel release."
+          gh release delete "strongswan-v$V" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "strongswan-v$V" ./*.tar.gz checksums.txt -R "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "strongSwan $V (Polaris binary build)" --notes "$notes" \
+            --prerelease --latest=false
