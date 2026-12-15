@@ -20,7 +20,7 @@ import NetCollectionHealth from '../components/NetCollectionHealth'
 import { MemberCores, MemberInbounds, MemberNodeForm } from '../components/MemberNodes'
 import { ProTag, useFeature } from '../components/License'
 import { CopyBox, copyText, Drawer, Empty, Field, Modal, PageHeader, Switch, useAction, useConfirm, useLoad, usePoll, useToast } from '../components/ui'
-import { ago, bytes, coreColor, coreLabel, datetime, protoLabel, uptime, userStatus, GB, netUsed, coreInstalling } from '../format'
+import { ago, bytes, coreColor, coreLabel, datetime, dispatchBlockText, protoLabel, uptime, userStatus, GB, netUsed, coreInstalling } from '../format'
 import VersionPicker from '../components/VersionPicker'
 import RolloutPanel, { defaultStaged, StagedFields, startRollout, type StagedOpts } from '../components/Rollouts'
 import { t } from '../i18n'
@@ -679,6 +679,9 @@ export default function Nodes() {
                       <div className="caps">{capsSummary(cap).map((x) => <span key={x} className="tag">{x}</span>)}</div>
                       <div className="sub" style={{ margin: 0 }}>{t('用户变更：')}{cap?.hotUsers ? (c.type === 'xray' ? t('gRPC 热更新，不中断连接') : t('HTTP 认证回调，无需重载')) : c.type === 'singbox' ? t('SIGHUP 重载') : t('重启进程')}</div>
                       {c.error && <div className="note bad">{c.error}</div>}
+                      {(sel.dispatchBlocks ?? []).filter((b) => b.core === c.type).map((b) => (
+                        <div key={b.inboundId} className="note warn">{t('入站 {tag} 未下发：{reason}', { tag: b.tag, reason: dispatchBlockText(b.block) })}</div>
+                      ))}
                       <TrafficMeterHealth core={c} connected={sel.connected} />
                       {c.noUserTraffic && <div className="note warn">{t('官方版 sing-box 不能按用户统计流量（只统计入站总量）。Polaris 构建的同版本发布后，重启 Agent 或切换版本即自动替换。')}</div>}
                       {!scoped && (() => {

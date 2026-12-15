@@ -23,6 +23,16 @@ import (
 	"github.com/cuijianzhuang/polaris/internal/store"
 )
 
+// dispatchBlockNote is one inbound the spec builder is holding back
+// from this node, with the machine-readable reason code the UI
+// localises (see vpnDispatchBlock).
+type dispatchBlockNote struct {
+	InboundID string         `json:"inboundId"`
+	Core      model.CoreType `json:"core"`
+	Tag       string         `json:"tag"`
+	Block     string         `json:"block"`
+}
+
 type nodeView struct {
 	store.Node
 	NetHealth    nodeNetHealth `json:"netHealth"`
@@ -33,6 +43,10 @@ type nodeView struct {
 	// OwnerName is the display name of the portal user who brought this
 	// node ("" for the admin's own nodes).
 	OwnerName string `json:"ownerName,omitempty"`
+	// DispatchBlocks lists the node's inbounds the spec builder is
+	// currently refusing to dispatch (VPN gates), so the node page can
+	// explain a core that never starts.
+	DispatchBlocks []dispatchBlockNote `json:"dispatchBlocks,omitempty"`
 }
 
 func (s *Server) nodeViews() []nodeView {
@@ -47,6 +61,15 @@ func (s *Server) nodeViews() []nodeView {
 	}
 	var counts []cnt
 	s.st.DB.Model(&store.Inbound{}).Select("node_id, core, count(*) AS n").Group("node_id, core").Scan(&counts)
+	// Inbounds the spec builder is holding back (VPN gates), grouped
+	// per node below; one query for every node.
+	var blocked []store.Inbound
+	s.st.DB.Select("id, node_id, core, tag, dispatch_block").Where("dispatch_block <> ''").Find(&blocked)
+	blocksByNode := map[string][]dispatchBlockNote{}
+	for _, b := range blocked {
+		blocksByNode[b.NodeID] = append(blocksByNode[b.NodeID], dispatchBlockNote{
+			InboundID: b.ID, Core: b.Core, Tag: b.Tag, Block: b.DispatchBlock})
+	}
 	// Owner display names for user-brought nodes, one query for all owners.
 	ownerNames := map[string]string{}
 	{
@@ -73,7 +96,7 @@ func (s *Server) nodeViews() []nodeView {
 	out := make([]nodeView, 0, len(ns))
 	now := time.Now()
 	for _, n := range ns {
-		v := nodeView{Node: n, NetHealth: nodeNetHealthOf(&n, now), Cores: []store.Core{}, Connected: s.hub.Online(n.ID), Progress: s.nodeProgressFor(n.ID), OwnerName: ownerNames[n.OwnerID]}
+		v := nodeView{Node: n, NetHealth: nodeNetHealthOf(&n, now), Cores: []store.Core{}, Connected: s.hub.Online(n.ID), Progress: s.nodeProgressFor(n.ID), OwnerName: ownerNames[n.OwnerID], DispatchBlocks: blocksByNode[n.ID]}
 		for _, c := range cores {
 			if c.NodeID == n.ID {
 				for _, k := range counts {

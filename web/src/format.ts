@@ -75,6 +75,38 @@ export function inboundSummary(i: Pick<Inbound, 'protocol' | 'transport' | 'secu
   return `${p} · ${transLabel[i.transport.type] ?? i.transport.type} · ${secLabel[i.security.type] ?? i.security.type}`
 }
 
+// dispatchBlockText turns the panel's machine-readable dispatch
+// block code (store.Inbound.dispatchBlock, set when the spec builder
+// holds a VPN inbound back) into the localised reason shown next to
+// the inbound and on the node's core card.
+export function dispatchBlockText(block: string): string {
+  if (block.startsWith('feature:')) {
+    const feature = block.slice('feature:'.length)
+    switch (feature) {
+      case 'vpn-openvpn-v1':
+        return t('节点未上报 {feature} 能力（需要可用的 OpenVPN ≥ 2.5 与 /dev/net/tun）', { feature })
+      case 'vpn-ikev2-v1':
+        return t('节点未上报 {feature} 能力（需要可用的 strongSwan：自建版或系统 charon + swanctl）', { feature })
+      case 'vpn-l2tp-v1':
+        return t('节点未上报 {feature} 能力（需要 strongSwan 以及 xl2tpd、pppd 系统包）', { feature })
+      default:
+        return t('节点未上报 {feature} 能力', { feature })
+    }
+  }
+  switch (block) {
+    case 'cert':
+      return t('入站未绑定证书或证书材料缺失')
+    case 'psk':
+      return t('入站缺少预共享密钥（PSK）')
+    case 'tlskey':
+      return t('入站缺少 tls-crypt 服务器密钥（编辑并保存入站可重新生成）')
+    case 'protocol':
+      return t('入站协议与所属内核不匹配')
+    default:
+      return block
+  }
+}
+
 export function portLabel(i: Pick<Inbound, 'port' | 'network'>): string {
   if (i.network === 'udp') return `${i.port}/udp`
   return String(i.port)
