@@ -8,7 +8,12 @@
 # swanctl.conf rendered in the adapter's exact formats for all three
 # protocols: charon must start, the VICI socket must appear at the
 # compiled-in /var/run/charon.vici, swanctl --load-all must accept the
-# file, and --list-conns must show all three connections.
+# file, and --list-conns must show all three connections. swanctl is
+# invoked exactly as the adapter invokes it — with STRONGSWAN_CONF
+# pointing at the same strongswan.conf charon got: swanctl's
+# library_init loads that file before --file is even considered, and
+# without the variable it falls back to the compiled-in sysconfdir
+# path and aborts (exit 64) when no file exists there.
 # Phase B repeats the start with filelog added (logging only — plugin
 # loading is unaffected) and asserts the loaded-plugin set covers the
 # design's required list, including md4/des, with no critical-feature
@@ -191,8 +196,8 @@ if ! start_charon "$RUN/strongswan.conf" "$WORK/charon-a.log"; then
   cat "$WORK/charon-a.log" >&2 || true
   exit 1
 fi
-"$PRODUCT/swanctl" --load-all --file "$RUN/swanctl.conf" --directory "$RUN/swanctl"
-"$PRODUCT/swanctl" --list-conns > "$WORK/conns.txt"
+STRONGSWAN_CONF="$RUN/strongswan.conf" "$PRODUCT/swanctl" --load-all --file "$RUN/swanctl.conf" --directory "$RUN/swanctl"
+STRONGSWAN_CONF="$RUN/strongswan.conf" "$PRODUCT/swanctl" --list-conns > "$WORK/conns.txt"
 for name in smoke-ikev2 smoke-l2tp smoke-xauth; do
   grep -q "$name" "$WORK/conns.txt" || {
     echo "smoke: connection $name missing after --load-all" >&2

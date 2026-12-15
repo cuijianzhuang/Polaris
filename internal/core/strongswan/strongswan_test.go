@@ -126,12 +126,14 @@ func TestPoolNATRules(t *testing.T) {
 }
 
 func TestLoadAllCommand(t *testing.T) {
-	oldRun, oldLook := runCmd, lookPath
-	t.Cleanup(func() { runCmd, lookPath = oldRun, oldLook })
+	oldRun, oldLook := runCmdEnv, lookPath
+	t.Cleanup(func() { runCmdEnv, lookPath = oldRun, oldLook })
 	lookPath = func(n string) (string, error) { return "/usr/sbin/" + n, nil }
 	var got []string
-	runCmd = func(ctx context.Context, name string, args ...string) (string, error) {
+	var gotEnv []string
+	runCmdEnv = func(ctx context.Context, env []string, name string, args ...string) (string, error) {
 		got = append([]string{name}, args...)
+		gotEnv = env
 		return "", nil
 	}
 	o := testOpts(t)
@@ -143,17 +145,24 @@ func TestLoadAllCommand(t *testing.T) {
 	if strings.Join(got, " ") != want {
 		t.Fatalf("cmd=%v\nwant %s", got, want)
 	}
+	// swanctl must get the same STRONGSWAN_CONF as charon: without it
+	// its library_init falls back to the compiled-in sysconfdir path
+	// and aborts (exit 64) when that file does not exist.
+	wantEnv := "STRONGSWAN_CONF=" + filepath.Join(o.WorkDir, "strongswan.conf")
+	if len(gotEnv) != 1 || gotEnv[0] != wantEnv {
+		t.Fatalf("env=%v\nwant [%s]", gotEnv, wantEnv)
+	}
 }
 
 // The swanctl shipped next to a self-built charon (same version
 // directory) wins over the system PATH one; without a sibling, the
 // PATH lookup is the fallback (system-package installs).
 func TestLoadAllSwanctlResolution(t *testing.T) {
-	oldRun, oldLook := runCmd, lookPath
-	t.Cleanup(func() { runCmd, lookPath = oldRun, oldLook })
+	oldRun, oldLook := runCmdEnv, lookPath
+	t.Cleanup(func() { runCmdEnv, lookPath = oldRun, oldLook })
 	lookPath = func(n string) (string, error) { return "/usr/sbin/" + n, nil }
 	var got string
-	runCmd = func(ctx context.Context, name string, args ...string) (string, error) {
+	runCmdEnv = func(ctx context.Context, env []string, name string, args ...string) (string, error) {
 		got = name
 		return "", nil
 	}

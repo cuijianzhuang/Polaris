@@ -35,6 +35,14 @@ var runCmd = func(ctx context.Context, name string, args ...string) (string, err
 	return string(out), err
 }
 
+// runCmdEnv is runCmd with extra environment entries for the child.
+var runCmdEnv = func(ctx context.Context, env []string, name string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Env = append(os.Environ(), env...)
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
 var lookPath = exec.LookPath
 
 func init() {
@@ -466,6 +474,16 @@ func (a *Adapter) swanctlPath() (string, error) {
 
 // loadAll runs swanctl --load-all against the rendered config,
 // retrying while charon's VICI socket comes up.
+//
+// swanctl gets the same STRONGSWAN_CONF charon was started with:
+// every strongSwan binary runs library_init() first, which loads
+// strongswan.conf from that variable or, failing it, the compiled-in
+// ${sysconfdir}/strongswan.conf — and a missing file aborts the init
+// (exit 64) before --file is even looked at. Pointing swanctl at the
+// adapter's own self-contained config is also the coherent choice:
+// charon deliberately never reads the distro config (see charonConf),
+// and on a node running only the self-built artifact there may be
+// no distro config to read at all.
 func (a *Adapter) loadAll(ctx context.Context) error {
 	swanctl, err := a.swanctlPath()
 	if err != nil {
@@ -474,10 +492,11 @@ func (a *Adapter) loadAll(ctx context.Context) error {
 	args := []string{"--load-all",
 		"--file", filepath.Join(a.opt.WorkDir, "swanctl.conf"),
 		"--directory", filepath.Join(a.opt.WorkDir, "swanctl")}
+	env := []string{"STRONGSWAN_CONF=" + filepath.Join(a.opt.WorkDir, "strongswan.conf")}
 	deadline := time.Now().Add(20 * time.Second)
 	var lastErr error
 	for {
-		out, err := runCmd(ctx, swanctl, args...)
+		out, err := runCmdEnv(ctx, env, swanctl, args...)
 		if err == nil {
 			return nil
 		}

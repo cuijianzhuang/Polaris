@@ -40,12 +40,21 @@ SHA="$(pinned_sha256 openvpn "$VERSION")"
 prepare_apt_sources
 apt-get update -qq
 # libnl-genl-3-dev / libnl-3-dev: OpenVPN's sitnl backend is a hard
-# configure requirement (pkg-config must find libnl-genl-3.0). The
-# runtime .so files are not a node dependency — pack-flat.sh's ldd
-# closure bundles them into the product tarball.
+# configure requirement (pkg-config must find libnl-genl-3.0).
+# libcap-ng-dev: configure.ac PKG_CHECK_MODULES([LIBCAPNG]) is
+# unconditional on Linux — the second hard pkg-config dependency.
+# A full scan of OpenVPN 2.6.22's configure.ac (2026-12-15) confirms
+# these two are the complete hard set for this build's flags: the
+# remaining checks are either supplied by our pinned OpenSSL
+# (OPENSSL_CFLAGS/LIBS passed explicitly), covered by libc headers
+# (sys/prctl.h, linux/if_tun.h), warn-only (cmocka), or gated behind
+# options that default off / are disabled here (lzo, lz4, pkcs11,
+# systemd, auth-pam, selinux). The runtime .so files are not a node
+# dependency — pack-flat.sh's ldd closure bundles them into the
+# product tarball.
 apt-get install -y -qq --no-install-recommends \
   build-essential pkg-config perl patchelf file curl ca-certificates jq \
-  libnl-genl-3-dev libnl-3-dev \
+  libnl-genl-3-dev libnl-3-dev libcap-ng-dev \
   > /dev/null
 
 # 1. Pinned static OpenSSL (shared recipe with strongSwan).
