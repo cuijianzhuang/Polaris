@@ -1967,10 +1967,15 @@ func (x *GameSessionDelta) GetSeq() uint64 {
 }
 
 type UserTraffic struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	Up            int64                  `protobuf:"varint,2,opt,name=up,proto3" json:"up,omitempty"`
-	Down          int64                  `protobuf:"varint,3,opt,name=down,proto3" json:"down,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Up     int64                  `protobuf:"varint,2,opt,name=up,proto3" json:"up,omitempty"`
+	Down   int64                  `protobuf:"varint,3,opt,name=down,proto3" json:"down,omitempty"`
+	// inbound_id attributes the delta to one inbound on the reporting
+	// node (panel-side store Inbound ID). Only cores whose metering is
+	// per-inbound (OpenVPN: one daemon per inbound) set it; absent from
+	// older agents and unattributed cores, treated as "" (unattributed).
+	InboundId     string `protobuf:"bytes,4,opt,name=inbound_id,json=inboundId,proto3" json:"inbound_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2024,6 +2029,13 @@ func (x *UserTraffic) GetDown() int64 {
 		return x.Down
 	}
 	return 0
+}
+
+func (x *UserTraffic) GetInboundId() string {
+	if x != nil {
+		return x.InboundId
+	}
+	return ""
 }
 
 type ReportTrafficResponse struct {
@@ -2306,11 +2318,13 @@ const file_polaris_v1_agent_proto_rawDesc = "" +
 	"peak_conns\x18\x05 \x01(\x05R\tpeakConns\x12\x16\n" +
 	"\x06closed\x18\x06 \x01(\bR\x06closed\x12!\n" +
 	"\fcollected_at\x18\a \x01(\x03R\vcollectedAt\x12\x10\n" +
-	"\x03seq\x18\b \x01(\x04R\x03seq\"J\n" +
+	"\x03seq\x18\b \x01(\x04R\x03seq\"i\n" +
 	"\vUserTraffic\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x0e\n" +
 	"\x02up\x18\x02 \x01(\x03R\x02up\x12\x12\n" +
-	"\x04down\x18\x03 \x01(\x03R\x04down\"E\n" +
+	"\x04down\x18\x03 \x01(\x03R\x04down\x12\x1d\n" +
+	"\n" +
+	"inbound_id\x18\x04 \x01(\tR\tinboundId\"E\n" +
 	"\x15ReportTrafficResponse\x12,\n" +
 	"\x12accepted_batch_ids\x18\x01 \x03(\tR\x10acceptedBatchIds\"\xc1\x01\n" +
 	"\x12TrafficQueueStatus\x12'\n" +

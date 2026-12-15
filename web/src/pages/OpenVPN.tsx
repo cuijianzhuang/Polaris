@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { del, get, post, put } from '../api'
 import { useNodes } from '../App'
 import { GlassButton } from '../components/glass'
+import { StackedBars } from '../components/Charts'
 import { VPNCASettings } from '../components/VPNCASettings'
 import { Empty, Modal, PageHeader, Switch, Toolbar, useAction, useConfirm, useLoad, useToast } from '../components/ui'
-import { ago, date, daysLeft } from '../format'
+import { ago, bytes, date, daysLeft } from '../format'
 import { t } from '../i18n'
 import type { Inbound } from '../types'
 
@@ -52,6 +53,14 @@ type SessionRow = {
   virtualIp: string; lastSeen: string
 }
 
+type TrafficResp = {
+  days: number; from: string; to: string
+  daily: { day: string; up: number; down: number }[]
+  inbounds: { inboundId: string; tag: string; nodeId: string; nodeName: string; up: number; down: number }[]
+  topUsers: { userId: string; username: string; up: number; down: number }[]
+  users: { userId: string; username: string }[]
+}
+
 export default function OpenVPN() {
   const { nodes } = useNodes()
   const inbounds = useLoad((signal) => get<Inbound[]>('/inbounds?core=openvpn', signal))
@@ -61,6 +70,18 @@ export default function OpenVPN() {
   const confirm = useConfirm()
   const toast = useToast()
   const [q, setQ] = useState('')
+  // Traffic section: per-inbound dimension, 30 days by default.
+  const [tDays, setTDays] = useState(30)
+  const [tUser, setTUser] = useState('')
+  const [tInbound, setTInbound] = useState('')
+  const traffic = useLoad((signal) => get<TrafficResp>(
+    `/openvpn/traffic?days=${tDays}${tUser ? `&user=${encodeURIComponent(tUser)}` : ''}${tInbound ? `&inbound=${encodeURIComponent(tInbound)}` : ''}`, signal),
+    [tDays, tUser, tInbound])
+  const tPts = useMemo(() => (traffic.data?.daily ?? []).map((p) => {
+    const [, m, dd] = p.day.split('-')
+    return { label: `${+m}/${+dd}`, tip: p.day, up: p.up, down: p.down }
+  }), [traffic.data])
+  const tTotal = (traffic.data?.daily ?? []).reduce((a, p) => a + p.up + p.down, 0)
   // Remount the CA block after roster mutations so its active /
   // revoked counters refresh with the roster.
   const [caEpoch, setCaEpoch] = useState(0)
@@ -235,6 +256,70 @@ export default function OpenVPN() {
               ))}
             </tbody>
           </table>
+        )}
+      </section>
+
+      <section className="card">
+        <div className="ctitle">
+          <span>{t('流量')}</span>
+          <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
+            <select className="input" style={{ width: 'auto' }} value={tUser} onChange={(e) => setTUser(e.target.value)} aria-label={t('全部用户')}>
+              <option value="">{t('全部用户')}</option>
+              {(traffic.data?.users ?? []).map((u) => <option key={u.userId} value={u.userId}>{u.username}</option>)}
+            </select>
+            <span className="seg-mini">{[7, 30, 90].map((n) => <button key={n} type="button" className={tDays === n ? 'on' : ''} onClick={() => setTDays(n)}>{t('{n} 天', { n })}</button>)}</span>
+          </span>
+        </div>
+        <div className="hint" style={{ marginTop: 6 }}>{t('入站维度自本版本起记录：上线前的 OpenVPN 流量没有按入站拆分，只能按用户在统计页看总量，数据并未丢失。')}</div>
+        {tTotal === 0 ? <Empty>{t('所选范围内还没有按入站记录的流量。')}</Empty> : (
+          <>
+            <div className="tchart-sum" style={{ marginTop: 8 }}>
+              <div><span>{t('合计')}</span><b>{bytes(tTotal)}</b></div>
+              <div><span><i style={{ background: 'var(--pri)' }} />{t('下行')}</span><b>{bytes((traffic.data?.daily ?? []).reduce((a, p) => a + p.down, 0))}</b></div>
+              <div><span><i style={{ background: 'var(--warn)' }} />{t('上行')}</span><b>{bytes((traffic.data?.daily ?? []).reduce((a, p) => a + p.up, 0))}</b></div>
+              {tInbound && <div><span>{t('入站')}</span><b>{(traffic.data?.inbounds ?? []).find((i) => i.inboundId === tInbound)?.tag || tInbound}</b></div>}
+            </div>
+            <div style={{ marginTop: 8 }}><StackedBars pts={tPts} fmt={bytes} height={190} /></div>
+          </>
+        )}
+      </section>
+
+      <section className="card flush scroll">
+        <h2 style={{ padding: '16px 20px 0' }}>{t('按入站汇总')}</h2>
+        <div className="hint" style={{ padding: '0 20px' }}>{t('点入站行按该入站看趋势与 Top 用户，再点一次取消。')}</div>
+        {(traffic.data?.inbounds ?? []).length === 0 ? <Empty>{t('所选范围内还没有按入站记录的流量。')}</Empty> : (
+          <table className="rtable">
+            <thead><tr><th>{t('入站')}</th><th>{t('节点')}</th><th>{t('上行')}</th><th>{t('下行')}</th><th>{t('合计')}</th></tr></thead>
+            <tbody>
+              {(traffic.data?.inbounds ?? []).map((r) => (
+                <tr key={r.inboundId} onClick={() => setTInbound(tInbound === r.inboundId ? '' : r.inboundId)} style={{ cursor: 'pointer', fontWeight: tInbound === r.inboundId ? 600 : undefined }}>
+                  <td className="rt-head">{r.tag || r.inboundId}{tInbound === r.inboundId && <span className="tag" style={{ marginLeft: 8 }}>{t('已选')}</span>}</td>
+                  <td data-label={t('节点')}>{r.nodeName}</td>
+                  <td data-label={t('上行')} className="mono">{bytes(r.up)}</td>
+                  <td data-label={t('下行')} className="mono">{bytes(r.down)}</td>
+                  <td data-label={t('合计')} className="mono">{bytes(r.up + r.down)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {(traffic.data?.topUsers ?? []).length > 0 && (
+          <>
+            <h2 style={{ padding: '16px 20px 0' }}>{tInbound ? t('该入站 Top 用户') : t('Top 用户')}</h2>
+            <table className="rtable">
+              <thead><tr><th>{t('用户')}</th><th>{t('上行')}</th><th>{t('下行')}</th><th>{t('合计')}</th></tr></thead>
+              <tbody>
+                {(traffic.data?.topUsers ?? []).map((r) => (
+                  <tr key={r.userId}>
+                    <td className="rt-head" style={{ fontWeight: 500 }}>{r.username || r.userId}</td>
+                    <td data-label={t('上行')} className="mono">{bytes(r.up)}</td>
+                    <td data-label={t('下行')} className="mono">{bytes(r.down)}</td>
+                    <td data-label={t('合计')} className="mono">{bytes(r.up + r.down)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
         )}
       </section>
 

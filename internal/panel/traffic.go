@@ -27,6 +27,13 @@ import (
 // panel instance on the same database.
 type trafficInbox struct{ db *gorm.DB }
 
+// trafficKey is one inbox / settlement identity: a user plus the
+// inbound attribution its deltas carried ("" = unattributed).
+type trafficKey struct {
+	UserID    string
+	InboundID string
+}
+
 // Add adds traffic to the inbox in its own transaction.
 func (b *trafficInbox) Add(nodeID string, ds []model.TrafficDelta) error {
 	return b.db.Transaction(func(tx *gorm.DB) error { return addInbox(tx, nodeID, ds) })
@@ -35,35 +42,36 @@ func (b *trafficInbox) Add(nodeID string, ds []model.TrafficDelta) error {
 // addInbox adds traffic to the inbox inside tx.
 func addInbox(tx *gorm.DB, nodeID string, ds []model.TrafficDelta) error {
 	var rows []store.TrafficInbox
-	for _, d := range model.MergeDeltas(ds) { // one row per user: "excluded" is its amount
+	for _, d := range model.MergeDeltas(ds) { // one row per (user, inbound): "excluded" is its amount
 		if d.Up == 0 && d.Down == 0 {
 			continue
 		}
-		rows = append(rows, store.TrafficInbox{NodeID: nodeID, UserID: d.UserID, Up: d.Up, Down: d.Down})
+		rows = append(rows, store.TrafficInbox{NodeID: nodeID, UserID: d.UserID, InboundID: d.InboundID, Up: d.Up, Down: d.Down})
 	}
 	return upsertAll(tx, rows, clause.OnConflict{
-		Columns: []clause.Column{{Name: "node_id"}, {Name: "user_id"}},
+		Columns: []clause.Column{{Name: "node_id"}, {Name: "user_id"}, {Name: "inbound_id"}},
 		DoUpdates: clause.Assignments(map[string]any{
 			"up": gorm.Expr("traffic_inboxes.up + excluded.up"), "down": gorm.Expr("traffic_inboxes.down + excluded.down"),
 		}),
 	})
 }
 
-// Drain reads node -> user -> [up, down] without removing anything; the
-// settlement takes exactly these amounts out with takeInbox.
-func (b *trafficInbox) Drain() (map[string]map[string][2]int64, error) {
+// Drain reads node -> (user, inbound) -> [up, down] without removing
+// anything; the settlement takes exactly these amounts out with
+// takeInbox.
+func (b *trafficInbox) Drain() (map[string]map[trafficKey][2]int64, error) {
 	var rows []store.TrafficInbox
 	if err := b.db.Where("up > 0 OR down > 0").Find(&rows).Error; err != nil {
 		return nil, err
 	}
-	out := map[string]map[string][2]int64{}
+	out := map[string]map[trafficKey][2]int64{}
 	for _, r := range rows {
 		m := out[r.NodeID]
 		if m == nil {
-			m = map[string][2]int64{}
+			m = map[trafficKey][2]int64{}
 			out[r.NodeID] = m
 		}
-		m[r.UserID] = [2]int64{r.Up, r.Down}
+		m[trafficKey{UserID: r.UserID, InboundID: r.InboundID}] = [2]int64{r.Up, r.Down}
 	}
 	return out, nil
 }
@@ -75,17 +83,36 @@ var errInboxTaken = errors.New("traffic inbox changed by another settlement")
 // Traffic added since the snapshot stays. If a row no longer holds its
 // snapshot amount, another panel instance settled it first: the whole
 // transaction must roll back.
-func takeInbox(tx *gorm.DB, data map[string]map[string][2]int64) error {
+func takeInbox(tx *gorm.DB, data map[string]map[trafficKey][2]int64) error {
 	for _, nodeID := range sortedKeys(data) {
 		users := data[nodeID]
-		ids := sortedKeys(users)
-		for len(ids) > 0 {
-			n := min(len(ids), settleBatch)
-			chunk := ids[:n]
-			ids = ids[n:]
-			vals, args := valuesList(chunk, func(id string) []int64 { v := users[id]; return v[:] })
-			r := tx.Exec("UPDATE traffic_inboxes AS t SET up = t.up - v.column2, down = t.down - v.column3 FROM (VALUES "+vals+") AS v"+
-				" WHERE t.node_id = ? AND t.user_id = v.column1 AND t.up >= v.column2 AND t.down >= v.column3", append(args, nodeID)...)
+		keys := make([]trafficKey, 0, len(users))
+		for k := range users {
+			keys = append(keys, k)
+		}
+		sort.Slice(keys, func(i, j int) bool {
+			if keys[i].UserID != keys[j].UserID {
+				return keys[i].UserID < keys[j].UserID
+			}
+			return keys[i].InboundID < keys[j].InboundID
+		})
+		for len(keys) > 0 {
+			n := min(len(keys), settleBatch)
+			chunk := keys[:n]
+			keys = keys[n:]
+			var sb strings.Builder
+			args := make([]any, 0, len(chunk)*4+1)
+			for i, k := range chunk {
+				if i > 0 {
+					sb.WriteString(", ")
+				}
+				sb.WriteString("(?, ?, CAST(? AS BIGINT), CAST(? AS BIGINT))")
+				v := users[k]
+				args = append(args, k.UserID, k.InboundID, v[0], v[1])
+			}
+			args = append(args, nodeID)
+			r := tx.Exec("UPDATE traffic_inboxes AS t SET up = t.up - v.column3, down = t.down - v.column4 FROM (VALUES "+sb.String()+") AS v"+
+				" WHERE t.node_id = ? AND t.user_id = v.column1 AND t.inbound_id = v.column2 AND t.up >= v.column3 AND t.down >= v.column4", args...)
 			if r.Error != nil {
 				return r.Error
 			}
@@ -113,6 +140,39 @@ func (s *Server) ingestTraffic(nodeID string, batches []*polarisv1.TrafficBatch,
 			legacy = append(legacy, b)
 		}
 	}
+	// Inbound attribution is accepted only for inbounds that actually
+	// sit on this node: a node must not be able to attribute traffic
+	// to another node's inbound. An unknown inbound id degrades to
+	// unattributed — the bytes still bill the user, they just lose
+	// the split.
+	nodeInbounds := map[string]bool{}
+	{
+		// Loaded before the ingest transaction opens: deltas() runs
+		// inside it, and a nested read on the single-connection SQLite
+		// pool would deadlock.
+		carries := false
+		for _, b := range batches {
+			for _, u := range b.Users {
+				if u.InboundId != "" {
+					carries = true
+				}
+			}
+		}
+		if carries {
+			var ins []store.Inbound
+			if err := s.st.DB.Select("id").Where("node_id = ?", nodeID).Find(&ins).Error; err == nil {
+				for _, in := range ins {
+					nodeInbounds[in.ID] = true
+				}
+			}
+		}
+	}
+	validInbound := func(id string) string {
+		if id != "" && nodeInbounds[id] {
+			return id
+		}
+		return ""
+	}
 	deltas := func(b *polarisv1.TrafficBatch) []model.TrafficDelta {
 		ds := make([]model.TrafficDelta, 0, len(b.Users))
 		for _, u := range b.Users {
@@ -125,7 +185,7 @@ func (s *Server) ingestTraffic(nodeID string, batches []*polarisv1.TrafficBatch,
 			if isTagCounter(u.UserId) && !validTagCounter(u.UserId) {
 				continue // a tag the tag tables cannot store would fail the whole settlement
 			}
-			ds = append(ds, model.TrafficDelta{UserID: u.UserId, Up: max(u.Up, 0), Down: max(u.Down, 0)})
+			ds = append(ds, model.TrafficDelta{UserID: u.UserId, InboundID: validInbound(u.InboundId), Up: max(u.Up, 0), Down: max(u.Down, 0)})
 		}
 		return ds
 	}
@@ -243,9 +303,42 @@ func (s *Server) settleTraffic() error {
 // still apply time-based expiry check the second result instead of running a
 // second full scan of the users table on every tick.
 func (s *Server) settle() (enforced bool, err error) {
-	data, err := s.traffic.Drain()
-	if err != nil || len(data) == 0 {
+	raw, err := s.traffic.Drain()
+	if err != nil || len(raw) == 0 {
 		return false, err
+	}
+	// Billing works per (node, user) exactly as before the inbound
+	// dimension existed, so collapse the drained keys for it; the
+	// per-inbound split survives in splits, keyed by the reporting
+	// identity, for the hourly / daily rows.
+	data := map[string]map[string][2]int64{}
+	splits := map[string]map[string]map[string][2]int64{} // node -> reporting identity -> inbound -> raw [up, down]
+	for nodeID, keys := range raw {
+		users := map[string][2]int64{}
+		byUser := map[string]map[string][2]int64{}
+		for k, v := range keys {
+			cur := users[k.UserID]
+			cur[0] += v[0]
+			cur[1] += v[1]
+			users[k.UserID] = cur
+			if isTagCounter(k.UserID) {
+				continue
+			}
+			if _, isGame := gameIdentity(k.UserID); isGame {
+				continue
+			}
+			m := byUser[k.UserID]
+			if m == nil {
+				m = map[string][2]int64{}
+				byUser[k.UserID] = m
+			}
+			sv := m[k.InboundID]
+			sv[0] += v[0]
+			sv[1] += v[1]
+			m[k.InboundID] = sv
+		}
+		data[nodeID] = users
+		splits[nodeID] = byUser
 	}
 	now := time.Now().UTC()
 	hour := now.UTC().Truncate(time.Hour)
@@ -316,7 +409,7 @@ func (s *Server) settle() (enforced bool, err error) {
 	gameAdd := map[string]int64{} // user -> game bytes charged this round (up+down: one pool)
 	var gameCapped []Event        // game over-quota events, notified after commit
 	err = s.st.DB.Transaction(func(tx *gorm.DB) error {
-		if err := takeInbox(tx, data); err != nil {
+		if err := takeInbox(tx, raw); err != nil {
 			return err
 		}
 		// Work out every row first, then write each table in a few batched
@@ -376,6 +469,7 @@ func (s *Server) settle() (enforced bool, err error) {
 				// has no per-share ledger yet: strip the suffix so the bytes
 				// land on the main account exactly like the main
 				// subscription's own traffic — nothing lost, nothing split.
+				rawUID := uid
 				uid = mainIdentity(uid)
 				rate := rate
 				if r := prates[userPlan[uid]][nodeID]; r > 0 {
@@ -405,9 +499,40 @@ func (s *Server) settle() (enforced bool, err error) {
 				cur[0] += cu
 				cur[1] += cd
 				perUser[uid] = cur
-				hourlies = append(hourlies, store.TrafficHourly{UserID: uid, NodeID: nodeID, Hour: hour, Up: up, Down: down,
-					RawRecorded: true, RawUp: v[0], RawDown: v[1], RecordedUp: up, RecordedDown: down, AccountUp: cu, AccountDown: cd, RateMin: rate, RateMax: rate})
-				dailies = append(dailies, store.TrafficDaily{UserID: uid, NodeID: nodeID, Day: day, Up: up, Down: down})
+				// One hourly / daily row per inbound this user's bytes
+				// arrived on (a single "" row for unattributed cores,
+				// exactly as before the dimension existed). Per-split
+				// amounts are the raw counters scaled by the same rate;
+				// the last split absorbs rounding so the splits always
+				// sum to the aggregate row the billing above used.
+				parts := splits[nodeID][rawUID]
+				inbounds := sortedKeys(parts)
+				if len(inbounds) == 0 {
+					inbounds = []string{""}
+					parts = map[string][2]int64{"": v}
+				}
+				var usedUp, usedDown, usedCU, usedCD int64
+				for i, inbound := range inbounds {
+					pv := parts[inbound]
+					pUp := int64(math.Round(float64(pv[0]) * rate))
+					pDown := int64(math.Round(float64(pv[1]) * rate))
+					pCU, pCD := pUp, pDown
+					if cu+cd > 0 && up+down > 0 {
+						pCU = int64(math.Round(float64(cu) * float64(pv[0]+pv[1]) / float64(v[0]+v[1])))
+						pCD = int64(math.Round(float64(cd) * float64(pv[0]+pv[1]) / float64(v[0]+v[1])))
+					}
+					if i == len(inbounds)-1 {
+						pUp, pDown = up-usedUp, down-usedDown
+						pCU, pCD = cu-usedCU, cd-usedCD
+					}
+					usedUp += pUp
+					usedDown += pDown
+					usedCU += pCU
+					usedCD += pCD
+					hourlies = append(hourlies, store.TrafficHourly{UserID: uid, NodeID: nodeID, Hour: hour, InboundID: inbound, Up: pUp, Down: pDown,
+						RawRecorded: true, RawUp: pv[0], RawDown: pv[1], RecordedUp: pUp, RecordedDown: pDown, AccountUp: pCU, AccountDown: pCD, RateMin: rate, RateMax: rate})
+					dailies = append(dailies, store.TrafficDaily{UserID: uid, NodeID: nodeID, Day: day, InboundID: inbound, Up: pUp, Down: pDown})
+				}
 			}
 		}
 		// Merge rows that share a conflict key before the batched upserts:
@@ -435,7 +560,7 @@ func (s *Server) settle() (enforced bool, err error) {
 			return err
 		}
 		if err := upsertAll(tx, hourlies, clause.OnConflict{
-			Columns: []clause.Column{{Name: "user_id"}, {Name: "node_id"}, {Name: "hour"}},
+			Columns: []clause.Column{{Name: "user_id"}, {Name: "node_id"}, {Name: "hour"}, {Name: "inbound_id"}},
 			DoUpdates: clause.Assignments(map[string]any{
 				"up": gorm.Expr("traffic_hourlies.up + excluded.up"), "down": gorm.Expr("traffic_hourlies.down + excluded.down"),
 				"raw_recorded": true,
@@ -449,7 +574,7 @@ func (s *Server) settle() (enforced bool, err error) {
 			return err
 		}
 		if err := upsertAll(tx, dailies, clause.OnConflict{
-			Columns: []clause.Column{{Name: "user_id"}, {Name: "node_id"}, {Name: "day"}},
+			Columns: []clause.Column{{Name: "user_id"}, {Name: "node_id"}, {Name: "day"}, {Name: "inbound_id"}},
 			DoUpdates: clause.Assignments(map[string]any{
 				"up": gorm.Expr("traffic_dailies.up + excluded.up"), "down": gorm.Expr("traffic_dailies.down + excluded.down"),
 			}),
@@ -573,9 +698,9 @@ func (s *Server) settle() (enforced bool, err error) {
 	return true, nil
 }
 
-// mergeHourly folds rows sharing the (user, node, hour) conflict key into
-// one, summing the additive counters and widening the rate range. First
-// occurrence order is kept.
+// mergeHourly folds rows sharing the (user, node, hour, inbound)
+// conflict key into one, summing the additive counters and widening
+// the rate range. First occurrence order is kept.
 func mergeHourly(rows []store.TrafficHourly) []store.TrafficHourly {
 	if len(rows) < 2 {
 		return rows
@@ -583,11 +708,12 @@ func mergeHourly(rows []store.TrafficHourly) []store.TrafficHourly {
 	type key struct {
 		user, node string
 		hour       time.Time
+		inbound    string
 	}
 	pos := make(map[key]int, len(rows))
 	out := rows[:0]
 	for _, r := range rows {
-		k := key{r.UserID, r.NodeID, r.Hour}
+		k := key{r.UserID, r.NodeID, r.Hour, r.InboundID}
 		if i, ok := pos[k]; ok {
 			m := &out[i]
 			m.Up += r.Up
@@ -613,19 +739,19 @@ func mergeHourly(rows []store.TrafficHourly) []store.TrafficHourly {
 	return out
 }
 
-// mergeDaily folds rows sharing the (user, node, day) conflict key into
-// one, summing the counters. First occurrence order is kept.
+// mergeDaily folds rows sharing the (user, node, day, inbound) conflict
+// key into one, summing the counters. First occurrence order is kept.
 func mergeDaily(rows []store.TrafficDaily) []store.TrafficDaily {
 	if len(rows) < 2 {
 		return rows
 	}
 	type key struct {
-		user, node, day string
+		user, node, day, inbound string
 	}
 	pos := make(map[key]int, len(rows))
 	out := rows[:0]
 	for _, r := range rows {
-		k := key{r.UserID, r.NodeID, r.Day}
+		k := key{r.UserID, r.NodeID, r.Day, r.InboundID}
 		if i, ok := pos[k]; ok {
 			out[i].Up += r.Up
 			out[i].Down += r.Down

@@ -337,10 +337,14 @@ func (s *NodeSpec) HasCore(c CoreType) bool {
 }
 
 // TrafficDelta is a traffic increment for one user since the last collection.
+// InboundID attributes the delta to one inbound on the reporting node
+// when the metering core is per-inbound (OpenVPN: one daemon per
+// inbound); other cores leave it empty (unattributed).
 type TrafficDelta struct {
-	UserID string `json:"userId"`
-	Up     int64  `json:"up"`
-	Down   int64  `json:"down"`
+	UserID    string `json:"userId"`
+	InboundID string `json:"inboundId,omitempty"`
+	Up        int64  `json:"up"`
+	Down      int64  `json:"down"`
 }
 
 // DestHourStat is one user's destination-shape aggregate for one finished
@@ -363,18 +367,22 @@ type DestHourStat struct {
 	Approx bool `json:"approx,omitempty"`
 }
 
-// MergeDeltas sums deltas per user.
+// MergeDeltas sums deltas per user and inbound attribution: the same
+// user metered on two inbounds keeps two deltas, so the panel can book
+// the inbound dimension separately.
 func MergeDeltas(ds ...[]TrafficDelta) []TrafficDelta {
-	m := map[string]*TrafficDelta{}
+	type key struct{ user, inbound string }
+	m := map[key]*TrafficDelta{}
 	for _, d := range ds {
 		for _, t := range d {
 			if t.Up == 0 && t.Down == 0 {
 				continue
 			}
-			cur, ok := m[t.UserID]
+			k := key{t.UserID, t.InboundID}
+			cur, ok := m[k]
 			if !ok {
-				cur = &TrafficDelta{UserID: t.UserID}
-				m[t.UserID] = cur
+				cur = &TrafficDelta{UserID: t.UserID, InboundID: t.InboundID}
+				m[k] = cur
 			}
 			cur.Up += t.Up
 			cur.Down += t.Down
@@ -384,7 +392,12 @@ func MergeDeltas(ds ...[]TrafficDelta) []TrafficDelta {
 	for _, v := range m {
 		out = append(out, *v)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].UserID < out[j].UserID })
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].UserID != out[j].UserID {
+			return out[i].UserID < out[j].UserID
+		}
+		return out[i].InboundID < out[j].InboundID
+	})
 	return out
 }
 

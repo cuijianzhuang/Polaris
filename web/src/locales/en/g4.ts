@@ -546,6 +546,13 @@ const m: Record<string, string> = {
   'Windows 脚本 (.ps1)': 'Windows script (.ps1)',
   '参数卡 (.txt)': 'Parameter card (.txt)',
   'OpenVPN 配置 (.ovpn)': 'OpenVPN profile (.ovpn)',
+  '入站维度自本版本起记录：上线前的 OpenVPN 流量没有按入站拆分，只能按用户在统计页看总量，数据并未丢失。': 'The inbound dimension is recorded from this version on: OpenVPN traffic from before the upgrade has no per-inbound split and can only be viewed per user on the stats pages — the data is not lost.',
+  '所选范围内还没有按入站记录的流量。': 'No per-inbound traffic recorded in the selected range yet.',
+  '按入站汇总': 'Per-inbound totals',
+  '点入站行按该入站看趋势与 Top 用户，再点一次取消。': 'Click an inbound row to see its trend and top users; click again to clear.',
+  '已选': 'Selected',
+  '该入站 Top 用户': 'Top users on this inbound',
+  'Top 用户': 'Top users',
 }
 
 export default m
