@@ -11,7 +11,10 @@
 <p class="mute">iOS / macOS：优先用每个入站的「描述文件」一键安装；也可手动在设置 → VPN → 添加 VPN 配置，类型选 IKEv2（或 L2TP / IPSec），服务器与远程 ID 填上面的服务器地址，账号填 VPN 用户名与密码。Android：IKEv2 可导入 strongSwan 的 .sswan 配置，L2TP / XAUTH 用系统自带客户端照「参数卡」填写。Windows：下载 .ps1 脚本以管理员 PowerShell 运行一次即可创建连接（XAUTH 无 Windows 原生客户端）。参数卡 (.txt) 含服务器、账号、密码与 PSK，供路由器等其他设备手动填写——文件含密码明文，请妥善保管。</p>
 </section>
 <section class="card"><h2>OpenVPN</h2>
-{{range .OVPN}}<article class="p-forward-row"><div><b>{{.NodeName}}</b><p class="mute">{{.Host}}:{{.Port}} · {{if .Transport}}{{.Transport}}{{else}}UDP{{end}}{{if .Certpass}} · 证书 + 密码（密码为你的 VPN 密码）{{end}}<br>证书：{{if .HasCert}}有效，到期 {{.CertExpiry}}{{else}}尚未签发（首次下载时自动签发）{{end}}</p></div><a class="btn pri" href="{{.DownloadURL}}">下载 .ovpn</a></article>{{else}}<p class="mute p-empty">暂无可用的 OpenVPN 入站。</p>{{end}}
+{{range .OVPN}}<article class="p-forward-row"><div><b>{{.NodeName}}</b><p class="mute">{{.Host}}:{{.Port}} · {{if .Transport}}{{.Transport}}{{else}}UDP{{end}}{{if .Certpass}} · 证书 + 密码（密码为你的 VPN 密码）{{end}}<br>证书：{{if .HasCert}}有效，到期 {{.CertExpiry}}{{else}}尚未签发（首次下载时自动签发）{{end}}</p><p><button type="button" class="btn alt ovpn-qr-btn" data-qr="{{.QRURL}}">二维码</button></p><div class="ovpn-qr-box" hidden><img alt="OpenVPN 配置二维码" style="max-width:100%;height:auto"><p class="mute ovpn-qr-err"></p><p class="mute">配置较长，二维码共多张：请用手机扫码工具按从左到右、从上到下的顺序扫完全部二维码，拼接内容与 .ovpn 文件完全相同。二维码含私钥，请勿截图外传或在公共设备上展示。</p></div></div><a class="btn pri" href="{{.DownloadURL}}">下载 .ovpn</a></article>{{else}}<p class="mute p-empty">暂无可用的 OpenVPN 入站。</p>{{end}}
 <p class="mute">把下载的 .ovpn 导入 OpenVPN Connect（iOS / Android / Windows / macOS 均可）后连接。证书被吊销或重签后，旧 .ovpn 立即失效，回到本页重新下载即可。</p>
 </section>
 </section>
+<script>
+document.querySelectorAll('.ovpn-qr-btn').forEach(function(b){b.addEventListener('click',function(){var box=b.parentElement.nextElementSibling;if(!box.hidden){box.hidden=true;b.textContent='二维码';return}box.hidden=false;b.textContent='隐藏二维码';var img=box.querySelector('img');if(img&&!img.getAttribute('src')){img.onerror=function(){img.remove();box.querySelector('.ovpn-qr-err').textContent='二维码生成失败（配置过长时无法生成），请改用下载 .ovpn 文件导入。'};img.src=b.dataset.qr}})});
+</script>

@@ -47,6 +47,7 @@ type portalOVPNRow struct {
 	HasCert        bool
 	CertExpiry     string
 	DownloadURL    string
+	QRURL          string
 }
 
 // portalVPNAccess lists the VPN inbounds (both cores) the user is
@@ -120,6 +121,7 @@ func (s *Server) portalVPNAccess(u *store.User) (ike []portalVPNRow, ovpn []port
 				Port:        m.Port,
 				Certpass:    m.Protocol.OVPNMode == "certpass",
 				DownloadURL: fmt.Sprintf("%s/vpn/ovpn/%s", portalPath, ins[i].ID),
+				QRURL:       fmt.Sprintf("%s/vpn/ovpn/%s/qr", portalPath, ins[i].ID),
 			}
 			if m.Transport.Type == model.TransTCP {
 				row.Transport = "TCP"
@@ -169,25 +171,28 @@ func (s *Server) portalVPN(c *gin.Context) {
 	s.renderPortalSection(c, http.StatusOK, "vpn", "VPN 接入", portalVPNTpl, data, u)
 }
 
-// portalVPNDownload is GET /u/vpn/ovpn/:inboundID: it issues the
-// user's certificate on first use, then returns the assembled .ovpn.
-func (s *Server) portalVPNDownload(c *gin.Context) {
-	c.Header("Cache-Control", "no-store")
-	u := s.portalUser(c)
+// portalOVPNProfile resolves the portal user, the OpenVPN inbound
+// from :inboundID and the user's entitlement, issues the certificate
+// on first use and returns the assembled .ovpn text. It is the one
+// assembly path shared by the .ovpn download and the QR endpoint, so
+// the two can never drift apart. On any failure it has already
+// written the response and ok is false.
+func (s *Server) portalOVPNProfile(c *gin.Context) (u *store.User, in *store.Inbound, profile string, ok bool) {
+	u = s.portalUser(c)
 	if u == nil {
 		c.Redirect(http.StatusFound, portalPath)
-		return
+		return nil, nil, "", false
 	}
-	var in store.Inbound
-	if err := s.st.DB.First(&in, "id = ? AND core = ?", c.Param("inboundID"), model.CoreOpenVPN).Error; err != nil {
+	in = &store.Inbound{}
+	if err := s.st.DB.First(in, "id = ? AND core = ?", c.Param("inboundID"), model.CoreOpenVPN).Error; err != nil {
 		c.String(http.StatusNotFound, "入站不存在")
-		return
+		return nil, nil, "", false
 	}
 	// Entitlement: the user must be served on this inbound.
 	users, err := s.inboundUsers([]string{in.ID})
 	if err != nil {
 		serverError(c, err)
-		return
+		return nil, nil, "", false
 	}
 	entitled := false
 	for _, x := range users[in.ID] {
@@ -197,27 +202,38 @@ func (s *Server) portalVPNDownload(c *gin.Context) {
 	}
 	if !entitled {
 		c.String(http.StatusForbidden, "你的账号没有这个入站的使用权")
-		return
+		return nil, nil, "", false
 	}
 	cert, err := s.activeOVPNCert(u.ID)
 	if err != nil {
 		serverError(c, err)
-		return
+		return nil, nil, "", false
 	}
 	if cert == nil {
 		if cert, err = s.issueOVPNCert(u); err != nil {
 			c.String(http.StatusBadRequest, err.Error())
-			return
+			return nil, nil, "", false
 		}
 	}
 	var node store.Node
 	if err := s.st.DB.First(&node, "id = ?", in.NodeID).Error; err != nil {
 		serverError(c, err)
-		return
+		return nil, nil, "", false
 	}
-	profile, err := s.assembleOVPN(u, &in, &node, cert)
+	profile, err = s.assembleOVPN(u, in, &node, cert)
 	if err != nil {
 		serverError(c, err)
+		return nil, nil, "", false
+	}
+	return u, in, profile, true
+}
+
+// portalVPNDownload is GET /u/vpn/ovpn/:inboundID: it issues the
+// user's certificate on first use, then returns the assembled .ovpn.
+func (s *Server) portalVPNDownload(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	_, in, profile, ok := s.portalOVPNProfile(c)
+	if !ok {
 		return
 	}
 	name := strings.Map(func(r rune) rune {
