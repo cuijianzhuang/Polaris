@@ -42,6 +42,8 @@ with sync_playwright() as p:
         expect(page.locator('#merr')).to_have_text('请填写正确的邮箱地址')
         email = engine + '@example.com'
         page.locator('#memail').fill(email)
+        if registration:
+            page.locator('#muser').fill(engine)
         page.locator('#mcode').fill(codes[email])
         page.screenshot(path=str(artifacts / f'user-auth-{engine}-{registration}.png'), full_page=True)
         fits(page)
