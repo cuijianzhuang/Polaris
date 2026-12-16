@@ -35,14 +35,14 @@ function Ring({ value, label }: { value: number; label: string }) {
   const r = 17, c = 2 * Math.PI * r
   const color = v >= 85 ? 'var(--bad)' : v >= 60 ? 'var(--warn)' : 'var(--ok)'
   return (
-    <div className="ring" title={`${label} ${v.toFixed(1)}%`}>
+    <div className="gauge" title={`${label} ${v.toFixed(1)}%`}>
       <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
         <circle cx="22" cy="22" r={r} fill="none" style={{ stroke: 'var(--line-2)' }} strokeWidth="4" />
         <circle cx="22" cy="22" r={r} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round"
           strokeDasharray={`${(v / 100) * c} ${c}`} transform="rotate(-90 22 22)" style={{ transition: 'stroke-dasharray .6s var(--ease-out)' }} />
       </svg>
-      <span className="ring-v">{Math.round(v)}<small>%</small></span>
-      <span className="ring-l">{label}</span>
+      <span className="gauge-v">{Math.round(v)}<small>%</small></span>
+      <span className="gauge-l">{label}</span>
     </div>
   )
 }
