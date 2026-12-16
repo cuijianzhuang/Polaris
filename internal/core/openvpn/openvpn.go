@@ -376,6 +376,44 @@ func (a *Adapter) Reload(ctx context.Context) error {
 
 func (a *Adapter) AddUsers(context.Context, string, []model.User) error { return core.ErrNotSupported }
 
+// Logs returns recent daemon output for the panel's log pane,
+// merged across this node's OpenVPN instances (one daemon process
+// per inbound). The daemons run in the foreground with no log
+// directive, so their output lands in each supervising Process's
+// ring buffer; with several instances every line is prefixed with
+// its instance tag, since the pane shows one stream per core.
+func (a *Adapter) Logs(n int) []string {
+	a.mu.Lock()
+	tags := make([]string, 0, len(a.insts))
+	for tag := range a.insts {
+		tags = append(tags, tag)
+	}
+	sort.Strings(tags)
+	insts := make([]*instance, 0, len(tags))
+	for _, tag := range tags {
+		insts = append(insts, a.insts[tag])
+	}
+	a.mu.Unlock()
+
+	multi := len(insts) > 1
+	var out []string
+	for _, in := range insts {
+		if in.proc == nil {
+			continue
+		}
+		for _, line := range in.proc.Logs(n) {
+			if multi {
+				line = "[" + in.tag + "] " + line
+			}
+			out = append(out, line)
+		}
+	}
+	if n > 0 && len(out) > n {
+		out = out[len(out)-n:]
+	}
+	return out
+}
+
 // CollectTraffic and RemoveUsers live in feed.go.
 
 func (a *Adapter) Health(context.Context) model.CoreStatus {
