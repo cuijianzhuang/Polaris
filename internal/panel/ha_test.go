@@ -362,6 +362,13 @@ func TestHAJoinRateLimited(t *testing.T) {
 	anon := &apiClient{t: t, base: c.base}
 	_, out := c.do("POST", "/ha/token", nil)
 	anon.tok = out["token"].(string)
+	// The limiter counts in fixed wall-clock minute buckets
+	// (sharedstate.allow keys on Unix()/60): if the loop below starts
+	// near a bucket boundary, the count resets mid-loop and the 11th
+	// attempt passes. Wait for a bucket with ample room left.
+	if remain := 60 - time.Now().Unix()%60; remain < 20 {
+		time.Sleep(time.Duration(remain+1) * time.Second)
+	}
 	for i := 0; i < 10; i++ {
 		if code, _ := anon.do("GET", "/ha/join-config", nil); code != 200 {
 			t.Fatalf("attempt %d: %d", i+1, code)

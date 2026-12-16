@@ -25,6 +25,21 @@ import (
 // the first download. The tests decode the served symbol and walk
 // the whole flow over HTTP, including the anonymous token download.
 
+// stripTLSCryptV2 removes the tls-crypt-v2 key block from an assembled
+// profile. The wrap embeds the current Unix time (pki.WrapTLSCryptV2),
+// so two assemblies of the same profile differ inside this block
+// whenever they straddle a second boundary; everything outside it is
+// deterministic. Both profiles must still carry the block.
+func stripTLSCryptV2(t *testing.T, profile string) string {
+	t.Helper()
+	start := strings.Index(profile, "<tls-crypt-v2>")
+	end := strings.Index(profile, "</tls-crypt-v2>")
+	if start < 0 || end < 0 || end < start {
+		t.Fatalf("profile lacks a tls-crypt-v2 block")
+	}
+	return profile[:start] + "<tls-crypt-v2>*</tls-crypt-v2>" + profile[end+len("</tls-crypt-v2>"):]
+}
+
 func qrRaw(t *testing.T, p *portalClient, path string) (int, http.Header, []byte) {
 	t.Helper()
 	r, _ := http.NewRequest("GET", p.base+path, nil)
@@ -166,7 +181,7 @@ func TestOVPNPortalQRTokenFlow(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("token download: %d %s", code, body)
 	}
-	if string(body) != profile {
+	if string(body) != profile && stripTLSCryptV2(t, string(body)) != stripTLSCryptV2(t, profile) {
 		t.Fatal("token download must serve the same profile as the session download")
 	}
 	if cd := hdr.Get("Content-Disposition"); !strings.Contains(cd, "ovpn-jp.ovpn") {
