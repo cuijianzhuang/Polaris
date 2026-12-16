@@ -475,12 +475,23 @@ func (i *Installer) Ensure(ctx context.Context, cs model.CoreSpec) (string, erro
 	bin := i.BinPath(cs.Type, cs.Version)
 	rel, relErr := releaseFor(cs.Type, cs.Version)
 	if _, err := os.Stat(bin); err == nil {
-		if relErr == nil && rel.marker != "" && i.firstTry(cs) {
-			if _, err := os.Stat(filepath.Join(filepath.Dir(bin), rel.marker)); err != nil {
-				_ = i.install(ctx, cs, rel, bin) // keep the working binary on failure
+		// An existing version directory is not trusted on presence
+		// alone: a partial or corrupted install (binary truncated,
+		// not executable, replaced, or unable to run) must not be
+		// treated as installed — the switch would flip "current" to
+		// it and stop the working core for nothing. Verify it end to
+		// end; on failure drop the directory and reinstall below.
+		if err := i.verifyInstalled(ctx, cs); err == nil {
+			if relErr == nil && rel.marker != "" && i.firstTry(cs) {
+				if _, err := os.Stat(filepath.Join(filepath.Dir(bin), rel.marker)); err != nil {
+					_ = i.install(ctx, cs, rel, bin) // keep the working binary on failure
+				}
 			}
+			return bin, i.link(cs)
+		} else {
+			i.step(coreLabel(cs)+" 已安装的版本未通过完整性校验，重新下载", 0, 0)
+			os.RemoveAll(filepath.Dir(bin))
 		}
-		return bin, i.link(cs)
 	}
 	if relErr != nil {
 		return "", relErr
@@ -495,7 +506,99 @@ func (i *Installer) Ensure(ctx context.Context, cs model.CoreSpec) (string, erro
 	if err != nil {
 		return "", err
 	}
+	// install() verified the binary before swapping the directory
+	// in; verify the landed path once more so a version directory
+	// that cannot run is never handed to the caller (and never
+	// linked as "current").
+	if err := i.verifyInstalled(ctx, cs); err != nil {
+		os.RemoveAll(filepath.Dir(bin))
+		return "", err
+	}
 	return bin, i.link(cs)
+}
+
+// binaryReceiptName is the file install() leaves in a version
+// directory recording the SHA-256 of the extracted executable, so a
+// later Ensure can prove the binary on disk is still the one that
+// was downloaded and verified (CoreSpec.SHA256 covers the release
+// archive, not the extracted binary, so it cannot serve here).
+const binaryReceiptName = ".polaris-binary-sha256"
+
+// coreVersionArgs maps a core type to the invocation that prints its
+// version and exits — the smoke test an installed binary must pass
+// before it may become "current". Types without a known safe
+// invocation (the self-built VPN cores) are gated by their own
+// usable checks instead and are absent here.
+var coreVersionArgs = map[model.CoreType][]string{
+	model.CoreXray:        {"version"},
+	model.CoreSingbox:     {"version"},
+	model.CoreHysteria:    {"version"},
+	model.CoreMihomo:      {"-v"},
+	model.CoreCaddy:       {"version"},
+	model.CoreGost:        {"-V"},
+	model.CoreForwarder:   {"--version"},
+	model.CoreCloudflared: {"--version"},
+}
+
+// versionSmokeTimeout bounds one version smoke run.
+var versionSmokeTimeout = 10 * time.Second
+
+// smokeCoreBinary runs the binary's version invocation; it is a
+// variable so tests can substitute a fake.
+var smokeCoreBinary = func(ctx context.Context, t model.CoreType, bin string) error {
+	args, ok := coreVersionArgs[t]
+	if !ok {
+		return nil // no known safe invocation: the stat gate is all we have
+	}
+	ctx, cancel := context.WithTimeout(ctx, versionSmokeTimeout)
+	defer cancel()
+	_, err := cmdRunner(ctx, bin, args...)
+	return err
+}
+
+// verifyBinaryAt checks one executable file: it must be a regular,
+// non-empty, executable file and pass the version smoke test.
+func verifyBinaryAt(ctx context.Context, t model.CoreType, bin string) error {
+	fi, err := os.Stat(bin)
+	if err != nil {
+		return err
+	}
+	if !fi.Mode().IsRegular() || fi.Size() == 0 || fi.Mode().Perm()&0o111 == 0 {
+		return fmt.Errorf("%s: 已安装的二进制不是可执行的完整文件", bin)
+	}
+	if err := smokeCoreBinary(ctx, t, bin); err != nil {
+		return fmt.Errorf("%s: 版本冒烟检查未通过：%w", bin, err)
+	}
+	return nil
+}
+
+// verifyInstalled proves an existing version directory is complete:
+// the binary passes verifyBinaryAt and still hashes to the receipt
+// install() left next to it. A directory predating receipts is
+// stamped once its binary passes the smoke test (trust on first
+// use); from then on the receipt is authoritative.
+func (i *Installer) verifyInstalled(ctx context.Context, cs model.CoreSpec) error {
+	bin := i.BinPath(cs.Type, cs.Version)
+	if err := verifyBinaryAt(ctx, cs.Type, bin); err != nil {
+		return fmt.Errorf("%s %s 完整性校验失败：%w", cs.Type, cs.Version, err)
+	}
+	receipt := filepath.Join(filepath.Dir(bin), binaryReceiptName)
+	want, err := os.ReadFile(receipt)
+	if err != nil {
+		sum, derr := fileDigest(bin)
+		if derr != nil {
+			return derr
+		}
+		return os.WriteFile(receipt, []byte(sum+"\n"), 0o644)
+	}
+	sum, err := fileDigest(bin)
+	if err != nil {
+		return err
+	}
+	if !strings.EqualFold(sum, strings.TrimSpace(string(want))) {
+		return fmt.Errorf("%s %s: 二进制摘要与安装记录不一致（期望 %s，实际 %s）", cs.Type, cs.Version, strings.TrimSpace(string(want)), sum)
+	}
+	return nil
 }
 
 // ensureStrongswanBinary resolves the charon binary for a strongSwan
@@ -761,6 +864,22 @@ func (i *Installer) install(ctx context.Context, cs model.CoreSpec, rel *release
 	if err := checkGlibcBaseline(cs, tmp); err != nil {
 		os.RemoveAll(tmp)
 		return err
+	}
+	// Gate the extracted binary before the directory swap: it must
+	// be a complete executable and pass the version smoke test.
+	// A release that fails here never replaces the working install
+	// (the old directory is still in place at this point), and the
+	// caller hears about it instead of a core that will not start.
+	tmpBin := filepath.Join(tmp, filepath.Base(bin))
+	if err := verifyBinaryAt(ctx, cs.Type, tmpBin); err != nil {
+		os.RemoveAll(tmp)
+		return fmt.Errorf("%s %s: %w", cs.Type, cs.Version, err)
+	}
+	// Record the extracted binary's digest so a later Ensure can
+	// prove the installed binary was not truncated or replaced
+	// after the (archive-level) verification above.
+	if sum, err := fileDigest(tmpBin); err == nil {
+		os.WriteFile(filepath.Join(tmp, binaryReceiptName), []byte(sum+"\n"), 0o644)
 	}
 	if rel.marker != "" {
 		os.WriteFile(filepath.Join(tmp, rel.marker), []byte(rel.url+"\n"), 0o644)

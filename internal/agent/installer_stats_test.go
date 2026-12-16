@@ -74,12 +74,16 @@ func (f *fakeGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func singboxTarball(t *testing.T, v, body string) []byte {
+	// The "binary" is a runnable shell script carrying the marker
+	// word: the installer's integrity gate executes a version
+	// smoke test, so a plain-text stand-in no longer passes.
+	script := "#!/bin/sh\n# " + body + "\nexit 0\n"
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
 	name := fmt.Sprintf("sing-box-%s-linux-%s/sing-box", v, runtime.GOARCH)
-	tw.WriteHeader(&tar.Header{Name: name, Mode: 0o755, Size: int64(len(body)), Typeflag: tar.TypeReg})
-	tw.Write([]byte(body))
+	tw.WriteHeader(&tar.Header{Name: name, Mode: 0o755, Size: int64(len(script)), Typeflag: tar.TypeReg})
+	tw.Write([]byte(script))
 	tw.Close()
 	gz.Close()
 	return buf.Bytes()
@@ -111,7 +115,7 @@ func TestSingboxStatsBuild(t *testing.T) {
 	if _, err := i.Ensure(t.Context(), cs); err != nil {
 		t.Fatal(err)
 	}
-	if body, marked := read(i); body != "upstream" || marked {
+	if body, marked := read(i); !strings.Contains(body, "upstream") || marked {
 		t.Fatalf("fallback install: %q marked=%v", body, marked)
 	}
 	// The stats build appears: the next agent run swaps it in.
@@ -120,7 +124,7 @@ func TestSingboxStatsBuild(t *testing.T) {
 	if _, err := i2.Ensure(t.Context(), cs); err != nil {
 		t.Fatal(err)
 	}
-	if body, marked := read(i2); body != "stats" || !marked {
+	if body, marked := read(i2); !strings.Contains(body, "stats") || !marked {
 		t.Fatalf("swap: %q marked=%v", body, marked)
 	}
 	// Fresh install prefers the stats build.
@@ -128,7 +132,7 @@ func TestSingboxStatsBuild(t *testing.T) {
 	if _, err := i3.Ensure(t.Context(), cs); err != nil {
 		t.Fatal(err)
 	}
-	if body, marked := read(i3); body != "stats" || !marked {
+	if body, marked := read(i3); !strings.Contains(body, "stats") || !marked {
 		t.Fatalf("fresh: %q marked=%v", body, marked)
 	}
 }
@@ -163,7 +167,7 @@ func TestInstallViaPanelRelay(t *testing.T) {
 	if _, err := i.Ensure(t.Context(), cs); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(i.BinPath(model.CoreSingbox, v)); string(b) != "relayed" {
+	if b, _ := os.ReadFile(i.BinPath(model.CoreSingbox, v)); !strings.Contains(string(b), "relayed") {
 		t.Fatalf("binary = %q", b)
 	}
 	if len(relayed) == 0 || !i.viaPanel.Load() {
@@ -183,9 +187,12 @@ func TestMihomoCounterBuildAndUpstreamFallback(t *testing.T) {
 		return http.DefaultTransport.RoundTrip(r)
 	})}
 	gzipBinary := func(body string) []byte {
+		// A runnable script, as in singboxTarball: the install
+		// gate smoke-runs the extracted binary.
+		script := "#!/bin/sh\n# " + body + "\nexit 0\n"
 		var b bytes.Buffer
 		w := gzip.NewWriter(&b)
-		w.Write([]byte(body))
+		w.Write([]byte(script))
 		w.Close()
 		return b.Bytes()
 	}
@@ -198,7 +205,7 @@ func TestMihomoCounterBuildAndUpstreamFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(bin); string(b) != "upstream" {
+	if b, _ := os.ReadFile(bin); !strings.Contains(string(b), "upstream") {
 		t.Fatalf("upstream fallback: %q", b)
 	}
 	if _, err = os.Stat(filepath.Join(filepath.Dir(bin), statsMarker)); !os.IsNotExist(err) {
@@ -209,7 +216,7 @@ func TestMihomoCounterBuildAndUpstreamFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(bin); string(b) != "native-counters" {
+	if b, _ := os.ReadFile(bin); !strings.Contains(string(b), "native-counters") {
 		t.Fatalf("existing upstream not upgraded: %q", b)
 	}
 	if _, err = os.Stat(filepath.Join(filepath.Dir(bin), statsMarker)); err != nil {

@@ -71,6 +71,9 @@ func (s *Server) updateLease() {
 // onLeader runs once each time this instance becomes the leader.
 func (s *Server) onLeader() {
 	s.requeueStaleWebhooks()
+	// Unfinished staged upgrades are reconciled against the state
+	// nodes actually report, so a restart never leaves one wedged.
+	s.reconcileRollouts()
 }
 
 // runLease keeps the lease renewed until ctx ends, then releases it so

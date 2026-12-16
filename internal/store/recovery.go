@@ -115,6 +115,9 @@ type RelayBusinessStatus struct {
 // then the rest, each batch held healthy for a soak period before the next.
 // A failure stops the rollout (core upgrades of the batch are rolled back).
 // The leader drives it under a lease, so it resumes after a restart.
+// ProgressHash/ProgressAt/WatchdogAt serve the no-progress watchdog: a
+// fingerprint of everything that counts as the rollout moving, when it
+// last changed, and when the watchdog last reconciled a stall.
 type UpgradeRollout struct {
 	ID             string                       `gorm:"primaryKey;size:32" json:"id"`
 	Kind           string                       `gorm:"size:8" json:"kind"` // agent / core
@@ -132,6 +135,9 @@ type UpgradeRollout struct {
 	HealthySince   *time.Time                   `json:"healthySince,omitempty"`
 	Results        JSON[map[string]RolloutNode] `json:"results"`
 	LastError      string                       `gorm:"size:512" json:"lastError,omitempty"`
+	ProgressHash   string                       `gorm:"size:64" json:"-"`
+	ProgressAt     *time.Time                   `json:"-"`
+	WatchdogAt     *time.Time                   `json:"-"`
 	LeaseUntil     time.Time                    `json:"-"`
 	LeaseToken     string                       `gorm:"size:32" json:"-"`
 	ControlVersion int64                        `gorm:"not null;default:0" json:"-"`
