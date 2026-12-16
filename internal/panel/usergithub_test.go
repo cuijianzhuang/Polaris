@@ -152,11 +152,26 @@ func TestGitHubUserLoginRegistersWhenOpen(t *testing.T) {
 		t.Fatalf("registration closed created %d users", n)
 	}
 
-	// Open password registration: the first GitHub login registers,
-	// binds and signs in; the second lands on the same account.
+	// Open password registration: the first GitHub login does NOT
+	// create the account — it parks the identity and asks for a
+	// username confirmation; confirming creates, binds and signs in;
+	// the second login lands on the same account directly.
 	s.st.SetSetting("register_password", "true")
-	if f := login("good"); f.Get("token") == "" {
-		t.Fatalf("github registration login: %v", f)
+	f := login("good")
+	ticket := f.Get("reg_pending")
+	if ticket == "" || f.Get("token") != "" {
+		t.Fatalf("github registration should park for confirmation: %v", f)
+	}
+	if f.Get("suggest") != "octo" {
+		t.Fatalf("suggested username: %v", f)
+	}
+	s.st.DB.Model(&store.User{}).Where("is_service = ?", false).Count(&n)
+	if n != 0 {
+		t.Fatalf("account created before confirmation: %d users", n)
+	}
+	code, out := anon.do("POST", "/auth/register/confirm", map[string]any{"ticket": ticket, "username": "octo"})
+	if code != 200 || out["token"] == "" || out["created"] != true {
+		t.Fatalf("register confirm: %d %v", code, out)
 	}
 	var u store.User
 	if err := s.st.DB.First(&u, "git_hub_id = ?", 4242).Error; err != nil {
@@ -164,6 +179,10 @@ func TestGitHubUserLoginRegistersWhenOpen(t *testing.T) {
 	}
 	if u.Username != "octo" || !u.SelfService || u.GitHubLogin != "octo" {
 		t.Fatalf("github-registered user: %+v", u)
+	}
+	// The ticket is single-use: replaying the confirm is refused.
+	if code, out := anon.do("POST", "/auth/register/confirm", map[string]any{"ticket": ticket, "username": "octo"}); code != 400 || !strings.Contains(out["error"].(string), "超时") {
+		t.Fatalf("replayed confirm: %d %v", code, out)
 	}
 	if f := login("good"); f.Get("token") == "" {
 		t.Fatalf("second github login: %v", f)
@@ -174,7 +193,10 @@ func TestGitHubUserLoginRegistersWhenOpen(t *testing.T) {
 	}
 }
 
-func TestGitHubRegisterUsernameConflictSuffix(t *testing.T) {
+// A suggested name that is already taken is refused on the confirm
+// step — never silently suffixed — and the ticket survives the
+// refusal so the visitor can pick another name.
+func TestGitHubRegisterConfirmNameTaken(t *testing.T) {
 	s, admin, _ := memberSetup(t, true)
 	useFakeGitHub(t)
 	configureGitHub(t, admin)
@@ -182,15 +204,30 @@ func TestGitHubRegisterUsernameConflictSuffix(t *testing.T) {
 	memberUser(t, s, "octo", "") // occupies the derived name, no GitHub
 	anon := &apiClient{t: t, base: admin.base}
 	_, out := anon.do("POST", "/auth/github/user/login-url", nil)
-	if frag, _ := ghCallback(t, admin.base, ghState(t, out["url"].(string)), "good"); frag.Get("token") == "" {
-		t.Fatalf("github login with taken name: %v", frag)
+	frag, _ := ghCallback(t, admin.base, ghState(t, out["url"].(string)), "good")
+	ticket := frag.Get("reg_pending")
+	if ticket == "" || frag.Get("suggest") != "octo" {
+		t.Fatalf("github login with taken name should park: %v", frag)
+	}
+	for _, name := range []string{"octo", "Octo"} {
+		if code, out := anon.do("POST", "/auth/register/confirm", map[string]any{"ticket": ticket, "username": name}); code != 400 || !strings.Contains(out["error"].(string), "已被注册") {
+			t.Fatalf("confirm with taken name %q: %d %v", name, code, out)
+		}
+	}
+	var n int64
+	s.st.DB.Model(&store.User{}).Where("git_hub_id = ?", 4242).Count(&n)
+	if n != 0 {
+		t.Fatalf("account created under a taken name")
+	}
+	if code, out := anon.do("POST", "/auth/register/confirm", map[string]any{"ticket": ticket, "username": "octo2"}); code != 200 || out["token"] == "" {
+		t.Fatalf("confirm with free name: %d %v", code, out)
 	}
 	var u store.User
 	if err := s.st.DB.First(&u, "git_hub_id = ?", 4242).Error; err != nil {
 		t.Fatal(err)
 	}
-	if u.Username == "octo" || !strings.HasPrefix(u.Username, "octo_") {
-		t.Fatalf("conflict-derived username: %q", u.Username)
+	if u.Username != "octo2" {
+		t.Fatalf("confirmed username: %q", u.Username)
 	}
 }
 

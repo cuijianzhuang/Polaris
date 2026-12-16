@@ -154,8 +154,10 @@ func (s *Server) githubUserCallback(c *gin.Context, st oauthState) {
 }
 
 // githubUserLoginCallback signs the bound user in on the face the
-// flow started from, or registers a new account when the deployment
-// takes registrations (design D6). GitHub's e-mail is never used to
+// flow started from. An unbound identity does not get an account
+// here: while registration is open it is parked as a pending
+// registration and the browser is sent to confirm a username first
+// (design D6, register_pending.go). GitHub's e-mail is never used to
 // find or bind an account: an address GitHub reports is not proof of
 // ownership of the account that holds it here.
 func (s *Server) githubUserLoginCallback(c *gin.Context, st oauthState, gu *githubUser) {
@@ -167,21 +169,23 @@ func (s *Server) githubUserLoginCallback(c *gin.Context, st oauthState, gu *gith
 			s.userGitHubFail(c, st, "该 GitHub 账号未绑定任何账号，请先注册后在账号设置中绑定")
 			return
 		}
-		nu, rerr := s.registerByGitHub(gu, ip)
-		switch {
-		case rerr == nil:
-			u = *nu
-		case errors.Is(rerr, errGitHubBound):
-			// Lost a race: the account was bound between the lookup
-			// and the create — sign that account in instead.
-			if err := s.st.DB.First(&u, "git_hub_id = ? AND is_service = ?", gu.ID, false).Error; err != nil {
-				s.userGitHubFail(c, st, "登录失败，请稍后重试")
-				return
-			}
-		default:
-			s.userGitHubFail(c, st, rerr.Error())
+		// New account: do not create it here. Park the identity and
+		// let the visitor confirm their username first (see
+		// register_pending.go); the account is created by the
+		// confirm step under the name they pick.
+		target := "panel"
+		if st.Target == "portal" {
+			target = "portal"
+		}
+		key, perr := s.startPendingRegistration(&pendingRegistration{
+			Via: "github", Target: target, GitHubID: gu.ID, GitHubLogin: gu.Login,
+		})
+		if perr != nil {
+			s.userGitHubFail(c, st, "登录失败，请稍后重试")
 			return
 		}
+		s.redirectPendingRegistration(c, st, key, sanitizeGitHubName(gu.Login))
+		return
 	}
 	if u.Status == "disabled" {
 		s.audit("gh:"+gu.Login, "user.github_login_failed", gu.Login, "disabled", ip)
@@ -331,11 +335,12 @@ func (s *Server) userGitHubBindComplete(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true, "githubLogin": gu.Login})
 }
 
-// sanitizeGitHubName derives a registration username base from a
-// GitHub login, with registerByMail's generated-name rules (system
-// names are exempt from the reserved list and the admin cross-check:
-// the random suffix on conflict keeps them unmistakably machine-made,
-// design D2).
+// sanitizeGitHubName derives the suggested username pre-filled on
+// the registration confirm page from a GitHub (or SSO) login. It is
+// only a suggestion: the confirmed name goes through the full
+// validateUsername / reserved / collision checks like any other, so
+// a suggestion that is reserved or taken is refused there and the
+// visitor picks another — it is never silently suffixed.
 func sanitizeGitHubName(login string) string {
 	local := strings.ToLower(login)
 	local = strings.Map(func(r rune) rune {
@@ -354,12 +359,17 @@ func sanitizeGitHubName(login string) string {
 	return local
 }
 
-// registerByGitHub creates the account of a new GitHub user,
+// registerByGitHubNamed creates the account of a new GitHub user
+// under the username confirmed on the registration confirm page,
 // isomorphic to registerByMail: same per-IP daily cap (the same
 // "regip:" counter), same license cap, same trial plan, SelfService
 // from birth. The caller has already established that registration
-// is open (userRegistrationOpen).
-func (s *Server) registerByGitHub(gu *githubUser, ip string) (*store.User, error) {
+// is open (userRegistrationOpen) and the identity was parked by the
+// login callback.
+func (s *Server) registerByGitHubNamed(gu *githubUser, username, ip string) (*store.User, error) {
+	if err := validateUsername(username); err != nil {
+		return nil, err
+	}
 	perIP := atoiDefault(s.st.GetSetting("register_ip_daily", "3"), 3)
 	if perIP > 0 && !s.countDaily("regip:"+ip, perIP) {
 		return nil, errors.New("这个网络今天注册的账号太多了，请明天再试")
@@ -374,7 +384,6 @@ func (s *Server) registerByGitHub(gu *githubUser, ip string) (*store.User, error
 	if s.userCapFull() {
 		return nil, errUserCap
 	}
-	base := sanitizeGitHubName(gu.Login)
 	trialID := strings.TrimSpace(s.st.GetSetting("register_trial_plan", ""))
 	var u store.User
 	err := s.st.DB.Transaction(func(tx *gorm.DB) error {
@@ -388,21 +397,10 @@ func (s *Server) registerByGitHub(gu *githubUser, ip string) (*store.User, error
 		if n > 0 {
 			return errGitHubBound
 		}
-		name := base
-		for i := 0; ; i++ {
-			var taken int64
-			if err := tx.Model(&store.User{}).Where("LOWER(username) = ?", name).Count(&taken).Error; err != nil {
-				return err
-			}
-			if taken == 0 {
-				break
-			}
-			if i >= 5 {
-				return errors.New("暂时无法注册，请联系管理员")
-			}
-			name = base + "_" + strings.ToLower(pki.Token(4))
+		if err := checkUsernameTaken(tx, username); err != nil {
+			return err
 		}
-		u = newUser(&userReq{Username: name, Remark: "GitHub 注册"})
+		u = newUser(&userReq{Username: username, Remark: "GitHub 注册"})
 		u.GitHubID, u.GitHubLogin, u.SelfService = gu.ID, gu.Login, true
 		return s.createRegisteredUser(tx, &u, "github", trialID)
 	})

@@ -63,8 +63,15 @@ func TestSelfRename(t *testing.T) {
 	if name("u1") != "Alice_01" {
 		t.Fatal("renamed twice in a week")
 	}
+	// Admin-created accounts rename too: u3 was created by an admin
+	// (no SelfService flag) and renames itself like anyone else.
 	fake.push(msg(701, "/rename vip2"))
-	waitUntil(t, "admin account refused", func() bool { return strings.Contains(fake.textsTo(701), "管理员创建") })
+	waitUntil(t, "admin account renamed", func() bool {
+		return strings.Contains(fake.textsTo(701), "用户名已改为 <b>vip2</b>")
+	})
+	if name("u3") != "vip2" {
+		t.Fatal("admin-created account could not rename")
+	}
 
 	// User center: the button shows for the shop account; the cooldown over,
 	// it renames through /u/rename.
@@ -85,7 +92,7 @@ func TestSelfRename(t *testing.T) {
 	if st, _ := page.req("POST", "/u/rename", map[string]string{"username": "carol"}, false); st != 403 {
 		t.Fatalf("rename without the portal header: %d", st)
 	}
-	if st, body := page.req("POST", "/u/rename", map[string]string{"username": "taken"}, true); st != 400 || !strings.Contains(body, "已被使用") {
+	if st, body := page.req("POST", "/u/rename", map[string]string{"username": "taken"}, true); st != 400 || !strings.Contains(body, "已被注册") {
 		t.Fatalf("duplicate: %d %s", st, body)
 	}
 	if st, body := page.req("POST", "/u/rename", map[string]string{"username": "carol"}, true); st != 200 || name("u1") != "carol" {

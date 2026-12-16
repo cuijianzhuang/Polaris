@@ -240,11 +240,20 @@ func TestSSOUserLoginRegistersWhenOpen(t *testing.T) {
 		t.Fatalf("registration closed created %d users", n)
 	}
 
-	// Registration open: the first login registers, binds and signs
-	// in; the second lands on the same account through the binding.
+	// Registration open: the first login parks the identity for a
+	// username confirmation; confirming creates, binds and signs in;
+	// the second lands on the same account through the binding.
 	s.st.SetSetting("portal_email_register", "true")
-	if f := login("bob"); f.Get("token") == "" {
-		t.Fatalf("sso registration login: %v", f)
+	f := login("bob")
+	ticket := f.Get("reg_pending")
+	if ticket == "" || f.Get("token") != "" || f.Get("suggest") != "bob" {
+		t.Fatalf("sso registration should park for confirmation: %v", f)
+	}
+	if n := userCount(); n != 0 {
+		t.Fatalf("account created before confirmation: %d users", n)
+	}
+	if code, out := anon.do("POST", "/auth/register/confirm", map[string]any{"ticket": ticket, "username": "bob"}); code != 200 || out["token"] == "" {
+		t.Fatalf("sso register confirm: %d %v", code, out)
 	}
 	var u store.User
 	if err := s.st.DB.First(&u, "email = ?", "bob@example.com").Error; err != nil {
@@ -264,17 +273,26 @@ func TestSSOUserLoginRegistersWhenOpen(t *testing.T) {
 		t.Fatalf("second sso login created another account: %d users", n)
 	}
 
-	// Username conflict: "bob" is taken now, so bob2 (same IdP login,
-	// different e-mail) registers with a suffixed name.
-	if f := login("bob2"); f.Get("token") == "" {
-		t.Fatalf("sso registration with taken name: %v", f)
+	// Username conflict: "bob" is taken now, so bob2's suggested name
+	// is refused at the confirm step (not suffixed); the ticket
+	// survives and a different name completes the registration.
+	f = login("bob2")
+	ticket = f.Get("reg_pending")
+	if ticket == "" || f.Get("suggest") != "bob" {
+		t.Fatalf("sso registration with taken name should park: %v", f)
+	}
+	if code, out := anon.do("POST", "/auth/register/confirm", map[string]any{"ticket": ticket, "username": "bob"}); code != 400 || !strings.Contains(out["error"].(string), "已被注册") {
+		t.Fatalf("confirm with taken name: %d %v", code, out)
+	}
+	if code, out := anon.do("POST", "/auth/register/confirm", map[string]any{"ticket": ticket, "username": "robert"}); code != 200 || out["token"] == "" {
+		t.Fatalf("confirm with free name: %d %v", code, out)
 	}
 	var u2 store.User
 	if err := s.st.DB.First(&u2, "email = ?", "robert@example.com").Error; err != nil {
 		t.Fatalf("second sso-registered user missing: %v", err)
 	}
-	if u2.Username == "bob" || !strings.HasPrefix(u2.Username, "bob_") {
-		t.Fatalf("conflicting username not suffixed: %q", u2.Username)
+	if u2.Username != "robert" {
+		t.Fatalf("confirmed username: %q", u2.Username)
 	}
 }
 

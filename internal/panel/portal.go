@@ -454,7 +454,7 @@ func (s *Server) portalPage(c *gin.Context) {
 		info.SSOBindings = append(info.SSOBindings, sub.SSOBindingInfo{ProviderName: s.ssoProviderName(b.ProviderID), Login: b.Login})
 	}
 	info.SSOUserLogin = s.ssoUserLoginOn()
-	info.Rename = u.SelfService && s.selfRenameOn()
+	info.Rename = !u.IsService && s.selfRenameOn()
 	info.CarrierPick, info.Carrier = s.cdnCarrierSplitOn(), u.CDNCarrier
 	if err := s.portalCDNInfo(&info, u, s.subCarrier(c.Request, u), s.subRegion(c.Request, u)); err != nil {
 		serverError(c, err)
@@ -638,8 +638,8 @@ func (s *Server) portalReset(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-// portalRename: POST /u/rename {username} — buyers whose account the shop
-// created pick their own username.
+// portalRename: POST /u/rename {username} — any registered user
+// picks their own username (see rename.go).
 func (s *Server) portalRename(c *gin.Context) {
 	if !portalWrite(c) {
 		return

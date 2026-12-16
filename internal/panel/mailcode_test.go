@@ -114,34 +114,35 @@ func TestMailRegister(t *testing.T) {
 	for k, v := range map[string]string{"portal_enabled": "true", "portal_email_register": "true", "register_email_domains": "gmail.com, qq.com", "register_ip_daily": "2"} {
 		s.st.SetSetting(k, v)
 	}
-	signUp := func(addr string) (int, string) {
+	signUp := func(addr, name string) (int, string) {
 		b := newShopClient(t, srv.URL)
 		n := len(m.To(addr))
-		b.req("POST", portalPath+"/email/code", map[string]any{"email": addr}, true)
+		b.req("POST", portalPath+"/email/code", map[string]any{"email": addr, "purpose": "register"}, true)
 		if len(m.To(addr)) == n {
 			time.Sleep(200 * time.Millisecond)
 			if len(m.To(addr)) == n {
 				return 0, "no mail"
 			}
 		}
-		return b.req("POST", portalPath+"/email/verify", map[string]any{"email": addr, "code": lastCode(t, m, addr, n+1)}, true)
+		return b.req("POST", portalPath+"/email/verify", map[string]any{"email": addr, "code": lastCode(t, m, addr, n+1), "purpose": "register", "username": name}, true)
 	}
 	// Domain not allowed: no mail at all.
-	if st, body := signUp("eve@example.com"); st != 0 {
+	if st, body := signUp("eve@example.com", "eve"); st != 0 {
 		t.Fatalf("other domain %d %s", st, body)
 	}
-	// No trial plan: the account exists but has no service yet.
-	if st, body := signUp("eve@gmail.com"); st != 200 || !strings.Contains(body, `"created":true`) {
+	// No trial plan: the account exists but has no service yet, under
+	// exactly the username the form submitted.
+	if st, body := signUp("eve@gmail.com", "eve"); st != 200 || !strings.Contains(body, `"created":true`) {
 		t.Fatalf("register %d %s", st, body)
 	}
 	var u store.User
 	s.st.DB.First(&u, "email = ?", "eve@gmail.com")
-	if !strings.HasPrefix(u.Username, "eve_") || !u.SelfService || u.Status != "expired" || u.Remark != "邮箱注册" {
+	if u.Username != "eve" || !u.SelfService || u.Status != "expired" || u.Remark != "邮箱注册" {
 		t.Fatalf("new account %+v", u)
 	}
 	// With a trial plan.
 	s.st.SetSetting("register_trial_plan", trial)
-	if st, body := signUp("frank@qq.com"); st != 200 {
+	if st, body := signUp("frank@qq.com", "frank"); st != 200 {
 		t.Fatalf("register with trial %d %s", st, body)
 	}
 	u = store.User{}
@@ -150,12 +151,12 @@ func TestMailRegister(t *testing.T) {
 		t.Fatalf("trial account %+v", u)
 	}
 	// Two sign-ups per address a day.
-	if st, body := signUp("gina@qq.com"); st != 400 || !strings.Contains(body, "太多") {
+	if st, body := signUp("gina@qq.com", "gina"); st != 400 || !strings.Contains(body, "太多") {
 		t.Fatalf("third sign-up %d %s", st, body)
 	}
 	// Sign-up off: the code still checks out, but no account is made.
 	s.st.SetSetting("portal_email_register", "false")
-	if st, _ := signUp("hank@qq.com"); st != 0 {
+	if st, _ := signUp("hank@qq.com", "hank"); st != 0 {
 		t.Fatal("mailed with sign-up off")
 	}
 }

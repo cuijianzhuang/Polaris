@@ -401,7 +401,7 @@ func TestPasswordRegisterTrialAndSharedIPLimit(t *testing.T) {
 	b2 := newShopClient(t, base)
 	b2.req("POST", portalPath+"/email/code", map[string]any{"email": "second@example.com", "purpose": "register"}, true)
 	mailCode := lastCode(t, m, "second@example.com", 1)
-	if st, body := b2.req("POST", portalPath+"/email/verify", map[string]any{"email": "second@example.com", "code": mailCode, "purpose": "register"}, true); st != 200 {
+	if st, body := b2.req("POST", portalPath+"/email/verify", map[string]any{"email": "second@example.com", "code": mailCode, "purpose": "register", "username": "second"}, true); st != 200 {
 		t.Fatalf("mail register: %d %s", st, body)
 	}
 	b3 := newShopClient(t, base)

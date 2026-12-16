@@ -85,18 +85,31 @@ func hashUserPassword(pw string) (string, error) {
 	return string(h), err
 }
 
-// checkUsernameTaken runs inside lockAccountBindings: a self-service
-// username must be free case-insensitively among users, must not
-// collide with an admin's name (the two tables are separate namespaces
-// but a registered user must never read as an admin), and must not be
-// reserved.
+// checkUsernameTaken runs inside lockAccountBindings: a username on
+// any write path (self-service registration, OAuth confirm, rename,
+// admin create / edit) must be free case-insensitively among users,
+// must not collide with an admin's name (the two tables are separate
+// namespaces but a registered user must never read as an admin), and
+// must not be reserved.
 func checkUsernameTaken(tx *gorm.DB, username string) error {
+	return checkUsernameTakenEx(tx, username, "")
+}
+
+// checkUsernameTakenEx is checkUsernameTaken with one existing user
+// exempted from the collision count: a rename (self-service or by an
+// admin) must not collide with anyone else, but keeping one's own
+// name — even re-cased — is not a collision.
+func checkUsernameTakenEx(tx *gorm.DB, username, excludeID string) error {
 	lower := strings.ToLower(username)
 	if reservedUsernames[lower] {
 		return errors.New("该用户名不可用，请换一个")
 	}
+	q := tx.Model(&store.User{}).Where("LOWER(username) = ?", lower)
+	if excludeID != "" {
+		q = q.Where("id <> ?", excludeID)
+	}
 	var n int64
-	if err := tx.Model(&store.User{}).Where("LOWER(username) = ?", lower).Count(&n).Error; err != nil {
+	if err := q.Count(&n).Error; err != nil {
 		return err
 	}
 	if n > 0 {
@@ -109,6 +122,20 @@ func checkUsernameTaken(tx *gorm.DB, username string) error {
 		return errors.New("该用户名不可用，请换一个")
 	}
 	return nil
+}
+
+// checkUsernameFree runs the availability check as its own short
+// transaction, for writers that cannot fold it into their main one
+// (admin user create / rename): the same reserved list and
+// case-insensitive collision rules apply to names an admin assigns —
+// no write path may land a reserved or duplicate name in the table.
+func (s *Server) checkUsernameFree(username, excludeID string) error {
+	return s.st.DB.Transaction(func(tx *gorm.DB) error {
+		if err := lockAccountBindings(tx); err != nil {
+			return err
+		}
+		return checkUsernameTakenEx(tx, username, excludeID)
+	})
 }
 
 // registerByPassword creates the account of a new username+password

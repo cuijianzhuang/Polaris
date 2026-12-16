@@ -302,6 +302,17 @@ func (s *Server) createUser(c *gin.Context) {
 		badRequest(c, err)
 		return
 	}
+	// Admin-assigned names follow the same rules as self-service
+	// ones: no path may write a malformed, reserved or colliding
+	// username into the table.
+	if err := validateUsername(req.Username); err != nil {
+		badRequest(c, err)
+		return
+	}
+	if err := s.checkUsernameFree(req.Username, ""); err != nil {
+		badRequest(c, err)
+		return
+	}
 	if (req.SpeedUpMbps > 0 || req.SpeedDownMbps > 0) && !s.requireFeature(c, license.FeatureSpeedLimit) {
 		return
 	}
@@ -421,6 +432,21 @@ func (s *Server) bulkUsers(c *gin.Context) {
 			for _, n := range names {
 				taken[n] = true
 			}
+			// Generated names must also clear the reserved list and
+			// the admin namespace, case-insensitively: a bulk prefix
+			// must not be able to mint "Admin001" or an admin's name.
+			blocked := map[string]bool{}
+			for _, n := range names {
+				blocked[strings.ToLower(n)] = true
+			}
+			var adminNames []string
+			s.st.DB.Model(&store.Admin{}).Pluck("username", &adminNames)
+			for _, n := range adminNames {
+				blocked[strings.ToLower(n)] = true
+			}
+			for n := range reservedUsernames {
+				blocked[n] = true
+			}
 			req.IDs = nil
 			for i := 0; len(req.IDs) < req.Count && i < req.Count*20; i++ {
 				var name string
@@ -432,7 +458,7 @@ func (s *Server) bulkUsers(c *gin.Context) {
 					}
 					name = fmt.Sprintf("%s%0*d%s", req.Prefix, max(3, len(strconv.Itoa(req.Start+req.Count-1))), req.Start+i, req.Postfix)
 				}
-				if taken[name] {
+				if taken[name] || blocked[strings.ToLower(name)] {
 					skipped = append(skipped, name)
 					continue
 				}
@@ -674,6 +700,21 @@ func (s *Server) updateUser(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		badRequest(c, err)
 		return
+	}
+	// A rename through the edit form follows the same rules as every
+	// other name write (format, reserved list, case-insensitive
+	// collision excluding the user themself). An unchanged name is
+	// not re-validated, so accounts with legacy names can still be
+	// edited for everything else.
+	if !strings.EqualFold(req.Username, u.Username) {
+		if err := validateUsername(req.Username); err != nil {
+			badRequest(c, err)
+			return
+		}
+		if err := s.checkUsernameFree(req.Username, u.ID); err != nil {
+			badRequest(c, err)
+			return
+		}
 	}
 	if (max(req.SpeedUpMbps, 0) != u.SpeedUpMbps || max(req.SpeedDownMbps, 0) != u.SpeedDownMbps) && !s.requireFeature(c, license.FeatureSpeedLimit) {
 		return

@@ -369,27 +369,23 @@ func (s *Server) ssoUserLoginCallback(c *gin.Context, st oauthState, p *store.SS
 			s.userSSOFail(c, st, "该 "+p.Name+" 账号未绑定任何账号，请先注册后在账号设置中绑定")
 			return
 		}
-		nu, rerr := s.registerBySSO(p, subject, login, email, ip)
-		switch {
-		case rerr == nil:
-			u = *nu
-		case errors.Is(rerr, errSSOBound):
-			// Lost a race: the account was bound between the lookup
-			// and the create — sign that account in instead.
-			if err := s.st.DB.First(&b, "provider_id = ? AND subject = ?", p.ID, subject).Error; err != nil ||
-				s.st.DB.First(&u, "id = ? AND is_service = ?", b.UserID, false).Error != nil {
-				s.userSSOFail(c, st, "登录失败，请稍后重试")
-				return
-			}
-		case errors.Is(rerr, errSSOEmailMatched):
-			s.recordIPFailure(ip, p.Name+" 邮箱命中已有账号")
-			s.audit("sso:"+login, "user.sso_login_failed", login, "verified email matches existing user", ip)
-			s.userSSOFail(c, st, "该 "+p.Name+" 账号的邮箱与已有账号相同，请先用原方式登录，在绑定管理中绑定此登录方式")
-			return
-		default:
-			s.userSSOFail(c, st, rerr.Error())
+		// New account: park the identity and let the visitor confirm
+		// their username first (see register_pending.go); the
+		// account is created by the confirm step under the name
+		// they pick.
+		target := "panel"
+		if st.Target == "portal" {
+			target = "portal"
+		}
+		key, perr := s.startPendingRegistration(&pendingRegistration{
+			Via: "sso", Target: target, ProviderID: p.ID, Subject: subject, Login: login, Email: email,
+		})
+		if perr != nil {
+			s.userSSOFail(c, st, "登录失败，请稍后重试")
 			return
 		}
+		s.redirectPendingRegistration(c, st, key, ssoSuggestName(login, email))
+		return
 	}
 	if u.Status == "disabled" {
 		s.audit("sso:"+login, "user.sso_login_failed", login, "disabled", ip)
@@ -679,13 +675,31 @@ func (s *Server) portalSSOUnbind(c *gin.Context) {
 
 // --- registration ---
 
-// registerBySSO creates the account of a new SSO user whose verified
-// e-mail belongs to nobody yet, isomorphic to registerByGitHub: same
-// per-IP daily cap (the same "regip:" counter), same license cap,
-// same trial plan, SelfService from birth, the verified e-mail kept
-// as the account's address — and the binding row lands in the same
-// transaction, so the account is never observable unbound.
-func (s *Server) registerBySSO(p *store.SSOProvider, subject, login, email, ip string) (*store.User, error) {
+// ssoSuggestName derives the username pre-filled on the
+// registration confirm page for an SSO identity: the IdP login,
+// falling back to the verified e-mail's local part when the login
+// sanitizes to nothing usable. A suggestion only — the confirmed
+// name goes through the full registration checks.
+func ssoSuggestName(login, email string) string {
+	base := sanitizeGitHubName(login)
+	if at := strings.Index(email, "@"); base == "user" && at > 0 {
+		base = sanitizeGitHubName(email[:at])
+	}
+	return base
+}
+
+// registerBySSONamed creates the account of a new SSO user whose
+// verified e-mail belongs to nobody yet, under the username
+// confirmed on the registration confirm page. Isomorphic to
+// registerByGitHubNamed: same per-IP daily cap (the same "regip:"
+// counter), same license cap, same trial plan, SelfService from
+// birth, the verified e-mail kept as the account's address — and the
+// binding row lands in the same transaction, so the account is
+// never observable unbound.
+func (s *Server) registerBySSONamed(p *store.SSOProvider, subject, login, email, username, ip string) (*store.User, error) {
+	if err := validateUsername(username); err != nil {
+		return nil, err
+	}
 	perIP := atoiDefault(s.st.GetSetting("register_ip_daily", "3"), 3)
 	if perIP > 0 && !s.countDaily("regip:"+ip, perIP) {
 		return nil, errors.New("这个网络今天注册的账号太多了，请明天再试")
@@ -699,10 +713,6 @@ func (s *Server) registerBySSO(p *store.SSOProvider, subject, login, email, ip s
 	}
 	if s.userCapFull() {
 		return nil, errUserCap
-	}
-	base := sanitizeGitHubName(login)
-	if at := strings.Index(email, "@"); base == "user" && at > 0 {
-		base = sanitizeGitHubName(email[:at])
 	}
 	trialID := strings.TrimSpace(s.st.GetSetting("register_trial_plan", ""))
 	var u store.User
@@ -723,21 +733,10 @@ func (s *Server) registerBySSO(p *store.SSOProvider, subject, login, email, ip s
 		if n > 0 {
 			return errSSOEmailMatched
 		}
-		name := base
-		for i := 0; ; i++ {
-			var taken int64
-			if err := tx.Model(&store.User{}).Where("LOWER(username) = ?", name).Count(&taken).Error; err != nil {
-				return err
-			}
-			if taken == 0 {
-				break
-			}
-			if i >= 5 {
-				return errors.New("暂时无法注册，请联系管理员")
-			}
-			name = base + "_" + strings.ToLower(pki.Token(4))
+		if err := checkUsernameTaken(tx, username); err != nil {
+			return err
 		}
-		u = newUser(&userReq{Username: name, Remark: "SSO 注册"})
+		u = newUser(&userReq{Username: username, Remark: "SSO 注册"})
 		u.Email, u.SelfService = email, true
 		if err := s.createRegisteredUser(tx, &u, "sso", trialID); err != nil {
 			return err
