@@ -30,9 +30,9 @@ export function usePageSize(): [number, (n: number) => void] {
 
 export function PageSizeSelect({ value, onChange }: { value: number; onChange: (n: number) => void }) {
   return (
-    <label className="small mute" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+    <label className="small mute" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flex: 'none', whiteSpace: 'nowrap' }}>
       {t('每页')}
-      <GlassSelectField value={String(value)} onChange={(e) => onChange(parseInt(e.target.value, 10))} aria-label={t('每页条数')}>
+      <GlassSelectField className="page-size-select" value={String(value)} onChange={(e) => onChange(parseInt(e.target.value, 10))} aria-label={t('每页条数')}>
         {PAGE_SIZE_OPTIONS.map((n) => (
           <option key={n} value={n}>
             {n}
