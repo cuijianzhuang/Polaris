@@ -1899,10 +1899,16 @@ type UserOVPNCert struct {
 // the first successful download, so a photographed QR code is a
 // single-use, five-minute credential — not the profile itself.
 type OVPNProfileToken struct {
-	ID        string     `gorm:"primaryKey;size:32"`
-	TokenHash string     `gorm:"size:64;uniqueIndex"`
-	UserID    string     `gorm:"size:32;not null;index"`
-	InboundID string     `gorm:"size:32;not null;index"`
+	ID        string `gorm:"primaryKey;size:32"`
+	TokenHash string `gorm:"size:64;uniqueIndex"`
+	UserID    string `gorm:"size:32;not null;index"`
+	InboundID string `gorm:"size:32;not null;index"`
+	// CertID binds the token to one device certificate (batch 2):
+	// the token download serves exactly that certificate's profile,
+	// so each device's QR code downloads its own .ovpn. Empty means
+	// the default device, resolved (and auto-issued) at download
+	// time exactly as before the device dimension existed.
+	CertID    string     `gorm:"size:32"`
 	CreatedAt time.Time  `gorm:"not null;index"`
 	ExpiresAt time.Time  `gorm:"not null;index"`
 	UsedAt    *time.Time `gorm:"index"`

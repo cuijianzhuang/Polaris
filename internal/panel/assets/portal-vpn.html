@@ -14,6 +14,14 @@
 {{range .OVPN}}<article class="p-forward-row"><div><b>{{.NodeName}}</b><p class="mute">{{.Host}}:{{.Port}} · {{if .Transport}}{{.Transport}}{{else}}UDP{{end}}{{if .Certpass}} · 证书 + 密码（密码为你的 VPN 密码）{{end}}<br>证书：{{if .HasCert}}有效，到期 {{.CertExpiry}}{{else}}尚未签发（首次下载时自动签发）{{end}}</p><p><button type="button" class="btn alt ovpn-qr-btn" data-qr="{{.QRURL}}">二维码</button></p><div class="ovpn-qr-box" hidden><img alt="OpenVPN 配置下载二维码" style="max-width:280px;height:auto"><p class="mute ovpn-qr-err"></p><p class="mute">用手机扫码后会在浏览器打开一次性下载链接、直接下载 .ovpn，导入 OpenVPN Connect 即可。链接 <span class="ovpn-qr-count">5:00</span> 内有效且只能下载一次；过期或已下载后点「重新生成」换一张（旧码同时作废）。二维码就是下载凭证：请勿截图外传或在公共设备上展示。</p><p><button type="button" class="btn alt ovpn-qr-regen" hidden>重新生成</button></p></div></div><a class="btn pri" href="{{.DownloadURL}}">下载 .ovpn</a></article>{{else}}<p class="mute p-empty">暂无可用的 OpenVPN 入站。</p>{{end}}
 <p class="mute">把下载的 .ovpn 导入 OpenVPN Connect（iOS / Android / Windows / macOS 均可）后连接。证书被吊销或重签后，旧 .ovpn 立即失效，回到本页重新下载即可。</p>
 </section>
+<section class="card"><h2>{{t .Lang "ovpnDevices"}}{{if .CapText}} <span class="mute" style="font-size:13px">{{t .Lang "ovpnCapLabel"}} {{.CapText}}</span>{{end}}</h2>
+<p class="mute">{{t .Lang "ovpnDevicesHint"}}</p>
+{{range .Devices}}<article class="p-forward-row"><div><b>{{.Name}}</b><p class="mute">{{t $.Lang "ovpnSerial"}} …{{.SerialTail}} · {{t $.Lang "ovpnIssued"}} {{.Issued}} · {{t $.Lang "ovpnExpires"}} {{.Expiry}} · {{.StatusLabel}}</p>
+{{range .Downloads}}<p><a class="btn alt" href="{{.URL}}">{{t $.Lang "ovpnDownloadProfile"}}（{{.Label}}）</a> <button type="button" class="btn alt ovpn-qr-btn" data-qr="{{.QRURL}}">{{t $.Lang "ovpnQRCode"}}</button></p><div class="ovpn-qr-box" hidden><img alt="OpenVPN 配置下载二维码" style="max-width:280px;height:auto"><p class="mute ovpn-qr-err"></p><p class="mute">用手机扫码后会在浏览器打开一次性下载链接、直接下载这台设备的 .ovpn，导入 OpenVPN Connect 即可。链接 <span class="ovpn-qr-count">5:00</span> 内有效且只能下载一次；过期或已下载后点「重新生成」换一张（旧码同时作废）。二维码就是下载凭证：请勿截图外传或在公共设备上展示。</p><p><button type="button" class="btn alt ovpn-qr-regen" hidden>重新生成</button></p></div>{{end}}
+</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn alt ovpn-dev-rename" data-device-id="{{.DeviceID}}" data-name="{{.Name}}">{{t $.Lang "ovpnRename"}}</button>{{if .CertID}}<button type="button" class="btn alt ovpn-dev-revoke" data-cert-id="{{.CertID}}">{{t $.Lang "ovpnRevokeDevice"}}</button>{{end}}</div></article>{{else}}<p class="mute p-empty">{{t .Lang "ovpnNoDevices"}}</p>{{end}}
+<p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="ovpn-dev-name" type="text" maxlength="128" placeholder="{{t .Lang "ovpnDeviceNamePh"}}" aria-label="{{t .Lang "ovpnDeviceName"}}" style="flex:1;min-width:180px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit"><button type="button" class="btn pri" id="ovpn-dev-add">{{t .Lang "ovpnAddDevice"}}</button></p>
+<p class="mute" id="ovpn-dev-err" role="alert" style="color:var(--bad)"></p>
+</section>
 </section>
 <script>
 document.querySelectorAll('.ovpn-qr-btn').forEach(function(b){
@@ -42,4 +50,32 @@ document.querySelectorAll('.ovpn-qr-btn').forEach(function(b){
     box.hidden=false;b.textContent='隐藏二维码';load();
   });
 });
+(function(){
+  var err=document.getElementById('ovpn-dev-err');
+  function post(path,body){
+    return fetch(path,{method:'POST',headers:{'X-Polaris-Portal':'1','Content-Type':'application/json'},body:JSON.stringify(body),credentials:'same-origin'}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(j.error||'{{t .Lang "ovpnOpFailed"}}');return j})});
+  }
+  function fail(e){if(err)err.textContent=e.message||'{{t .Lang "ovpnOpFailed"}}'}
+  var add=document.getElementById('ovpn-dev-add');
+  if(add)add.addEventListener('click',function(){
+    var input=document.getElementById('ovpn-dev-name');
+    var name=input.value.trim();
+    if(!name){fail(new Error('{{t .Lang "ovpnNameRequired"}}'));input.focus();return}
+    add.disabled=true;fail(new Error(''));err.textContent='';
+    post('/u/vpn/ovpn/devices',{deviceName:name}).then(function(){location.reload()}).catch(function(e){add.disabled=false;fail(e)});
+  });
+  document.querySelectorAll('.ovpn-dev-rename').forEach(function(b){
+    b.addEventListener('click',function(){
+      var n=prompt('{{t .Lang "ovpnDeviceName"}}',b.dataset.name||'');
+      if(n===null)return;
+      post('/u/vpn/ovpn/devices/rename',{deviceId:b.dataset.deviceId,deviceName:n.trim()}).then(function(){location.reload()}).catch(fail);
+    });
+  });
+  document.querySelectorAll('.ovpn-dev-revoke').forEach(function(b){
+    b.addEventListener('click',function(){
+      if(!confirm('{{t .Lang "ovpnRevokeConfirm"}}'))return;
+      post('/u/vpn/ovpn/devices/revoke',{certId:b.dataset.certId}).then(function(){location.reload()}).catch(fail);
+    });
+  });
+})();
 </script>

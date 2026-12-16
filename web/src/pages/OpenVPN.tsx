@@ -16,6 +16,7 @@ import type { Inbound } from '../types'
 // in the user drawer; the roster covers reissue / revoke.
 
 type RosterRow = {
+  id: string
   userId: string; username: string; email: string; vpnUsername: string
   serial: string; status: 'active' | 'revoked' | 'expired'
   notBefore: string; notAfter: string; issuedAt: string; expiresAt: string
@@ -55,6 +56,21 @@ type SessionRow = {
   // absent on rows derived from an old agent's IP-only report.
   cn?: string; realAddr?: string; bytesIn?: number; bytesOut?: number
   connectedSince?: string; durationSec?: number
+  // Device attribution (batch 3): both keys are present only when
+  // the panel could attribute the session to a device — deviceId ""
+  // is the default device, so presence, not value, is the signal;
+  // unattributed rows render "—".
+  deviceId?: string; deviceName?: string
+}
+
+// Session device label, same wording as the roster column: the
+// default device reads 默认设备, a named device shows its name (or
+// 未命名设备) plus the ~DeviceID suffix, and an unattributed row
+// shows "—".
+function sessionDeviceLabel(r: SessionRow): string {
+  if (r.deviceId === undefined) return '—'
+  if (!r.deviceId) return t('默认设备')
+  return `${r.deviceName || t('未命名设备')} · ~${r.deviceId}`
 }
 
 type TrafficResp = {
@@ -117,6 +133,8 @@ export default function OpenVPN() {
     .filter((r) => !needle ||
       r.username.toLowerCase().includes(needle) ||
       r.vpnUsername.toLowerCase().includes(needle) ||
+      (r.deviceName ?? '').toLowerCase().includes(needle) ||
+      (r.deviceId ?? '').toLowerCase().includes(needle) ||
       r.serial.toLowerCase().includes(needle))
     .filter((r) => {
       if (statusFilter === 'all') return true
@@ -130,7 +148,10 @@ export default function OpenVPN() {
     .sort((a, b) => sortBy === 'expiry'
       ? a.expiresAt.localeCompare(b.expiresAt)
       : b.issuedAt.localeCompare(a.issuedAt))
-  const selectable = rows.filter((r) => r.status === 'active')
+  // Batch actions go through the per-user batch endpoint, which
+  // acts on the user's DEFAULT device — so only default-device rows
+  // are selectable; named devices are acted on per row via certId.
+  const selectable = rows.filter((r) => r.status === 'active' && !r.deviceId)
 
   const afterMutation = () => { roster.reload(); setSel(new Set()); setCaEpoch((e) => e + 1) }
 
@@ -162,7 +183,7 @@ export default function OpenVPN() {
   // button instead of a guess.
   const killSession = async (r: SessionRow) => {
     if (!r.cn) return
-    if (!(await confirm(t('断开 {name} 在入站 {tag} 上的 OpenVPN 会话？该用户会立即掉线，之后可以重新连接。', { name: r.username || r.cn, tag: r.inboundTag }), { danger: true, ok: t('断开会话') }))) return
+    if (!(await confirm(t('断开 {name} 的设备「{device}」（CN {cn}）在入站 {tag} 上的 OpenVPN 会话？只有这台设备会立即掉线，该用户的其他设备不受影响，之后可以重新连接。', { name: r.username || r.cn, device: sessionDeviceLabel(r), cn: r.cn, tag: r.inboundTag }), { danger: true, ok: t('断开会话') }))) return
     await run(async () => {
       await post('/openvpn/sessions/kill', { nodeId: r.nodeId, inboundId: r.inboundId, cn: r.cn })
       sessions.reload()
@@ -265,14 +286,15 @@ export default function OpenVPN() {
         {sessions.error && <div style={{ padding: '12px 20px 0' }}><div className="note bad" role="alert">{t('在线会话加载失败，请重试')} <button className="link" type="button" disabled={sessions.loading} onClick={sessions.reload}>{t('重试')}</button></div></div>}
         {sessions.data?.length === 0 ? <Empty>{t('当前没有用户连接 OpenVPN 入站。')}</Empty> : (
           <table className="rtable">
-            <thead><tr><th>{t('用户')}</th><th>{t('入站')}</th><th>{t('节点')}</th><th>{t('虚拟 IP')}</th><th>{t('真实地址')}</th><th>{t('连接时长')}</th><th>{t('上行')}</th><th>{t('下行')}</th><th>{t('最近活跃')}</th><th></th></tr></thead>
+            <thead><tr><th>{t('用户')}</th><th>{t('设备')}</th><th>{t('入站')}</th><th>{t('节点')}</th><th>{t('虚拟 IP')}</th><th>{t('真实地址')}</th><th>{t('连接时长')}</th><th>{t('上行')}</th><th>{t('下行')}</th><th>{t('最近活跃')}</th><th></th></tr></thead>
             <tbody>
-              {sessions.loading && !sessions.data ? <SkelRows rows={3} cols={10} /> : (sessions.data ?? []).map((r) => (
+              {sessions.loading && !sessions.data ? <SkelRows rows={3} cols={11} /> : (sessions.data ?? []).map((r) => (
                 <tr key={r.userId + r.inboundId + r.virtualIp}>
                   <td className="rt-head" style={{ fontWeight: 500 }}>{r.username}
                     {r.email && <span className="small mute"> {r.email}</span>}
                     {r.cn && r.cn !== r.vpnUsername && <span className="small mute"> · {r.cn}</span>}
                   </td>
+                  <td data-label={t('设备')}>{sessionDeviceLabel(r)}</td>
                   <td data-label={t('入站')}>{r.inboundTag}</td>
                   <td data-label={t('节点')}>{r.nodeName}</td>
                   <td data-label={t('虚拟 IP')} className="mono">{r.virtualIp}</td>
@@ -384,18 +406,20 @@ export default function OpenVPN() {
                 <input type="checkbox" aria-label={t('全选')} checked={selectable.length > 0 && selectable.every((r) => sel.has(r.userId))}
                   onChange={(e) => setSel(e.target.checked ? new Set(selectable.map((r) => r.userId)) : new Set())} />
               </th>
-              <th>{t('用户')}</th><th>{t('VPN 用户名')}</th><th>{t('序列号')}</th><th>{t('状态')}</th><th>{t('签发')}</th><th>{t('到期')}</th><th>{t('可用入站')}</th><th></th></tr></thead>
+              <th>{t('用户')}</th><th>{t('VPN 用户名')}</th><th>{t('设备')}</th><th>{t('序列号')}</th><th>{t('状态')}</th><th>{t('签发')}</th><th>{t('到期')}</th><th>{t('可用入站')}</th><th></th></tr></thead>
             <tbody>
-              {roster.loading && !roster.data ? <SkelRows rows={5} cols={9} /> : rows.map((r) => (
-                <tr key={r.serial + r.userId}>
+              {roster.loading && !roster.data ? <SkelRows rows={5} cols={10} /> : rows.map((r) => (
+                <tr key={r.id || r.serial + r.userId}>
                   <td className="rt-check">
-                    {r.status === 'active' && <input type="checkbox" aria-label={t('选择 {name} 的证书', { name: r.username })} checked={sel.has(r.userId)} onChange={(e) => toggleSel(r.userId, e.target.checked)} />}
+                    {r.status === 'active' && !r.deviceId && <input type="checkbox" aria-label={t('选择 {name} 的证书', { name: r.username })} checked={sel.has(r.userId)} onChange={(e) => toggleSel(r.userId, e.target.checked)} />}
                   </td>
                   <td className="rt-head" style={{ fontWeight: 500 }}>{r.username}
                     {r.email && <span className="small mute"> {r.email}</span>}
-                    {r.deviceName && <span className="small mute"> · {r.deviceName}</span>}
                   </td>
                   <td data-label={t('VPN 用户名')} className="mono">{r.vpnUsername}</td>
+                  <td data-label={t('设备')}>{r.deviceId
+                    ? <>{r.deviceName || t('未命名设备')}<span className="small mute mono"> · ~{r.deviceId}</span></>
+                    : t('默认设备')}</td>
                   <td data-label={t('序列号')} className="mono" title={r.serial}>{r.serial.slice(0, 12)}…</td>
                   <td data-label={t('状态')}>{r.status === 'active' ? <span className="tag">{statusLabel[r.status]}</span> : <span className="tag off">{statusLabel[r.status]}</span>}</td>
                   <td data-label={t('签发')} className="mono">{date(r.issuedAt)}</td>
@@ -405,11 +429,11 @@ export default function OpenVPN() {
                     {r.status === 'active' && <>
                       <button className="link" type="button" disabled={busy} onClick={async () => {
                         if (await confirm(t('给 {name} 重签证书？旧证书立即吊销，用户需重新下载 .ovpn。', { name: r.username })))
-                          run(async () => { await post(`/users/${r.userId}/ovpn-cert/reissue`, {}); afterMutation() }, t('证书已重签'))
+                          run(async () => { await post(`/users/${r.userId}/ovpn-cert/reissue`, { certId: r.id }); afterMutation() }, t('证书已重签'))
                       }}>{t('重签')}</button>
                       <button className="link" type="button" style={{ color: 'var(--bad)', marginLeft: 12 }} disabled={busy} onClick={async () => {
                         if (await confirm(t('吊销 {name} 的 OpenVPN 证书？该用户将立即无法连接。', { name: r.username }), { danger: true }))
-                          run(async () => { await del(`/users/${r.userId}/ovpn-cert`); afterMutation() }, t('证书已吊销'))
+                          run(async () => { await del(`/users/${r.userId}/ovpn-cert`, { certId: r.id }); afterMutation() }, t('证书已吊销'))
                       }}>{t('吊销')}</button>
                     </>}
                   </td>
