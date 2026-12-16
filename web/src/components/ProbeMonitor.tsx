@@ -2,7 +2,7 @@ import CountryFlag, { FlagText } from './CountryFlag'
 import { memo, useEffect, useState } from 'react'
 import { bytes, bps, datetime, uptime } from '../format'
 import { t } from '../i18n'
-import { attention, dateMs, daysLeft, freshLatency, freshTelemetry, nodeTargets, percent } from '../probeMonitor'
+import { attention, dateMs, daysLeft, freshLatency, freshTelemetry, nodeTargets, percent, usedBytes } from '../probeMonitor'
 import type { ProbeNode, ProbeTarget, ProbeView } from '../probeMonitor'
 import '../../../internal/panel/probe_assets/monitor.css'
 
@@ -86,32 +86,51 @@ export function ResSpark({ values }: { values?: (number | null)[] }) {
 
 const noSamples: (number | null)[] = Array(25).fill(null)
 const bucketTime = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
-const Buckets = memo(function Buckets({ values, losses, start, loss = false }: { values: (number | null)[]; losses?: (number | null)[]; start?: string; loss?: boolean }) {
-  const max = Math.max(1, ...values.filter((v): v is number => v != null))
+// Flat history strip: one equal-height cell per 5-minute slot, coloured by
+// the slot's value on the severity scale (latency by pingColor, failure rate
+// by lossColor). Hatched = no sample in the slot; a latency cell whose slot
+// failed every probe is solid red. Same data as the old height bars, only
+// the shape follows the reference card.
+const Cells = memo(function Cells({ values, losses, start, loss = false }: { values: (number | null)[]; losses?: (number | null)[]; start?: string; loss?: boolean }) {
   const startAt = dateMs(start)
-  return <span className={'pv-bk' + (loss ? ' pv-bk-loss' : '')}>
+  return <span className="pvk-cells">
     {values.map((v, i) => {
       const failed = !loss && v == null && losses?.[i] === 100
       const when = Number.isFinite(startAt) ? bucketTime.format(startAt + i * 300000) + ' · ' : ''
       const tip = when + (failed ? t('本时段全部探测失败') : v == null ? t('本时段无样本') : loss ? t('探测失败率 {n}%', { n: v.toFixed(1) }) : t('平均 {n} ms', { n: v.toFixed(1) }))
-      return <span key={i} className={failed ? 'failed' : v == null ? 'missing' : ''} title={tip}><i style={{ height: v == null ? 0 : loss ? Math.max(4, percent(v)) + '%' : Math.max(8, v / max * 100) + '%', background: loss ? lossColor(v ?? 0) : pingColor(v) }} /></span>
+      return <span key={i} className={failed ? 'failed' : v == null ? 'missing' : ''} title={tip}><i style={{ background: v == null ? undefined : loss ? lossColor(v) : pingColor(v) }} /></span>
     })}
   </span>
 })
 
 export function LatencyRows({ n, targets, now = Date.now() }: { n: ProbeNode; targets: ProbeTarget[]; now?: number }) {
   const ts = nodeTargets(n, targets)
-  if (!ts.length) return <div className="pv-lat-empty">{t('此节点未启用延迟探测')}</div>
-  return <div className="pv-lat">
-    <div className="pv-lat-head"><span>{t('网络质量')} <small>TCP</small></span><span title={t('延迟为最近一次探测，失败率按近 1 小时样本统计。')}>{t('延迟 / 失败率')}</span></div>
-    {ts.slice(0,3).map((tg) => {
+  if (!ts.length) return <div className="pvk-lat-empty">{t('此节点未启用延迟探测')}</div>
+  return <div className="pvk-lat">
+    {ts.slice(0, 3).map((tg) => {
       const l = n.latency[tg.id], live = n.online && freshLatency(l, now)
-      return <div className="pv-quality" key={tg.id}>
-        <div className="pv-quality-title"><span className="pv-ln" title={tg.name}><i style={{ background: colorOf(tg.carrier) }} />{tg.name}</span><b style={{ color: live ? pingColor(l.ms) : 'var(--pv-mute)' }}>{!live ? l ? t('数据过期') : t('待采集') : l.ms > 0 ? l.ms.toFixed(l.ms < 1 ? 1 : 0) + ' ms' : t('超时')}</b><span style={{ color: live ? lossColor(l.loss) : 'var(--pv-mute)' }}>{live ? l.loss.toFixed(1) + '%' : '—'}</span></div>
-        <div className="pv-quality-charts"><Buckets values={l?.spark ?? noSamples} losses={l?.sparkLoss} start={l?.sparkStart} /><Buckets values={l?.sparkLoss ?? noSamples} start={l?.sparkStart} loss /></div>
+      return <div className="pvk-q" key={tg.id}>
+        <div className="pvk-qc">
+          <div className="pvk-qh"><span className="pv-ln" title={tg.name}><i style={{ background: colorOf(tg.carrier) }} />{tg.name}</span><b style={{ color: live ? pingColor(l.ms) : 'var(--pv-mute)' }}>{!live ? l ? t('数据过期') : t('待采集') : l.ms > 0 ? l.ms.toFixed(l.ms < 1 ? 1 : 0) + ' ms' : t('超时')}</b></div>
+          <Cells values={l?.spark ?? noSamples} losses={l?.sparkLoss} start={l?.sparkStart} />
+        </div>
+        <div className="pvk-qc">
+          <div className="pvk-qh"><span>{t('失败率')}</span><b style={{ color: live ? lossColor(l.loss) : 'var(--pv-mute)' }}>{live ? l.loss.toFixed(1) + '%' : '—'}</b></div>
+          <Cells values={l?.sparkLoss ?? noSamples} start={l?.sparkStart} loss />
+        </div>
       </div>
     })}
-    {ts.length > 3 && <div className="pv-lat-empty">{t('另有 {n} 个目标，点击查看', { n: ts.length - 3 })}</div>}
+    {ts.length > 3 && <div className="pvk-more">{t('另有 {n} 个目标，点击查看', { n: ts.length - 3 })}</div>}
+  </div>
+}
+
+// One resource cell of the two-column grid: label + big percentage, usage
+// bar, and a sub-line (load averages, used / total, …).
+function ResCell({ label, value, valueText, sub }: { label: string; value: number | null; valueText?: string; sub?: string }) {
+  return <div className="pvk-cell">
+    <div className="pvk-ch"><span>{label}</span><b>{valueText ?? (value == null ? '—' : value.toFixed(1) + '%')}</b></div>
+    <span className="pv-track"><i style={{ width: (value == null ? 0 : percent(value)) + '%', background: usageColor(value ?? 0) }} /></span>
+    {sub != null && <div className="pvk-sub">{sub}</div>}
   </div>
 }
 
@@ -121,16 +140,33 @@ export function LatencyRows({ n, targets, now = Date.now() }: { n: ProbeNode; ta
 export const NodeProbeCard = memo(function NodeProbeCard({ n, targets, onOpen, view, now, showTraffic }: { n: ProbeNode; targets: ProbeTarget[]; onOpen: (id: string) => void; view: ProbeView; now: number; showTraffic: boolean }) {
   const fresh = freshTelemetry(n, now)
   const cpu = fresh ? n.cpu : null, mem = fresh ? n.mem : null, disk = fresh && (n.diskTotal ?? 0) > 0 ? n.disk : null
-  return <button type="button" className={'pv-card' + (!n.online ? ' off' : attention(n, now) ? ' attention' : '')} onClick={() => onOpen(n.id)} aria-label={t('查看节点 {name}', { name: n.name })}>
+  const memUsed = usedBytes(mem, n.memTotal), diskUsed = usedBytes(disk, n.diskTotal), swapUsed = usedBytes(n.swap, n.swapTotal)
+  const trafficPct = n.netLimit > 0 ? 100 * n.netUsed / n.netLimit : null
+  const conns: string[] = []
+  if (fresh) {
+    if (finiteNum(n.processes)) conns.push(t('进程') + ' ' + n.processes)
+    if (finiteNum(n.tcpConns)) conns.push('TCP ' + n.tcpConns)
+    if (finiteNum(n.udpConns)) conns.push('UDP ' + n.udpConns)
+  }
+  return <button type="button" className={'pvk-card' + (!n.online ? ' off' : attention(n, now) ? ' attention' : '')} onClick={() => onOpen(n.id)} aria-label={t('查看节点 {name}', { name: n.name })}>
     <div className="pv-hd"><i className={'pv-health-dot ' + probeState(n, now)} aria-hidden="true" /><span className="pv-flag"><CountryFlag code={n.flag} fallback="◎" /></span><span className="pv-identity"><strong className="pv-name"><FlagText>{n.name}</FlagText></strong><span className="pv-region">{n.region || n.arch || '—'}</span></span><ProbeBadge n={n} now={now} /></div>
     <NodeBadges n={n} now={now} />
-    {view === 'ring' ? <><div className="pv-rings"><Ring label="CPU" value={cpu} /><Ring label="RAM" value={mem} /><Ring label="DISK" value={disk} /></div>{fresh && hasSwap(n) && <div className="pv-rows"><Meter label="Swap" value={n.swap ?? null} /></div>}</> : <div className="pv-rows"><Meter label="CPU" value={cpu} /><Meter label="RAM" value={mem} /><Meter label="DISK" value={disk} />{fresh && hasSwap(n) && <Meter label="Swap" value={n.swap ?? null} />}</div>}
-    {fresh && <ResSpark values={n.resSpark?.cpu} />}
-    <div className="pv-load"><span>LOAD <small>{finiteNum(n.load5) && finiteNum(n.load15) ? '1/5/15' : '1m'}</small></span><b>{fresh ? loadText(n) : '—'}</b></div>
-    <div className="pv-network"><span><small>{t('接收速率')}</small><b className="pv-dn">↓ {fresh ? bps(n.rxBps) : '—'}</b></span><span><small>{t('发送速率')}</small><b className="pv-up">↑ {fresh ? bps(n.txBps) : '—'}</b></span></div>
-    {showTraffic && <div className="pv-traffic"><span>{t('本期流量')} <b>{bytes(n.netUsed)}</b></span><span>{n.netLimit > 0 ? '/ ' + bytes(n.netLimit) : t('不限')}</span>{n.netLimit > 0 && <span className="pv-track"><i style={{ width: percent(100 * n.netUsed / n.netLimit) + '%', background: usageColor(100 * n.netUsed / n.netLimit) }} /></span>}</div>}
+    {fresh && <div className="pvk-uprow"><span className="pvk-pill">{t('在线 {time}', { time: uptime(n.uptime) })}</span></div>}
+    {view === 'ring' ? <><div className="pv-rings"><Ring label="CPU" value={cpu} /><Ring label="RAM" value={mem} /><Ring label="DISK" value={disk} /></div>{fresh && hasSwap(n) && <div className="pv-rows"><Meter label="Swap" value={n.swap ?? null} /></div>}</> : <>
+      <div className="pvk-res">
+        <ResCell label="CPU" value={cpu} sub={fresh ? loadText(n) : undefined} />
+        <ResCell label={t('内存')} value={mem} sub={memUsed != null ? bytes(memUsed) + ' / ' + bytes(n.memTotal) : undefined} />
+        <ResCell label={t('硬盘')} value={disk} sub={diskUsed != null ? bytes(diskUsed) + ' / ' + bytes(n.diskTotal) : undefined} />
+        {showTraffic && <ResCell label={t('流量')} value={trafficPct} valueText={trafficPct == null ? '∞' : undefined} sub={bytes(n.netUsed) + ' / ' + (n.netLimit > 0 ? bytes(n.netLimit) : '∞')} />}
+      </div>
+      {fresh && hasSwap(n) && <div className="pvk-res one"><ResCell label="Swap" value={n.swap ?? null} sub={swapUsed != null ? bytes(swapUsed) + ' / ' + bytes(n.swapTotal) : undefined} /></div>}
+    </>}
+    <div className="pvk-net">
+      <div className="pvk-net-g"><small>{t('速率')}</small><span className="pv-up">↑ {fresh ? bps(n.txBps) : '—'}</span><span className="pv-dn">↓ {fresh ? bps(n.rxBps) : '—'}</span></div>
+      {(finiteNum(n.netTx) || finiteNum(n.netRx)) && <div className="pvk-net-g"><small>{t('累计')}</small><span>↑ {bytes(n.netTx)}</span><span>↓ {bytes(n.netRx)}</span></div>}
+    </div>
     <LatencyRows n={n} targets={targets} now={now} />
-    <div className="pv-card-foot"><span>{fresh ? t('运行 {time}', { time: uptime(n.uptime) }) : n.lastSeen ? datetime(n.lastSeen) : t('等待上报')}</span><span>{t('查看详情')} ↗</span></div>
+    <div className="pvk-foot"><span>{conns.length ? conns.join(' · ') : !fresh ? (n.lastSeen ? datetime(n.lastSeen) : t('等待上报')) : ''}</span><span className="pvk-go">{t('查看详情')} ↗</span></div>
   </button>
 })
 

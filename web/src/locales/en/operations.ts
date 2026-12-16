@@ -695,7 +695,6 @@ const operations: Record<string, string> = {
   "继续": "Resume",
   "观察中": "Watching",
   "首批节点数": "First batch size",
-  "延迟为最近一次探测，失败率按近 1 小时样本统计。": "Latency is the latest probe; failure rate uses samples from the last hour.",
   // Probe monitor
   "数据滞后": "Telemetry stale",
   "配置异常": "Configuration error",
@@ -706,7 +705,6 @@ const operations: Record<string, string> = {
   "平均 {n} ms": "Average {n} ms",
   "此节点未启用延迟探测": "Latency probes are disabled for this node",
   "网络质量": "Network quality",
-  "延迟 / 失败率": "Latency / failure rate",
   "数据过期": "Stale",
   "待采集": "Awaiting samples",
   "另有 {n} 个目标，点击查看": "{n} more targets; open details",
@@ -714,7 +712,6 @@ const operations: Record<string, string> = {
   "接收速率": "Receive rate",
   "发送速率": "Send rate",
   "本期流量": "Cycle traffic",
-  "运行 {time}": "Up {time}",
   "查看详情": "View details",
   "离线 {off} · 数据滞后 {stale}": "Offline {off} · Stale {stale}",
   "总接收速率": "Total receive rate",
