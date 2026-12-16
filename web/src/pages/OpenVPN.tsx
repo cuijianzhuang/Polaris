@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { del, get, post, put } from '../api'
 import { useNodes } from '../App'
 import { GlassButton } from '../components/glass'
+import { PageSizeSelect, usePageSize } from '../components/PageSize'
 import { StackedBars } from '../components/Charts'
 import { VPNCASettings } from '../components/VPNCASettings'
 import { Empty, Modal, PageHeader, Switch, Toolbar, useAction, useConfirm, useLoad, usePoll, useToast } from '../components/ui'
@@ -15,7 +16,6 @@ import type { Inbound } from '../types'
 // and the panel-wide client certificate roster. Per-user issue lives
 // in the user drawer; the roster covers reissue / revoke.
 
-const ROSTER_PAGE = 50
 
 type RosterRow = {
   id: string
@@ -121,13 +121,14 @@ export default function OpenVPN() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'revoked' | 'expiring'>('all')
   const [sortBy, setSortBy] = useState<'issued' | 'expiry'>('issued')
   const [rpage, setRpage] = useState(0)
-  useEffect(() => setRpage(0), [q, statusFilter, sortBy])
+  const [pageSize, setPageSize] = usePageSize()
+  useEffect(() => setRpage(0), [q, statusFilter, sortBy, pageSize])
   const roster = useLoad((signal) => get<{ items: RosterRow[]; total: number; expiring: RosterRow[] }>(
-    `/openvpn/certs?limit=${ROSTER_PAGE}&offset=${rpage * ROSTER_PAGE}&sort=${sortBy}${statusFilter !== 'all' ? `&status=${statusFilter}` : ''}&q=${encodeURIComponent(q)}`, signal),
-    [q, statusFilter, sortBy, rpage])
+    `/openvpn/certs?limit=${pageSize}&offset=${rpage * pageSize}&sort=${sortBy}${statusFilter !== 'all' ? `&status=${statusFilter}` : ''}&q=${encodeURIComponent(q)}`, signal),
+    [q, statusFilter, sortBy, rpage, pageSize])
   const rows = roster.data?.items ?? []
   const rosterTotal = roster.data?.total ?? 0
-  useEffect(() => { const maxPage = Math.max(0, Math.ceil(rosterTotal / ROSTER_PAGE) - 1); if (rpage > maxPage) setRpage(maxPage) }, [rosterTotal, rpage])
+  useEffect(() => { const maxPage = Math.max(0, Math.ceil(rosterTotal / pageSize) - 1); if (rpage > maxPage) setRpage(maxPage) }, [rosterTotal, rpage, pageSize])
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [batchResults, setBatchResults] = useState<BatchResult[] | null>(null)
   // Per-inbound enabled overrides so a toggle refreshes just that
@@ -370,6 +371,7 @@ export default function OpenVPN() {
         <div style={{ padding: '0 20px' }}>
           <Toolbar label={t('证书名册')}>
             <input className="input search" style={{ width: 'auto' }} placeholder={t('搜索用户 / VPN 用户名 / 序列号')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('搜索证书')} />
+            <PageSizeSelect value={pageSize} onChange={setPageSize} />
             <select className="input" style={{ width: 'auto', minHeight: 34 }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)} aria-label={t('状态')}>
               <option value="all">{t('全部状态')}</option>
               <option value="active">{t('有效')}</option>
@@ -432,11 +434,11 @@ export default function OpenVPN() {
             </tbody>
           </table>
         )}
-        {rosterTotal > ROSTER_PAGE && (
+        {rosterTotal > pageSize && (
           <div className="row" style={{ padding: '10px 20px' }}>
-            <span className="small mute">{t('第 {from}–{to} 个，共 {total} 个', { from: rpage * ROSTER_PAGE + 1, to: Math.min(rosterTotal, (rpage + 1) * ROSTER_PAGE), total: rosterTotal })}</span>
+            <span className="small mute">{t('第 {from}–{to} 个，共 {total} 个', { from: rpage * pageSize + 1, to: Math.min(rosterTotal, (rpage + 1) * pageSize), total: rosterTotal })}</span>
             <GlassButton size="sm" disabled={rpage === 0} onClick={() => setRpage(rpage - 1)}>{t('上一页')}</GlassButton>
-            <GlassButton size="sm" disabled={(rpage + 1) * ROSTER_PAGE >= rosterTotal} onClick={() => setRpage(rpage + 1)}>{t('下一页')}</GlassButton>
+            <GlassButton size="sm" disabled={(rpage + 1) * pageSize >= rosterTotal} onClick={() => setRpage(rpage + 1)}>{t('下一页')}</GlassButton>
           </div>
         )}
       </section>

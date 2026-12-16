@@ -20,6 +20,7 @@ import NetCollectionHealth from '../components/NetCollectionHealth'
 import { MemberCores, MemberInbounds, MemberNodeForm } from '../components/MemberNodes'
 import { ProTag, useFeature } from '../components/License'
 import { CopyBox, copyText, Drawer, Empty, Field, Modal, PageHeader, Switch, useAction, useConfirm, useLoad, usePoll, useToast } from '../components/ui'
+import { PageSizeSelect, usePageSize } from '../components/PageSize'
 import { ago, bytes, coreColor, coreLabel, datetime, dispatchBlockText, protoLabel, uptime, userStatus, GB, netUsed, coreInstalling } from '../format'
 import VersionPicker from '../components/VersionPicker'
 import RolloutPanel, { defaultStaged, StagedFields, startRollout, type StagedOpts } from '../components/Rollouts'
@@ -140,28 +141,29 @@ type NodeUser = { id: string; username: string; status: string; via: string[]; i
 
 const viaLabel = (v: string) => (v === 'node' ? t('整台节点') : v === 'inbound' ? t('单独入站') : t('分组 · {name}', { name: v.replace(/^group:/, '') }))
 
-const NODE_USER_PAGE = 50
 
 /** Users authorised on this node, how they got access, and their usage here. */
 function NodeUsers({ node }: { node: Node }) {
   const [q, setQ] = useState('')
   const [page, setPage] = useState(0)
-  useEffect(() => setPage(0), [q, node.id])
+  const [pageSize, setPageSize] = usePageSize()
+  useEffect(() => setPage(0), [q, node.id, pageSize])
   const list = useLoad((signal) => get<{ items: NodeUser[]; total: number; online: number }>(
-    `/nodes/${node.id}/users?limit=${NODE_USER_PAGE}&offset=${page * NODE_USER_PAGE}&q=${encodeURIComponent(q)}`, signal), [node.id, q, page])
+    `/nodes/${node.id}/users?limit=${pageSize}&offset=${page * pageSize}&q=${encodeURIComponent(q)}`, signal), [node.id, q, page, pageSize])
   const [picking, setPicking] = useState(false)
   const { busy, run } = useAction()
   const confirm = useConfirm()
   const rows = list.data?.items ?? []
   const total = list.data?.total ?? 0
   const online = list.data?.online ?? 0
-  useEffect(() => { const maxPage = Math.max(0, Math.ceil(total / NODE_USER_PAGE) - 1); if (page > maxPage) setPage(maxPage) }, [total, page])
+  useEffect(() => { const maxPage = Math.max(0, Math.ceil(total / pageSize) - 1); if (page > maxPage) setPage(maxPage) }, [total, page, pageSize])
   return (
     <div className="card flush" style={{ gridColumn: '1 / -1' }}>
       <div className="ctitle" style={{ padding: '12px 16px 4px' }}>
         <span>{t('用户')} <span className="sub" style={{ margin: 0, fontWeight: 400 }}>{t('{n} 个有权使用 · {online} 个在线', { n: total, online })}</span></span>
         <div className="row">
           <GlassFieldInput type="search" style={{ width: 180 }} placeholder={t('搜索用户名')} aria-label={t('搜索用户')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <PageSizeSelect value={pageSize} onChange={setPageSize} />
           <GlassButton size="sm" onClick={() => setPicking(true)}>+ {t('绑定用户')}</GlassButton>
         </div>
       </div>
@@ -195,11 +197,11 @@ function NodeUsers({ node }: { node: Node }) {
           </table>
         </div>
       )}
-      {total > NODE_USER_PAGE && (
+      {total > pageSize && (
         <div className="row" style={{ padding: '10px 16px' }}>
-          <span className="small mute">{t('第 {from}–{to} 个，共 {total} 个', { from: page * NODE_USER_PAGE + 1, to: Math.min(total, (page + 1) * NODE_USER_PAGE), total })}</span>
+          <span className="small mute">{t('第 {from}–{to} 个，共 {total} 个', { from: page * pageSize + 1, to: Math.min(total, (page + 1) * pageSize), total })}</span>
           <GlassButton size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>{t('上一页')}</GlassButton>
-          <GlassButton size="sm" disabled={(page + 1) * NODE_USER_PAGE >= total} onClick={() => setPage(page + 1)}>{t('下一页')}</GlassButton>
+          <GlassButton size="sm" disabled={(page + 1) * pageSize >= total} onClick={() => setPage(page + 1)}>{t('下一页')}</GlassButton>
         </div>
       )}
       {picking && <PickUsers exclude={rows.filter((r) => r.via.includes('node')).map((r) => r.id)} onClose={() => setPicking(false)} onPick={(ids) => run(async () => {

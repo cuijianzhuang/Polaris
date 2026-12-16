@@ -1,5 +1,7 @@
 const m: Record<string, string> = {
   '+ 入站': '+ Inbound',
+  '每页': 'Per page',
+  '每页条数': 'Rows per page',
   '+ 新建入站': '+ New inbound',
   '+ 新建模板': '+ New template',
   '+ 添加入口': '+ Add entry',
