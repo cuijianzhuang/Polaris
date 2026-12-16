@@ -242,7 +242,7 @@ export function PlansPanel({ onChanged }: { onChanged?: () => void }) {
             <Field label={t('每条限速 (Mbps)')} htmlFor="p-fwd-speed" hint={t('上下行各自限速；留空为不限')}><GlassFieldInput inputClassName="mono" id="p-fwd-speed" inputMode="numeric" disabled={!addonsOK} value={edit.fwdSpeed} onChange={(e) => set('fwdSpeed', e.target.value)} /></Field>
           </div>
         </Field>
-        <Field label={t('游戏加速')} hint={t('在游戏节点上给套餐用户开一条 Hysteria2 游戏专线（用户中心单独出配置）；游戏额度独立计量，用完只停游戏。独享线路用套餐等级 + 节点等级圈定即可，不另设分组。')}>
+        <Field label={t('游戏加速')} hint={t('在游戏节点上给套餐用户开一条游戏专线（Hysteria2 / TUIC，用户中心单独出配置）；游戏额度独立计量，用完只停游戏。独享线路用套餐等级 + 节点等级圈定即可，不另设分组。')}>
           <GameEntitlementFields f={edit.game} prefix="p" set={(k, v) => set('game', { ...edit.game, [k]: v })} />
         </Field>
         <ViewGroupPicker value={edit.viewGroups} onChange={(v) => set('viewGroups', v)} />

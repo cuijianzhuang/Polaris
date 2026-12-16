@@ -203,11 +203,13 @@ func applyGameGrant(u *store.User, req *userGameReq) (string, error) {
 
 // --- game token & credential version ---
 
-// gameCredential derives the Hysteria2 password of u's game shadow
-// identity (design D3): an HMAC of the user id and the credential
-// version under the panel secret, truncated. Nothing is stored — the
-// version on the user row is the whole state, and bumping it rotates
-// the password everywhere at once.
+// gameCredential derives the credential (the protocol password) of
+// u's game shadow identity (design D3): an HMAC of the user id and
+// the credential version under the panel secret, truncated. Nothing
+// is stored — the version on the user row is the whole state, and
+// bumping it rotates the credential everywhere at once. Protocols
+// whose server identity is a UUID (TUIC) keep the user's UUID and
+// authenticate with this value as their password half.
 func gameCredential(secret, userID string, version int64) string {
 	m := hmac.New(sha256.New, []byte(secret))
 	m.Write([]byte(userID + ":game:" + strconv.FormatInt(version, 10)))
@@ -382,19 +384,22 @@ func gameCovers(userServices, nodeServices []string) bool {
 
 // gameUserServed is the entitlement side of D3's served judgment.
 // Traffic mode is served on any game node. Time mode is served only
-// on a node whose agent has advertised game-time-v1 (batch 4): the
-// panel is fail-closed — without session metering on the node, a
-// time user's connections could never be billed, so the identity is
-// never pushed there (D6). The account gate mirrors inboundUsers (not
+// where game sessions can actually be metered: the node whose agent
+// has advertised game-time-v1 AND a game inbound protocol with a
+// session source (batch 4, §11) — the panel is fail-closed: without
+// session metering for that protocol, a time user's connections
+// could never be billed, so the identity is never pushed there (D6).
+// The account gate mirrors inboundUsers (not
 // disabled / expired / banned, not a service account); the game side
 // then judges the entitlement on its own terms via gameExhausted — an
 // account that is "limited" on its main traffic keeps its game
 // service, the pools are independent (D4).
-func gameUserServed(u *store.User, node *store.Node, now time.Time) bool {
+func gameUserServed(u *store.User, node *store.Node, proto model.Protocol, now time.Time) bool {
 	switch u.GameBillingMode {
 	case "traffic":
 	case "time":
-		if node == nil || !contains(node.AgentFeatures.V, model.GameTimeFeature) {
+		if node == nil || !contains(node.AgentFeatures.V, model.GameTimeFeature) ||
+			!model.GameSessionProtocolSupported(proto) {
 			return false
 		}
 	default:
@@ -436,7 +441,7 @@ func (s *Server) gameSpecUsers(node *store.Node, ins []store.Inbound) (map[strin
 			break
 		}
 	}
-	if in == nil || !in.Enabled || in.Protocol.V.Type != model.ProtoHysteria2 {
+	if in == nil || !in.Enabled || !model.GameProtocolSupported(in.Protocol.V.Type) {
 		return out, nil // stale role row: serve nobody rather than guess
 	}
 	var candidates []store.User
@@ -446,7 +451,7 @@ func (s *Server) gameSpecUsers(node *store.Node, ins []store.Inbound) (map[strin
 	now := time.Now().UTC()
 	for i := range candidates {
 		u := &candidates[i]
-		if !gameUserServed(u, node, now) || !gameCovers(u.GameServices.V, ng.Services.V) {
+		if !gameUserServed(u, node, in.Protocol.V.Type, now) || !gameCovers(u.GameServices.V, ng.Services.V) {
 			continue
 		}
 		shadow := *u
@@ -509,9 +514,20 @@ type gameRoleReq struct {
 
 var gameLineTypes = []string{"iplc", "iepl", "ix", "bgp"}
 
+// gameProtocolList renders model.GameProtocols for error messages,
+// so the text admins see always matches the enforced set.
+func gameProtocolList() string {
+	names := make([]string, len(model.GameProtocols))
+	for i, p := range model.GameProtocols {
+		names[i] = string(p)
+	}
+	return strings.Join(names, " / ")
+}
+
 // putNodeGame saves a node's game role (D1). Marking a node as a game
 // node is validated up front — the node must be online and InboundID
-// must point at one of its own enabled Hysteria2 inbounds — and fails
+// must point at one of its own enabled game-protocol inbounds
+// (model.GameProtocols, §11) — and fails
 // loudly rather than silently degrading at spec time.
 func (s *Server) putNodeGame(c *gin.Context) {
 	nodeID := c.Param("id")
@@ -564,8 +580,8 @@ func (s *Server) putNodeGame(c *gin.Context) {
 			badRequest(c, fmt.Errorf("游戏入站不存在或不属于该节点"))
 			return
 		}
-		if !in.Enabled || in.Protocol.V.Type != model.ProtoHysteria2 {
-			badRequest(c, fmt.Errorf("游戏入站必须是已启用的 Hysteria2 入站"))
+		if !in.Enabled || !model.GameProtocolSupported(in.Protocol.V.Type) {
+			badRequest(c, fmt.Errorf("游戏入站必须是已启用的游戏加速协议入站（当前支持：%s）", gameProtocolList()))
 			return
 		}
 	}

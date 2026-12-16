@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -16,6 +17,36 @@ import (
 // fail-closed — a node that has not advertised it never receives
 // time-billed game users.
 const GameTimeFeature = "game-time-v1"
+
+// GameProtocols is the set of inbound protocols that can carry game
+// acceleration traffic (protocol expansion audit, design
+// game-acceleration §11). A protocol qualifies when it natively
+// carries UDP game traffic, the serving core renders per-user
+// credentials for it (so the "<user>#game" shadow identity works
+// unchanged), and the sing-box client renders a matching outbound for
+// the TUN game config. This is the single definition: the node-role
+// validation, spec delivery and the portal's reachable-node scan all
+// consult it, so adding a protocol is a one-line change here plus its
+// audit row.
+var GameProtocols = []Protocol{ProtoHysteria2, ProtoTUIC}
+
+// GameProtocolSupported reports whether p can carry game traffic.
+func GameProtocolSupported(p Protocol) bool { return slices.Contains(GameProtocols, p) }
+
+// GameSessionProtocols is the subset of GameProtocols whose serving
+// path feeds GameSessionSource (auth-event session metering), and can
+// therefore carry time-billed game users. Today only Hysteria2
+// qualifies: session bookkeeping feeds on the hysteria core's auth
+// callbacks, and no other core implements the source — a TUIC inbound
+// (sing-box) has no auth-event feed, so time users stay fail-closed
+// there exactly as on a node without game-time-v1 (D6).
+var GameSessionProtocols = []Protocol{ProtoHysteria2}
+
+// GameSessionProtocolSupported reports whether p can meter game
+// sessions and may therefore serve time-billed users.
+func GameSessionProtocolSupported(p Protocol) bool {
+	return slices.Contains(GameSessionProtocols, p)
+}
 
 // Game acceleration service directory (design docs/design/game-acceleration.md
 // D2): the built-in catalogue of games / regions a game node can serve.

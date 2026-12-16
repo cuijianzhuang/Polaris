@@ -152,7 +152,7 @@ export function GameSettings() {
   return (
     <section className="card ops-stack">
       <div className="ctitle"><h2>{t('游戏加速')}</h2></div>
-      <div className="hint">{t('在游戏节点上给用户开 Hysteria2 游戏专线：套餐或直授游戏权益后，用户在用户中心领取独立的游戏配置（sing-box TUN，只把游戏流量送进节点）。')}</div>
+      <div className="hint">{t('在游戏节点上给用户开游戏专线（Hysteria2 / TUIC）：套餐或直授游戏权益后，用户在用户中心领取独立的游戏配置（sing-box TUN，只把游戏流量送进节点）。')}</div>
       {(info.error || catalog.error) && <div className="note warn" role="alert">{info.error || catalog.error}</div>}
       <fieldset className="settings-fields" disabled={saver.busy || info.loading || !v}>
         <Field label={t('游戏加速总开关')} hint={t('关闭后用户中心不再显示游戏分区，游戏身份停止下发（普通订阅不受影响）；节点角色、套餐与权益配置保留，重新开启即恢复')}>

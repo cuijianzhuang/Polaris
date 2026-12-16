@@ -2,6 +2,34 @@ package model
 
 import "testing"
 
+// The game protocol sets (§11): traffic carriage and session
+// metering are separate judgments — TUIC carries game traffic but
+// has no session source, and the session set must stay a subset of
+// the traffic set or time users could be promised metering that
+// cannot happen.
+func TestGameProtocolSets(t *testing.T) {
+	if !GameProtocolSupported(ProtoHysteria2) || !GameProtocolSupported(ProtoTUIC) {
+		t.Fatal("hysteria2 and tuic must be game protocols")
+	}
+	for _, p := range []Protocol{ProtoVLESS, ProtoVMess, ProtoTrojan, ProtoShadowsocks,
+		ProtoAnyTLS, ProtoSnell, ProtoShadowTLS, ProtoNaive, ProtoSOCKS, ProtoHTTP} {
+		if GameProtocolSupported(p) {
+			t.Fatalf("%s must not be a game protocol (audit §11)", p)
+		}
+	}
+	if !GameSessionProtocolSupported(ProtoHysteria2) {
+		t.Fatal("hysteria2 must support session metering")
+	}
+	if GameSessionProtocolSupported(ProtoTUIC) {
+		t.Fatal("tuic has no session source; it must stay traffic-only")
+	}
+	for _, p := range GameSessionProtocols {
+		if !GameProtocolSupported(p) {
+			t.Fatalf("session protocol %s is not a game protocol", p)
+		}
+	}
+}
+
 // The built-in catalogue ships exactly the two PUBG services (design
 // D2) and every entry must satisfy the renderer's invariants.
 func TestGameCatalogueShape(t *testing.T) {

@@ -112,7 +112,7 @@ func (s *Server) gameConfigFor(u *store.User) (nodes []sub.Node, services []mode
 }
 
 // gameReach is one game node u could be served by: its role row, the
-// node itself and the Hysteria2 inbound carrying the game traffic.
+// node itself and the game-protocol inbound carrying the game traffic.
 type gameReach struct {
 	role store.NodeGame
 	node store.Node
@@ -121,10 +121,11 @@ type gameReach struct {
 
 // gameReachableNodes lists every game node reachable for u. A node is
 // reachable when its game role is on, its game inbound is an enabled
-// Hysteria2 inbound of that node, and the coverage check passes — the
+// game-protocol inbound of that node, and the coverage check passes — the
 // same conditions under which spec delivery would push u's shadow
 // identity to it. For time-mode users the node must additionally have
-// advertised game-time-v1: fail-closed, exactly as in spec delivery
+// advertised game-time-v1 and the inbound's protocol must have a
+// session source: fail-closed, exactly as in spec delivery
 // (D6) — a config pointing at a node that cannot meter sessions
 // would hand out unbillable time.
 func (s *Server) gameReachableNodes(u *store.User) ([]gameReach, error) {
@@ -142,14 +143,16 @@ func (s *Server) gameReachableNodes(u *store.User) ([]gameReach, error) {
 		if err := s.st.DB.First(&node, "id = ?", ng.NodeID).Error; err != nil {
 			continue
 		}
-		if u.GameBillingMode == "time" && !contains(node.AgentFeatures.V, model.GameTimeFeature) {
-			continue
-		}
 		var in store.Inbound
 		if err := s.st.DB.First(&in, "id = ? AND node_id = ?", ng.InboundID, ng.NodeID).Error; err != nil {
 			continue
 		}
-		if !in.Enabled || in.Protocol.V.Type != model.ProtoHysteria2 {
+		if !in.Enabled || !model.GameProtocolSupported(in.Protocol.V.Type) {
+			continue
+		}
+		if u.GameBillingMode == "time" &&
+			(!contains(node.AgentFeatures.V, model.GameTimeFeature) ||
+				!model.GameSessionProtocolSupported(in.Protocol.V.Type)) {
 			continue
 		}
 		out = append(out, gameReach{role: *ng, node: node, in: in})
