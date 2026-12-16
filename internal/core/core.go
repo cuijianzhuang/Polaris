@@ -63,8 +63,13 @@ type Options struct {
 	AuthURL string
 	// Limit, when set, routes users listed in NodeSpec.UserLimits through
 	// the agent's limiter and back (cores with per-user routing only).
-	Limit  *model.LimitWire
-	Logger *slog.Logger
+	Limit *model.LimitWire
+	// LogStore, when set, is the disk persistence layer for this
+	// core's daemon output (see LogStore). The agent hands one to
+	// cores whose logs must survive restarts; adapters opt in by
+	// assigning it to their processes' Persist fields.
+	LogStore *LogStore
+	Logger   *slog.Logger
 }
 
 // Factory builds an adapter.

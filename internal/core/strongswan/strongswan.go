@@ -85,6 +85,8 @@ func New(o core.Options) *Adapter {
 		a.proc = core.NewProcess("charon", o.BinPath, o.WorkDir, o.Logger)
 		a.proc.Env = []string{"STRONGSWAN_CONF=" + filepath.Join(o.WorkDir, "strongswan.conf")}
 		a.proc.BindToParent = o.BindToParent
+		a.proc.Persist = o.LogStore
+		a.proc.PersistSource = "charon"
 	}
 	return a
 }
@@ -410,6 +412,9 @@ func (a *Adapter) Stop(ctx context.Context) error {
 		_ = a.l2tp.Stop(ctx)
 	}
 	a.removeNAT(ctx)
+	if a.opt.LogStore != nil {
+		a.opt.LogStore.Close()
+	}
 	if a.proc == nil {
 		return nil
 	}
@@ -476,6 +481,8 @@ func (a *Adapter) syncL2TP(ctx context.Context, restart bool) error {
 			"-c", filepath.Join(a.opt.WorkDir, "xl2tpd.conf"),
 			"-p", filepath.Join(a.opt.WorkDir, "xl2tpd.pid"),
 			"-C", filepath.Join(a.opt.WorkDir, "xl2tpd.control"), "-D")
+		a.l2tp.Persist = a.opt.LogStore
+		a.l2tp.PersistSource = "xl2tpd"
 		return a.l2tp.Start(ctx)
 	}
 	if restart {

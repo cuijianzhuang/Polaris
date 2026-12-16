@@ -31,6 +31,15 @@ type Process struct {
 	// it is not kept in the log buffer (used for high-volume lines an adapter
 	// only needs to count). Set before Start.
 	Filter func(line string) bool
+	// Persist, when set, tees every captured line into a disk
+	// LogStore under PersistSource, and Logs then serves from the
+	// store so history survives restarts and reaches past the ring
+	// buffer's window. The store receives exactly the lines the ring
+	// receives, in the same order, so the store's tail is the ring's
+	// content plus everything the ring has already evicted — no
+	// duplicates, no gaps. Set before Start.
+	Persist       *LogStore
+	PersistSource string
 	// BindToParent kills the child if its owning process dies. Start and Wait
 	// stay on one locked OS thread: Linux PDEATHSIG tracks the creating thread.
 	BindToParent bool
@@ -145,6 +154,9 @@ func (p *Process) pump(r io.Reader) {
 		if p.Filter != nil && p.Filter(line) {
 			continue
 		}
+		if p.Persist != nil {
+			p.Persist.Append(p.PersistSource, line)
+		}
 		p.logs.Add(line)
 	}
 }
@@ -232,8 +244,19 @@ func (p *Process) LastError() error {
 	return p.lastErr
 }
 
-// Logs returns the most recent log lines.
-func (p *Process) Logs(n int) []string { return p.logs.Last(n) }
+// Logs returns the most recent log lines. With a Persist store
+// attached the store answers (its lines carry pump-side timestamps
+// and reach back days, across restarts); the ring is only the
+// fallback for a store that has nothing yet, e.g. its directory
+// failed to open.
+func (p *Process) Logs(n int) []string {
+	if p.Persist != nil {
+		if hist := p.Persist.Last(p.PersistSource, n); len(hist) > 0 {
+			return hist
+		}
+	}
+	return p.logs.Last(n)
+}
 
 // RunCheck runs a one-shot command (e.g. `xray run -test`) and returns its output on failure.
 func RunCheck(bin string, args ...string) error {
