@@ -161,13 +161,45 @@ function NodesModal({ title, rows, onClose }: { title: string; rows: NodeRow[]; 
 
 // --- profiles ---
 
+/** Panel-user picker for a subscription profile: a search box feeding
+ * a select from the server-side /users search (the SnellOwner
+ * pattern), so the form works however many users the panel has. */
+function PanelUserField({ value, nameHint, onChange }: { value: string; nameHint?: string; onChange: (id: string) => void }) {
+  const [q, setQ] = useState('')
+  const users = useLoad((signal) => get<{ items: User[] }>(`/users?limit=50&q=${encodeURIComponent(q)}`, signal), [q])
+  const items = users.data?.items ?? []
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <GlassFieldInput placeholder={t('搜索用户名')} aria-label={t('搜索用户')} value={q} onChange={(e) => setQ(e.target.value)} />
+      <GlassSelectField value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{t('不包含')}</option>
+        {value && !items.some((u) => u.id === value) && <option value={value}>{nameHint || value}</option>}
+        {items.map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
+      </GlassSelectField>
+      {users.error && <div className="error">{String(users.error)}</div>}
+    </div>
+  )
+}
+
 type ProfForm = Omit<SubProfile, 'id' | 'token' | 'downloads' | 'url'> & { id?: string }
 const emptyProfile = (): ProfForm => ({ name: '', enabled: true, processingGroups: [], sourceIds: [], panelUserId: '', operators: [], useGlobalOps: true, templates: {}, converter: '', backend: '', backendConfig: '', scheme: '', skipCert: null, forceUdp: null, remark: '' })
 
 function Profiles({ meta, sources }: { meta?: Meta; sources: SubSource[] }) {
   const list = useLoad((signal) => get<SubProfile[]>('/sub-profiles', signal))
   const tpls = useLoad((signal) => get<SubTemplate[]>('/sub-templates', signal))
-  const users = useLoad((signal) => get<{ items: User[] }>('/users?limit=1000', signal))
+  // Panel-user names for the table tags: resolved per id (profiles
+  // are few), never by loading the whole user list.
+  const [userNames, setUserNames] = useState<Record<string, string>>({})
+  useEffect(() => {
+    const ids = [...new Set((list.data ?? []).map((p) => p.panelUserId).filter(Boolean))]
+    const missing = ids.filter((id) => !(id in userNames))
+    if (!missing.length) return
+    let live = true
+    Promise.all(missing.map((id) => get<User>('/users/' + id).then((u) => [id, u.username] as const).catch(() => [id, ''] as const)))
+      .then((pairs) => { if (live) setUserNames((m) => ({ ...m, ...Object.fromEntries(pairs) })) })
+    return () => { live = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list.data])
   const [form, setForm] = useState<ProfForm | null>(null)
   const [share, setShare] = useState<SubProfile | null>(null)
   const [preview, setPreview] = useState<{ rows: NodeRow[]; info: any } | null>(null)
@@ -189,7 +221,7 @@ function Profiles({ meta, sources }: { meta?: Meta; sources: SubSource[] }) {
                 <tr key={p.id}>
                   <td className="rt-head" style={{ fontWeight: 500 }}>{p.name}{p.remark && <div className="small mute">{p.remark}</div>}</td>
                   <td data-label={t('包含')} className="small rt-wrap">
-                    {p.panelUserId && <span className="tag xray">{t('面板')} · {users.data?.items.find((u) => u.id === p.panelUserId)?.username ?? t('用户')}</span>}
+                    {p.panelUserId && <span className="tag xray">{t('面板')} · {userNames[p.panelUserId] || t('用户')}</span>}
                     {(p.sourceIds ?? []).map((id) => <span key={id} className="tag">{sources.find((s) => s.id === id)?.name ?? t('已删除')}</span>)}
                   </td>
                   <td data-label={t('处理')} className="small">{p.useGlobalOps ? t('全局规则') : ''}{p.useGlobalOps && p.operators?.length ? ' + ' : ''}{p.operators?.length ? t('{n} 步', { n: p.operators.length }) : ''}{p.processingGroups?.length ? ' · ' + t('引用 {n} 个处理组', { n: p.processingGroups.length }) : ''}{!p.useGlobalOps && !p.operators?.length && !p.processingGroups?.length && t('原样')}</td>
@@ -226,10 +258,7 @@ function Profiles({ meta, sources }: { meta?: Meta; sources: SubSource[] }) {
             <Field label={t('备注')}><GlassFieldInput value={form.remark} onChange={(e) => setForm({ ...form, remark: e.target.value })} /></Field>
           </div>
           <Field label={t('包含面板用户的节点')} hint={t('该用户有权限的全部入口（含 CDN / 中转），流量与到期信息也取自此用户')}>
-            <GlassSelectField value={form.panelUserId} onChange={(e) => setForm({ ...form, panelUserId: e.target.value })}>
-              <option value="">{t('不包含')}</option>
-              {(users.data?.items ?? []).map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
-            </GlassSelectField>
+            <PanelUserField value={form.panelUserId} nameHint={userNames[form.panelUserId]} onChange={(id) => setForm({ ...form, panelUserId: id })} />
           </Field>
           <Field label={t('订阅源')} hint={t('按选择顺序合并')}>
             <div className="row">

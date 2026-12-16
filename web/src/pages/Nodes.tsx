@@ -140,21 +140,32 @@ type NodeUser = { id: string; username: string; status: string; via: string[]; i
 
 const viaLabel = (v: string) => (v === 'node' ? t('整台节点') : v === 'inbound' ? t('单独入站') : t('分组 · {name}', { name: v.replace(/^group:/, '') }))
 
+const NODE_USER_PAGE = 50
+
 /** Users authorised on this node, how they got access, and their usage here. */
 function NodeUsers({ node }: { node: Node }) {
-  const list = useLoad((signal) => get<NodeUser[]>(`/nodes/${node.id}/users`, signal), [node.id])
+  const [q, setQ] = useState('')
+  const [page, setPage] = useState(0)
+  useEffect(() => setPage(0), [q, node.id])
+  const list = useLoad((signal) => get<{ items: NodeUser[]; total: number; online: number }>(
+    `/nodes/${node.id}/users?limit=${NODE_USER_PAGE}&offset=${page * NODE_USER_PAGE}&q=${encodeURIComponent(q)}`, signal), [node.id, q, page])
   const [picking, setPicking] = useState(false)
   const { busy, run } = useAction()
   const confirm = useConfirm()
-  const rows = list.data ?? []
-  const online = rows.filter((r) => r.onlineIps.length > 0).length
+  const rows = list.data?.items ?? []
+  const total = list.data?.total ?? 0
+  const online = list.data?.online ?? 0
+  useEffect(() => { const maxPage = Math.max(0, Math.ceil(total / NODE_USER_PAGE) - 1); if (page > maxPage) setPage(maxPage) }, [total, page])
   return (
     <div className="card flush" style={{ gridColumn: '1 / -1' }}>
       <div className="ctitle" style={{ padding: '12px 16px 4px' }}>
-        <span>{t('用户')} <span className="sub" style={{ margin: 0, fontWeight: 400 }}>{t('{n} 个有权使用 · {online} 个在线', { n: rows.length, online })}</span></span>
-        <GlassButton size="sm" onClick={() => setPicking(true)}>+ {t('绑定用户')}</GlassButton>
+        <span>{t('用户')} <span className="sub" style={{ margin: 0, fontWeight: 400 }}>{t('{n} 个有权使用 · {online} 个在线', { n: total, online })}</span></span>
+        <div className="row">
+          <GlassFieldInput type="search" style={{ width: 180 }} placeholder={t('搜索用户名')} aria-label={t('搜索用户')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <GlassButton size="sm" onClick={() => setPicking(true)}>+ {t('绑定用户')}</GlassButton>
+        </div>
       </div>
-      {rows.length === 0 ? <Empty>{list.loading ? t('加载中…') : t('还没有用户能使用此节点。可在这里绑定用户，或在用户 / 分组中授权。')}</Empty> : (
+      {rows.length === 0 ? <Empty>{list.loading ? t('加载中…') : q ? t('没有匹配的用户') : t('还没有用户能使用此节点。可在这里绑定用户，或在用户 / 分组中授权。')}</Empty> : (
         <div className="scroll">
           <table>
             <thead><tr><th>{t('用户')}</th><th>{t('状态')}</th><th>{t('授权方式')}</th><th>{t('可用入站')}</th><th>{t('本节点流量（30 天）')}</th><th>{t('在线 IP')}</th><th></th></tr></thead>
@@ -184,6 +195,13 @@ function NodeUsers({ node }: { node: Node }) {
           </table>
         </div>
       )}
+      {total > NODE_USER_PAGE && (
+        <div className="row" style={{ padding: '10px 16px' }}>
+          <span className="small mute">{t('第 {from}–{to} 个，共 {total} 个', { from: page * NODE_USER_PAGE + 1, to: Math.min(total, (page + 1) * NODE_USER_PAGE), total })}</span>
+          <GlassButton size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>{t('上一页')}</GlassButton>
+          <GlassButton size="sm" disabled={(page + 1) * NODE_USER_PAGE >= total} onClick={() => setPage(page + 1)}>{t('下一页')}</GlassButton>
+        </div>
+      )}
       {picking && <PickUsers exclude={rows.filter((r) => r.via.includes('node')).map((r) => r.id)} onClose={() => setPicking(false)} onPick={(ids) => run(async () => {
         await post(`/nodes/${node.id}/users`, { userIds: ids }); setPicking(false); list.reload()
       }, t('已绑定 {n} 个用户', { n: ids.length }))} />}
@@ -193,9 +211,12 @@ function NodeUsers({ node }: { node: Node }) {
 
 function PickUsers({ exclude, onClose, onPick }: { exclude: string[]; onClose: () => void; onPick: (ids: string[]) => void }) {
   const [q, setQ] = useState('')
-  const users = useLoad((signal) => get<{ items: User[] }>('/users?limit=1000', signal))
+  // Server-side search (same /users parameters as the user list):
+  // the picker only ever holds one page of candidates, however many
+  // users the panel has.
+  const users = useLoad((signal) => get<{ items: User[]; total: number }>(`/users?limit=100&q=${encodeURIComponent(q)}`, signal), [q])
   const [ids, setIds] = useState<string[]>([])
-  const shown = (users.data?.items ?? []).filter((u) => !exclude.includes(u.id) && u.username.toLowerCase().includes(q.toLowerCase()))
+  const shown = (users.data?.items ?? []).filter((u) => !exclude.includes(u.id))
   return (
     <Modal title={t('绑定用户到此节点')} onClose={onClose} footer={<>
       <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
@@ -211,6 +232,7 @@ function PickUsers({ exclude, onClose, onPick }: { exclude: string[]; onClose: (
           </label>
         ))}
         {shown.length === 0 && <div className="mute small">{users.loading ? t('加载中…') : t('没有可绑定的用户')}</div>}
+        {(users.data?.total ?? 0) > (users.data?.items.length ?? 0) && <div className="mute small">{t('共 {n} 个用户，仅显示前 100 个，请用搜索缩小范围', { n: users.data?.total ?? 0 })}</div>}
       </div>
     </Modal>
   )

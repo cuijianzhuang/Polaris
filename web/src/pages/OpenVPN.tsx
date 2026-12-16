@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { del, get, post, put } from '../api'
 import { useNodes } from '../App'
@@ -14,6 +14,8 @@ import type { Inbound } from '../types'
 // also used by the settings tab), every openvpn inbound across nodes,
 // and the panel-wide client certificate roster. Per-user issue lives
 // in the user drawer; the roster covers reissue / revoke.
+
+const ROSTER_PAGE = 50
 
 type RosterRow = {
   id: string
@@ -84,7 +86,6 @@ type TrafficResp = {
 export default function OpenVPN() {
   const { nodes } = useNodes()
   const inbounds = useLoad((signal) => get<Inbound[]>('/inbounds?core=openvpn', signal))
-  const roster = useLoad((signal) => get<RosterRow[]>('/openvpn/certs', signal))
   const sessions = useLoad((signal) => get<SessionRow[]>('/openvpn/sessions', signal))
   // Live blocks poll on the site's usual live cadence (15s, cf.
   // TagTraffic / UserNotices): usePoll pauses while the tab is
@@ -111,12 +112,22 @@ export default function OpenVPN() {
   // Remount the CA block after roster mutations so its active /
   // revoked counters refresh with the roster.
   const [caEpoch, setCaEpoch] = useState(0)
-  // Roster view state: status filter + sort (both client-side — the
-  // roster is fetched whole), and the multi-select behind the batch
-  // actions. Selection is keyed by user id and only offered on
-  // active rows, matching the per-row actions.
+  // Roster view state: search + status filter + sort + page, all
+  // server-side (the /users q / limit / offset pattern) — the roster
+  // grows with every issued certificate, so the page never holds it
+  // whole. The multi-select behind the batch actions is keyed by
+  // user id and survives page turns; only active default-device
+  // rows offer it, matching the per-row actions.
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'revoked' | 'expiring'>('all')
   const [sortBy, setSortBy] = useState<'issued' | 'expiry'>('issued')
+  const [rpage, setRpage] = useState(0)
+  useEffect(() => setRpage(0), [q, statusFilter, sortBy])
+  const roster = useLoad((signal) => get<{ items: RosterRow[]; total: number; expiring: RosterRow[] }>(
+    `/openvpn/certs?limit=${ROSTER_PAGE}&offset=${rpage * ROSTER_PAGE}&sort=${sortBy}${statusFilter !== 'all' ? `&status=${statusFilter}` : ''}&q=${encodeURIComponent(q)}`, signal),
+    [q, statusFilter, sortBy, rpage])
+  const rows = roster.data?.items ?? []
+  const rosterTotal = roster.data?.total ?? 0
+  useEffect(() => { const maxPage = Math.max(0, Math.ceil(rosterTotal / ROSTER_PAGE) - 1); if (rpage > maxPage) setRpage(maxPage) }, [rosterTotal, rpage])
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [batchResults, setBatchResults] = useState<BatchResult[] | null>(null)
   // Per-inbound enabled overrides so a toggle refreshes just that
@@ -128,26 +139,6 @@ export default function OpenVPN() {
     const n = nodes.find((x) => x.id === id)
     return n?.domain || n?.publicIpv4 || n?.address || ''
   }
-  const needle = q.trim().toLowerCase()
-  const rows = (roster.data ?? [])
-    .filter((r) => !needle ||
-      r.username.toLowerCase().includes(needle) ||
-      r.vpnUsername.toLowerCase().includes(needle) ||
-      (r.deviceName ?? '').toLowerCase().includes(needle) ||
-      (r.deviceId ?? '').toLowerCase().includes(needle) ||
-      r.serial.toLowerCase().includes(needle))
-    .filter((r) => {
-      if (statusFilter === 'all') return true
-      if (statusFilter === 'expiring') {
-        if (r.status !== 'active') return false
-        const d = daysLeft(r.expiresAt)
-        return d !== null && d <= 30
-      }
-      return r.status === statusFilter
-    })
-    .sort((a, b) => sortBy === 'expiry'
-      ? a.expiresAt.localeCompare(b.expiresAt)
-      : b.issuedAt.localeCompare(a.issuedAt))
   // Batch actions go through the per-user batch endpoint, which
   // acts on the user's DEFAULT device — so only default-device rows
   // are selectable; named devices are acted on per row via certId.
@@ -162,7 +153,7 @@ export default function OpenVPN() {
   // (one request, per-user results) instead of looping the
   // per-user endpoints from the browser.
   const runBatch = async (action: 'revoke' | 'reissue') => {
-    const ids = (roster.data ?? []).filter((r) => r.status === 'active' && sel.has(r.userId)).map((r) => r.userId)
+    const ids = [...sel]
     if (!ids.length) return
     if (action === 'revoke') {
       if (!(await confirm(t('批量吊销选中的 {n} 张证书？这些用户的客户端将立即断开，吊销不可恢复，只能重新签发证书后才能再次连接。', { n: ids.length }), { danger: true, ok: t('批量吊销') }))) return
@@ -209,12 +200,9 @@ export default function OpenVPN() {
   })
 
   // Certificates inside the 30-day warning window (design §11 Q7:
-  // warn ahead, never silently auto-renew).
-  const expiring = (roster.data ?? []).filter((r) => {
-    if (r.status !== 'active') return false
-    const d = daysLeft(r.expiresAt)
-    return d !== null && d <= 30
-  })
+  // warn ahead, never silently auto-renew). The paged roster
+  // response carries the full expiring set alongside the page.
+  const expiring = roster.data?.expiring ?? []
 
   return (
     <>
@@ -392,14 +380,14 @@ export default function OpenVPN() {
               <option value="issued">{t('按签发日排序')}</option>
               <option value="expiry">{t('按到期日排序')}</option>
             </select>
-            <span className="small mute">{t('共 {n} 张', { n: rows.length })}</span>
+            <span className="small mute">{t('共 {n} 张', { n: rosterTotal })}</span>
             {sel.size > 0 && <span className="small mute">{t('已选 {n} 张', { n: sel.size })}</span>}
             <button className="btn sm" type="button" disabled={busy || sel.size === 0} onClick={() => runBatch('reissue')}>{t('批量重签')}</button>
             <button className="btn sm danger" type="button" disabled={busy || sel.size === 0} onClick={() => runBatch('revoke')}>{t('批量吊销')}</button>
           </Toolbar>
         </div>
         {roster.error && <div style={{ padding: '12px 20px 0' }}><div className="note bad" role="alert">{t('证书名册加载失败，请重试')} <button className="link" type="button" disabled={roster.loading} onClick={roster.reload}>{t('重试')}</button></div></div>}
-        {roster.data?.length === 0 ? <Empty>{t('还没有签发过 OpenVPN 证书。在用户抽屉里给用户签发，或让用户在用户中心下载 .ovpn（首次下载自动签发）。')}</Empty> : (
+        {roster.data && rosterTotal === 0 && !q && statusFilter === 'all' ? <Empty>{t('还没有签发过 OpenVPN 证书。在用户抽屉里给用户签发，或让用户在用户中心下载 .ovpn（首次下载自动签发）。')}</Empty> : (
           <table className="rtable">
             <thead><tr>
               <th style={{ width: 32 }}>
@@ -408,7 +396,9 @@ export default function OpenVPN() {
               </th>
               <th>{t('用户')}</th><th>{t('VPN 用户名')}</th><th>{t('设备')}</th><th>{t('序列号')}</th><th>{t('状态')}</th><th>{t('签发')}</th><th>{t('到期')}</th><th>{t('可用入站')}</th><th></th></tr></thead>
             <tbody>
-              {roster.loading && !roster.data ? <SkelRows rows={5} cols={10} /> : rows.map((r) => (
+              {roster.loading && !roster.data ? <SkelRows rows={5} cols={10} /> : rows.length === 0 ? (
+                <tr><td colSpan={10} className="mute" style={{ textAlign: 'center' }}>{t('没有匹配的证书')}</td></tr>
+              ) : rows.map((r) => (
                 <tr key={r.id || r.serial + r.userId}>
                   <td className="rt-check">
                     {r.status === 'active' && !r.deviceId && <input type="checkbox" aria-label={t('选择 {name} 的证书', { name: r.username })} checked={sel.has(r.userId)} onChange={(e) => toggleSel(r.userId, e.target.checked)} />}
@@ -441,6 +431,13 @@ export default function OpenVPN() {
               ))}
             </tbody>
           </table>
+        )}
+        {rosterTotal > ROSTER_PAGE && (
+          <div className="row" style={{ padding: '10px 20px' }}>
+            <span className="small mute">{t('第 {from}–{to} 个，共 {total} 个', { from: rpage * ROSTER_PAGE + 1, to: Math.min(rosterTotal, (rpage + 1) * ROSTER_PAGE), total: rosterTotal })}</span>
+            <GlassButton size="sm" disabled={rpage === 0} onClick={() => setRpage(rpage - 1)}>{t('上一页')}</GlassButton>
+            <GlassButton size="sm" disabled={(rpage + 1) * ROSTER_PAGE >= rosterTotal} onClick={() => setRpage(rpage + 1)}>{t('下一页')}</GlassButton>
+          </div>
         )}
       </section>
 

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/netip"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -396,7 +397,99 @@ func (s *Server) listOVPNCertsHandler(c *gin.Context) {
 			"inboundCount": reach[r.UserID],
 		})
 	}
+	// Optional server-side search / filter / sort / pagination, with
+	// the same q / limit / offset parameters and {items, total}
+	// envelope as GET /users. Without paging parameters the whole
+	// roster stays a bare array. In paged mode the response also
+	// carries the full expiring set (active, ≤30 days left, over the
+	// unfiltered roster): the page's warning banner lists those rows
+	// and they need not be on the current page.
+	_, hasLimit := c.GetQuery("limit")
+	_, hasOffset := c.GetQuery("offset")
+	q, status := strings.TrimSpace(c.Query("q")), c.Query("status")
+	if hasLimit || hasOffset || q != "" || status != "" || c.Query("sort") != "" {
+		expiring := make([]gin.H, 0)
+		for _, r := range out {
+			if ovpnRosterExpiring(r, now) {
+				expiring = append(expiring, r)
+			}
+		}
+		if q != "" {
+			needle := strings.ToLower(q)
+			filtered := make([]gin.H, 0, len(out))
+			for _, r := range out {
+				hay := strings.ToLower(strings.Join([]string{
+					ovpnRowStr(r, "username"), ovpnRowStr(r, "vpnUsername"), ovpnRowStr(r, "serial"),
+					ovpnRowStr(r, "deviceId"), ovpnRowStr(r, "deviceName"),
+				}, " "))
+				if strings.Contains(hay, needle) {
+					filtered = append(filtered, r)
+				}
+			}
+			out = filtered
+		}
+		switch status {
+		case "active", "revoked", "expired":
+			filtered := make([]gin.H, 0, len(out))
+			for _, r := range out {
+				if ovpnRowStr(r, "status") == status {
+					filtered = append(filtered, r)
+				}
+			}
+			out = filtered
+		case "expiring":
+			filtered := make([]gin.H, 0, len(out))
+			for _, r := range out {
+				if ovpnRosterExpiring(r, now) {
+					filtered = append(filtered, r)
+				}
+			}
+			out = filtered
+		}
+		if c.Query("sort") == "expiry" {
+			sort.SliceStable(out, func(i, j int) bool {
+				return ovpnRowTime(out[i], "expiresAt").Before(ovpnRowTime(out[j], "expiresAt"))
+			})
+		} else {
+			sort.SliceStable(out, func(i, j int) bool {
+				return ovpnRowTime(out[i], "issuedAt").After(ovpnRowTime(out[j], "issuedAt"))
+			})
+		}
+		total := len(out)
+		limit, _ := strconv.Atoi(c.DefaultQuery("limit", "100"))
+		offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+		if limit <= 0 || limit > 1000 {
+			limit = 100
+		}
+		offset = min(max(offset, 0), total)
+		items := out[offset:min(offset+limit, total)]
+		if items == nil {
+			items = []gin.H{}
+		}
+		c.JSON(http.StatusOK, gin.H{"items": items, "total": total, "expiring": expiring})
+		return
+	}
 	c.JSON(http.StatusOK, out)
+}
+
+// ovpnRosterExpiring reports whether a roster row is an active
+// certificate inside the 30-day warning window (design §11 Q7).
+func ovpnRosterExpiring(r gin.H, now time.Time) bool {
+	if ovpnRowStr(r, "status") != "active" {
+		return false
+	}
+	exp := ovpnRowTime(r, "expiresAt")
+	return !exp.IsZero() && !exp.After(now.AddDate(0, 0, 30))
+}
+
+func ovpnRowStr(r gin.H, key string) string {
+	s, _ := r[key].(string)
+	return s
+}
+
+func ovpnRowTime(r gin.H, key string) time.Time {
+	t, _ := r[key].(time.Time)
+	return t
 }
 
 // ovpnTrafficHandler aggregates the per-inbound traffic dimension for

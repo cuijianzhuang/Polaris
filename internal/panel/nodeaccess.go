@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -122,6 +124,45 @@ func (s *Server) nodeUsersAPI(c *gin.Context) {
 		}
 		return out[i].Username < out[j].Username
 	})
+	// Optional server-side search + pagination, with the same q /
+	// limit / offset parameters and {items, total} envelope as
+	// GET /users, plus the online count over the filtered set (the
+	// section header shows it). Without paging parameters the full
+	// list stays a bare array.
+	q := strings.TrimSpace(c.Query("q"))
+	if q != "" {
+		needle := strings.ToLower(q)
+		filtered := make([]*nodeUserRow, 0, len(out))
+		for _, r := range out {
+			if strings.Contains(strings.ToLower(r.Username), needle) {
+				filtered = append(filtered, r)
+			}
+		}
+		out = filtered
+	}
+	online := 0
+	for _, r := range out {
+		if len(r.OnlineIP) > 0 {
+			online++
+		}
+	}
+	_, hasLimit := c.GetQuery("limit")
+	_, hasOffset := c.GetQuery("offset")
+	if hasLimit || hasOffset || q != "" {
+		total := len(out)
+		limit, _ := strconv.Atoi(c.DefaultQuery("limit", "100"))
+		offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+		if limit <= 0 || limit > 1000 {
+			limit = 100
+		}
+		offset = min(max(offset, 0), total)
+		items := out[offset:min(offset+limit, total)]
+		if items == nil {
+			items = []*nodeUserRow{}
+		}
+		c.JSON(http.StatusOK, gin.H{"items": items, "total": total, "online": online})
+		return
+	}
 	c.JSON(http.StatusOK, out)
 }
 
