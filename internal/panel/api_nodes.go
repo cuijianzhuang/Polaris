@@ -162,7 +162,49 @@ func (s *Server) listNodes(c *gin.Context) {
 		}
 		vs = out
 	}
+	// Optional server-side search + pagination, with the same q /
+	// limit / offset parameters and {items, total} envelope as
+	// GET /users. Without any of them the full list stays a bare
+	// array: the live node context, the map and the dashboard all
+	// consume it whole.
+	_, hasLimit := c.GetQuery("limit")
+	_, hasOffset := c.GetQuery("offset")
+	if q := strings.TrimSpace(c.Query("q")); hasLimit || hasOffset || q != "" {
+		if q != "" {
+			needle := strings.ToLower(q)
+			out := make([]nodeView, 0, len(vs))
+			for _, v := range vs {
+				if strings.Contains(nodeSearchText(v), needle) {
+					out = append(out, v)
+				}
+			}
+			vs = out
+		}
+		total := len(vs)
+		limit, _ := strconv.Atoi(c.DefaultQuery("limit", "100"))
+		offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+		if limit <= 0 || limit > 1000 {
+			limit = 100
+		}
+		offset = min(max(offset, 0), total)
+		end := min(offset+limit, total)
+		items := vs[offset:end]
+		if items == nil {
+			items = []nodeView{}
+		}
+		c.JSON(http.StatusOK, gin.H{"items": items, "total": total})
+		return
+	}
 	c.JSON(http.StatusOK, vs)
+}
+
+// nodeSearchText flattens the fields node search matches on — the
+// same set the node browser filters on (name, address, region,
+// labels, owner).
+func nodeSearchText(v nodeView) string {
+	parts := []string{v.Name, v.DisplayName, v.OwnerName, v.ID, v.Region, v.Address, v.Domain, v.PublicIPv4, v.PublicIPv6}
+	parts = append(parts, v.Labels.V...)
+	return strings.ToLower(strings.Join(parts, " "))
 }
 
 func (s *Server) getNode(c *gin.Context) {

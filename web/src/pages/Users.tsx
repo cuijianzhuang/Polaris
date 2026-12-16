@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { GlassButton } from '../components/glass'
+import { PageSizeSelect, usePageSize } from '../components/PageSize'
 import { Link, useSearchParams } from 'react-router-dom'
 import { get, post, put } from '../api'
 import { useNodes } from '../App'
@@ -23,7 +24,6 @@ const filters: { k: Filter; label: string; sum: string }[] = [
   { k: 'expiring', label: t('即将到期'), sum: 'expiring' }, { k: 'near', label: t('流量将满'), sum: 'near' }, { k: 'limited', label: t('已超额'), sum: 'limited' }, { k: 'expired', label: t('已过期'), sum: 'expired' },
   { k: 'disabled', label: t('已禁用'), sum: 'disabled' },
 ]
-const PAGE = 100
 
 // avatarColor gives each username a stable hue. Saturation stays low on
 // purpose: full-strength HSL made every row a different candy colour and
@@ -69,10 +69,11 @@ export default function Users() {
   const [group, setGroup] = useState('')
   const [sort, setSort] = useState<{ k: string; desc: boolean }>({ k: '', desc: true })
   const [page, setPage] = useState(0)
-  useEffect(() => setPage(0), [query, filter, group, sort])
+  const [pageSize, setPageSize] = usePageSize()
+  useEffect(() => setPage(0), [query, filter, group, sort, pageSize])
   const list = useLoad((signal) => get<{ items: User[]; total: number; summary?: Record<string, number> }>(
-    `/users?limit=${PAGE}&offset=${page * PAGE}&q=${encodeURIComponent(query)}&filter=${filter}&group=${group}${sort.k ? `&sort=${sort.k}&order=${sort.desc ? 'desc' : 'asc'}` : ''}`, signal),
-  [query, filter, group, sort, page])
+    `/users?limit=${pageSize}&offset=${page * pageSize}&q=${encodeURIComponent(query)}&filter=${filter}&group=${group}${sort.k ? `&sort=${sort.k}&order=${sort.desc ? 'desc' : 'asc'}` : ''}`, signal),
+  [query, filter, group, sort, page, pageSize])
   const [refreshMs, setRefreshMs] = useRefresh(15000)
   usePoll(list.reload, refreshMs)
   const sum = list.data?.summary ?? {}
@@ -170,6 +171,7 @@ export default function Users() {
           )}
         </div>
         <span className="spacer" />
+        <PageSizeSelect value={pageSize} onChange={setPageSize} />
         {checked.length > 0 && (
           <>
             <span className="small mute">{t('已选 {n}', { n: checked.length })}</span>
@@ -238,11 +240,11 @@ export default function Users() {
           </table>
         )}
       </div>
-      {total > PAGE && (
+      {total > pageSize && (
         <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <span className="small mute">{t('第 {from}–{to} 个，共 {total} 个', { from: page * PAGE + 1, to: Math.min(total, (page + 1) * PAGE), total })}</span>
+          <span className="small mute">{t('第 {from}–{to} 个，共 {total} 个', { from: page * pageSize + 1, to: Math.min(total, (page + 1) * pageSize), total })}</span>
           <GlassButton size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>{t('上一页')}</GlassButton>
-          <GlassButton size="sm" disabled={(page + 1) * PAGE >= total} onClick={() => setPage(page + 1)}>{t('下一页')}</GlassButton>
+          <GlassButton size="sm" disabled={(page + 1) * pageSize >= total} onClick={() => setPage(page + 1)}>{t('下一页')}</GlassButton>
         </div>
       )}
       {sel && (

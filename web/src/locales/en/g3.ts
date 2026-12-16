@@ -23,6 +23,7 @@ const m: Record<string, string> = {
   '整台绑定：用户可使用本节点的全部入站，以后新增的入站也自动生效。': 'Whole-node binding: users can use all inbounds on this node, including ones added later.',
   '搜索用户名': 'Search username',
   '没有可绑定的用户': 'No users available to bind',
+  '共 {n} 个用户，仅显示前 100 个，请用搜索缩小范围': '{n} users in total; only the first 100 are shown — narrow it down with search',
   '安装节点 · {name}': 'Install node · {name}',
   '复制命令': 'Copy command',
   '24 小时内有效，仅能使用一次': 'Valid for 24 hours, single use',

@@ -1,5 +1,7 @@
 const m: Record<string, string> = {
   '+ 入站': '+ Inbound',
+  '每页': 'Per page',
+  '每页条数': 'Rows per page',
   '+ 新建入站': '+ New inbound',
   '+ 新建模板': '+ New template',
   '+ 添加入口': '+ Add entry',
@@ -537,6 +539,7 @@ const m: Record<string, string> = {
   "OpenVPN 入站加载失败，请重试": "Could not load OpenVPN inbounds. Please retry",
   "在线会话加载失败，请重试": "Could not load online sessions. Please retry",
   "证书名册加载失败，请重试": "Could not load the certificate roster. Please retry",
+  "没有匹配的证书": "No matching certificates",
   "证书即将到期": "Certificates expiring soon",
   "{name} 的证书将于 {date} 到期（剩余 {days} 天）": "{name}'s certificate expires on {date} ({days} days left)",
   "在线会话": "Online sessions",
