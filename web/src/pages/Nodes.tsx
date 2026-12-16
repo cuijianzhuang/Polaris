@@ -159,7 +159,7 @@ function NodeUsers({ node }: { node: Node }) {
   useEffect(() => { const maxPage = Math.max(0, Math.ceil(total / pageSize) - 1); if (page > maxPage) setPage(maxPage) }, [total, page, pageSize])
   return (
     <div className="card flush" style={{ gridColumn: '1 / -1' }}>
-      <div className="ctitle" style={{ padding: '12px 16px 4px' }}>
+      <div className="ctitle" style={{ padding: '12px 16px 4px', flexWrap: 'wrap', rowGap: 8 }}>
         <span>{t('用户')} <span className="sub" style={{ margin: 0, fontWeight: 400 }}>{t('{n} 个有权使用 · {online} 个在线', { n: total, online })}</span></span>
         <div className="row">
           <GlassFieldInput type="search" style={{ width: 180 }} placeholder={t('搜索用户名')} aria-label={t('搜索用户')} value={q} onChange={(e) => setQ(e.target.value)} />
