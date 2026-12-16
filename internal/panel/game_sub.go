@@ -172,6 +172,7 @@ func (s *Server) gameSubNodes(u *store.User) ([]sub.Node, []model.GameService, e
 	}
 	shadow := *u
 	shadow.Password = gameCredential(s.cfg.SecretKey, u.ID, u.GameCredentialVersion)
+	shadow.SSSeed = gameSSSeed(s.cfg.SecretKey, u.ID, u.GameCredentialVersion)
 	catalog := s.gameCatalog()
 	covered := map[string]bool{}
 	var nodes []sub.Node

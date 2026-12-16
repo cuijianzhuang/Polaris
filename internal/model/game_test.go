@@ -8,10 +8,11 @@ import "testing"
 // the traffic set or time users could be promised metering that
 // cannot happen.
 func TestGameProtocolSets(t *testing.T) {
-	if !GameProtocolSupported(ProtoHysteria2) || !GameProtocolSupported(ProtoTUIC) {
-		t.Fatal("hysteria2 and tuic must be game protocols")
+	if !GameProtocolSupported(ProtoHysteria2) || !GameProtocolSupported(ProtoTUIC) ||
+		!GameProtocolSupported(ProtoShadowsocks) {
+		t.Fatal("hysteria2, tuic and shadowsocks must be game protocols")
 	}
-	for _, p := range []Protocol{ProtoVLESS, ProtoVMess, ProtoTrojan, ProtoShadowsocks,
+	for _, p := range []Protocol{ProtoVLESS, ProtoVMess, ProtoTrojan,
 		ProtoAnyTLS, ProtoSnell, ProtoShadowTLS, ProtoNaive, ProtoSOCKS, ProtoHTTP} {
 		if GameProtocolSupported(p) {
 			t.Fatalf("%s must not be a game protocol (audit §11)", p)
