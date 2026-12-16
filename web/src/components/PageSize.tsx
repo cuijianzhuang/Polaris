@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { GlassSelectField } from './glass'
+import { glassOK } from './glass'
+import { Icon } from './Icons'
 import { t } from '../i18n'
 
 export const PAGE_SIZE_OPTIONS = [20, 50, 100]
@@ -29,17 +30,40 @@ export function usePageSize(): [number, (n: number) => void] {
 }
 
 export function PageSizeSelect({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  // A native <select> popup is OS-rendered and clashes with the panel, so
+  // this uses the panel's own dropdown mechanism (details.menu + the
+  // global useMenuDismiss in App): the trigger wears the same surface as
+  // GlassSelectField's closed control (glass shell or classic .input),
+  // and the open list is the shared .menu-list.
+  const glass = glassOK()
   return (
-    <label className="small mute" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flex: 'none', whiteSpace: 'nowrap' }}>
+    <span className="small mute" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flex: 'none', whiteSpace: 'nowrap' }}>
       {t('每页')}
-      <GlassSelectField className="page-size-select" value={String(value)} onChange={(e) => onChange(parseInt(e.target.value, 10))} aria-label={t('每页条数')}>
-        {PAGE_SIZE_OPTIONS.map((n) => (
-          <option key={n} value={n}>
-            {n}
-          </option>
-        ))}
-      </GlassSelectField>
+      <details className="menu page-size-menu">
+        <summary
+          {...(glass ? { 'data-glass-host': '' } : {})}
+          className={(glass ? 'gselect' : 'input') + ' page-size-select'}
+          aria-label={t('每页条数')}
+          aria-haspopup="listbox"
+        >
+          <span>{value}</span>
+          <span aria-hidden="true" className="page-size-chevron"><span><Icon.Chevron /></span></span>
+        </summary>
+        <div
+          className="menu-list page-size-list"
+          role="listbox"
+          aria-label={t('每页条数')}
+          onClick={(e) => { (e.currentTarget.parentElement as HTMLDetailsElement).open = false }}
+        >
+          {PAGE_SIZE_OPTIONS.map((n) => (
+            <button key={n} type="button" role="option" aria-selected={n === value} className={n === value ? 'on' : ''} onClick={() => onChange(n)}>
+              <span className="page-size-check" aria-hidden="true">{n === value ? '✓' : ''}</span>
+              {n}
+            </button>
+          ))}
+        </div>
+      </details>
       {t('条')}
-    </label>
+    </span>
   )
 }
