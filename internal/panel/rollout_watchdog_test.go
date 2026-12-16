@@ -157,8 +157,14 @@ func TestRolloutRollbackCommandReissuedAfterRestart(t *testing.T) {
 	stepRolloutT(t, s, r.ID)
 	waitForT(t, "rollback re-dispatch", func() bool { return hook.count(ids[0]) > before })
 
-	cur = stepRolloutT(t, s, r.ID)
-	if cur.State != "failed" || cur.Results.V[ids[0]].State != "rolled_back" {
+	// Confirmation lands on a later tick once the re-dispatched
+	// command's result is observed (slower on PostgreSQL); step
+	// until the watch closes the rollout, as production ticks do.
+	waitForT(t, "rollback confirmation", func() bool {
+		cur = stepRolloutT(t, s, r.ID)
+		return cur.State == "failed"
+	})
+	if cur.Results.V[ids[0]].State != "rolled_back" {
 		t.Fatalf("rollback not confirmed after re-dispatch: state=%s result=%+v", cur.State, cur.Results.V[ids[0]])
 	}
 }
