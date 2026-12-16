@@ -89,27 +89,30 @@
     const c = 2 * Math.PI * 31;
     return '<div class="pv-ring"><svg viewBox="0 0 80 80" role="img" aria-label="' + label + ' ' + (value == null ? '等待上报' : value.toFixed(1) + '%') + '"><circle cx="40" cy="40" r="31" class="pv-ring-track"/><circle cx="40" cy="40" r="31" class="pv-ring-fill" style="stroke:' + (value == null ? 'transparent' : uc(value)) + ';stroke-dasharray:' + c + ';stroke-dashoffset:' + c * (1 - clamp(value) / 100) + '"/><text x="40" y="43" text-anchor="middle">' + (value == null ? '—' : value.toFixed(0) + '%') + '</text></svg><span>' + label + '</span></div>';
   }
-  function buckets(vs, losses, start, loss) {
+  // Flat history cells, same markup as the admin monitor card: one
+  // equal-height cell per 5-minute slot, coloured by value on the severity
+  // scale; hatched = no sample, solid red tint = every probe in the slot
+  // failed (latency strip only).
+  function cells(vs, losses, start, loss) {
     vs = vs || Array(25).fill(null);
-    const max = Math.max(1, ...vs.filter((v) => v != null)), startAt = Date.parse(start);
-    return '<span class="pv-bk">' + vs.map((v, i) => {
+    const startAt = Date.parse(start);
+    return '<span class="pvk-cells">' + vs.map((v, i) => {
       const failed = !loss && v == null && losses && losses[i] === 100;
       const when = Number.isFinite(startAt) ? bucketTime.format(startAt + i * 300000) + ' · ' : '';
       const tip = when + (failed ? '本时段全部探测失败' : v == null ? '本时段无样本' : loss ? '探测失败率 ' + v.toFixed(1) + '%' : '平均 ' + v.toFixed(1) + ' ms');
-      const height = v == null ? 0 : loss ? Math.max(4, clamp(v)) : Math.max(8, v / max * 100);
-      return '<span class="' + (failed ? 'failed' : v == null ? 'missing' : '') + '" title="' + esc(tip) + '"><i style="height:' + height + '%;background:' + (loss ? lc(v || 0) : pc(v)) + '"></i></span>';
+      return '<span class="' + (failed ? 'failed' : v == null ? 'missing' : '') + '" title="' + esc(tip) + '"><i style="background:' + (v == null ? 'transparent' : loss ? lc(v) : pc(v)) + '"></i></span>';
     }).join('') + '</span>';
   }
   function quality(n, full) {
     const ts = targets(n), shown = full ? ts : ts.slice(0, 3);
-    if (!ts.length) return '<div class="pv-lat-empty">此节点未启用延迟探测</div>';
-    let h = '<div class="pv-lat"><div class="pv-lat-head"><span>网络质量 <small>TCP</small></span><span title="延迟为最近一次探测，失败率按近 1 小时样本统计。">延迟 / 失败率</span></div>';
+    if (!ts.length) return '<div class="pvk-lat-empty">此节点未启用延迟探测</div>';
+    let h = '<div class="pvk-lat">';
     h += shown.map((tg) => {
       const l = (n.latency || {})[tg.id], live = n.online && liveLatency(l);
       const value = !live ? l ? '数据过期' : '待采集' : l.ms > 0 ? l.ms.toFixed(l.ms < 1 ? 1 : 0) + ' ms' : '超时';
-      return '<div class="pv-quality"><div class="pv-quality-title"><span class="pv-ln" title="' + esc(tg.name) + '"><i style="background:' + (col[tg.carrier] || '#94a3b8') + '"></i>' + esc(tg.name) + '</span><b style="color:' + (live ? pc(l.ms) : 'var(--pv-mute)') + '">' + value + '</b><span style="color:' + (live ? lc(l.loss) : 'var(--pv-mute)') + '">' + (live ? l.loss.toFixed(1) + '%' : '—') + '</span></div><div class="pv-quality-charts">' + buckets(l && l.spark, l && l.sparkLoss, l && l.sparkStart, false) + buckets(l && l.sparkLoss, null, l && l.sparkStart, true) + '</div></div>';
+      return '<div class="pvk-q"><div class="pvk-qc"><div class="pvk-qh"><span class="pv-ln" title="' + esc(tg.name) + '"><i style="background:' + (col[tg.carrier] || '#94a3b8') + '"></i>' + esc(tg.name) + '</span><b style="color:' + (live ? pc(l.ms) : 'var(--pv-mute)') + '">' + value + '</b></div>' + cells(l && l.spark, l && l.sparkLoss, l && l.sparkStart, false) + '</div><div class="pvk-qc"><div class="pvk-qh"><span>失败率</span><b style="color:' + (live ? lc(l.loss) : 'var(--pv-mute)') + '">' + (live ? l.loss.toFixed(1) + '%' : '—') + '</b></div>' + cells(l && l.sparkLoss, null, l && l.sparkStart, true) + '</div></div>';
     }).join('');
-    if (!full && ts.length > 3) h += '<div class="pv-lat-empty">另有 ' + (ts.length - 3) + ' 个目标，点击查看</div>';
+    if (!full && ts.length > 3) h += '<div class="pvk-more">另有 ' + (ts.length - 3) + ' 个目标，点击查看</div>';
     return h + '</div>';
   }
   function sparkValues(vs) { return (vs || []).filter((v) => fin(v)); }
@@ -124,9 +127,11 @@
     const x = (i) => vs.length <= 1 ? 0 : i * W / (vs.length - 1), y = (v) => H - 2 - Math.max(0, Math.min(max, v)) / max * (H - 4);
     return '<svg class="pv-spark" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' + runs.map((run) => run.length === 1 ? '<circle cx="' + x(run[0]) + '" cy="' + y(vs[run[0]]) + '" r="1.4" fill="' + color + '"/>' : '<polyline fill="none" stroke="' + color + '" stroke-width="1.4" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="' + run.map((i) => x(i) + ',' + y(vs[i])).join(' ') + '"/>').join('') + '</svg>';
   }
-  function cardSpark(n) {
-    const line = sparkline(n.resSpark && n.resSpark.cpu, 'var(--pv-cyan)', 100);
-    return line ? '<div class="pv-spark-row"><span>CPU · 2h</span>' + line + '</div>' : '';
+  // Used bytes are derived from the reported percentage and total, the only
+  // figures the snapshot carries; null when either side is unknown.
+  const usedBytes = (pct, total) => fin(pct) && fin(total) && total > 0 ? pct / 100 * total : null;
+  function resCell(label, value, sub, valueText) {
+    return '<div class="pvk-cell"><div class="pvk-ch"><span>' + label + '</span><b>' + (valueText != null ? valueText : value == null ? '—' : value.toFixed(1) + '%') + '</b></div><span class="pv-track"><i style="width:' + (value == null ? 0 : clamp(value)) + '%;background:' + uc(value || 0) + '"></i></span>' + (sub != null ? '<div class="pvk-sub">' + esc(sub) + '</div>' : '') + '</div>';
   }
   function resCharts(n) {
     const rs = n.resSpark;
@@ -143,13 +148,22 @@
   function card(n) {
     const f = fresh(n), cpu = f ? n.cpu : null, mem = f ? n.mem : null, disk = f && n.diskTotal > 0 ? n.disk : null;
     const state = !n.online ? 'off' : !fresh(n) ? 'stale' : n.status === 'error' ? 'error' : 'on';
-    let h = '<button type="button" data-node="' + esc(n.id) + '" class="pv-card' + (!n.online ? ' off' : concern(n) ? ' attention' : '') + '" aria-label="查看节点 ' + esc(n.name) + '"><div class="pv-hd"><i class="pv-health-dot ' + state + '" aria-hidden="true"></i><span class="pv-flag">' + flag(n.flag) + '</span><span class="pv-identity"><strong class="pv-name">' + flagText(n.name) + '</strong><span class="pv-region">' + esc(n.region || n.arch || '—') + '</span></span>' + badge(n) + '</div>' + badges(n);
-    h += view === 'ring' ? '<div class="pv-rings">' + ring('CPU', cpu) + ring('RAM', mem) + ring('DISK', disk) + '</div>' + (f && hasSwap(n) ? '<div class="pv-rows">' + meter('Swap', n.swap) + '</div>' : '') : '<div class="pv-rows">' + meter('CPU', cpu) + meter('RAM', mem) + meter('DISK', disk) + (f && hasSwap(n) ? meter('Swap', n.swap) : '') + '</div>';
-    if (f) h += cardSpark(n);
-    h += '<div class="pv-load"><span>LOAD <small>' + (fin(n.load5) && fin(n.load15) ? '1/5/15' : '1m') + '</small></span><b>' + (f ? loadText(n) : '—') + '</b></div>';
-    h += '<div class="pv-network"><span><small>接收速率</small><b class="pv-dn">↓ ' + (f ? bps(n.rxBps) : '—') + '</b></span><span><small>发送速率</small><b class="pv-up">↑ ' + (f ? bps(n.txBps) : '—') + '</b></span></div>';
-    if (last.showTraffic) h += '<div class="pv-traffic"><span>本期流量 <b>' + bytes(n.netUsed) + '</b></span><span>' + (n.netLimit > 0 ? '/ ' + bytes(n.netLimit) : '不限') + '</span>' + (n.netLimit > 0 ? '<span class="pv-track"><i style="width:' + clamp(100 * n.netUsed / n.netLimit) + '%;background:' + uc(100 * n.netUsed / n.netLimit) + '"></i></span>' : '') + '</div>';
-    return h + quality(n, false) + '<div class="pv-card-foot"><span>' + (f ? '运行 ' + uptime(n.uptime) : n.lastSeen ? esc(new Date(n.lastSeen).toLocaleString()) : '等待上报') + '</span><span>查看详情 ↗</span></div></button>';
+    let h = '<button type="button" data-node="' + esc(n.id) + '" class="pvk-card' + (!n.online ? ' off' : concern(n) ? ' attention' : '') + '" aria-label="查看节点 ' + esc(n.name) + '"><div class="pv-hd"><i class="pv-health-dot ' + state + '" aria-hidden="true"></i><span class="pv-flag">' + flag(n.flag) + '</span><span class="pv-identity"><strong class="pv-name">' + flagText(n.name) + '</strong><span class="pv-region">' + esc(n.region || n.arch || '—') + '</span></span>' + badge(n) + '</div>' + badges(n);
+    if (f) h += '<div class="pvk-uprow"><span class="pvk-pill">在线 ' + uptime(n.uptime) + '</span></div>';
+    if (view === 'ring') {
+      h += '<div class="pv-rings">' + ring('CPU', cpu) + ring('RAM', mem) + ring('DISK', disk) + '</div>' + (f && hasSwap(n) ? '<div class="pv-rows">' + meter('Swap', n.swap) + '</div>' : '');
+    } else {
+      const memUsed = usedBytes(mem, n.memTotal), diskUsed = usedBytes(disk, n.diskTotal);
+      h += '<div class="pvk-res">' + resCell('CPU', cpu, f ? loadText(n) : null)
+        + resCell('内存', mem, memUsed != null ? bytes(memUsed) + ' / ' + bytes(n.memTotal) : null)
+        + resCell('硬盘', disk, diskUsed != null ? bytes(diskUsed) + ' / ' + bytes(n.diskTotal) : null)
+        + (last.showTraffic ? resCell('流量', n.netLimit > 0 ? 100 * n.netUsed / n.netLimit : null, bytes(n.netUsed) + ' / ' + (n.netLimit > 0 ? bytes(n.netLimit) : '∞'), n.netLimit > 0 ? null : '∞') : '')
+        + '</div>';
+      if (f && hasSwap(n)) { const su = usedBytes(n.swap, n.swapTotal); h += '<div class="pvk-res one">' + resCell('Swap', n.swap, su != null ? bytes(su) + ' / ' + bytes(n.swapTotal) : null) + '</div>'; }
+    }
+    h += '<div class="pvk-net"><div class="pvk-net-g"><small>速率</small><span class="pv-up">↑ ' + (f ? bps(n.txBps) : '—') + '</span><span class="pv-dn">↓ ' + (f ? bps(n.rxBps) : '—') + '</span></div>'
+      + (fin(n.netTx) || fin(n.netRx) ? '<div class="pvk-net-g"><small>累计</small><span>↑ ' + bytes(n.netTx) + '</span><span>↓ ' + bytes(n.netRx) + '</span></div>' : '') + '</div>';
+    return h + quality(n, false) + '<div class="pvk-foot"><span>' + (f ? '' : n.lastSeen ? esc(new Date(n.lastSeen).toLocaleString()) : '等待上报') + '</span><span class="pvk-go">查看详情 ↗</span></div></button>';
   }
   function summary() {
     const ns = last.nodes, on = ns.filter((n) => n.online), valid = ns.filter(fresh), rx = valid.reduce((a, n) => a + n.rxBps, 0), tx = valid.reduce((a, n) => a + n.txBps, 0);

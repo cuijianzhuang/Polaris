@@ -137,3 +137,46 @@ button.pv-card{cursor:pointer}button.pv-card:hover{border-color:var(--pv-cyan);t
 .pv-carrier-targets>div{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--pv-mute)}
 .pv-carrier-targets b{font:500 11px var(--pv-mono);color:var(--pv-ink)}
 @media (max-width:640px){.pv-carriers{grid-template-columns:1fr}}
+
+/* Komari-style node card: shared by the admin monitor (React) and the public
+   status page (status.js), which render the same markup. Two-column resource
+   cells with used/total sub-lines, a rates + cumulative row, and per-target
+   latency / failure-rate rows with flat value-coloured history cells (one
+   cell per 5-minute slot). Neutral surfaces, brand teal as the only accent;
+   green/yellow/orange/red stay reserved for severity. The legacy pv-card
+   classes above are kept for the detail dialog and table view. */
+.pvk-card{position:relative;background:var(--pv-card);border:1px solid var(--pv-line);border-radius:14px;padding:16px 16px 12px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--pv-glow);text-align:left;font:inherit;color:inherit;width:100%;min-width:0;align-self:stretch;cursor:pointer;transition:border-color .15s,transform .15s}
+.pvk-card:hover{border-color:var(--pv-cyan);transform:translateY(-1px)}
+.pvk-card:focus-visible{outline:2px solid var(--pv-cyan);outline-offset:3px}
+.pvk-card.off{background:color-mix(in srgb,var(--pv-card) 90%,var(--pv-track))}
+.pvk-card.off::before{content:"";position:absolute;left:16px;right:16px;top:0;height:2px;border-radius:0 0 2px 2px;background:var(--pv-red)}
+.pvk-uprow{display:flex}
+.pvk-pill{font:500 11px var(--pv-mono);color:var(--pv-mute);background:var(--pv-card-2);border:1px solid var(--pv-line);border-radius:999px;padding:3px 10px}
+.pvk-res{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px}
+.pvk-res.one{grid-template-columns:1fr}
+.pvk-cell{display:flex;flex-direction:column;gap:5px;min-width:0}
+.pvk-ch{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px;color:var(--pv-mute)}
+.pvk-ch b{font:600 15px var(--pv-mono);color:var(--pv-ink);letter-spacing:-.02em}
+.pvk-cell .pv-track{height:5px}
+.pvk-sub{font:11px var(--pv-mono);color:var(--pv-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pvk-net{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px;border-top:1px solid var(--pv-line);padding-top:11px}
+.pvk-net-g{display:flex;flex-direction:column;gap:3px;font:12px var(--pv-mono);min-width:0}
+.pvk-net-g small{font-size:10px;color:var(--pv-mute)}
+.pvk-net-g span{white-space:nowrap}
+.pvk-lat{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--pv-line);padding-top:12px;margin-top:auto}
+.pvk-q{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px}
+.pvk-qc{display:flex;flex-direction:column;gap:5px;min-width:0}
+.pvk-qh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px;color:var(--pv-mute)}
+.pvk-qh b{font:600 13px var(--pv-mono)}
+.pvk-qh .pv-ln{font-size:12px;color:var(--pv-ink);min-width:0}
+.pvk-cells{display:flex;gap:2px;height:16px}
+.pvk-cells>span{flex:1;min-width:0;border-radius:2px;background:var(--pv-track);overflow:hidden}
+.pvk-cells>span i{display:block;width:100%;height:100%}
+.pvk-cells .missing{background:repeating-linear-gradient(135deg,var(--pv-track),var(--pv-track) 2px,transparent 2px,transparent 4px)}
+.pvk-cells .failed{background:color-mix(in srgb,var(--pv-red) 55%,var(--pv-track))}
+.pvk-lat-empty{font-size:11px;color:var(--pv-mute);border-top:1px solid var(--pv-line);padding-top:12px;margin-top:auto}
+.pvk-more{font-size:11px;color:var(--pv-mute)}
+.pvk-foot{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--pv-line);padding-top:10px;font:10px var(--pv-mono);color:var(--pv-mute)}
+.pvk-foot span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pvk-foot .pvk-go{color:var(--pv-cyan);flex:none}
+@media (prefers-reduced-motion:reduce){.pvk-card{transition:none}.pvk-card:hover{transform:none}}

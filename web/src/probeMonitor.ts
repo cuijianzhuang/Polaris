@@ -20,6 +20,11 @@ export type ProbeSort = 'default' | 'name' | 'cpu' | 'network' | 'latency' | 'ex
 export type LatencyPoint = { t: string; target: string; avg: number | null; min: number; max: number; loss: number; sent?: number; lost?: number }
 
 export const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+// Used bytes are not reported directly; derive them from the reported
+// percentage and total. Null when either side is unknown so renderers
+// degrade instead of inventing a number.
+export const usedBytes = (pct: number | null | undefined, total: number | null | undefined): number | null =>
+  finite(pct) && finite(total) && total > 0 ? (pct / 100) * total : null
 export const percent = (v: number) => Math.min(100, Math.max(0, finite(v) ? v : 0))
 export const validView = (v: string | null): ProbeView => v === 'ring' || v === 'table' ? v : 'card'
 export const dateMs = (v?: string) => v ? Date.parse(v) : NaN

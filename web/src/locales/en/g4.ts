@@ -1,5 +1,10 @@
 const m: Record<string, string> = {
   '+ 入站': '+ Inbound',
+  '失败率': 'Failure rate',
+  '进程': 'Processes',
+  '在线 {time}': 'Online {time}',
+  '速率': 'Rate',
+  '累计': 'Total',
   '每页': 'Per page',
   '每页条数': 'Rows per page',
   '+ 新建入站': '+ New inbound',

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { alignedTimes, attention, daysLeft, filterProbeNodes, freshLatency, freshTelemetry, latencyStats, nodeTargets, validView } from '../src/probeMonitor.ts'
+import { alignedTimes, attention, daysLeft, filterProbeNodes, freshLatency, freshTelemetry, latencyStats, nodeTargets, usedBytes, validView } from '../src/probeMonitor.ts'
 
 const now = Date.parse('2026-10-26T12:00:00Z')
 const node = (extra = {}) => ({ id: 'a', name: 'Tokyo 2', region: 'Tokyo', flag: 'JP', online: true, status: 'online', cpu: 0, mem: 0, disk: 0, diskTotal: 100, rxBps: 0, txBps: 0, uptime: 60, load1: 0, netUsed: 0, netLimit: 0, lastSeen: new Date(now).toISOString(), latency: {}, ...extra })
@@ -49,4 +49,15 @@ test('a node with probes disabled does not inherit global targets and saved view
   assert.deepEqual(nodeTargets(node({ probeTargets: [] }), [{ id: 'global' }]), [])
   assert.equal(validView('ring'), 'ring')
   assert.equal(validView('unknown'), 'card')
+})
+
+test('usedBytes derives used bytes only when both percentage and total are known', () => {
+  assert.equal(usedBytes(50, 1000), 500)
+  assert.equal(usedBytes(0, 1000), 0)
+  assert.equal(usedBytes(12.5, 2048), 256)
+  assert.equal(usedBytes(null, 1000), null)
+  assert.equal(usedBytes(undefined, 1000), null)
+  assert.equal(usedBytes(50, null), null)
+  assert.equal(usedBytes(50, 0), null)
+  assert.equal(usedBytes(NaN, 1000), null)
 })
