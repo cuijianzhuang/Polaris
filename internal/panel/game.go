@@ -216,6 +216,22 @@ func gameCredential(secret, userID string, version int64) string {
 	return hex.EncodeToString(m.Sum(nil)[:16])
 }
 
+// gameSSSeed derives the game shadow's Shadowsocks seed (§11 batch
+// 2). A user's SS key derives from their SSSeed, which rotates only
+// with the main credentials — left as-is, a Shadowsocks game config
+// would survive a game-token reset that is documented to kill it.
+// The shadow therefore carries its own seed, derived from the same
+// credential version as gameCredential (the share shadows set the
+// precedent: an identity-scoped CredSSSeed), so both sides — spec
+// delivery and the client config — derive the same SS key, and
+// rotating the game credential rotates it too. The distinct context
+// string keeps the seed material separate from the password's.
+func gameSSSeed(secret, userID string, version int64) string {
+	m := hmac.New(sha256.New, []byte(secret))
+	m.Write([]byte(userID + ":game-ss:" + strconv.FormatInt(version, 10)))
+	return hex.EncodeToString(m.Sum(nil))
+}
+
 // rotateGameCredential bumps u's game credential version and persists
 // it inside tx. Resetting the game token and resetting the main
 // credentials both call it (D3): the derived password changes, so game
@@ -457,6 +473,7 @@ func (s *Server) gameSpecUsers(node *store.Node, ins []store.Inbound) (map[strin
 		shadow := *u
 		shadow.ID = shareIdentity(u.ID, "game")
 		shadow.Password = gameCredential(s.cfg.SecretKey, u.ID, u.GameCredentialVersion)
+		shadow.SSSeed = gameSSSeed(s.cfg.SecretKey, u.ID, u.GameCredentialVersion)
 		out[ng.InboundID] = append(out[ng.InboundID], shadow)
 	}
 	return out, nil
@@ -582,6 +599,10 @@ func (s *Server) putNodeGame(c *gin.Context) {
 		}
 		if !in.Enabled || !model.GameProtocolSupported(in.Protocol.V.Type) {
 			badRequest(c, fmt.Errorf("游戏入站必须是已启用的游戏加速协议入站（当前支持：%s）", gameProtocolList()))
+			return
+		}
+		if in.Protocol.V.Type == model.ProtoShadowsocks && model.SS2022KeyLen(in.Protocol.V.Method) == 0 {
+			badRequest(c, fmt.Errorf("Shadowsocks 游戏入站必须使用 2022 系列加密（多用户密钥的需要）"))
 			return
 		}
 	}

@@ -27,8 +27,10 @@ const GameTimeFeature = "game-time-v1"
 // the TUN game config. This is the single definition: the node-role
 // validation, spec delivery and the portal's reachable-node scan all
 // consult it, so adding a protocol is a one-line change here plus its
-// audit row.
-var GameProtocols = []Protocol{ProtoHysteria2, ProtoTUIC}
+// audit row. Shadowsocks qualifies only in its 2022 ciphers (the
+// multi-user form both cores render); the role validation enforces
+// that extra condition, since the set itself is protocol-granular.
+var GameProtocols = []Protocol{ProtoHysteria2, ProtoTUIC, ProtoShadowsocks}
 
 // GameProtocolSupported reports whether p can carry game traffic.
 func GameProtocolSupported(p Protocol) bool { return slices.Contains(GameProtocols, p) }

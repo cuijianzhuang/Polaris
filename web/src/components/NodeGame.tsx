@@ -16,7 +16,7 @@ import { Empty, Field, Switch, useAction, useLoad } from './ui'
 // the same set); GAME_SESSION_PROTOCOLS mirrors
 // model.GameSessionProtocols — only those inbounds can meter
 // sessions and carry time-billed users (§11).
-const GAME_PROTOCOLS = ['hysteria2', 'tuic']
+const GAME_PROTOCOLS = ['hysteria2', 'tuic', 'shadowsocks']
 const GAME_SESSION_PROTOCOLS = ['hysteria2']
 
 type Form = { enabled: boolean; lineType: string; inboundId: string; services: string[]; disabled: boolean }
@@ -68,7 +68,7 @@ export function NodeGameCard({ node }: { node: Node }) {
           </Field>
         )}
         <div className="form-grid">
-          <Field label={t('游戏入站')} htmlFor="ng-inbound" hint={gameIns.length === 0 ? t('本节点还没有可用的游戏入站（Hysteria2 / TUIC），先在入站页新建一个') : t('必须是本节点已启用的游戏入站（Hysteria2 / TUIC）')}>
+          <Field label={t('游戏入站')} htmlFor="ng-inbound" hint={gameIns.length === 0 ? t('本节点还没有可用的游戏入站（Hysteria2 / TUIC / Shadowsocks），先在入站页新建一个') : t('必须是本节点已启用的游戏入站（Hysteria2 / TUIC / Shadowsocks）')}>
             <GlassSelectField id="ng-inbound" value={form.inboundId} disabled={save.busy} onChange={(e) => setForm({ ...form, inboundId: e.target.value })}>
               <option value="">{t('选择入站')}</option>
               {gameIns.map((i) => <option key={i.id} value={i.id}>{i.tag} · :{i.port}{i.enabled ? '' : t('（已停用）')}</option>)}

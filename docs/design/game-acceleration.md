@@ -339,7 +339,7 @@
 |---|---|---|---|---|
 | Hysteria2 | QUIC 原生 | password 逐用户 ✓ | ✓ | 已支持（流量 + 计时） |
 | TUIC | QUIC 原生 | uuid + password 逐用户 ✓（计量按 name=`<user>#game`） | ✓ | **纳入（批 1，仅流量模式）**：sing-box 无认证事件源，计时保持 fail-closed |
-| Shadowsocks（2022） | 原生 UDP | 逐用户密钥 ✓（sing-box 多用户强制 2022 cipher，面板已强制） | ✓ | **纳入（批 2，仅流量模式）**：注意其用户密钥由 SSSeed 派生，游戏凭据轮换不改变 SS 密钥，与 Hy2 / TUIC 的「重置即废旧配置」口径不同，批 2 须处理或在文案明示 |
+| Shadowsocks（2022） | 原生 UDP | 逐用户密钥 ✓（sing-box 多用户强制 2022 cipher，面板已强制） | ✓ | **纳入（批 2，仅流量模式）**：用户密钥本由 SSSeed 派生、只随主凭据轮换——游戏影子改带独立派生种子 `gameSSSeed`（与 gameCredential 同版本派生，分享影子的 CredSSSeed 是先例），游戏凭据轮换即轮换 SS 密钥，「重置即废旧配置」口径与 Hy2 / TUIC 一致；角色校验拒绝非 2022 加密的 SS 入站 |
 | SOCKS5 | UDP associate ✓ | username / password ✓ | ✓ | 技术可行但**不纳入**：无加密，凭据与游戏流量明文过公网；且通用代理入口的威胁模型与游戏专线不同。运营确有需求时另议 |
 | VLESS / VMess / Trojan | sing-box 客户端无 QUIC / KCP 传输，实际为 TCP 承载、UDP 经 TCP 隧道 | ✓ | ✓ | 不纳入：UDP-over-TCP 的延迟抖动不满足游戏定位 |
 | AnyTLS | TCP 流承载 UDP（同上） | ✓ | ✓ | 不纳入（同上） |
@@ -354,4 +354,4 @@
 - 协议集合收在 `model.GameProtocols`（流量承载）与 `model.GameSessionProtocols`（计时会话，当前仅 Hysteria2）一处定义；角色校验（PUT /nodes/:id/game）、spec 下发（`gameSpecUsers`）、门户可达性（`gameReachableNodes`）三处原硬卡 Hysteria2 的判断全部改查集合，加新协议只改集合 + 本节审计表。
 - 计时用户的 fail-closed 从「节点级」细化为「节点 × 协议级」：节点上报 game-time-v1 且入站协议在会话集内才下发 / 出配置；TUIC 入站对计时用户在两侧都不可见，与 D6 口径一致（宁可不出配置，不出不可计量的配置）。
 - 节点标记、权益、计时 / 流量两类套餐、超量停服、设备数、目录覆盖等既有口径全部不变；TUIC 影子身份沿用用户 UUID + 派生游戏凭据作 password，客户端与服务端两侧一致。
-- 分批：批 1 = TUIC（集合化 + 三处改判 + 计时协议门 + 前端入站筛选与文案 + 本节审计）；批 2 = Shadowsocks 2022（含 SS 密钥与凭据轮换口径的处理）。每批端到端测试须覆盖：影子身份真下发到对应内核配置、门户 sing-box 配置含该协议 outbound 且过 `sing-box check`。
+- 分批：批 1 = TUIC（集合化 + 三处改判 + 计时协议门 + 前端入站筛选与文案 + 本节审计）；批 2 = Shadowsocks 2022（集合加一行 + 角色校验 2022 门 + 游戏影子独立 SS 种子，见 11.2 表）。每批端到端测试须覆盖：影子身份真下发到对应内核配置、门户 sing-box 配置含该协议 outbound 且过 `sing-box check`。

@@ -33,7 +33,7 @@ func gameTUICFixture(t *testing.T, s *Server) {
 	db.Create(&store.Node{ID: "n1", Name: "tokyo", Address: "203.0.113.9", Status: "online", Region: "JP", Flag: "🇯🇵",
 		AgentFeatures: store.NewJSON([]string{model.GameTimeFeature})})
 	db.Create(&store.Inbound{ID: "t-in", NodeID: "n1", Core: model.CoreSingbox, Tag: "game-tuic", Port: 24444, Enabled: true,
-		Protocol: store.NewJSON(model.ProtocolSpec{Type: model.ProtoTUIC, CongestionControl: "bbr"}),
+		Protocol:  store.NewJSON(model.ProtocolSpec{Type: model.ProtoTUIC, CongestionControl: "bbr"}),
 		Transport: store.NewJSON(model.TransportSpec{Type: model.TransQUIC}),
 		Security:  store.NewJSON(coretest.TLS(t, "game.example.com"))})
 	db.Create(&store.Inbound{ID: "ss-in", NodeID: "n1", Core: model.CoreSingbox, Tag: "game-ss", Port: 24445, Enabled: true,
@@ -104,10 +104,7 @@ func TestGameTUICRoleAPI(t *testing.T) {
 	if code, out := put("t-in"); code != 200 {
 		t.Fatalf("tuic game inbound rejected: %d %v", code, out)
 	}
-	// Batch 1 boundary: shadowsocks joins the set only in batch 2.
-	if code, out := put("ss-in"); code != 400 {
-		t.Fatalf("shadowsocks inbound accepted before its batch: %d %v", code, out)
-	}
+	// Shadowsocks role coverage lives in game_ss_test.go (batch 2).
 }
 
 func TestGameTUICSubscriptionConfig(t *testing.T) {
