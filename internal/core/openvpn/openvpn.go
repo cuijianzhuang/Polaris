@@ -285,6 +285,8 @@ func (a *Adapter) procFor(inst *instance) *core.Process {
 		inst.proc = core.NewProcess("openvpn-"+inst.tag, a.opt.BinPath, a.opt.WorkDir, a.opt.Logger,
 			"--config", inst.cfgPath)
 		inst.proc.BindToParent = a.opt.BindToParent
+		inst.proc.Persist = a.opt.LogStore
+		inst.proc.PersistSource = "openvpn-" + inst.tag
 	}
 	return inst.proc
 }
@@ -347,6 +349,9 @@ func (a *Adapter) Stop(ctx context.Context) error {
 		if in.proc != nil {
 			_ = in.proc.Stop(ctx)
 		}
+	}
+	if a.opt.LogStore != nil {
+		a.opt.LogStore.Close()
 	}
 	return nil
 }

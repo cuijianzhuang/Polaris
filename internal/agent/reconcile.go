@@ -381,11 +381,20 @@ func (a *Agent) ensureCore(ctx context.Context, cs model.CoreSpec, active bool) 
 	if err := os.MkdirAll(work, 0o700); err != nil {
 		return nil, nil, err
 	}
+	// The VPN cores' daemon output persists to disk (7 days /
+	// 50 MB, see core.LogStore): their connection troubleshooting
+	// routinely happens after an agent restart, when the in-memory
+	// ring has already forgotten the incident. Other cores keep
+	// ring-only logs for now.
+	var logStore *core.LogStore
+	if cs.Type == model.CoreStrongswan || cs.Type == model.CoreOpenVPN {
+		logStore = core.NewLogStore(filepath.Join(work, "logs"))
+	}
 	ad, err := core.New(cs.Type, core.Options{
 		BindToParent: (a.cfg.Supervised || cs.Type == model.CoreXray || cs.Type == model.CoreSingbox || cs.Type == model.CoreCloudflared) && core.ParentBoundSupported(),
 		Version:      cs.Version, BinPath: bin, WorkDir: work, APIListen: a.apiListen(cs.Type),
 		AuthURL: "http://" + a.cfg.AuthListen + "/auth/" + string(cs.Type), Logger: a.log,
-		Limit: a.limitWire(cs.Type),
+		Limit: a.limitWire(cs.Type), LogStore: logStore,
 	})
 	if err != nil {
 		return nil, nil, err
