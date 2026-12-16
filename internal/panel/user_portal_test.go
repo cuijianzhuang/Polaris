@@ -19,7 +19,7 @@ func TestPortalExplicitRegistration(t *testing.T) {
 	s.mailCodeLimit = &sharedLimiter{s: s.shared, name: "explicit-registration", perMinute: 600000}
 	b := newShopClient(t, srv.URL)
 	request := func(path, purpose, email, code string) (int, string) {
-		return b.req("POST", "/u/email/"+path, map[string]any{"purpose": purpose, "email": email, "code": code}, true)
+		return b.req("POST", "/u/email/"+path, map[string]any{"purpose": purpose, "email": email, "code": code, "username": "newuser"}, true)
 	}
 	// Login cannot silently register an account, even when registration is open.
 	if st, _ := request("code", "login", "unknown@example.com", ""); st != 200 {
