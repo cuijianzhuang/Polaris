@@ -20,7 +20,6 @@ import (
 
 	"github.com/cuijianzhuang/polaris/internal/license"
 	"github.com/cuijianzhuang/polaris/internal/mailer"
-	"github.com/cuijianzhuang/polaris/internal/pki"
 	"github.com/cuijianzhuang/polaris/internal/store"
 )
 
@@ -294,6 +293,7 @@ func (s *Server) portalMailVerify(c *gin.Context) {
 		Email       string `json:"email"`
 		Code        string `json:"code"`
 		Purpose     string `json:"purpose"`
+		Username    string `json:"username"`
 		NewPassword string `json:"newPassword"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -324,6 +324,12 @@ func (s *Server) portalMailVerify(c *gin.Context) {
 			return
 		}
 		purpose = "register"
+		// The username is part of the registration form: reject a bad
+		// one before the code is spent on it.
+		if err := validateUsername(strings.TrimSpace(req.Username)); err != nil {
+			badRequest(c, err)
+			return
+		}
 	} else if req.Purpose == "login" {
 		purpose = "signin"
 	} else if req.Purpose != "" {
@@ -341,7 +347,7 @@ func (s *Server) portalMailVerify(c *gin.Context) {
 			badRequest(c, errors.New("这个邮箱没有绑定账号"))
 			return
 		}
-		nu, err := s.registerByMail(addr, clientIP(c.Request))
+		nu, err := s.registerByMail(addr, strings.TrimSpace(req.Username), clientIP(c.Request))
 		if err != nil {
 			badRequest(c, err)
 			return
@@ -452,9 +458,18 @@ func (s *Server) createRegisteredUser(tx *gorm.DB, u *store.User, via, trialID s
 	return s.queueUserEvent(tx, "user.registered", u, map[string]any{"via": via, "trial": trialID})
 }
 
-// registerByMail creates the account of a new e-mail user: a trial plan
-// when register_trial_plan is set, otherwise expired until they buy.
-func (s *Server) registerByMail(addr, ip string) (*store.User, error) {
+// registerByMail creates the account of a new e-mail user under the
+// username the registrant picked on the form: the same format,
+// reserved-word and collision rules as password registration apply,
+// and a taken or unusable name aborts the registration — no account
+// is created under a generated substitute. A trial plan (the
+// register_trial_plan setting, empty = none) is granted, the
+// registration is audited and the admins are notified, mirroring the
+// shop's auto-create so both faces behave alike.
+func (s *Server) registerByMail(addr, username, ip string) (*store.User, error) {
+	if err := validateUsername(username); err != nil {
+		return nil, err
+	}
 	perIP := atoiDefault(s.st.GetSetting("register_ip_daily", "3"), 3)
 	if perIP > 0 && !s.countDaily("regip:"+ip, perIP) {
 		return nil, errors.New("这个网络今天注册的账号太多了，请明天再试")
@@ -465,19 +480,6 @@ func (s *Server) registerByMail(addr, ip string) (*store.User, error) {
 		if int(cur) >= max {
 			return nil, errors.New("暂时无法注册，请联系管理员")
 		}
-	}
-	local := strings.ToLower(addr[:strings.Index(addr, "@")])
-	local = strings.Map(func(r rune) rune {
-		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_' || r == '.' || r == '-' {
-			return r
-		}
-		return -1
-	}, local)
-	if len(local) > 16 {
-		local = local[:16]
-	}
-	if local == "" {
-		local = "user"
 	}
 	if s.userCapFull() {
 		return nil, errUserCap
@@ -493,7 +495,10 @@ func (s *Server) registerByMail(addr, ip string) (*store.User, error) {
 		if n > 0 {
 			return errors.New("这个邮箱已经注册")
 		}
-		u = newUser(&userReq{Username: local + "_" + strings.ToLower(pki.Token(4)), Remark: "邮箱注册"})
+		if err := checkUsernameTaken(tx, username); err != nil {
+			return err
+		}
+		u = newUser(&userReq{Username: username, Remark: "邮箱注册"})
 		u.Email, u.SelfService = addr, true
 		return s.createRegisteredUser(tx, &u, "email", trialID)
 	})

@@ -215,7 +215,7 @@ func (b *tgBot) userCard(u *store.User) string {
 
 func (b *tgBot) userButtons(u *store.User) [][]button {
 	rows := [][]button{{{Text: "🔗 订阅链接", Data: "me:sub"}, {Text: "🌐 可用节点", Data: "v:nodes"}}}
-	if u != nil && u.SelfService && b.s.selfRenameOn() {
+	if u != nil && !u.IsService && b.s.selfRenameOn() {
 		rows = append(rows, []button{{Text: "✏️ 修改用户名", Data: "v:rename"}})
 	}
 	return append(rows, backRow("v:me"))
@@ -227,7 +227,7 @@ func (b *tgBot) renameView(u *store.User) string {
 	if why := b.s.canRename(u, time.Now()); why != "" {
 		return text + esc(why)
 	}
-	return text + "发送 <code>/rename 新用户名</code> 修改，例如：\n<code>/rename alice2026</code>\n\n3–32 位字母、数字或 _ . -，以字母或数字开头；7 天内只能修改一次。订阅链接和节点不受影响，无需重新导入。"
+	return text + "发送 <code>/rename 新用户名</code> 修改，例如：\n<code>/rename alice2026</code>\n\n3–32 位字母、数字或 _ . -，不能以 . 或 - 开头结尾；7 天内只能修改一次。订阅链接和节点不受影响，无需重新导入。"
 }
 
 func (b *tgBot) userNodes(chat int64, u *store.User) {

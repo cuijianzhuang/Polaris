@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -328,8 +329,9 @@ func (s *Server) panelMailVerify(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Email string `json:"email"`
-		Code  string `json:"code"`
+		Email    string `json:"email"`
+		Code     string `json:"code"`
+		Username string `json:"username"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		badRequest(c, err)
@@ -358,7 +360,7 @@ func (s *Server) panelMailVerify(c *gin.Context) {
 			badRequest(c, errors.New("无法使用该邮箱登录"))
 			return
 		}
-		nu, err := s.registerByMail(addr, ip)
+		nu, err := s.registerByMail(addr, strings.TrimSpace(req.Username), ip)
 		if err != nil {
 			badRequest(c, err)
 			return

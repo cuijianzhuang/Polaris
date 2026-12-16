@@ -120,15 +120,23 @@ func TestMemberLoginRegistration(t *testing.T) {
 		t.Fatalf("unknown verify: %d", code)
 	}
 
-	// Sign-up open: the same entry registers, then signs in.
+	// Sign-up open: the same entry registers — under the username the
+	// form submits — then signs in.
 	s.st.SetSetting("portal_email_register", "true")
-	mc := memberMailLogin(t, admin.base, m, "newbie@example.com", 1)
+	if code, out := anon.do("POST", "/auth/mail/code", map[string]any{"email": "newbie@example.com"}); code != 200 {
+		t.Fatalf("mail code %d %v", code, out)
+	}
+	code, out := anon.do("POST", "/auth/mail/verify", map[string]any{"email": "newbie@example.com", "code": lastCode(t, m, "newbie@example.com", 1), "username": "newbie"})
+	if code != 200 {
+		t.Fatalf("mail verify %d %v", code, out)
+	}
+	mc := &apiClient{t: t, base: admin.base, tok: out["token"].(string)}
 	var u store.User
 	if err := s.st.DB.First(&u, "email = ?", "newbie@example.com").Error; err != nil {
 		t.Fatalf("registered user missing: %v", err)
 	}
-	if !u.SelfService {
-		t.Fatalf("registered user not self-service: %+v", u)
+	if u.Username != "newbie" || !u.SelfService {
+		t.Fatalf("registered user: %+v", u)
 	}
 	if code, out := mc.do("GET", "/auth/me", nil); code != 200 || out["role"] != "member" {
 		t.Fatalf("new member me: %d %v", code, out)

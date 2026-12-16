@@ -49,6 +49,8 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
   const [recovered,setRecovered] = useState(false)
   const [github, setGithub] = useState(!!LOGIN_INFO?.githubLogin)
   const [ticket, setTicket] = useState('') // GitHub verified, 2FA code still needed
+  const [regPending, setRegPending] = useState('') // OAuth identity parked: username confirmation still needed
+  const [confirmName, setConfirmName] = useState('')
   const [telegram, setTelegram] = useState(!!LOGIN_INFO?.telegramLogin)
   const [sso, setSso] = useState<{ id: string; name: string }[]>(LOGIN_INFO?.sso ?? [])
   const [tg, setTg] = useState<TGRequest | null>(null)
@@ -66,6 +68,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
   const [step, setStep] = useState<'account' | 'mail' | 'password' | 'reset'>('account')
   const [regMode, setRegMode] = useState<'mail' | 'pw'>('mail')
   const [regEmail, setRegEmail] = useState('')
+  const [regName, setRegName] = useState('') // username picked on the mail registration form
   const [note, setNote] = useState('')
   const [accountHint, setAccountHint] = useState('')
   const [email, setEmail] = useState('')
@@ -84,6 +87,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
     const r = takeOAuthResult()
     if (r.error) setErr(r.error)
     if (r.ticket) { setTicket(r.ticket); setErr('') }
+    if (r.regPending) { setRegPending(r.regPending); setConfirmName(r.suggest ?? ''); setErr('') }
   }, [])
 
   const account = username.trim()
@@ -142,7 +146,19 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
     e.preventDefault()
     setPending('mail'); setErr('')
     try {
-      const r = await post<{ token: string; username: string }>('/auth/mail/verify', { email, code: mailCode })
+      const registering = view === 'register' && regMode === 'mail'
+      const r = await post<{ token: string; username: string }>('/auth/mail/verify', registering ? { email, code: mailCode, username: regName } : { email, code: mailCode })
+      setToken(r.token)
+      onLogin(r.username)
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setPending(null) }
+  }
+
+  // --- OAuth registration: confirm the username of a parked identity ---
+  const submitConfirm = async (e: FormEvent) => {
+    e.preventDefault()
+    setPending('confirm'); setErr('')
+    try {
+      const r = await post<{ token: string; username: string }>('/auth/register/confirm', { ticket: regPending, username: confirmName })
       setToken(r.token)
       onLogin(r.username)
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setPending(null) }
@@ -268,6 +284,26 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
     return <TelegramWait req={tg} onDone={(user, error) => { setTg(null); if (user) onLogin(user); else if (error) setErr(error) }} />
   }
 
+  if (regPending) {
+    return (
+      <div className="login">
+        <LoginBg />
+        <GlassCard className="login-mini-card p-8">
+        <form className="login-form" onSubmit={submitConfirm}>
+          <div className="row" style={{ gap: 12, fontWeight: 600, fontSize: 20 }}><Icon.Brand size={40} />{brand.title}</div>
+          <div className="note">{t('外部账号已验证。确认用户名后即完成注册并登录；用户名之后可在个人中心修改。')}</div>
+          <div className="field">
+            <label className="lbl" htmlFor="rcu">{t('用户名')}</label>
+            <GlassFieldInput size="lg" className="w-full" id="rcu" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={confirmName} onChange={(e) => setConfirmName(e.target.value)} autoFocus required />
+          </div>
+          {err && <div className="note bad">{err}</div>}
+          <GlassButton material="tinted" size="lg" className="w-full" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" disabled={busy || !confirmName.trim()}>{pending === 'confirm' ? <><span className="spinner" />{t('登录中…')}</> : t('确认并完成注册')}</GlassButton>
+        </form>
+        </GlassCard>
+      </div>
+    )
+  }
+
   if (ticket) {
     return (
       <div className="login">
@@ -342,6 +378,10 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
                     <label className="lbl" htmlFor="remail">{t('邮箱')}</label>
                     <GlassFieldInput size="lg" className="w-full" id="remail" type="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} required />
                   </div>
+                  <div className="field">
+                    <label className="lbl" htmlFor="ruser">{t('用户名')}</label>
+                    <GlassFieldInput size="lg" className="w-full" id="ruser" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={regName} onChange={(e) => setRegName(e.target.value)} required />
+                  </div>
                   {codeField('rmc', sendMailCode)}
                   <div className="hint">{t('验证邮箱后即完成注册并登录；注册用户只能管理自己的节点。')}</div>
                 </>
@@ -388,7 +428,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
                 <>
                   {accountChip}
                   {codeField('mc', sendMailCode)}
-                  <div className="hint">{mailRegister ? t('注册用户用邮箱验证码登录，只能管理自己的节点；没有账号且开放注册时将自动注册。') : t('注册用户用邮箱验证码登录，只能管理自己的节点。')}</div>
+                  <div className="hint">{mailRegister ? t('注册用户用邮箱验证码登录，只能管理自己的节点；没有账号请先去注册。') : t('注册用户用邮箱验证码登录，只能管理自己的节点。')}</div>
                   <div className="row">
                     <button className="link small" type="button" onClick={() => { setStep('password'); setErr('') }}>{t('使用密码登录')}</button>
                     <button className="link small" type="button" onClick={backToAccount}>{t('其他登录方式')}</button>

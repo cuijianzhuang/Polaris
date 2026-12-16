@@ -89,13 +89,25 @@ func TestGitHubAnyUnboundRegistersOrRefuses(t *testing.T) {
 		t.Fatalf("refused any github login created %d users", n)
 	}
 
-	// Registration open: the same identity registers and signs in.
+	// Registration open: the same identity is parked for a username
+	// confirmation (the unified entry registers through the member
+	// face); confirming creates the account and signs in.
 	s.st.SetSetting("portal_email_register", "true")
 	frag, _ = anyGitHubCallback(t, admin.base, "good3")
-	if frag["token"] == "" {
-		t.Fatalf("any github unbound open: %v", frag)
+	ticket := frag["reg_pending"]
+	if ticket == "" || frag["token"] != "" || frag["suggest"] != "taken" {
+		t.Fatalf("any github unbound open should park: %v", frag)
 	}
-	if code, me := meRole(t, admin.base, frag["token"]); code != 200 || me["role"] != "member" {
+	s.st.DB.Model(&store.User{}).Where("git_hub_id = ?", 7777).Count(&n)
+	if n != 0 {
+		t.Fatalf("account created before confirmation: %d users", n)
+	}
+	anon := &apiClient{t: t, base: admin.base}
+	code, out := anon.do("POST", "/auth/register/confirm", map[string]any{"ticket": ticket, "username": "taken"})
+	if code != 200 || out["token"] == "" {
+		t.Fatalf("any github register confirm: %d %v", code, out)
+	}
+	if code, me := meRole(t, admin.base, out["token"].(string)); code != 200 || me["role"] != "member" {
 		t.Fatalf("any github registered me: %d %v", code, me)
 	}
 	s.st.DB.Model(&store.User{}).Where("git_hub_id = ?", 7777).Count(&n)
