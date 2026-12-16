@@ -1016,6 +1016,12 @@ func (a *Agent) handleCommand(ctx context.Context, c *polarisv1.Command) {
 		if err := a.restartCore(ctx, model.CoreType(c.Args["type"])); err != nil {
 			fail(err)
 		}
+	case "rollback_core":
+		out, err := a.rollbackCore(ctx, model.CoreType(c.Args["type"]), c.Args["version"])
+		res.Output = out
+		if err != nil {
+			fail(err)
+		}
 	case "reboot_host":
 		// Ack-first: scheduleHostReboot only arranges the reboot (it
 		// fires hostRebootDelay later, from its own goroutine), so the
@@ -1204,6 +1210,77 @@ func (a *Agent) restartCore(ctx context.Context, t model.CoreType) error {
 		return errors.New(e)
 	}
 	return fmt.Errorf("core %s is not part of the node's current configuration", t)
+}
+
+// rollbackCoreTimeout bounds one detached rollback sequence.
+var rollbackCoreTimeout = 10 * time.Minute
+
+// rollbackCore moves one core back to version as a single local
+// sequence: converge to the current desired spec with that core's
+// version rewritten to the target (the installer's integrity gate
+// re-verifies or reinstalls the target directory first), then verify
+// the core is actually running the target version before reporting
+// success. It is idempotent — a core already running the target is a
+// success — so the panel may re-issue it after a restart without
+// disturbing a finished rollback.
+//
+// The sequence runs on a context detached from the caller's: the
+// panel connection dropping (or the panel restarting) mid-flight
+// must not strand the node half-rolled-back — a flipped "current"
+// pointer with no core running is exactly the failure this command
+// exists to repair. The panel judges the outcome from the core
+// state the agent reports afterwards, not from this call alone.
+func (a *Agent) rollbackCore(ctx context.Context, t model.CoreType, version string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rollbackCoreTimeout)
+	defer cancel()
+	if version == "" {
+		return "", errors.New("rollback_core: missing version")
+	}
+	if m := a.coreSnapshot()[t]; m != nil && m.spec.Version == version && m.adapter.Health(ctx).Running {
+		return fmt.Sprintf("%s already running %s", t, version), nil
+	}
+	fetch := a.specFetcher
+	if fetch == nil {
+		fetch = a.fetchSpec
+	}
+	spec, err := fetch(ctx, 0)
+	if err != nil {
+		return "", fmt.Errorf("fetch current spec: %w", err)
+	}
+	found := false
+	for i := range spec.Cores {
+		if spec.Cores[i].Type == t {
+			spec.Cores[i].Version = version
+			found = true
+		}
+	}
+	if !found {
+		return "", fmt.Errorf("core %s is not part of the node's current configuration", t)
+	}
+	r := a.Apply(ctx, spec)
+	m := a.coreSnapshot()[t]
+	if m == nil {
+		if r.err != nil {
+			return "", r.err
+		}
+		return "", fmt.Errorf("core %s is not part of the node's current configuration", t)
+	}
+	if m.spec.Version != version {
+		if r.err != nil {
+			return "", r.err
+		}
+		return "", fmt.Errorf("core %s still on %s after rollback apply, want %s", t, m.spec.Version, version)
+	}
+	if st := m.adapter.Health(ctx); !st.Running {
+		if r.err != nil {
+			return "", r.err
+		}
+		if st.Error != "" {
+			return "", fmt.Errorf("core %s did not start on %s: %s", t, version, st.Error)
+		}
+		return "", fmt.Errorf("core %s is not running after rollback to %s", t, version)
+	}
+	return fmt.Sprintf("%s rolled back to %s and running", t, version), nil
 }
 
 // restartRunning restarts a core whose process is up: collect final

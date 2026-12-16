@@ -77,6 +77,7 @@ type Server struct {
 	statsOvMu           sync.Mutex                     // coalesce concurrent stats rebuilds
 	rolloutMu           sync.Mutex                     // guards rolloutFlights
 	rolloutFlights      map[string]chan rolloutOutcome // in-flight upgrade dispatches, by rollout/node
+	rolloutRollbacks    map[string]time.Time           // last rollback_core dispatch, by rollout/node
 	usageMu             sync.Mutex                     // guards the global usage-count cache
 	usageCached         usageCounts                    // license server /usage.json (usage_stats.go)
 	usageCachedAt       time.Time

@@ -2,9 +2,12 @@ package panel
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -25,6 +28,15 @@ import (
 const (
 	rolloutLease       = 6 * time.Minute // longer than one batch of agent upgrades
 	rolloutNodeTimeout = 10 * time.Minute
+	// rolloutRollbackTimeout bounds one rollback_core command; the
+	// agent may keep working past it (its sequence is detached), the
+	// watch judges the outcome from reported state either way.
+	rolloutRollbackTimeout = 4 * time.Minute
+	// rolloutRollbackRetry is the minimum spacing between two
+	// rollback_core dispatches for the same node: a dispatch whose
+	// result was lost (panel restart, dropped connection) is only
+	// re-issued once the previous one has had time to finish.
+	rolloutRollbackRetry = 2 * time.Minute
 )
 
 // Hooks for tests: talking to real agents is not possible there.
@@ -32,6 +44,21 @@ var (
 	rolloutOnline       = func(s *Server, nodeID string) bool { return s.hub.Online(nodeID) }
 	rolloutUpgradeAgent = func(s *Server, ctx context.Context, n *store.Node) error { return s.upgradeAgent(ctx, n) }
 	rolloutAgentVersion = func() string { return Version }
+	// rolloutRollbackCore issues the agent-side atomic rollback: the
+	// agent switches the core back to version, starts it and verifies
+	// it locally, so the sequence completes even if this panel
+	// disconnects or restarts right after the command lands.
+	rolloutRollbackCore = func(s *Server, ctx context.Context, nodeID string, t model.CoreType, version string) error {
+		res, err := s.hub.Command(ctx, nodeID, "rollback_core",
+			map[string]string{"type": string(t), "version": version}, rolloutRollbackTimeout)
+		if err != nil {
+			return err
+		}
+		if res != nil && !res.Ok {
+			return errors.New(res.Error)
+		}
+		return nil
+	}
 )
 
 type rolloutReq struct {
@@ -183,9 +210,11 @@ func (s *Server) stepRollout(r *store.UpgradeRollout) {
 		s.dispatchBatch(r)
 		s.watchBatch(r, now)
 	}
+	s.watchdogRollout(r, now)
 	r.UpdatedAt = time.Now().UTC()
 	upd := map[string]any{"cursor": r.Cursor, "batch": r.Batch, "batch_started": r.BatchStarted, "healthy_since": r.HealthySince,
-		"results": r.Results, "last_error": truncate(r.LastError, 500), "updated_at": r.UpdatedAt, "lease_until": time.Time{}, "lease_token": ""}
+		"results": r.Results, "last_error": truncate(r.LastError, 500), "updated_at": r.UpdatedAt, "lease_until": time.Time{}, "lease_token": "",
+		"progress_hash": r.ProgressHash, "progress_at": r.ProgressAt, "watchdog_at": r.WatchdogAt}
 	// Persist in-flight observations even after pause/cancel, but never overwrite
 	// the administrator's state or a newer worker's lease.
 	err := s.st.DB.Transaction(func(tx *gorm.DB) error {
@@ -210,6 +239,129 @@ func (s *Server) stepRollout(r *store.UpgradeRollout) {
 	}
 	if r.State != original && (r.State == "done" || r.State == "failed") {
 		s.announceRollout(r)
+	}
+}
+
+// rolloutStallLimit is how long a rollout may show no progress
+// before the watchdog steps in: it reconciles the rollout against
+// the state nodes actually report once, and if even that produces
+// no movement within another limit, fails the rollout outright.
+// A stuck rollout otherwise wedges the admission lock and blocks
+// every later upgrade (the BWG-HK incident hung in rolling_back
+// forever after a panel restart).
+var rolloutStallLimit = 15 * time.Minute
+
+// rolloutFingerprint hashes everything that counts as the rollout
+// moving: its state, cursor, current batch, soak marker and every
+// node's result state.
+func rolloutFingerprint(r *store.UpgradeRollout) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s|%d|%s|", r.State, r.Cursor, strings.Join(r.Batch.V, ","))
+	if r.HealthySince != nil {
+		b.WriteString(r.HealthySince.Format(time.RFC3339))
+	}
+	ids := make([]string, 0, len(r.Results.V))
+	for id := range r.Results.V {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		fmt.Fprintf(&b, "|%s=%s", id, r.Results.V[id].State)
+	}
+	sum := sha256.Sum256([]byte(b.String()))
+	return hex.EncodeToString(sum[:])
+}
+
+// watchdogRollout is the no-progress watchdog, evaluated once per
+// step. It maintains the progress fingerprint and acts on a stall:
+// first reconcile once; if the rollout still has not moved a full
+// limit later, end it as failed (rolling a running core batch back
+// first — that transition itself resets the fingerprint, and the
+// rollback is covered by the same watchdog). Ending the rollout is
+// what releases the admission lock for later upgrades; the terminal
+// state is announced through the usual notification path by the
+// step that saves it.
+func (s *Server) watchdogRollout(r *store.UpgradeRollout, now time.Time) {
+	if r.State != "running" && r.State != "rolling_back" {
+		return
+	}
+	fp := rolloutFingerprint(r)
+	if r.ProgressHash != fp || r.ProgressAt == nil {
+		r.ProgressHash, r.ProgressAt, r.WatchdogAt = fp, &now, nil
+		return
+	}
+	// A batch sitting in its healthy soak is waiting by design (the
+	// soak may legitimately run up to an hour), not stalled.
+	if r.HealthySince != nil {
+		return
+	}
+	if now.Sub(*r.ProgressAt) <= rolloutStallLimit {
+		return
+	}
+	if r.WatchdogAt == nil {
+		t := now
+		r.WatchdogAt = &t
+		s.log.Warn("rollout watchdog: no progress, reconciling", "id", r.ID, "state", r.State)
+		s.reconcileRollout(r)
+		return
+	}
+	if now.Sub(*r.WatchdogAt) <= rolloutStallLimit {
+		return
+	}
+	msg := fmt.Sprintf("任务超过 %d 分钟无进展，看门狗对账后仍无法推进，自动置为失败", int(rolloutStallLimit.Minutes()))
+	s.log.Warn("rollout watchdog: failing stalled rollout", "id", r.ID, "state", r.State)
+	if r.State == "rolling_back" || r.Kind != "core" {
+		s.finishRollout(r, "failed", msg)
+	} else {
+		s.failRollout(r, msg)
+	}
+}
+
+// reconcileRollout drives one unfinished rollout toward the state
+// its nodes actually report, repairing the drift a lost command
+// leaves behind: for a core rollback in flight, the node's desired
+// version must be the rollback target — if a panel restart swallowed
+// the original setCoreVersion, re-issue it here. The regular step
+// that follows re-issues the agent-side rollback command and judges
+// completion from reported state, so reconciliation only has to fix
+// the panel-side record, not finish the job itself.
+func (s *Server) reconcileRollout(r *store.UpgradeRollout) {
+	if r.Kind == "core" && r.State == "rolling_back" {
+		for _, id := range r.Batch.V {
+			res := r.Results.V[id]
+			if res.Prev == "" || (res.State != "rolling_back" && res.State != "rollback_pending") {
+				continue
+			}
+			var c store.Core
+			if err := s.st.DB.First(&c, "node_id = ? AND type = ?", id, r.CoreType).Error; err != nil {
+				continue
+			}
+			if c.Version != res.Prev {
+				if _, _, err := s.setCoreVersion(id, model.CoreType(r.CoreType), res.Prev, false); err != nil {
+					s.log.Warn("rollout reconcile: restore rollback target", "rollout", r.ID, "node", id, "err", err)
+				}
+			}
+		}
+	}
+	s.log.Info("rollout reconciled", "id", r.ID, "kind", r.Kind, "state", r.State)
+}
+
+// reconcileRollouts runs when this panel becomes leader (at the
+// latest, right after a restart): every unfinished rollout is
+// reconciled against reported node state and the driver is kicked,
+// instead of the task waiting indefinitely for reports that may
+// never arrive.
+func (s *Server) reconcileRollouts() {
+	var rs []store.UpgradeRollout
+	if err := s.st.DB.Where("state IN ?", []string{"running", "rolling_back"}).Order("created_at").Find(&rs).Error; err != nil {
+		s.log.Warn("rollout reconcile scan", "err", err)
+		return
+	}
+	for i := range rs {
+		s.reconcileRollout(&rs[i])
+	}
+	if len(rs) > 0 {
+		go s.runRollouts()
 	}
 }
 
@@ -344,6 +496,51 @@ func (s *Server) dropFlight(rolloutID, nodeID string) {
 	s.rolloutMu.Lock()
 	defer s.rolloutMu.Unlock()
 	delete(s.rolloutFlights, rolloutID+"/"+nodeID)
+}
+
+// rollbackFlightAt returns when a rollback_core command was last
+// dispatched for this rollout/node. The registry is in-memory on
+// purpose: after a panel restart it is empty, which is exactly what
+// makes watchRollback re-issue a rollback whose first dispatch was
+// lost with the old process.
+func (s *Server) rollbackFlightAt(rolloutID, nodeID string) (time.Time, bool) {
+	s.rolloutMu.Lock()
+	defer s.rolloutMu.Unlock()
+	at, ok := s.rolloutRollbacks[rolloutID+"/"+nodeID]
+	return at, ok
+}
+
+func (s *Server) noteRollbackFlight(rolloutID, nodeID string) {
+	s.rolloutMu.Lock()
+	defer s.rolloutMu.Unlock()
+	if s.rolloutRollbacks == nil {
+		s.rolloutRollbacks = map[string]time.Time{}
+	}
+	s.rolloutRollbacks[rolloutID+"/"+nodeID] = time.Now()
+}
+
+func (s *Server) dropRollbackFlights(r *store.UpgradeRollout) {
+	s.rolloutMu.Lock()
+	defer s.rolloutMu.Unlock()
+	for _, id := range r.NodeIDs.V {
+		delete(s.rolloutRollbacks, r.ID+"/"+id)
+	}
+}
+
+// issueRollback dispatches the agent-side atomic rollback for one
+// node in the background. The result is deliberately not awaited:
+// the agent finishes the sequence on its own (even if this panel
+// restarts mid-flight) and the watch judges the outcome from the
+// core state the node reports afterwards.
+func (s *Server) issueRollback(r *store.UpgradeRollout, nodeID, prev string) {
+	s.noteRollbackFlight(r.ID, nodeID)
+	go func() {
+		ctx, cancel := context.WithTimeout(s.ctxBG(), rolloutRollbackTimeout+time.Minute)
+		defer cancel()
+		if err := rolloutRollbackCore(s, ctx, nodeID, model.CoreType(r.CoreType), prev); err != nil {
+			s.log.Warn("rollout rollback command", "rollout", r.ID, "node", nodeID, "err", err)
+		}
+	}()
 }
 
 // collectRolloutOutcomes records any finished dispatches for r's batch.
@@ -602,6 +799,11 @@ func (s *Server) watchRollback(r *store.UpgradeRollout, now time.Time) {
 				s.rolloutResult(r, id, "rollback_failed", "回滚请求失败，需人工检查", "")
 			} else {
 				s.rolloutResult(r, id, "rolling_back", res.Error, "")
+				// Hand the agent the atomic sequence (switch back,
+				// start, self-check) instead of relying on the spec
+				// push alone: it runs to completion on the node even
+				// if this panel restarts a minute from now.
+				s.issueRollback(r, id, res.Prev)
 			}
 			s.checkpointRollout(r)
 			res = r.Results.V[id]
@@ -617,6 +819,15 @@ func (s *Server) watchRollback(r *store.UpgradeRollout, now time.Time) {
 				s.rolloutResult(r, id, "rollback_failed", "回滚超时："+reason, "")
 			} else {
 				pending = true
+				// A dispatch can be lost with a panel restart (the
+				// registry above is empty again) or dropped with the
+				// connection. The command is idempotent on the agent,
+				// so re-issue it once the previous dispatch has had
+				// time to finish instead of waiting for a timeout
+				// that only marks the node failed.
+				if at, flying := s.rollbackFlightAt(r.ID, id); !flying || now.Sub(at) > rolloutRollbackRetry {
+					s.issueRollback(r, id, res.Prev)
+				}
 			}
 		}
 		if r.Results.V[id].State == "rollback_failed" {
@@ -641,6 +852,7 @@ func (s *Server) finishRollout(r *store.UpgradeRollout, state, msg string) {
 	for _, id := range r.NodeIDs.V {
 		s.dropFlight(r.ID, id)
 	}
+	s.dropRollbackFlights(r)
 }
 
 func (s *Server) announceRollout(r *store.UpgradeRollout) {
