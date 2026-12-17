@@ -157,9 +157,29 @@ type ProtocolSpec struct {
 	// server side. Default off.
 	OVPNClientToClient bool     `json:"ovpnClientToClient,omitempty"`
 	OVPNRoutes         []string `json:"ovpnRoutes,omitempty"`
-	OVPNMaxClients     int      `json:"ovpnMaxClients,omitempty"`
-	OVPNStaticIP       bool     `json:"ovpnStaticIp,omitempty"`
-	OVPNTLSServerKey   string   `json:"ovpnTlsServerKey,omitempty"` // sealed at rest
+	// OVPNMultiRemote opts the client profile into multi-remote
+	// failover: after the primary remote (this inbound's node host
+	// and port) the profile lists OVPNBackupRemotes in order, and
+	// the client falls through them when a connect attempt fails.
+	// Backup entries are explicit "host:port" strings configured by
+	// the admin on this inbound (they are NOT collected from other
+	// inbounds: a user's certificate and its tls-crypt-v2 client key
+	// are bound to this inbound's server key, so another inbound
+	// would reject the profile anyway). All backups share the
+	// inbound's protocol — the profile's single proto line is
+	// global — so a backup must serve the same TCP/UDP flavour.
+	OVPNMultiRemote bool `json:"ovpnMultiRemote,omitempty"`
+	// OVPNBackupRemotes are "host:port" entries written as extra
+	// remote lines after the primary remote, in list order. Only
+	// used when OVPNMultiRemote is on.
+	OVPNBackupRemotes []string `json:"ovpnBackupRemotes,omitempty"`
+	// OVPNRemoteRandom writes remote-random into the profile (only
+	// together with OVPNMultiRemote): the client shuffles the
+	// remote list on each connect instead of trying in order.
+	OVPNRemoteRandom bool   `json:"ovpnRemoteRandom,omitempty"`
+	OVPNMaxClients   int    `json:"ovpnMaxClients,omitempty"`
+	OVPNStaticIP     bool   `json:"ovpnStaticIp,omitempty"`
+	OVPNTLSServerKey string `json:"ovpnTlsServerKey,omitempty"` // sealed at rest
 
 	UDP bool `json:"udp,omitempty"` // socks
 

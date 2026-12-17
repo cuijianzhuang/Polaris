@@ -264,6 +264,15 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
           <label className="chk full"><input type="checkbox" checked={!!p.ovpnRedirectGw} onChange={(e) => setP({ ovpnRedirectGw: e.target.checked })} />{t('全局转发（redirect-gateway，客户端全部流量走隧道）')}</label>
           <label className="chk full"><input type="checkbox" checked={!!p.ovpnStaticIp} onChange={(e) => setP({ ovpnStaticIp: e.target.checked })} />{t('静态 IP（每位用户固定隧道地址，面板按地址池顺序分配）')}</label>
           <label className="chk full"><input type="checkbox" checked={!!p.ovpnClientToClient} onChange={(e) => setP({ ovpnClientToClient: e.target.checked })} />{t('客户端互访（client-to-client，客户端之间及彼此宣告的子网可互通）')}</label>
+          <label className="chk full"><input type="checkbox" checked={!!p.ovpnMultiRemote} onChange={(e) => setP({ ovpnMultiRemote: e.target.checked })} />{t('多入口故障转移（multi-remote，主入口连不上时按顺序尝试备用入口）')}</label>
+          {!!p.ovpnMultiRemote && (
+            <>
+              <Field label={t('备用入口')} htmlFor="f-ovpn-backups" hint={t('逗号分隔的 host:port，按填写顺序写在主入口之后；备用入口必须与本入站同协议（TCP/UDP 由入站决定，配置只有一行 proto），且那一端必须能验证本面板 CA、用户在该端持有可用证书，否则连过去也会被拒绝')}>
+                <GlassFieldInput inputClassName="mono" id="f-ovpn-backups" value={(p.ovpnBackupRemotes ?? []).join(',')} onChange={(e) => setP({ ovpnBackupRemotes: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} placeholder="backup.example.com:1194" />
+              </Field>
+              <label className="chk full"><input type="checkbox" checked={!!p.ovpnRemoteRandom} onChange={(e) => setP({ ovpnRemoteRandom: e.target.checked })} />{t('随机顺序（remote-random，每次连接打乱入口顺序，不再按主→备顺序尝试）')}</label>
+            </>
+          )}
         </div>
       )}
 

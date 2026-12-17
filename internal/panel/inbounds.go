@@ -158,6 +158,9 @@ func (s *Server) prepareInbound(m *model.Inbound) error {
 		if m.Protocol.VPNPoolV4 == "" {
 			return fmt.Errorf("OpenVPN 入站需要填写 IPv4 地址池")
 		}
+		if err := validateOVPNBackupRemotes(m.Protocol.OVPNBackupRemotes); err != nil {
+			return err
+		}
 	}
 	if m.Protocol.Type == model.ProtoTUIC && m.Security.Type == model.SecTLS && len(m.Security.ALPN) == 0 {
 		m.Security.ALPN = []string{"h3"} // clients offer h3; a server without ALPN rejects the handshake
