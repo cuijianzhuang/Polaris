@@ -659,6 +659,7 @@ func (s *Server) deleteNodeCascade(id string) ([]string, error) {
 		tx.Where("node_id = ?", id).Delete(&store.NodeLatency{})
 		tx.Where("node_id = ?", id).Delete(&store.NodeExternalMetric{})
 		tx.Where("node_id = ?", id).Delete(&store.UserNodeQuota{})
+		tx.Where("node_id = ?", id).Delete(&store.PlanNodeLimit{})
 		tx.Where("node_id = ?", id).Delete(&store.TrafficCursor{})
 		tx.Where("node_id = ?", id).Delete(&store.TrafficBatchSeen{})
 		if err := tx.Where("key = ?", "agent-traffic:"+id).Delete(&store.OperationalStatus{}).Error; err != nil {

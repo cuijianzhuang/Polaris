@@ -159,6 +159,13 @@ func applyPlan(tx *gorm.DB, u *store.User, p *store.Group, renew bool, now time.
 	if err := setPlanMembership(tx, u.ID, p.ID); err != nil {
 		return "", err
 	}
+	// The plan's per-node caps materialise into the user's quota rows
+	// (plan-node-limits §4.3): plan-sourced caps become exactly the plan's
+	// definitions; caps an admin set by hand are never overwritten.
+	limitDefs := planNodeLimits(tx, p.ID)
+	if _, err := materializeNodeLimits(tx, u, limitDefs); err != nil {
+		return "", err
+	}
 	if prevFwdSource == "grant" && prevFwdEnt.FwdMax > 0 {
 		// Never silent: a direct grant the admin gave this user is gone,
 		// replaced by the plan's terms.
@@ -206,6 +213,9 @@ func applyPlan(tx *gorm.DB, u *store.User, p *store.Group, renew bool, now time.
 	if reset {
 		detail += "，流量已清零"
 	}
+	if len(limitDefs) > 0 {
+		detail += "，节点上限：" + nodeLimitDetail(tx, limitDefs)
+	}
 	return detail, nil
 }
 
@@ -232,6 +242,7 @@ func (s *Server) listPlans(c *gin.Context) {
 	inbounds, nodes := groupMembers(s.st.DB, ids)
 	users := countBy(s.st.DB, &store.User{}, "plan_id", ids)
 	rates := plansNodeRates(s.st.DB, ids)
+	limits := plansNodeLimits(s.st.DB, ids)
 	out := make([]planView, len(ps))
 	for i := range ps {
 		ps[i].InboundIDs, ps[i].NodeIDs = nonNilStrs(inbounds[ps[i].ID]), nonNilStrs(nodes[ps[i].ID])
@@ -239,6 +250,10 @@ func (s *Server) listPlans(c *gin.Context) {
 		ps[i].NodeRates = rates[ps[i].ID]
 		if ps[i].NodeRates == nil {
 			ps[i].NodeRates = map[string]float64{}
+		}
+		ps[i].NodeLimits = limits[ps[i].ID]
+		if ps[i].NodeLimits == nil {
+			ps[i].NodeLimits = map[string]int64{}
 		}
 		out[i] = planView{Group: ps[i], FallbackName: names[ps[i].FallbackID]}
 	}
@@ -265,6 +280,9 @@ type planReq struct {
 	// NodeRates replaces node multipliers for the plan's users (nil =
 	// unchanged; professional edition).
 	NodeRates map[string]float64 `json:"nodeRates"`
+	// NodeLimits replaces the plan's per-node traffic caps, in bytes
+	// (nil = unchanged; professional edition).
+	NodeLimits map[string]int64 `json:"nodeLimits"`
 	// ViewGroups binds an ordered list of subscription view groups
 	// (nil = unchanged).
 	ViewGroups *[]string `json:"viewGroups"`
@@ -331,6 +349,64 @@ func (s *Server) savePlan(c *gin.Context, g *store.Group, create bool) {
 			return
 		}
 		g.NodeRates = nonZeroRates(req.NodeRates)
+	}
+	for _, l := range req.NodeLimits {
+		if l < 0 {
+			badRequest(c, errors.New("节点流量上限不能为负"))
+			return
+		}
+	}
+	if req.NodeLimits != nil {
+		// Only nodes the plan reaches can carry a cap (§3.3): the
+		// effective reach follows the level and bindings this save is
+		// about to write, so caps on unreachable nodes are dropped
+		// instead of stored as dead configuration.
+		level := g.Level
+		if req.Level != nil {
+			level = *req.Level
+		}
+		bound := req.NodeIDs
+		if bound == nil {
+			_, existing := groupMembers(s.st.DB, []string{g.ID})
+			bound = existing[g.ID]
+		}
+		filtered := filterPlanNodeLimits(req.NodeLimits, planReachSet(s.st.DB, level, bound))
+		old := planNodeLimits(s.st.DB, g.ID)
+		if !maps.Equal(filtered, old) {
+			if !s.requireFeature(c, license.FeaturePlanAddons) {
+				return
+			}
+			if err := s.st.DB.Transaction(func(tx *gorm.DB) error {
+				if err := tx.Where("plan_id = ?", g.ID).Delete(&store.PlanNodeLimit{}).Error; err != nil {
+					return err
+				}
+				for node, l := range filtered {
+					if err := tx.Create(&store.PlanNodeLimit{PlanID: g.ID, NodeID: node, Limit: l}).Error; err != nil {
+						return err
+					}
+				}
+				return nil
+			}); err != nil {
+				dbError(c, err)
+				return
+			}
+			// A definition change syncs to the users already on the
+			// plan at once (§4.2): plan-sourced caps are reconciled,
+			// manual caps survive, and the whole sync leaves exactly
+			// one summary audit.
+			onPlan, affected, failed, changedNodes := s.syncPlanNodeLimits(g, filtered)
+			for _, n := range changedNodes {
+				s.MarkDirty("plan node limits synced", n)
+			}
+			summary := nodeLimitChanges(s.st.DB, old, filtered)
+			if onPlan == 0 {
+				s.auditCtx(c, "plan.node_limits_changed", g.Name, summary)
+			} else {
+				s.auditCtx(c, "plan.node_limits_synced", g.Name,
+					fmt.Sprintf("同步 %d 名在册用户（%d 名有变化，失败 %d）；%s", onPlan, affected, failed, summary))
+			}
+		}
+		g.NodeLimits = filtered
 	}
 	if req.FallbackID != "" {
 		if _, err := loadPlan(s.st.DB, req.FallbackID); err != nil {

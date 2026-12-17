@@ -78,3 +78,20 @@ func plansNodeRates(db *gorm.DB, ids []string) map[string]map[string]float64 {
 	}
 	return out
 }
+
+// plansNodeLimits returns each plan's per-node traffic caps.
+func plansNodeLimits(db *gorm.DB, ids []string) map[string]map[string]int64 {
+	out := map[string]map[string]int64{}
+	if len(ids) == 0 {
+		return out
+	}
+	var rs []store.PlanNodeLimit
+	db.Where("plan_id IN ?", ids).Find(&rs)
+	for _, r := range rs {
+		if out[r.PlanID] == nil {
+			out[r.PlanID] = map[string]int64{}
+		}
+		out[r.PlanID][r.NodeID] = r.Limit
+	}
+	return out
+}

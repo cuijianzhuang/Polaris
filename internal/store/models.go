@@ -466,6 +466,9 @@ type Group struct {
 	// NodeRates overrides node traffic multipliers for the plan's users
 	// (professional edition), filled per request.
 	NodeRates map[string]float64 `gorm:"-" json:"nodeRates,omitempty"`
+	// NodeLimits caps each plan user's traffic on a node per period
+	// (professional edition), filled per request.
+	NodeLimits map[string]int64 `gorm:"-" json:"nodeLimits,omitempty"`
 	// ViewGroups binds an ordered list of SubViewGroup ids whose
 	// presentation pipeline runs over this plan's users' subscriptions.
 	// Empty = subscriptions render exactly as before view groups existed.
@@ -1258,7 +1261,7 @@ func AllModels() []any {
 		&UserIPSighting{}, &SubFetchStat{}, &UserDestStat{},
 		&TrafficDaily{}, &TagTrafficDaily{}, &NodeMetric{}, &NodeResourceAlert{}, &AdminSession{}, &PortalSession{}, &PortalSessionEpoch{}, &LoginBan{}, &InboundHealth{}, &SSOProvider{}, &SSOBinding{}, &UserSSOBinding{}, &GroupNode{}, &NodeTrafficDaily{}, &NodeNetBoot{}, &NodeCost{},
 		&DNSConfig{}, &RuleSet{}, &APIToken{}, &IdempotencyKey{}, &Webhook{}, &WebhookDelivery{}, &Plugin{},
-		&Order{}, &RedeemCode{}, &TrafficPack{}, &PlanNodeRate{}, &UserNotice{},
+		&Order{}, &RedeemCode{}, &TrafficPack{}, &PlanNodeRate{}, &PlanNodeLimit{}, &UserNotice{},
 		&ClusterOperation{}, &ClusterDelivery{}, &OperationalStatus{}, &NotificationState{}, &RelayBusinessStatus{}, &PaymentReceipt{}, &ShopBuyerLock{}, &RefundJob{}, &USDTReservation{}, &TrafficInbox{}, &TrafficCursor{}, &TrafficBatchSeen{}, &ClusterLease{}, &ClusterSecret{}, &AgentPresence{}, &BusPayload{}, &EphemeralKV{}, &ClusterMember{}, &Coupon{}, &CouponUse{}, &Ticket{}, &TicketMessage{}, &NodeProvider{}, &ProbeTarget{}, &NodeLatency{}, &NodeRouteTrace{}, &NodeRouteLine{}, &NodeRouteSchedule{}, &NodeRouteScheduleState{}, &NodeMediaCheck{}, &NodeUnlock{}, &UnlockClient{}, &UnlockTrafficDay{}, &NodeGame{}, &GameTrafficDay{}, &GameSession{}, &UpgradeRollout{}, &NodeExternalMetric{}, &CDNIPReport{}, &NodeLineAccess{},
 		&RemotePanel{}, &HAJoinToken{}, &HAPeer{}, &VPNCa{}, &UserOVPNCert{}, &OVPNProfileToken{}, &OVPNServerCert{}, &OVPNStaticIP{}, &OVPNCertAlert{},
 	}
@@ -1556,12 +1559,16 @@ type NodeExternalMetric struct {
 // not refill on a traffic reset) and a per-period cap on the node. Bytes are
 // counted after the node's multiplier.
 type UserNodeQuota struct {
-	UserID    string    `gorm:"primaryKey;size:32" json:"userId"`
-	NodeID    string    `gorm:"primaryKey;size:32;index" json:"nodeId"`
-	Extra     int64     `json:"extra"`     // traffic pack size
-	ExtraUsed int64     `json:"extraUsed"` // drawn from the pack so far
-	Limit     int64     `json:"limit"`     // cap on this node per period, 0 = none
-	Used      int64     `json:"used"`      // traffic on this node this period
+	UserID    string `gorm:"primaryKey;size:32" json:"userId"`
+	NodeID    string `gorm:"primaryKey;size:32;index" json:"nodeId"`
+	Extra     int64  `json:"extra"`     // traffic pack size
+	ExtraUsed int64  `json:"extraUsed"` // drawn from the pack so far
+	Limit     int64  `json:"limit"`     // cap on this node per period, 0 = none
+	Used      int64  `json:"used"`      // traffic on this node this period
+	// Source says who owns Limit: "" / "manual" = an admin set it in the
+	// user drawer, "plan" = materialised from the user's plan. The pack
+	// (Extra) is always the admin's, whatever the source.
+	Source    string    `gorm:"size:8" json:"source"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
@@ -1838,6 +1845,15 @@ type PlanNodeRate struct {
 	PlanID string  `gorm:"primaryKey;size:32"`
 	NodeID string  `gorm:"primaryKey;size:32;index"`
 	Rate   float64 `gorm:"not null"`
+}
+
+// PlanNodeLimit is a plan's per-node traffic cap for its users,
+// materialised into UserNodeQuota.Limit when the plan applies. Only
+// non-zero rows are stored: no row = the node is uncapped for the plan.
+type PlanNodeLimit struct {
+	PlanID string `gorm:"primaryKey;size:32"`
+	NodeID string `gorm:"primaryKey;size:32;index"`
+	Limit  int64  `gorm:"not null"` // bytes per period, counted after the node multiplier
 }
 
 // USDTReservation prevents independent panel instances from quoting the same
