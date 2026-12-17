@@ -490,6 +490,7 @@ const m: Record<string, string> = {
   "静态 IP（每位用户固定隧道地址，面板按地址池顺序分配）": "Static IP (a fixed tunnel address per user, allocated by the panel in pool order)",
   "客户端互访（client-to-client，客户端之间及彼此宣告的子网可互通）": "Client-to-client (clients can reach each other and each other's announced subnets)",
   "多入口故障转移（multi-remote，主入口连不上时按顺序尝试备用入口）": "Multi-remote failover (when the primary entry is unreachable, backups are tried in order)",
+  "要求 TOTP 二次验证（仅证书 + 密码模式：密码须为「VPN 密码 + 6 位动态码」，未在用户中心绑定 TOTP 的用户将被拒绝连接）": "Require TOTP second factor (certificate + password mode only: the password must be \"VPN password + 6-digit code\"; users who have not bound TOTP in the user center are refused)",
   "备用入口": "Backup entries",
   "逗号分隔的 host:port，按填写顺序写在主入口之后；备用入口必须与本入站同协议（TCP/UDP 由入站决定，配置只有一行 proto），且那一端必须能验证本面板 CA、用户在该端持有可用证书，否则连过去也会被拒绝": "Comma-separated host:port entries, written after the primary remote in the order given; a backup must speak the same protocol as this inbound (TCP/UDP is set by the inbound — the profile has a single proto line), and that endpoint must be able to verify this panel's CA with a usable certificate for the user, or the connection will be rejected there",
   "随机顺序（remote-random，每次连接打乱入口顺序，不再按主→备顺序尝试）": "Random order (remote-random: shuffle the entry order on each connect instead of primary-then-backup)",

@@ -61,6 +61,12 @@ type Options struct {
 	APIListen    string // loopback address for the core's management API
 	// AuthURL is the agent-local callback for cores that support external auth.
 	AuthURL string
+	// HelperPath is the agent binary's path, for adapters whose
+	// rendered scripts call back into the agent (the OpenVPN TOTP
+	// verify helper). Empty means os.Executable(), which is the
+	// agent binary in production; tests that render configs from a
+	// different process set it explicitly.
+	HelperPath string
 	// Limit, when set, routes users listed in NodeSpec.UserLimits through
 	// the agent's limiter and back (cores with per-user routing only).
 	Limit *model.LimitWire

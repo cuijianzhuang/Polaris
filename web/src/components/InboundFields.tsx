@@ -273,6 +273,7 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
               <label className="chk full"><input type="checkbox" checked={!!p.ovpnRemoteRandom} onChange={(e) => setP({ ovpnRemoteRandom: e.target.checked })} />{t('随机顺序（remote-random，每次连接打乱入口顺序，不再按主→备顺序尝试）')}</label>
             </>
           )}
+          <label className="chk full"><input type="checkbox" checked={!!p.ovpnTotpRequired} onChange={(e) => setP({ ovpnTotpRequired: e.target.checked })} />{t('要求 TOTP 二次验证（仅证书 + 密码模式：密码须为「VPN 密码 + 6 位动态码」，未在用户中心绑定 TOTP 的用户将被拒绝连接）')}</label>
         </div>
       )}
 

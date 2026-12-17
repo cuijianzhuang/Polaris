@@ -14,9 +14,18 @@ import (
 	"syscall"
 
 	"github.com/cuijianzhuang/polaris/internal/agent"
+	"github.com/cuijianzhuang/polaris/internal/core/openvpn"
 )
 
 func main() {
+	// ovpn-auth is the OpenVPN TOTP verify helper (ovpn-totp): the
+	// daemon's rendered auth.sh execs the agent binary under this
+	// subcommand per login attempt. It must run before any flag
+	// parsing or panel setup, and it only ever reads the instance
+	// directory and the credentials file it is handed.
+	if len(os.Args) > 1 && os.Args[1] == "ovpn-auth" {
+		os.Exit(openvpn.RunAuthHelper(os.Args[2:]))
+	}
 	panelURL := flag.String("panel", os.Getenv("POLARIS_PANEL"), "panel agent endpoint, e.g. https://panel.example.com:9443")
 	token := flag.String("token", "", "one-time install token (first run only)")
 	caSHA := flag.String("ca-sha256", "", "panel CA fingerprint (first run only)")

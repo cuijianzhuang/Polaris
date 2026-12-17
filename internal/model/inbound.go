@@ -176,9 +176,15 @@ type ProtocolSpec struct {
 	// OVPNRemoteRandom writes remote-random into the profile (only
 	// together with OVPNMultiRemote): the client shuffles the
 	// remote list on each connect instead of trying in order.
-	OVPNRemoteRandom bool   `json:"ovpnRemoteRandom,omitempty"`
-	OVPNMaxClients   int    `json:"ovpnMaxClients,omitempty"`
-	OVPNStaticIP     bool   `json:"ovpnStaticIp,omitempty"`
+	OVPNRemoteRandom bool `json:"ovpnRemoteRandom,omitempty"`
+	OVPNMaxClients   int  `json:"ovpnMaxClients,omitempty"`
+	OVPNStaticIP     bool `json:"ovpnStaticIp,omitempty"`
+	// OVPNTOTPRequired makes certificate+password authentication on
+	// this inbound demand a TOTP second factor (ovpn-totp): the
+	// password field must carry password+6-digit code, and users who
+	// have not bound a TOTP seed in the user center are refused.
+	// Meaningful only with OVPNMode == "certpass"; default off.
+	OVPNTOTPRequired bool   `json:"ovpnTotpRequired,omitempty"`
 	OVPNTLSServerKey string `json:"ovpnTlsServerKey,omitempty"` // sealed at rest
 
 	UDP bool `json:"udp,omitempty"` // socks
