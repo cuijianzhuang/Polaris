@@ -227,12 +227,22 @@ type User struct {
 	// VPNPasswordEnc is Box-sealed; both empty = VPN not provisioned.
 	// Uniqueness of VPNUsername is enforced by the panel (a unique
 	// index would reject the many empty values).
-	VPNUsername    string     `gorm:"size:64;index" json:"vpnUsername,omitempty"`
-	VPNPasswordEnc string     `gorm:"size:255" json:"-"`
-	TrafficLimit   int64      `json:"trafficLimit"` // bytes, 0 = unlimited
-	UsedUp         int64      `json:"usedUp"`
-	UsedDown       int64      `json:"usedDown"`
-	ExpireAt       *time.Time `gorm:"index:idx_users_status_expire,priority:2" json:"expireAt"`
+	VPNUsername    string `gorm:"size:64;index" json:"vpnUsername,omitempty"`
+	VPNPasswordEnc string `gorm:"size:255" json:"-"`
+	// OpenVPN TOTP second factor (ovpn-totp): the user's authenticator
+	// seed for certificate+password inbounds that require it. Both
+	// fields are Box-sealed like VPNPasswordEnc. VPNTOTPPendingEnc
+	// holds a seed the user generated in the portal but has not yet
+	// proven with a valid code — it authenticates nothing until
+	// VPNTOTPEnabled flips, at which point the pending seed moves to
+	// VPNTOTPSecretEnc and the old seed stops working immediately.
+	VPNTOTPSecretEnc  string     `gorm:"column:vpn_totp_secret_enc;size:255" json:"-"`
+	VPNTOTPPendingEnc string     `gorm:"column:vpn_totp_pending_enc;size:255" json:"-"`
+	VPNTOTPEnabled    bool       `gorm:"column:vpn_totp_enabled" json:"vpnTotpEnabled"`
+	TrafficLimit      int64      `json:"trafficLimit"` // bytes, 0 = unlimited
+	UsedUp            int64      `json:"usedUp"`
+	UsedDown          int64      `json:"usedDown"`
+	ExpireAt          *time.Time `gorm:"index:idx_users_status_expire,priority:2" json:"expireAt"`
 	// ExpireAfterDays starts the validity period on first use (ExpireAt is
 	// set when traffic is first seen).
 	ExpireAfterDays int    `json:"expireAfterDays"`
