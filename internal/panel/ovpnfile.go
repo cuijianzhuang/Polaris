@@ -2,12 +2,65 @@ package panel
 
 import (
 	"fmt"
+	"net"
+	"strconv"
 	"strings"
 
 	"github.com/cuijianzhuang/polaris/internal/model"
 	"github.com/cuijianzhuang/polaris/internal/pki"
 	"github.com/cuijianzhuang/polaris/internal/store"
 )
+
+// maxOVPNBackupRemotes caps the failover list: more remotes than a
+// client can plausibly fall through are a configuration smell, and
+// each one costs a full connect timeout on total failure.
+const maxOVPNBackupRemotes = 16
+
+// validateOVPNBackupRemotes checks the admin-configured failover
+// entries of an OpenVPN inbound: each must be a "host:port" pair
+// with a valid IP or hostname and a port in 1–65535. It runs at
+// inbound save time (prepareInbound) so a bad entry is a 400, never
+// a broken profile discovered by a user.
+func validateOVPNBackupRemotes(entries []string) error {
+	if len(entries) > maxOVPNBackupRemotes {
+		return fmt.Errorf("OpenVPN 备用入口最多 %d 个", maxOVPNBackupRemotes)
+	}
+	for _, e := range entries {
+		host, portStr, err := net.SplitHostPort(strings.TrimSpace(e))
+		if err != nil {
+			return fmt.Errorf("OpenVPN 备用入口 %q 格式应为 host:port：%v", e, err)
+		}
+		port, err := strconv.Atoi(portStr)
+		if err != nil || port < 1 || port > 65535 {
+			return fmt.Errorf("OpenVPN 备用入口 %q 的端口应在 1–65535 之间", e)
+		}
+		if !validRemoteHost(host) {
+			return fmt.Errorf("OpenVPN 备用入口 %q 的主机不是合法 IP 或主机名", e)
+		}
+	}
+	return nil
+}
+
+// validRemoteHost accepts an IP literal or an RFC 1123 hostname.
+func validRemoteHost(host string) bool {
+	if net.ParseIP(host) != nil {
+		return true
+	}
+	if host == "" || len(host) > 253 || strings.HasPrefix(host, ".") || strings.HasSuffix(host, ".") {
+		return false
+	}
+	for _, label := range strings.Split(host, ".") {
+		if label == "" || len(label) > 63 || strings.HasPrefix(label, "-") || strings.HasSuffix(label, "-") {
+			return false
+		}
+		for _, r := range label {
+			if (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '-' {
+				return false
+			}
+		}
+	}
+	return true
+}
 
 // assembleOVPN builds the single-file client profile for one user and
 // one OpenVPN inbound (design openvpn-module §5): CA, certificate and
@@ -37,6 +90,22 @@ func (s *Server) assembleOVPN(u *store.User, in *store.Inbound, node *store.Node
 	}
 	b.WriteString("client\ndev tun\nproto " + proto + "\n")
 	fmt.Fprintf(&b, "remote %s %d\n", host, m.Port)
+	if m.Protocol.OVPNMultiRemote {
+		// Failover remotes in configured order, after the primary.
+		// Entries were validated at inbound save time; the parse
+		// here cannot fail for stored data, but skip defensively
+		// rather than emit a malformed remote line.
+		for _, e := range m.Protocol.OVPNBackupRemotes {
+			bh, bp, err := net.SplitHostPort(strings.TrimSpace(e))
+			if err != nil {
+				continue
+			}
+			fmt.Fprintf(&b, "remote %s %s\n", bh, bp)
+		}
+		if m.Protocol.OVPNRemoteRandom {
+			b.WriteString("remote-random\n")
+		}
+	}
 	b.WriteString("resolv-retry infinite\nnobind\npersist-key\npersist-tun\nremote-cert-tls server\n")
 	b.WriteString("data-ciphers AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305\nauth SHA256\nverb 3\n")
 	if m.Protocol.OVPNMode == "certpass" {
