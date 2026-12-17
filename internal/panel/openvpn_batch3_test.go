@@ -185,3 +185,73 @@ func TestOVPNStaticIPAllocationStable(t *testing.T) {
 		t.Fatalf("allocations = %v", got)
 	}
 }
+
+func TestOVPNStaticIPReleasedOnRevoke(t *testing.T) {
+	s, c, aliceID := ovpnFixture(t, []string{model.VPNOpenVPNFeature})
+	var in store.Inbound
+	if err := s.st.DB.First(&in, "id = ?", "o1").Error; err != nil {
+		t.Fatal(err)
+	}
+	m := s.toModelInbound(&in)
+	m.Protocol.OVPNStaticIP = true
+	in.Protocol = store.NewJSON(m.Protocol)
+	if err := s.st.DB.Save(&in).Error; err != nil {
+		t.Fatal(err)
+	}
+	issue := func(id string) {
+		t.Helper()
+		if code, out := c.do("POST", "/users/"+id+"/ovpn-cert", nil); code != 200 {
+			t.Fatalf("issue %s: %d %v", id, code, out)
+		}
+	}
+	alloc := func() map[string]string {
+		spec := specInbound(t, s, "o1")
+		got := map[string]string{}
+		for _, u := range spec.Users {
+			got[u.VPNUsername] = u.VPNStaticIP
+		}
+		return got
+	}
+	issue(aliceID)
+	_, bob := c.do("POST", "/users", map[string]any{"username": "bob", "nodeIds": []string{"n1"}})
+	bobID := bob["id"].(string)
+	if code, out := c.do("PUT", "/users/"+bobID, map[string]any{
+		"username": "bob", "vpnUsername": "bob-vpn", "vpnPassword": "secret-2",
+	}); code != 200 {
+		t.Fatalf("bob credentials: %d %v", code, out)
+	}
+	issue(bobID)
+	if got := alloc(); got["alice-vpn"] != "10.11.0.2" || got["bob-vpn"] != "10.11.0.3" {
+		t.Fatalf("allocations = %v", got)
+	}
+
+	// Revoking alice's device releases her pinned address...
+	if code, out := c.do("DELETE", "/users/"+aliceID+"/ovpn-cert", nil); code != 200 {
+		t.Fatalf("revoke: %d %v", code, out)
+	}
+	var n int64
+	if err := s.st.DB.Model(&store.OVPNStaticIP{}).Where("user_id = ?", aliceID).Count(&n).Error; err != nil {
+		t.Fatal(err)
+	}
+	if n != 0 {
+		t.Fatalf("static rows after revoke = %d, want 0", n)
+	}
+	// ...so a fresh issue takes the lowest free address again
+	// (.2, not .4), while bob keeps his.
+	issue(aliceID)
+	if got := alloc(); got["alice-vpn"] != "10.11.0.2" || got["bob-vpn"] != "10.11.0.3" {
+		t.Fatalf("allocations after re-issue = %v", got)
+	}
+
+	// A deliberate reissue of the live device keeps its address.
+	var alice store.User
+	if err := s.st.DB.First(&alice, "id = ?", aliceID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.reissueOVPNCertForDevice(&alice, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := alloc(); got["alice-vpn"] != "10.11.0.2" {
+		t.Fatalf("allocations after live reissue = %v", got)
+	}
+}
