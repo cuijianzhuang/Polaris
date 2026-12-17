@@ -65,13 +65,14 @@ type SessionRow = {
   deviceId?: string; deviceName?: string
 }
 
-// Session device label, same wording as the roster column: the
-// default device reads 默认设备, a named device shows its name (or
-// 未命名设备) plus the ~DeviceID suffix, and an unattributed row
-// shows "—".
+// Session device label, same wording as the roster column: a
+// device with a name shows it (the default device can be renamed
+// too), an unnamed default device reads 默认设备, an unnamed named
+// device reads 未命名设备, both named devices carrying the
+// ~DeviceID suffix, and an unattributed row shows "—".
 function sessionDeviceLabel(r: SessionRow): string {
   if (r.deviceId === undefined) return '—'
-  if (!r.deviceId) return t('默认设备')
+  if (!r.deviceId) return r.deviceName || t('默认设备')
   return `${r.deviceName || t('未命名设备')} · ~${r.deviceId}`
 }
 
@@ -511,9 +512,7 @@ export default function OpenVPN() {
                     {r.email && <span className="small mute"> {r.email}</span>}
                   </td>
                   <td data-label={t('VPN 用户名')} className="mono">{r.vpnUsername}</td>
-                  <td data-label={t('设备')}>{r.deviceId
-                    ? <>{r.deviceName || t('未命名设备')}<span className="small mute mono"> · ~{r.deviceId}</span></>
-                    : t('默认设备')}</td>
+                  <td data-label={t('设备')}>{r.deviceName || (r.deviceId ? t('未命名设备') : t('默认设备'))}{r.deviceId && <span className="small mute mono"> · ~{r.deviceId}</span>}</td>
                   <td data-label={t('序列号')} className="mono" title={r.serial}>{r.serial.slice(0, 12)}…</td>
                   <td data-label={t('状态')}>{r.status === 'active' ? <span className="tag">{statusLabel[r.status]}</span> : <span className="tag off">{statusLabel[r.status]}</span>}</td>
                   <td data-label={t('签发')} className="mono">{date(r.issuedAt)}</td>

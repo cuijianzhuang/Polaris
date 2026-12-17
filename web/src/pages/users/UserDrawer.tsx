@@ -614,7 +614,7 @@ export function OVPNCertSection({ userId }: { userId: string }) {
     setBusy(true); setErr('')
     try { await fn(); data.reload() } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
-  const label = (r: OVPNDeviceRow) => r.deviceId ? (r.deviceName || t('未命名设备')) : t('默认设备')
+  const label = (r: OVPNDeviceRow) => r.deviceName || (r.deviceId ? t('未命名设备') : t('默认设备'))
   const statusText = (r: OVPNDeviceRow) => r.status === 'active' ? t('有效') : r.status === 'revoked' ? t('已吊销') : t('已过期')
   return (
     <details className="more" open={devices.length > 0}>
