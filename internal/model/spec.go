@@ -45,6 +45,12 @@ type User struct {
 	OVPNSubnets    []string `json:"ovpnSubnets,omitempty"`
 	OVPNPushRoutes []string `json:"ovpnPushRoutes,omitempty"`
 	OVPNPushDNS    []string `json:"ovpnPushDns,omitempty"`
+	// OVPNGroups are the names of the panel user groups this user
+	// belongs to, populated only for OpenVPN inbounds: the adapter's
+	// inter-client grading ("group") and directional group rules key
+	// on them. A user in no group is groupless and, under graded
+	// enforcement, reaches no other client.
+	OVPNGroups []string `json:"ovpnGroups,omitempty"`
 	// SSSeed is a per-user random secret; SS 2022 PSKs are derived from it so
 	// that every cipher gets a key of the right length.
 	SSSeed string `json:"ssSeed,omitempty"`

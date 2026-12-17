@@ -102,6 +102,11 @@ export default function OpenVPN() {
   const { nodes } = useNodes()
   const inbounds = useLoad((signal) => get<Inbound[]>('/inbounds?core=openvpn', signal))
   const sessions = useLoad((signal) => get<SessionRow[]>('/openvpn/sessions', signal))
+  // Summary strip: one aggregate endpoint whose counts are defined
+  // to match the sections below (sessions counted from the same
+  // rows, expiring with the roster's 30-day predicate).
+  const summary = useLoad((signal) => get<{ nodes: number; sessions: number; certs: number; expiring: number }>('/openvpn/summary', signal))
+  usePoll(summary.reload, 15000)
   // Live blocks poll on the site's usual live cadence (15s, cf.
   // TagTraffic / UserNotices): usePoll pauses while the tab is
   // hidden and refreshes on return; a failed poll keeps the data
@@ -190,6 +195,26 @@ export default function OpenVPN() {
     const res = await run(() => post<{ url: string; expiresAt: string }>('/openvpn/certs/token-link', { userId: linkRow.userId, inboundId: linkInbound, certId: linkRow.id }))
     if (res) setLinkResult(res)
   }
+  // Admin direct download: same modal shape as the one-time link
+  // (pick the inbound for this certificate), but the admin receives
+  // the profile file itself. The file name follows the server's
+  // download naming rule (sanitised inbound tag + .ovpn).
+  const [dlRow, setDlRow] = useState<RosterRow | null>(null)
+  const [dlInbound, setDlInbound] = useState('')
+  const openDlModal = (r: RosterRow) => {
+    setDlRow(r)
+    setDlInbound(inbounds.data?.[0]?.id ?? '')
+  }
+  const doDownload = async () => {
+    if (!dlRow || !dlInbound) return
+    const tag = inbounds.data?.find((i) => i.id === dlInbound)?.tag ?? 'openvpn'
+    const name = tag.replace(/[^a-zA-Z0-9-_]/g, '-') + '.ovpn'
+    const ok = await run(async () => {
+      await download(`/openvpn/certs/download?userId=${encodeURIComponent(dlRow.userId)}&inboundId=${encodeURIComponent(dlInbound)}&certId=${encodeURIComponent(dlRow.id)}`, name)
+      return true
+    }, t('已下载'))
+    if (ok) setDlRow(null)
+  }
   // Per-inbound enabled overrides so a toggle refreshes just that
   // row instead of reloading the whole table.
   const [enabledOverride, setEnabledOverride] = useState<Record<string, boolean>>({})
@@ -267,8 +292,20 @@ export default function OpenVPN() {
   return (
     <>
       <PageHeader title={t('OpenVPN')} sub={t('远程接入 VPN 模块：面板统一 CA 签发用户证书，节点只跑开源 openvpn 守护进程；用户在用户中心下载 .ovpn 即可连接')}>
+        <button className="btn md" type="button" disabled={busy} onClick={() => run(async () => download('/openvpn/support-bundle', 'polaris-openvpn-support.zip'), t('支持包已生成'))}>{t('生成支持包')}</button>
         <Link className="btn md" to="/inbounds">{t('去入站页新建')}</Link>
       </PageHeader>
+
+      {summary.data && (
+        <section className="card" style={{ paddingTop: 6, paddingBottom: 14 }}>
+          <div className="tchart-sum" style={{ marginTop: 4 }}>
+            <div><span>{t('OpenVPN 节点')}</span><b>{summary.data.nodes}</b></div>
+            <div><span>{t('在线会话')}</span><b>{summary.data.sessions}</b></div>
+            <div><span>{t('证书总数')}</span><b>{summary.data.certs}</b></div>
+            <div><span>{t('30 天内到期')}</span><b style={summary.data.expiring > 0 ? { color: 'var(--warn)' } : undefined}>{summary.data.expiring}</b></div>
+          </div>
+        </section>
+      )}
 
       {expiring.length > 0 && (
         <section className="card" style={{ borderColor: 'var(--warn)' }}>
@@ -484,7 +521,8 @@ export default function OpenVPN() {
                   <td data-label={t('可用入站')} className="mono">{r.inboundCount}</td>
                   <td className="rt-actions" style={{ textAlign: 'right' }}>
                     {r.status === 'active' && <>
-                      <button className="link" type="button" disabled={busy} onClick={() => openLinkModal(r)}>{t('生成一次性链接')}</button>
+                      <button className="link" type="button" disabled={busy} onClick={() => openDlModal(r)}>{t('下载 .ovpn')}</button>
+                      <button className="link" type="button" style={{ marginLeft: 12 }} disabled={busy} onClick={() => openLinkModal(r)}>{t('生成一次性链接')}</button>
                       <button className="link" type="button" style={{ marginLeft: 12 }} disabled={busy} onClick={async () => {
                         if (await confirm(t('给 {name} 重签证书？旧证书立即吊销，用户需重新下载 .ovpn。', { name: r.username })))
                           run(async () => { await post(`/users/${r.userId}/ovpn-cert/reissue`, { certId: r.id }); afterMutation() }, t('证书已重签'))
@@ -567,6 +605,23 @@ export default function OpenVPN() {
           </div>
         )}
       </section>
+      )}
+
+      {dlRow && (
+        <Modal title={t('管理员代下载')} onClose={() => setDlRow(null)} footer={<>
+          <GlassButton size="md" onClick={() => setDlRow(null)}>{t('取消')}</GlassButton>
+          <GlassButton size="md" material="tinted" disabled={busy || !dlInbound} onClick={doDownload}>{t('下载')}</GlassButton>
+        </>}>
+          <p style={{ marginTop: 0 }}>{t('为 {name} 下载 .ovpn 配置', { name: dlRow.username })}</p>
+          <div className="note bad" role="alert">{t('该文件包含该用户的私钥，拿到文件的人即可用这台设备的身份连接 VPN。请只通过可信渠道交给用户本人，不要留存或转发给第三方。')}</div>
+          <div style={{ marginTop: 12 }}>
+            <label className="lbl" htmlFor="ovpn-dl-inbound">{t('选择入站')}</label>
+            <select id="ovpn-dl-inbound" className="input" value={dlInbound} onChange={(e) => setDlInbound(e.target.value)}>
+              {(inbounds.data ?? []).map((inb) => <option key={inb.id} value={inb.id}>{inb.tag}</option>)}
+            </select>
+          </div>
+          <p className="hint">{t('下载内容与用户在用户中心自助下载的完全一致；每次代下载都会记入审计日志（操作管理员、目标用户、设备与入站）。用户对所选入站没有使用权时会被直接拒绝。')}</p>
+        </Modal>
       )}
 
       {linkRow && (

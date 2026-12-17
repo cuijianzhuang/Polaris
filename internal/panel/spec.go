@@ -249,6 +249,26 @@ func (s *Server) buildSpec(nodeID string) (*model.NodeSpec, map[string]string, e
 	// spec entries, one per certificate CN, all with the user's ID
 	// so daemon bytecount still books to the user.
 	ovpnByUser := map[string][]ovpnCNRef{}
+	// User -> panel user-group names, for the OpenVPN inter-client
+	// grading / group rules the adapter enforces on the node.
+	ovpnGroups := map[string][]string{}
+	if hasOpenVPNInbound(ins) {
+		var ug []struct {
+			UserID string
+			Name   string
+		}
+		if err := s.st.DB.Table("user_groups").
+			Select(`user_groups.user_id AS user_id, "groups".name AS name`).
+			Joins(`JOIN "groups" ON "groups".id = user_groups.group_id`).
+			Scan(&ug).Error; err == nil {
+			for _, r := range ug {
+				ovpnGroups[r.UserID] = append(ovpnGroups[r.UserID], r.Name)
+			}
+			for _, names := range ovpnGroups {
+				sort.Strings(names)
+			}
+		}
+	}
 	// Per-device OpenVPN client network config (static IP +
 	// announced subnets + push options), keyed inbound -> (user,
 	// device).
@@ -389,6 +409,7 @@ func (s *Server) buildSpec(nodeID string) (*model.NodeSpec, map[string]string, e
 					continue // unknown identity: fail closed (§10)
 				}
 				mu.VPNUsername = e.cn
+				mu.OVPNGroups = ovpnGroups[u.ID]
 				if m.Protocol.OVPNStaticIP {
 					ip, err := s.ovpnStaticIPFor(u.ID, e.deviceID, m.ID, m.Protocol.VPNPoolV4)
 					if err != nil {
@@ -454,6 +475,21 @@ func (s *Server) buildSpec(nodeID string) (*model.NodeSpec, map[string]string, e
 			// sorts before its "~"-suffixed siblings).
 			return m.Users[a].VPNUsername < m.Users[b].VPNUsername
 		})
+		if m.Core == model.CoreOpenVPN && m.Protocol.OVPNDMZUser != "" {
+			// Resolve the DMZ client to its pinned tunnel address:
+			// the entry whose CN is the bare VPN username is the
+			// user's default device, and static allocation above
+			// already filled its address. A DMZ user not served on
+			// this inbound (or without an address) leaves OVPNDMZIP
+			// empty and the adapter renders no DMZ rules at all —
+			// fail closed, never a guessed target.
+			for _, mu := range m.Users {
+				if mu.VPNUsername == m.Protocol.OVPNDMZUser && mu.VPNStaticIP != "" {
+					m.Protocol.OVPNDMZIP = mu.VPNStaticIP
+					break
+				}
+			}
+		}
 		if m.Core != model.CoreHysteria && m.Core != model.CoreStrongswan && m.Core != model.CoreOpenVPN { // Hysteria2 / VPN cores cannot route by user
 			for _, u := range users[m.ID] {
 				if !capped[u.ID] {
