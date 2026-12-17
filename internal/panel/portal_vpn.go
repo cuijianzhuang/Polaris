@@ -188,22 +188,23 @@ func (s *Server) portalVPN(c *gin.Context) {
 	s.renderPortalSection(c, http.StatusOK, "vpn", "VPN 接入", portalVPNTpl, data, u)
 }
 
-// ovpnInboundFor resolves one OpenVPN inbound and the user's
-// entitlement to it, writing the error response itself. It is the
-// gate shared by the profile assembly and the QR token issue, so a
-// token can never be minted for an inbound the download would
+// resolveOVPNInbound resolves one OpenVPN inbound and the user's
+// entitlement to it without writing a response: it returns the
+// inbound, or an HTTP status + message describing the refusal (err
+// is set only for server-side failures). This is the single
+// entitlement check behind every .ovpn entry point — the portal
+// download, the QR token issue and the admin-issued token link —
+// so a token can never be minted for an inbound the download would
 // refuse anyway.
-func (s *Server) ovpnInboundFor(c *gin.Context, u *store.User, inboundID string) (in *store.Inbound, ok bool) {
+func (s *Server) resolveOVPNInbound(u *store.User, inboundID string) (in *store.Inbound, status int, msg string, err error) {
 	in = &store.Inbound{}
 	if err := s.st.DB.First(in, "id = ? AND core = ?", inboundID, model.CoreOpenVPN).Error; err != nil {
-		c.String(http.StatusNotFound, "入站不存在")
-		return nil, false
+		return nil, http.StatusNotFound, "入站不存在", nil
 	}
 	// Entitlement: the user must be served on this inbound.
 	users, err := s.inboundUsers([]string{in.ID})
 	if err != nil {
-		serverError(c, err)
-		return nil, false
+		return nil, 0, "", err
 	}
 	entitled := false
 	for _, x := range users[in.ID] {
@@ -212,7 +213,21 @@ func (s *Server) ovpnInboundFor(c *gin.Context, u *store.User, inboundID string)
 		}
 	}
 	if !entitled {
-		c.String(http.StatusForbidden, "你的账号没有这个入站的使用权")
+		return nil, http.StatusForbidden, "你的账号没有这个入站的使用权", nil
+	}
+	return in, 0, "", nil
+}
+
+// ovpnInboundFor is resolveOVPNInbound writing the refusal itself,
+// in the portal's plain-text shape.
+func (s *Server) ovpnInboundFor(c *gin.Context, u *store.User, inboundID string) (in *store.Inbound, ok bool) {
+	in, status, msg, err := s.resolveOVPNInbound(u, inboundID)
+	if err != nil {
+		serverError(c, err)
+		return nil, false
+	}
+	if status != 0 {
+		c.String(status, msg)
 		return nil, false
 	}
 	return in, true
