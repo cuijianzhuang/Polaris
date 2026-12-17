@@ -356,9 +356,19 @@ func TestHATokenCLI(t *testing.T) {
 }
 
 // TestHAJoinRateLimited hammers the token endpoints: the first 10 attempts
-// in a minute pass, the 11th is rejected with 429.
+// in a minute pass, the 11th is rejected with 429. The shared-state clock
+// is frozen for the whole test: both limiter backends refill or reset
+// with wall-clock time (token bucket refill in memory, fixed minute
+// window in Redis), so hammering at uncontrolled speed used to race the
+// refill whenever CI ran slowly and the 11th attempt slipped through.
 func TestHAJoinRateLimited(t *testing.T) {
-	_, _, c := newAdminClient(t)
+	s, _, c := newAdminClient(t)
+	frozen := time.Unix(1700000000, 0)
+	if cs, ok := s.shared.(interface{ setNowFunc(func() time.Time) }); ok {
+		cs.setNowFunc(func() time.Time { return frozen })
+	} else {
+		t.Fatalf("shared state %T has no injectable clock", s.shared)
+	}
 	anon := &apiClient{t: t, base: c.base}
 	_, out := c.do("POST", "/ha/token", nil)
 	anon.tok = out["token"].(string)
