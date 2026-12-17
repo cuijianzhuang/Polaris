@@ -7,7 +7,7 @@ import { PageSizeSelect, usePageSize } from '../components/PageSize'
 import { StackedBars } from '../components/Charts'
 import { VPNCASettings } from '../components/VPNCASettings'
 import { copyText, Empty, Modal, PageHeader, Switch, Toolbar, useAction, useConfirm, useLoad, usePoll, useToast } from '../components/ui'
-import { ago, bytes, date, datetime, daysLeft, uptime } from '../format'
+import { ago, bps, bytes, date, datetime, daysLeft, uptime } from '../format'
 import { t } from '../i18n'
 import type { Inbound } from '../types'
 
@@ -56,7 +56,7 @@ type SessionRow = {
   virtualIp: string; lastSeen: string
   // Rich fields from the daemon's management status (newer agents);
   // absent on rows derived from an old agent's IP-only report.
-  cn?: string; realAddr?: string; bytesIn?: number; bytesOut?: number
+  cn?: string; realAddr?: string; bytesIn?: number; bytesOut?: number; upBps?: number; downBps?: number
   connectedSince?: string; durationSec?: number
   // Device attribution (batch 3): both keys are present only when
   // the panel could attribute the session to a device — deviceId ""
@@ -377,9 +377,9 @@ export default function OpenVPN() {
         {sessions.error && <div style={{ padding: '12px 20px 0' }}><div className="note bad" role="alert">{t('在线会话加载失败，请重试')} <button className="link" type="button" disabled={sessions.loading} onClick={sessions.reload}>{t('重试')}</button></div></div>}
         {sessions.data?.length === 0 ? <Empty>{t('当前没有用户连接 OpenVPN 入站。')}</Empty> : (
           <table className="rtable">
-            <thead><tr><th>{t('用户')}</th><th>{t('设备')}</th><th>{t('入站')}</th><th>{t('节点')}</th><th>{t('虚拟 IP')}</th><th>{t('真实地址')}</th><th>{t('连接时长')}</th><th>{t('上行')}</th><th>{t('下行')}</th><th>{t('最近活跃')}</th><th></th></tr></thead>
+            <thead><tr><th>{t('用户')}</th><th>{t('设备')}</th><th>{t('入站')}</th><th>{t('节点')}</th><th>{t('虚拟 IP')}</th><th>{t('真实地址')}</th><th>{t('连接时长')}</th><th>{t('上行')}</th><th>{t('下行')}</th><th>{t('实时网速')}</th><th>{t('最近活跃')}</th><th></th></tr></thead>
             <tbody>
-              {sessions.loading && !sessions.data ? <SkelRows rows={3} cols={11} /> : (sessions.data ?? []).map((r) => (
+              {sessions.loading && !sessions.data ? <SkelRows rows={3} cols={12} /> : (sessions.data ?? []).map((r) => (
                 <tr key={r.userId + r.inboundId + r.virtualIp}>
                   <td className="rt-head" style={{ fontWeight: 500 }}>{r.username}
                     {r.email && <span className="small mute"> {r.email}</span>}
@@ -393,6 +393,7 @@ export default function OpenVPN() {
                   <td data-label={t('连接时长')} className="mono">{r.durationSec !== undefined ? <span title={r.connectedSince ? datetime(r.connectedSince) : undefined}>{uptime(r.durationSec)}</span> : '—'}</td>
                   <td data-label={t('上行')} className="mono">{r.bytesIn !== undefined ? bytes(r.bytesIn) : '—'}</td>
                   <td data-label={t('下行')} className="mono">{r.bytesOut !== undefined ? bytes(r.bytesOut) : '—'}</td>
+                  <td data-label={t('实时网速')} className="mono">{r.upBps !== undefined ? <>↓ {bps(r.downBps ?? 0)} · ↑ {bps(r.upBps)}</> : '—'}</td>
                   <td data-label={t('最近活跃')} className="mono">{ago(r.lastSeen)}</td>
                   <td className="rt-actions" style={{ textAlign: 'right' }}>
                     {r.cn && <button className="link" type="button" style={{ color: 'var(--bad)' }} disabled={busy} onClick={() => killSession(r)}>{t('断开')}</button>}
