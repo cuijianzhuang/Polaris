@@ -62,15 +62,25 @@ func ovpnCertStatus(row *store.UserOVPNCert, now time.Time) string {
 // certificate table, IP-only rows only by an exact pinned-static-IP
 // match; unattributed rows carry neither field.
 func (s *Server) listOVPNSessionsHandler(c *gin.Context) {
-	var ins []store.Inbound
-	if err := s.st.DB.Where("core = ?", model.CoreOpenVPN).Find(&ins).Error; err != nil {
+	out, err := s.ovpnSessionRows()
+	if err != nil {
 		serverError(c, err)
 		return
 	}
+	c.JSON(http.StatusOK, out)
+}
+
+// ovpnSessionRows builds the live-session rows the handler serves;
+// the /openvpn summary endpoint counts the same rows, so the strip's
+// online-session number can never drift from the table below it.
+func (s *Server) ovpnSessionRows() ([]gin.H, error) {
+	var ins []store.Inbound
+	if err := s.st.DB.Where("core = ?", model.CoreOpenVPN).Find(&ins).Error; err != nil {
+		return nil, err
+	}
 	out := make([]gin.H, 0)
 	if len(ins) == 0 {
-		c.JSON(http.StatusOK, out)
-		return
+		return out, nil
 	}
 	inIDs := make([]string, len(ins))
 	for i, in := range ins {
@@ -78,8 +88,7 @@ func (s *Server) listOVPNSessionsHandler(c *gin.Context) {
 	}
 	byInbound, err := s.inboundUsers(inIDs)
 	if err != nil {
-		serverError(c, err)
-		return
+		return nil, err
 	}
 	// Owner rows for everyone granted on any openvpn inbound.
 	users := map[string]store.User{}
@@ -97,8 +106,7 @@ func (s *Server) listOVPNSessionsHandler(c *gin.Context) {
 		if len(ids) > 0 {
 			var us []store.User
 			if err := s.st.DB.Where("id IN ?", ids).Find(&us).Error; err != nil {
-				serverError(c, err)
-				return
+				return nil, err
 			}
 			for _, u := range us {
 				users[u.ID] = u
@@ -118,15 +126,13 @@ func (s *Server) listOVPNSessionsHandler(c *gin.Context) {
 	// the pinned static IPs, for IP-only rows from old agents.
 	cnMap, err := s.activeOVPNCNs()
 	if err != nil {
-		serverError(c, err)
-		return
+		return nil, err
 	}
 	staticDeviceByIP := map[ovpnStaticIPKey]string{}
 	{
 		var rows []store.OVPNStaticIP
 		if err := s.st.DB.Where("inbound_id IN ? AND ip <> ''", inIDs).Find(&rows).Error; err != nil {
-			serverError(c, err)
-			return
+			return nil, err
 		}
 		for _, r := range rows {
 			staticDeviceByIP[ovpnStaticIPKey{UserID: r.UserID, InboundID: r.InboundID, IP: r.IP}] = r.DeviceID
@@ -225,7 +231,7 @@ func (s *Server) listOVPNSessionsHandler(c *gin.Context) {
 		}
 		return out[i]["virtualIp"].(string) < out[j]["virtualIp"].(string)
 	})
-	c.JSON(http.StatusOK, out)
+	return out, nil
 }
 
 // batchOVPNCertsHandler applies one roster action (revoke or
