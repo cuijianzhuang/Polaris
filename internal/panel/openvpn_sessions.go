@@ -29,14 +29,56 @@ type ovpnRichSession struct {
 	BytesOut       uint64
 	ConnectedSince time.Time // zero when the daemon stamp did not parse
 	LastSeen       time.Time
+	// UpBps / DownBps are the session's live rates, derived in
+	// setOVPNSessions from the counter delta between successive
+	// agent reports of the same connection (same virtual IP and
+	// connect stamp). Rated is false until a second report of the
+	// connection has been seen; the page then shows "—" rather than
+	// a made-up zero.
+	UpBps   float64
+	DownBps float64
+	Rated   bool
 }
 
-// setOVPNSessions replaces one node's rich rows for a user.
+// setOVPNSessions replaces one node's rich rows for a user. Rows for
+// a connection already present in the previous report gain live
+// rates from the counter delta over the elapsed wall time; a report
+// arriving too soon after the previous one (duplicate / retry)
+// carries the previous rates over instead of spiking on a tiny
+// interval, and a counter that went backwards (daemon restarted
+// under the same connect stamp) reads as zero rather than a
+// wrapped-around huge rate.
 func (s *Server) setOVPNSessions(userID, nodeID string, rows []ovpnRichSession, now time.Time) {
 	s.ovpnSessMu.Lock()
 	defer s.ovpnSessMu.Unlock()
 	if s.ovpnSess == nil {
 		s.ovpnSess = map[string]map[string][]ovpnRichSession{}
+	}
+	type connKey struct {
+		ip    string
+		since int64
+	}
+	prev := map[connKey]ovpnRichSession{}
+	for _, r := range s.ovpnSess[userID][nodeID] {
+		prev[connKey{r.VirtualIP, r.ConnectedSince.Unix()}] = r
+	}
+	for i := range rows {
+		old, ok := prev[connKey{rows[i].VirtualIP, rows[i].ConnectedSince.Unix()}]
+		if !ok {
+			continue
+		}
+		dt := now.Sub(old.LastSeen).Seconds()
+		if dt < 5 {
+			rows[i].UpBps, rows[i].DownBps, rows[i].Rated = old.UpBps, old.DownBps, old.Rated
+			continue
+		}
+		rows[i].Rated = true
+		if rows[i].BytesIn >= old.BytesIn {
+			rows[i].UpBps = float64(rows[i].BytesIn-old.BytesIn) / dt
+		}
+		if rows[i].BytesOut >= old.BytesOut {
+			rows[i].DownBps = float64(rows[i].BytesOut-old.BytesOut) / dt
+		}
 	}
 	byNode := s.ovpnSess[userID]
 	if byNode == nil {

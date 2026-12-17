@@ -600,6 +600,7 @@ const m: Record<string, string> = {
   "证书即将到期": "Certificates expiring soon",
   "{name} 的证书将于 {date} 到期（剩余 {days} 天）": "{name}'s certificate expires on {date} ({days} days left)",
   "在线会话": "Online sessions",
+  "实时网速": "Live rate",
   "总览": "Overview",
   "事件历史": "Event history",
   "连接、断开与认证失败事件，保留 30 天。认证失败会记下尝试的用户名与来源 IP——节点守护进程的管理接口看不到失败的密码验证，失败记录来自节点上的认证钩子。": "Connect, disconnect and authentication-failure events, kept for 30 days. Auth failures record the attempted username and source IP — the daemon's management interface never sees a failed password verification, so failure records come from the auth hook on the node.",
