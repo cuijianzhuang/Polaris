@@ -232,6 +232,30 @@ func TestPlanNodeLimitsNeedLicense(t *testing.T) {
 		t.Fatalf("create: %d %v", code, out)
 	}
 	plan := out["id"].(string)
+	if proBuild {
+		// A pro test build carries no license keys (release builds embed
+		// them via ldflags), so licensing is unenforced and every feature
+		// is open: the cap change goes through and is stored. The refusal
+		// is asserted below in community builds, like the node-rates gate
+		// in TestPackLifecycle; the licensed behaviour is covered by the
+		// other tests in this file.
+		if code, out := c.do("PUT", "/plans/"+plan, map[string]any{"name": "社区套餐", "level": 1,
+			"nodeLimits": map[string]int64{"n1": 100}}); code != 200 {
+			t.Fatalf("cap change in unenforced pro build: %d %v", code, out)
+		}
+		if defs := planNodeLimits(db, plan); len(defs) != 1 || defs["n1"] != 100 {
+			t.Fatalf("cap definitions not stored: %v", defs)
+		}
+		if code, out := c.do("PUT", "/plans/"+plan, map[string]any{"name": "社区套餐改名", "level": 1}); code != 200 {
+			t.Fatalf("unrelated save blocked: %d %v", code, out)
+		}
+		// Re-sending the definitions unchanged is not a change.
+		if code, _ := c.do("PUT", "/plans/"+plan, map[string]any{"name": "社区套餐改名", "level": 1,
+			"nodeLimits": map[string]int64{"n1": 100}}); code != 200 {
+			t.Fatalf("unchanged definitions blocked: %d", code)
+		}
+		return
+	}
 	if code, _ := c.do("PUT", "/plans/"+plan, map[string]any{"name": "社区套餐", "level": 1,
 		"nodeLimits": map[string]int64{"n1": 100}}); code != 402 {
 		t.Fatalf("cap change without a licence: %d", code)
