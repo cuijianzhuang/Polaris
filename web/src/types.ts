@@ -90,7 +90,7 @@ export interface MuxGroup {
   fallbackKind: '' | 'member' | 'external' | 'local'; fallbackInboundId?: string; fallbackTarget?: string
   enabled: boolean; memberCount: number
 }
-export interface NodeQuota { userId: string; nodeId: string; nodeName: string; extra: number; extraUsed: number; limit: number; used: number }
+export interface NodeQuota { userId: string; nodeId: string; nodeName: string; extra: number; extraUsed: number; limit: number; used: number; source: string }
 // Game acceleration (design docs/design/game-acceleration.md).
 export interface GameServiceEntry { key: string; name: string; processNames: string[]; domainSuffixes: string[]; ipCidrs?: string[] }
 export interface GameCatalog { builtin: GameServiceEntry[]; custom: GameServiceEntry[]; removed?: string[] }
@@ -156,6 +156,7 @@ export interface Group {
   price?: string; fallbackId?: string; fallbackName?: string; sort?: number
   sale?: boolean; priceStars?: number; priceCny?: number; priceUsdt?: number
   nodeRates?: Record<string, number>
+  nodeLimits?: Record<string, number>
   viewGroups?: string[] // ordered SubViewGroup ids bound to this plan
 }
 export interface TrafficPack {
