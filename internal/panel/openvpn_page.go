@@ -204,6 +204,10 @@ func (s *Server) ovpnSessionRows() ([]gin.H, error) {
 					// row by row — never a per-user aggregate.
 					row["bytesIn"] = rich.BytesIn
 					row["bytesOut"] = rich.BytesOut
+					if rich.Rated {
+						row["upBps"] = int64(rich.UpBps)
+						row["downBps"] = int64(rich.DownBps)
+					}
 					if !rich.ConnectedSince.IsZero() {
 						row["connectedSince"] = rich.ConnectedSince
 						row["durationSec"] = int64(now.Sub(rich.ConnectedSince).Seconds())
