@@ -278,6 +278,22 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
           <Field label={t('最大并发连接')} htmlFor="f-ovpn-max" hint={t('0 表示不限')}>
             <GlassFieldInput inputClassName="mono" id="f-ovpn-max" type="number" min={0} value={p.ovpnMaxClients ?? 0} onChange={(e) => setP({ ovpnMaxClients: Number(e.target.value) || 0 })} />
           </Field>
+          <Field label={t('监听地址（local）')} htmlFor="f-ovpn-local" hint={t('留空保持现状（监听地址为 IP 时绑定该地址，否则绑定全部接口）；填写 IP 或主机名则写入 server.conf 的 local 指令，只在该地址上监听')}>
+            <GlassFieldInput inputClassName="mono" id="f-ovpn-local" value={p.ovpnLocal ?? ''} onChange={(e) => setP({ ovpnLocal: e.target.value })} placeholder="192.0.2.10" />
+          </Field>
+          <Field label={t('下发域后缀（DOMAIN）')} htmlFor="f-ovpn-domain" hint={t('连上后下发给客户端的 DNS 后缀（dhcp-option DOMAIN），与下发 DNS 并列；留空不下发')}>
+            <GlassFieldInput inputClassName="mono" id="f-ovpn-domain" value={p.ovpnDomain ?? ''} onChange={(e) => setP({ ovpnDomain: e.target.value })} placeholder="corp.example.com" />
+          </Field>
+          <Field label={t('密钥重协商间隔 reneg-sec（秒）')} htmlFor="f-ovpn-reneg" hint={t('服务端与下发的客户端配置同时写入，两端一致才有意义；0 表示不写、用 OpenVPN 默认 3600')}>
+            <GlassFieldInput inputClassName="mono" id="f-ovpn-reneg" type="number" min={0} value={p.ovpnRenegSec ?? 0} onChange={(e) => setP({ ovpnRenegSec: Number(e.target.value) || 0 })} />
+          </Field>
+          <Field label={t('隧道 MTU（tun-mtu）')} htmlFor="f-ovpn-tunmtu" hint={t('服务端与下发的客户端配置同时写入；0 表示不写、用 OpenVPN 默认 1500；范围 576–9000')}>
+            <GlassFieldInput inputClassName="mono" id="f-ovpn-tunmtu" type="number" min={0} value={p.ovpnTunMtu ?? 0} onChange={(e) => setP({ ovpnTunMtu: Number(e.target.value) || 0 })} />
+          </Field>
+          <Field label={t('UDP mssfix')} htmlFor="f-ovpn-mssfix" hint={t('仅 UDP 入站：覆盖内置默认值 1400；0 表示用默认值；范围 100–9000')}>
+            <GlassFieldInput inputClassName="mono" id="f-ovpn-mssfix" type="number" min={0} value={p.ovpnMssFix ?? 0} onChange={(e) => setP({ ovpnMssFix: Number(e.target.value) || 0 })} />
+          </Field>
+          <label className="chk full"><input type="checkbox" checked={!!p.ovpnDco} onChange={(e) => setP({ ovpnDco: e.target.checked })} />{t('DCO 内核加速（ovpn-dco，数据通道走内核模块；仅下发到已加载 ovpn_dco_v2 模块的节点，未上报该能力的节点会显示未下发原因；且附加指令不得协商非 AEAD 加密）')}</label>
           <label className="chk full"><input type="checkbox" checked={!!p.ovpnRedirectGw} onChange={(e) => setP({ ovpnRedirectGw: e.target.checked })} />{t('全局转发（redirect-gateway，客户端全部流量走隧道）')}</label>
           <label className="chk full"><input type="checkbox" checked={!!p.ovpnStaticIp} onChange={(e) => setP({ ovpnStaticIp: e.target.checked })} />{t('静态 IP（每位用户固定隧道地址，面板按地址池顺序分配）')}</label>
           <label className="chk full"><input type="checkbox" checked={!!p.ovpnClientToClient} onChange={(e) => setP({ ovpnClientToClient: e.target.checked })} />{t('客户端互访（client-to-client，客户端之间及彼此宣告的子网可互通）')}</label>

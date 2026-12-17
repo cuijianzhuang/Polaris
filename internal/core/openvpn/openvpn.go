@@ -215,7 +215,8 @@ func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
 // dedicated-line encapsulation, so the rendered config pins the
 // conservative value explicitly instead of inheriting whatever the
 // node's build defaults to. mssfix is UDP-only in OpenVPN — over
-// TCP it has no effect — so TCP inbounds do not render it.
+// TCP it has no effect — so TCP inbounds do not render it. An
+// inbound may override the value with Protocol.OVPNMSSFix.
 const serverMSSFix = 1400
 
 func renderServerConf(in model.Inbound, dir string, ipnet *net.IPNet) string {
@@ -227,7 +228,14 @@ func renderServerConf(in model.Inbound, dir string, ipnet *net.IPNet) string {
 	} else {
 		fmt.Fprintf(&b, "port %d\nproto udp\ndev tun\ntopology subnet\n", in.Port)
 	}
-	if ip := net.ParseIP(in.Listen); ip != nil {
+	// The bind address: the knob wins when set (it also accepts a
+	// hostname, which the generic Listen field's IP-only rendering
+	// cannot express); otherwise an IP Listen renders as before and
+	// anything else binds all interfaces. Empty knob + non-IP
+	// Listen keeps the pre-knob bytes exactly.
+	if in.Protocol.OVPNLocal != "" {
+		fmt.Fprintf(&b, "local %s\n", in.Protocol.OVPNLocal)
+	} else if ip := net.ParseIP(in.Listen); ip != nil {
 		fmt.Fprintf(&b, "local %s\n", in.Listen)
 	}
 	fmt.Fprintf(&b, "ca %s\ncert %s\nkey %s\ndh none\ncrl-verify %s\ntls-crypt-v2 %s\n",
@@ -235,10 +243,17 @@ func renderServerConf(in model.Inbound, dir string, ipnet *net.IPNet) string {
 		filepath.Join(dir, "crl.pem"), filepath.Join(dir, "tls-server.key"))
 	fmt.Fprintf(&b, "server %s %s\n", ipnet.IP.String(), net.IP(ipnet.Mask).String())
 	if !tcp {
-		fmt.Fprintf(&b, "mssfix %d\n", serverMSSFix)
+		mssFix := serverMSSFix
+		if in.Protocol.OVPNMSSFix > 0 {
+			mssFix = in.Protocol.OVPNMSSFix
+		}
+		fmt.Fprintf(&b, "mssfix %d\n", mssFix)
 	}
 	for _, d := range in.Protocol.VPNDNS {
 		fmt.Fprintf(&b, "push \"dhcp-option DNS %s\"\n", d)
+	}
+	if in.Protocol.OVPNDomain != "" {
+		fmt.Fprintf(&b, "push \"dhcp-option DOMAIN %s\"\n", in.Protocol.OVPNDomain)
 	}
 	if in.Protocol.OVPNRedirectGW {
 		b.WriteString("push \"redirect-gateway def1 bypass-dhcp\"\n")
@@ -290,6 +305,21 @@ func renderServerConf(in model.Inbound, dir string, ipnet *net.IPNet) string {
 		fmt.Fprintf(&b, "auth-user-pass-verify %s via-file\n", filepath.Join(dir, "auth.sh"))
 	}
 	b.WriteString("data-ciphers AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305\n")
+	// Batch-2 render knobs, all opt-in: each renders only when set,
+	// so the defaults keep the output byte-identical. reneg-sec and
+	// tun-mtu are mirrored into every client profile (see the panel
+	// profile assembly) — the two ends must agree. ovpn-dco is
+	// server-only here; the panel dispatches a DCO inbound solely
+	// to nodes advertising vpn-openvpn-dco-v1 (fail-closed).
+	if in.Protocol.OVPNRenegSec > 0 {
+		fmt.Fprintf(&b, "reneg-sec %d\n", in.Protocol.OVPNRenegSec)
+	}
+	if in.Protocol.OVPNTunMTU > 0 {
+		fmt.Fprintf(&b, "tun-mtu %d\n", in.Protocol.OVPNTunMTU)
+	}
+	if in.Protocol.OVPNDCO {
+		b.WriteString("ovpn-dco\n")
+	}
 	if tcp {
 		b.WriteString("tls-version-min 1.2\nauth SHA256\nkeepalive 10 120\nverb 3\n")
 	} else {

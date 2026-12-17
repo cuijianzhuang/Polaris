@@ -392,6 +392,13 @@ func (a *Agent) featureSet() []string {
 			if !vpnOpenVPNSupported(a.coresDir()) {
 				continue
 			}
+		case model.VPNOpenVPNDCOFeature:
+			// Advertised only when the DCO kernel module is loaded
+			// on the node; the panel holds DCO inbounds back from
+			// nodes without it (fail-closed).
+			if !vpnOpenVPNDCOSupported() {
+				continue
+			}
 		}
 		out = append(out, f)
 	}

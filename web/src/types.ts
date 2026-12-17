@@ -19,6 +19,7 @@ export interface ProtocolSpec {
   ovpnServerDirectives?: string; ovpnClientExtra?: string
   ovpnBlockHostAccess?: boolean; ovpnInterClient?: string
   ovpnGroupRules?: { from: string; to: string }[]; ovpnDmzUser?: string
+  ovpnLocal?: string; ovpnDomain?: string; ovpnRenegSec?: number; ovpnTunMtu?: number; ovpnMssFix?: number; ovpnDco?: boolean
 }
 export interface TransportSpec { type: Transport; path?: string; host?: string; serviceName?: string; mode?: string; headerType?: string; seed?: string; acceptProxyProtocol?: boolean }
 export interface SecuritySpec {
