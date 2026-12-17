@@ -155,20 +155,14 @@ type ProtocolSpec struct {
 	// inbound can reach each other (and each other's announced
 	// subnets) through the server instead of only reaching the
 	// server side. Default off.
-	OVPNClientToClient bool     `json:"ovpnClientToClient,omitempty"`
-	OVPNRoutes         []string `json:"ovpnRoutes,omitempty"`
-	OVPNMaxClients     int      `json:"ovpnMaxClients,omitempty"`
-	OVPNStaticIP       bool     `json:"ovpnStaticIp,omitempty"`
-	OVPNTLSServerKey   string   `json:"ovpnTlsServerKey,omitempty"` // sealed at rest
-	// OVPNServerDirectives / OVPNClientExtra are the administrator
-	// escape hatch (ovpn enhancement: custom directives passthrough):
-	// raw multi-line OpenVPN directives appended verbatim to the end
-	// of the rendered server.conf / the assembled client profile.
-	// Both are validated against a forbidden-directive list at save
-	// time (see ovpn_directives.go); empty means the rendered output
-	// is byte-identical to the declarative rendering.
-	OVPNServerDirectives string `json:"ovpnServerDirectives,omitempty"`
-	OVPNClientExtra      string `json:"ovpnClientExtra,omitempty"`
+	OVPNClientToClient   bool     `json:"ovpnClientToClient,omitempty"`
+	OVPNRoutes           []string `json:"ovpnRoutes,omitempty"`
+	OVPNMaxClients       int      `json:"ovpnMaxClients,omitempty"`
+	OVPNStaticIP         bool     `json:"ovpnStaticIp,omitempty"`
+	OVPNTOTPRequired     bool     `json:"ovpnTotpRequired,omitempty"`
+	OVPNTLSServerKey     string   `json:"ovpnTlsServerKey,omitempty"` // sealed at rest
+	OVPNServerDirectives string   `json:"ovpnServerDirectives,omitempty"`
+	OVPNClientExtra      string   `json:"ovpnClientExtra,omitempty"`
 
 	UDP bool `json:"udp,omitempty"` // socks
 

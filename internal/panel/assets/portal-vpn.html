@@ -6,12 +6,26 @@
 </dl>
 <p class="mute">IKEv2 用「用户名 + 密码」登录；L2TP 还需要入站的预共享密钥 (PSK)；IPsec (XAUTH) 需要组名与组 PSK——这些参数请向管理员索取。凭据由管理员维护，需要修改请联系管理员。</p>
 </section>
+{{if .HasCertpass}}<section class="card"><h2>{{t .Lang "ovpnTotp"}}</h2>
+<p class="mute">{{t .Lang "ovpnTotpHint"}}</p>
+{{if .TOTPMissingNeeded}}<p role="alert" style="color:var(--bad)"><b>{{t .Lang "ovpnTotpNeeded"}}</b></p>{{end}}
+<p>{{if .TOTPEnabled}}{{t .Lang "ovpnTotpBound"}}{{else}}{{t .Lang "ovpnTotpUnbound"}}{{end}}</p>
+<p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn pri" id="ovpn-totp-setup">{{if .TOTPEnabled}}{{t .Lang "ovpnTotpReset"}}{{else}}{{t .Lang "ovpnTotpSetup"}}{{end}}</button></p>
+<div id="ovpn-totp-bind" hidden>
+<p class="mute">{{t .Lang "ovpnTotpScanHint"}}</p>
+<p><img id="ovpn-totp-qr" alt="TOTP QR" style="max-width:240px;height:auto"></p>
+<p class="mute">{{t .Lang "ovpnTotpSecretLabel"}}：<code id="ovpn-totp-secret"></code></p>
+<p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="ovpn-totp-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="{{t .Lang "ovpnTotpCodePh"}}" aria-label="{{t .Lang "ovpnTotpCodePh"}}" style="flex:1;min-width:180px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit"><button type="button" class="btn pri" id="ovpn-totp-enable">{{t .Lang "ovpnTotpEnable"}}</button></p>
+</div>
+{{if .TOTPEnabled}}<p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="ovpn-totp-off-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="{{t .Lang "ovpnTotpCodePh"}}" aria-label="{{t .Lang "ovpnTotpCodePh"}}" style="flex:1;min-width:180px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit"><button type="button" class="btn alt" id="ovpn-totp-disable">{{t .Lang "ovpnTotpDisable"}}</button></p>{{end}}
+<p class="mute" id="ovpn-totp-err" role="alert" style="color:var(--bad)"></p>
+</section>{{end}}
 <section class="card"><h2>系统 VPN 入站（IKEv2 / L2TP / IPsec）</h2>
 {{range .IKE}}<article class="p-forward-row"><div><b>{{.NodeName}}</b><p class="mute">{{.Proto}} · 服务器 <code>{{.Host}}</code>{{if .Port}} · 端口 {{.Port}}{{end}}{{if .PSK}}<br>预共享密钥 (PSK)：<code>{{.PSK}}</code>{{end}}{{if .Group}}<br>组名：<code>{{.Group}}</code>{{end}}{{if .SelfSigned}}<br>该入站使用面板自签证书：iOS / macOS 请用右侧描述文件安装（内含证书钉扎），手动填参数连不上；Windows / Android 需先手动导入服务器证书。{{end}}</p>{{if .Exports}}<p class="mute">其他设备导出：{{range .Exports}}<a href="{{.URL}}">{{.Label}}</a> {{end}}</p>{{end}}</div><a class="btn pri" href="{{.ProfileURL}}">描述文件</a></article>{{else}}<p class="mute p-empty">暂无可用的系统 VPN 入站。</p>{{end}}
 <p class="mute">iOS / macOS：优先用每个入站的「描述文件」一键安装；也可手动在设置 → VPN → 添加 VPN 配置，类型选 IKEv2（或 L2TP / IPSec），服务器与远程 ID 填上面的服务器地址，账号填 VPN 用户名与密码。Android：IKEv2 可导入 strongSwan 的 .sswan 配置，L2TP / XAUTH 用系统自带客户端照「参数卡」填写。Windows：下载 .ps1 脚本以管理员 PowerShell 运行一次即可创建连接（XAUTH 无 Windows 原生客户端）。参数卡 (.txt) 含服务器、账号、密码与 PSK，供路由器等其他设备手动填写——文件含密码明文，请妥善保管。</p>
 </section>
 <section class="card"><h2>OpenVPN</h2>
-{{range .OVPN}}<article class="p-forward-row"><div><b>{{.NodeName}}</b><p class="mute">{{.Host}}:{{.Port}} · {{if .Transport}}{{.Transport}}{{else}}UDP{{end}}{{if .Certpass}} · 证书 + 密码（密码为你的 VPN 密码）{{end}}<br>证书：{{if .HasCert}}有效，到期 {{.CertExpiry}}{{else}}尚未签发（首次下载时自动签发）{{end}}</p><p><button type="button" class="btn alt ovpn-qr-btn" data-qr="{{.QRURL}}">二维码</button></p><div class="ovpn-qr-box" hidden><img alt="OpenVPN 配置下载二维码" style="max-width:280px;height:auto"><p class="mute ovpn-qr-err"></p><p class="mute">用手机扫码后会在浏览器打开一次性下载链接、直接下载 .ovpn，导入 OpenVPN Connect 即可。链接 <span class="ovpn-qr-count">5:00</span> 内有效且只能下载一次；过期或已下载后点「重新生成」换一张（旧码同时作废）。二维码就是下载凭证：请勿截图外传或在公共设备上展示。</p><p><button type="button" class="btn alt ovpn-qr-regen" hidden>重新生成</button></p></div></div><a class="btn pri" href="{{.DownloadURL}}">下载 .ovpn</a></article>{{else}}<p class="mute p-empty">暂无可用的 OpenVPN 入站。</p>{{end}}
+{{range .OVPN}}<article class="p-forward-row"><div><b>{{.NodeName}}</b><p class="mute">{{.Host}}:{{.Port}} · {{if .Transport}}{{.Transport}}{{else}}UDP{{end}}{{if .Certpass}} · 证书 + 密码（密码为你的 VPN 密码）{{end}}{{if .TOTPRequired}} · 要求 TOTP 二次验证（密码后跟 6 位动态码{{if not $.TOTPEnabled}}；你尚未绑定，见上方二次验证卡{{end}}）{{end}}<br>证书：{{if .HasCert}}有效，到期 {{.CertExpiry}}{{else}}尚未签发（首次下载时自动签发）{{end}}</p><p><button type="button" class="btn alt ovpn-qr-btn" data-qr="{{.QRURL}}">二维码</button></p><div class="ovpn-qr-box" hidden><img alt="OpenVPN 配置下载二维码" style="max-width:280px;height:auto"><p class="mute ovpn-qr-err"></p><p class="mute">用手机扫码后会在浏览器打开一次性下载链接、直接下载 .ovpn，导入 OpenVPN Connect 即可。链接 <span class="ovpn-qr-count">5:00</span> 内有效且只能下载一次；过期或已下载后点「重新生成」换一张（旧码同时作废）。二维码就是下载凭证：请勿截图外传或在公共设备上展示。</p><p><button type="button" class="btn alt ovpn-qr-regen" hidden>重新生成</button></p></div></div><a class="btn pri" href="{{.DownloadURL}}">下载 .ovpn</a></article>{{else}}<p class="mute p-empty">暂无可用的 OpenVPN 入站。</p>{{end}}
 <p class="mute">把下载的 .ovpn 导入 OpenVPN Connect（iOS / Android / Windows / macOS 均可）后连接。证书被吊销或重签后，旧 .ovpn 立即失效，回到本页重新下载即可。</p>
 </section>
 <section class="card"><h2>{{t .Lang "ovpnDevices"}}{{if .CapText}} <span class="mute" style="font-size:13px">{{t .Lang "ovpnCapLabel"}} {{.CapText}}</span>{{end}}</h2>
@@ -50,6 +64,37 @@ document.querySelectorAll('.ovpn-qr-btn').forEach(function(b){
     box.hidden=false;b.textContent='隐藏二维码';load();
   });
 });
+(function(){
+  var terr=document.getElementById('ovpn-totp-err');
+  function tpost(path,body){
+    return fetch(path,{method:'POST',headers:{'X-Polaris-Portal':'1','Content-Type':'application/json'},body:JSON.stringify(body||{}),credentials:'same-origin'}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(j.error||'{{t .Lang "ovpnOpFailed"}}');return j})});
+  }
+  function tfail(e){if(terr)terr.textContent=e.message||'{{t .Lang "ovpnOpFailed"}}'}
+  var setup=document.getElementById('ovpn-totp-setup');
+  if(setup)setup.addEventListener('click',function(){
+    setup.disabled=true;if(terr)terr.textContent='';
+    tpost('/u/vpn/totp/setup').then(function(j){
+      document.getElementById('ovpn-totp-secret').textContent=j.secret||'';
+      var img=document.getElementById('ovpn-totp-qr');
+      img.src=j.qrUrl+'?r='+Date.now();
+      document.getElementById('ovpn-totp-bind').hidden=false;
+      setup.disabled=false;
+    }).catch(function(e){setup.disabled=false;tfail(e)});
+  });
+  var enable=document.getElementById('ovpn-totp-enable');
+  if(enable)enable.addEventListener('click',function(){
+    var code=document.getElementById('ovpn-totp-code').value.trim();
+    enable.disabled=true;
+    tpost('/u/vpn/totp/enable',{code:code}).then(function(){location.reload()}).catch(function(e){enable.disabled=false;tfail(e)});
+  });
+  var disable=document.getElementById('ovpn-totp-disable');
+  if(disable)disable.addEventListener('click',function(){
+    if(!confirm('{{t .Lang "ovpnTotpDisableConfirm"}}'))return;
+    var code=document.getElementById('ovpn-totp-off-code').value.trim();
+    disable.disabled=true;
+    tpost('/u/vpn/totp/disable',{code:code}).then(function(){location.reload()}).catch(function(e){disable.disabled=false;tfail(e)});
+  });
+})();
 (function(){
   var err=document.getElementById('ovpn-dev-err');
   function post(path,body){

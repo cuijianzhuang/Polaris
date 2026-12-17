@@ -270,6 +270,7 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
           <Field full label={t('客户端追加段（高级）')} htmlFor="f-ovpn-client-extra" hint={t('管理员逃生口：每行一条 OpenVPN 指令，原样追加到下发的 .ovpn 配置末尾（用户中心下载、一次性链接与管理员导出都会带上）。与声明式渲染冲突的指令后果自负；remote、密钥材料块、auth-user-pass、脚本类等指令会被保存校验拒绝。')}>
             <textarea id="f-ovpn-client-extra" className="input mono" rows={4} value={p.ovpnClientExtra ?? ''} onChange={(e) => setP({ ovpnClientExtra: e.target.value })} placeholder={'verb 4'} />
           </Field>
+          <label className="chk full"><input type="checkbox" checked={!!p.ovpnTotpRequired} onChange={(e) => setP({ ovpnTotpRequired: e.target.checked })} />{t('要求 TOTP 二次验证（仅证书 + 密码模式：密码须为「VPN 密码 + 6 位动态码」，未在用户中心绑定 TOTP 的用户将被拒绝连接）')}</label>
         </div>
       )}
 

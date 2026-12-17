@@ -489,6 +489,7 @@ const m: Record<string, string> = {
   "签发证书": "Issue certificate",
   "静态 IP（每位用户固定隧道地址，面板按地址池顺序分配）": "Static IP (a fixed tunnel address per user, allocated by the panel in pool order)",
   "客户端互访（client-to-client，客户端之间及彼此宣告的子网可互通）": "Client-to-client (clients can reach each other and each other's announced subnets)",
+  "要求 TOTP 二次验证（仅证书 + 密码模式：密码须为「VPN 密码 + 6 位动态码」，未在用户中心绑定 TOTP 的用户将被拒绝连接）": "Require TOTP second factor (certificate + password mode only: the password must be \"VPN password + 6-digit code\"; users who have not bound TOTP in the user center are refused)",
   "服务端附加指令（高级）": "Custom server directives (advanced)",
   "管理员逃生口：每行一条 OpenVPN 指令，原样追加到 server.conf 末尾。与声明式渲染冲突的指令后果自负，写错可能导致内核起不来；端口、证书、密钥、management、脚本类等指令会被保存校验拒绝。": "Administrator escape hatch: one OpenVPN directive per line, appended verbatim to the end of server.conf. You own the consequences of directives that fight the declarative rendering, and a bad line can keep the core from starting; directives such as port, certificate/key material, management and script hooks are rejected at save time.",
   "客户端追加段（高级）": "Custom client append block (advanced)",
