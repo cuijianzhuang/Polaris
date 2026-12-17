@@ -1976,15 +1976,16 @@ func (x *TrafficBatch) GetOvpnEvents() []*OVPNEvent {
 // disconnect) or the auth hook's failure log (auth_failed).
 type OVPNEvent struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	InboundId     string                 `protobuf:"bytes,1,opt,name=inbound_id,json=inboundId,proto3" json:"inbound_id,omitempty"` // panel-side store Inbound ID of the daemon instance
-	Kind          string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`                            // connect | disconnect | auth_failed
-	UserId        string                 `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`          // panel user the CN maps to; "" when unknown
-	Cn            string                 `protobuf:"bytes,4,opt,name=cn,proto3" json:"cn,omitempty"`                                // certificate common name / attempted username
-	RemoteIp      string                 `protobuf:"bytes,5,opt,name=remote_ip,json=remoteIp,proto3" json:"remote_ip,omitempty"`    // client source address as seen by the daemon (no port)
-	VirtualIp     string                 `protobuf:"bytes,6,opt,name=virtual_ip,json=virtualIp,proto3" json:"virtual_ip,omitempty"` // tunnel address; "" for auth_failed
-	BytesIn       uint64                 `protobuf:"varint,7,opt,name=bytes_in,json=bytesIn,proto3" json:"bytes_in,omitempty"`      // disconnect only: session totals
-	BytesOut      uint64                 `protobuf:"varint,8,opt,name=bytes_out,json=bytesOut,proto3" json:"bytes_out,omitempty"`   // disconnect only: session totals
-	At            int64                  `protobuf:"varint,9,opt,name=at,proto3" json:"at,omitempty"`                               // unix seconds, node wall clock
+	InboundId     string                 `protobuf:"bytes,1,opt,name=inbound_id,json=inboundId,proto3" json:"inbound_id,omitempty"`         // panel-side store Inbound ID of the daemon instance
+	Kind          string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`                                    // connect | disconnect | auth_failed | locked
+	UserId        string                 `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`                  // panel user the CN maps to; "" when unknown
+	Cn            string                 `protobuf:"bytes,4,opt,name=cn,proto3" json:"cn,omitempty"`                                        // certificate common name / attempted username
+	RemoteIp      string                 `protobuf:"bytes,5,opt,name=remote_ip,json=remoteIp,proto3" json:"remote_ip,omitempty"`            // client source address as seen by the daemon (no port)
+	VirtualIp     string                 `protobuf:"bytes,6,opt,name=virtual_ip,json=virtualIp,proto3" json:"virtual_ip,omitempty"`         // tunnel address; "" for auth_failed
+	BytesIn       uint64                 `protobuf:"varint,7,opt,name=bytes_in,json=bytesIn,proto3" json:"bytes_in,omitempty"`              // disconnect only: session totals
+	BytesOut      uint64                 `protobuf:"varint,8,opt,name=bytes_out,json=bytesOut,proto3" json:"bytes_out,omitempty"`           // disconnect only: session totals
+	At            int64                  `protobuf:"varint,9,opt,name=at,proto3" json:"at,omitempty"`                                       // unix seconds, node wall clock
+	LockedUntil   int64                  `protobuf:"varint,10,opt,name=locked_until,json=lockedUntil,proto3" json:"locked_until,omitempty"` // locked kind only: unix seconds when the hook-side lock expires
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2078,6 +2079,13 @@ func (x *OVPNEvent) GetBytesOut() uint64 {
 func (x *OVPNEvent) GetAt() int64 {
 	if x != nil {
 		return x.At
+	}
+	return 0
+}
+
+func (x *OVPNEvent) GetLockedUntil() int64 {
+	if x != nil {
+		return x.LockedUntil
 	}
 	return 0
 }
@@ -2551,7 +2559,7 @@ const file_polaris_v1_agent_proto_rawDesc = "" +
 	"\x05epoch\x18\x05 \x01(\tR\x05epoch\x12A\n" +
 	"\rgame_sessions\x18\x06 \x03(\v2\x1c.polaris.v1.GameSessionDeltaR\fgameSessions\x126\n" +
 	"\vovpn_events\x18\a \x03(\v2\x15.polaris.v1.OVPNEventR\n" +
-	"ovpnEvents\"\xeb\x01\n" +
+	"ovpnEvents\"\x8e\x02\n" +
 	"\tOVPNEvent\x12\x1d\n" +
 	"\n" +
 	"inbound_id\x18\x01 \x01(\tR\tinboundId\x12\x12\n" +
@@ -2563,7 +2571,9 @@ const file_polaris_v1_agent_proto_rawDesc = "" +
 	"virtual_ip\x18\x06 \x01(\tR\tvirtualIp\x12\x19\n" +
 	"\bbytes_in\x18\a \x01(\x04R\abytesIn\x12\x1b\n" +
 	"\tbytes_out\x18\b \x01(\x04R\bbytesOut\x12\x0e\n" +
-	"\x02at\x18\t \x01(\x03R\x02at\"\xe9\x01\n" +
+	"\x02at\x18\t \x01(\x03R\x02at\x12!\n" +
+	"\flocked_until\x18\n" +
+	" \x01(\x03R\vlockedUntil\"\xe9\x01\n" +
 	"\x10GameSessionDelta\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1a\n" +

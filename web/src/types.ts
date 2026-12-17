@@ -20,6 +20,7 @@ export interface ProtocolSpec {
   ovpnBlockHostAccess?: boolean; ovpnInterClient?: string
   ovpnGroupRules?: { from: string; to: string }[]; ovpnDmzUser?: string
   ovpnLocal?: string; ovpnDomain?: string; ovpnRenegSec?: number; ovpnTunMtu?: number; ovpnMssFix?: number; ovpnDco?: boolean
+  ovpnLockoutThreshold?: number; ovpnLockoutWindowMin?: number; ovpnLockoutMinutes?: number
 }
 export interface TransportSpec { type: Transport; path?: string; host?: string; serviceName?: string; mode?: string; headerType?: string; seed?: string; acceptProxyProtocol?: boolean }
 export interface SecuritySpec {
@@ -120,6 +121,7 @@ export interface User {
   nodeIds: string[]; inboundIds: string[]; telegramId: number; email?: string; avatarURL?: string; planId?: string; extraTraffic?: number
   hasLoginPassword?: boolean // sign-in password (user center / member panel) is set; the hash itself is never sent
   vpnUsername?: string // IKEv2 / L2TP credential name; the VPN password itself is never sent
+  ovpnModeOverride?: string // per-user OpenVPN auth mode override: '' follows the inbound, 'certonly' / 'certpass'
   hasGithub?: boolean // a GitHub account is bound for sign-in; the id itself is never sent
   githubLogin?: string // the bound GitHub username, for display
   passkeyCount?: number // registered passkeys (any RP); the credentials themselves never leave the server

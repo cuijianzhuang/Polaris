@@ -164,7 +164,7 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
     gameServices: user?.game_services ?? [] as string[],
     gameResetDay: String(user?.game_reset_day ?? 0), gameExpire: user?.game_expire_at ? date(user.game_expire_at) : '',
     loginPw: '', clearLoginPw: false,
-    vpnName: user?.vpnUsername ?? '', vpnPw: '', clearVpn: false,
+    vpnName: user?.vpnUsername ?? '', vpnPw: '', clearVpn: false, ovpnMode: user?.ovpnModeOverride ?? '',
     deviceLimit: String(user?.deviceLimit ?? 0),
     speedUp: user?.speedUpMbps ? String(user.speedUpMbps) : '', speedDown: user?.speedDownMbps ? String(user.speedDownMbps) : '',
     planId: user?.planId ?? '',
@@ -211,6 +211,8 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
       // to clear it; absent means unchanged.
       ...(user && (f.loginPw || f.clearLoginPw) ? { loginPassword: f.clearLoginPw ? '' : f.loginPw } : {}),
       ...((f.clearVpn || f.vpnPw || f.vpnName !== (user?.vpnUsername ?? '')) ? { vpnClear: f.clearVpn, vpnUsername: f.vpnName, ...(f.vpnPw ? { vpnPassword: f.vpnPw } : {}) } : {}),
+      // Per-user OpenVPN auth mode override: sent only when changed.
+      ...(user && f.ovpnMode !== (user.ovpnModeOverride ?? '') ? { ovpnModeOverride: f.ovpnMode } : {}),
       // The forwarding grant group goes out only when it is editable:
       // a plan-managed quota the admin did not convert stays untouched.
       ...(user && !fwdRO ? {
@@ -452,6 +454,13 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
             </div>
             {user?.vpnUsername && <label className="row small" style={{ marginTop: 6 }}><input type="checkbox" checked={f.clearVpn} onChange={(e) => set('clearVpn', e.target.checked)} />{t('清除 VPN 凭据')}</label>}
           </Field>
+          {user && <Field label={t('OpenVPN 认证模式覆盖')} htmlFor="u-ovpnmode" full hint={t('仅对 OpenVPN 入站生效，覆盖入站的认证模式：跟随入站为默认；改为「证书 + 密码」后该用户必须用上面的 VPN 密码连接（未设置 VPN 密码则连不上）；改为「仅证书」后该用户在证书 + 密码入站上免密连接。入站开启 TOTP 时，「仅证书」覆盖不绕过 TOTP，该用户仍须按证书 + 密码 + 动态码连接')}>
+            <GlassSelectField id="u-ovpnmode" value={f.ovpnMode} onChange={(e) => set('ovpnMode', e.target.value)}>
+              <option value="">{t('跟随入站')}</option>
+              <option value="certonly">{t('仅证书（免密）')}</option>
+              <option value="certpass">{t('证书 + 密码')}</option>
+            </GlassSelectField>
+          </Field>}
       </Section>
       {user && <UserLinks userId={user.id} />}
       {user && <OVPNCertSection key={'ovpn-' + user.id} userId={user.id} />}

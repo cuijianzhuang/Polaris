@@ -781,10 +781,15 @@ func (a *Agent) collectFrom(ctx context.Context, ms ...*managed) {
 			continue
 		}
 		for _, ev := range src.DrainOVPNEvents() {
+			lockedUntil := int64(0)
+			if !ev.LockedUntil.IsZero() {
+				lockedUntil = ev.LockedUntil.Unix()
+			}
 			ovpnEvents = append(ovpnEvents, &polarisv1.OVPNEvent{
 				InboundId: ev.InboundID, Kind: ev.Kind, UserId: ev.UserID, Cn: ev.CN,
 				RemoteIp: ev.RemoteIP, VirtualIp: ev.VirtualIP,
 				BytesIn: ev.BytesIn, BytesOut: ev.BytesOut, At: ev.At.Unix(),
+				LockedUntil: lockedUntil,
 			})
 		}
 	}

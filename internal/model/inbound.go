@@ -231,7 +231,22 @@ type ProtocolSpec struct {
 	// password field must carry password+6-digit code, and users who
 	// have not bound a TOTP seed in the user center are refused.
 	// Meaningful only with OVPNMode == "certpass"; default off.
-	OVPNTOTPRequired     bool   `json:"ovpnTotpRequired,omitempty"`
+	OVPNTOTPRequired bool `json:"ovpnTotpRequired,omitempty"`
+	// OpenVPN auth lockout (ovpn-auth-batch2): failed password
+	// attempts on the node's verify hook are counted per username;
+	// reaching the threshold inside the window locks the username
+	// for the lock duration (even the correct password is refused
+	// while locked). All three are pointers so "unset" (nil) is
+	// distinguishable from an explicit value: nil takes the
+	// defaults (5 attempts / 10 min window / 15 min lock), an
+	// explicit threshold of 0 disables the lockout, and an explicit
+	// 0 window or duration also falls back to the default. Negative
+	// values are rejected at save time (see Validate). The lockout
+	// lives entirely on the node (hook-side state file); it is NOT
+	// the panel login ban and never touches any other auth path.
+	OVPNLockoutThreshold *int   `json:"ovpnLockoutThreshold,omitempty"`
+	OVPNLockoutWindowMin *int   `json:"ovpnLockoutWindowMin,omitempty"`
+	OVPNLockoutMinutes   *int   `json:"ovpnLockoutMinutes,omitempty"`
 	OVPNTLSServerKey     string `json:"ovpnTlsServerKey,omitempty"` // sealed at rest
 	OVPNServerDirectives string `json:"ovpnServerDirectives,omitempty"`
 	OVPNClientExtra      string `json:"ovpnClientExtra,omitempty"`
@@ -314,6 +329,71 @@ type Fallback struct {
 	ALPN      string `json:"alpn,omitempty"` // h2 / http/1.1
 	Dest      string `json:"dest,omitempty"` // child address, resolved into the NodeSpec
 	Xver      int    `json:"xver,omitempty"` // PROXY protocol version sent to the child
+}
+
+// Per-user OpenVPN authentication modes (ovpn-auth-batch2): a user
+// may override the inbound's OVPNMode for their own connections.
+// The override values stored on the user (store.User / model.User
+// OVPNModeOverride) are "" (follow the inbound), OVPNModeCertOnly
+// and OVPNModeCertPass; the effective modes computed by
+// EffectiveOVPNMode use the same two strings.
+const (
+	OVPNModeCertOnly = "certonly"
+	OVPNModeCertPass = "certpass"
+)
+
+// EffectiveOVPNMode resolves one user's authentication on this
+// inbound: the inbound mode (OVPNMode "certpass", anything else is
+// certificate-only) replaced by the user's override when set. It
+// also reports whether TOTP applies to the user. TOTP rule (fixed
+// product decision): when the inbound requires TOTP, a certonly
+// override must NOT bypass it — the user is treated as
+// certpass+TOTP (they must have bound a seed and append the code
+// to their VPN password). TOTP applies whenever the inbound
+// requires it and the user effectively authenticates with a
+// password: a certpass inbound, or a certpass override on a
+// certificate-only inbound.
+func (p ProtocolSpec) EffectiveOVPNMode(override string) (mode string, totp bool) {
+	mode = OVPNModeCertOnly
+	if p.OVPNMode == OVPNModeCertPass {
+		mode = OVPNModeCertPass
+	}
+	if override == OVPNModeCertOnly || override == OVPNModeCertPass {
+		mode = override
+	}
+	totp = p.OVPNTOTPRequired && (p.OVPNMode == OVPNModeCertPass || override == OVPNModeCertPass)
+	if totp && mode == OVPNModeCertOnly {
+		mode = OVPNModeCertPass // TOTP required: certonly override does not apply
+	}
+	return mode, totp
+}
+
+// OpenVPN auth lockout defaults (ovpn-auth-batch2), applied when
+// the inbound's pointer fields are unset (or explicitly 0 for the
+// window / duration).
+const (
+	DefaultOVPNLockoutThreshold = 5
+	DefaultOVPNLockoutWindowMin = 10
+	DefaultOVPNLockoutMinutes   = 15
+)
+
+// OVPNLockout resolves the inbound's lockout parameters: threshold
+// (attempts inside the window that trigger a lock; 0 = lockout
+// disabled), window minutes and lock minutes.
+func (p ProtocolSpec) OVPNLockout() (threshold, windowMin, lockMin int) {
+	threshold = DefaultOVPNLockoutThreshold
+	if p.OVPNLockoutThreshold != nil {
+		threshold = *p.OVPNLockoutThreshold
+	}
+	windowMin = DefaultOVPNLockoutWindowMin
+	if p.OVPNLockoutWindowMin != nil && *p.OVPNLockoutWindowMin > 0 {
+		windowMin = *p.OVPNLockoutWindowMin
+	}
+	lockMin = DefaultOVPNLockoutMinutes
+	if p.OVPNLockoutMinutes != nil && *p.OVPNLockoutMinutes > 0 {
+		lockMin = *p.OVPNLockoutMinutes
+	}
+	return threshold, windowMin, lockMin
 }
 
 // FallbackCapable reports whether the inbound can carry fallbacks.
@@ -524,6 +604,15 @@ func (in *Inbound) Validate() error {
 		}
 	}
 	if in.Protocol.Type == ProtoOpenVPN {
+		for name, v := range map[string]*int{
+			"ovpnLockoutThreshold": in.Protocol.OVPNLockoutThreshold,
+			"ovpnLockoutWindowMin": in.Protocol.OVPNLockoutWindowMin,
+			"ovpnLockoutMinutes":   in.Protocol.OVPNLockoutMinutes,
+		} {
+			if v != nil && *v < 0 {
+				return fmt.Errorf("%s must not be negative", name)
+			}
+		}
 		if err := ValidateOVPNServerDirectives(in.Protocol.OVPNServerDirectives); err != nil {
 			return err
 		}

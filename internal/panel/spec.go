@@ -420,24 +420,32 @@ func (s *Server) buildSpec(nodeID string) (*model.NodeSpec, map[string]string, e
 				if row, ok := ovpnNet[m.ID][ovpnNetKey(u.ID, e.deviceID)]; ok {
 					mu.OVPNSubnets, mu.OVPNPushRoutes, mu.OVPNPushDNS = ovpnNetLists(row)
 				}
-				if m.Protocol.OVPNMode == "certpass" {
-					// Certificate+password mode also needs the VPN
-					// password for the daemon's verify script; a cert
-					// holder without one cannot authenticate and is
-					// not served in this mode. The password stays
-					// user-level across devices (design D5).
-					if u.VPNPasswordEnc == "" {
-						continue
+				// Per-user auth mode override (ovpn-auth-batch2):
+				// the effective mode decides what this user needs
+				// on this inbound. A certpass-effective user needs
+				// the VPN password for the daemon's verify helper;
+				// a cert holder without one cannot authenticate —
+				// they stay in the served set with an empty
+				// password and the adapter renders no credentials
+				// row for them, so the helper refuses the login
+				// (documented: a certpass override requires a VPN
+				// password to be set). A certonly-effective user is
+				// served with or without a password. The password
+				// stays user-level across devices (design D5).
+				mu.OVPNModeOverride = u.OVPNModeOverride
+				if effMode, effTOTP := m.Protocol.EffectiveOVPNMode(u.OVPNModeOverride); effMode == model.OVPNModeCertPass {
+					if u.VPNPasswordEnc != "" {
+						mu.VPNPassword = s.st.Box.MustOpen(u.VPNPasswordEnc)
 					}
-					mu.VPNPassword = s.st.Box.MustOpen(u.VPNPasswordEnc)
-					// TOTP second factor (ovpn-totp): the seed rides
-					// along only when this inbound requires it and
-					// the user finished binding. An unbound user
-					// stays in the set with an empty seed, which the
-					// adapter renders as an explicit unbound marker
-					// so the verify helper refuses the login instead
-					// of the user silently vanishing from the node.
-					if m.Protocol.OVPNTOTPRequired && u.VPNTOTPEnabled && u.VPNTOTPSecretEnc != "" {
+					// TOTP second factor (ovpn-totp): the seed
+					// rides along only when TOTP applies to this
+					// user on this inbound and the user finished
+					// binding. An unbound user stays in the set
+					// with an empty seed, which the adapter renders
+					// as an explicit unbound marker so the verify
+					// helper refuses the login instead of the user
+					// silently vanishing from the node.
+					if effTOTP && u.VPNTOTPEnabled && u.VPNTOTPSecretEnc != "" {
 						mu.VPNTOTPSecret = s.st.Box.MustOpen(u.VPNTOTPSecretEnc)
 					}
 				}

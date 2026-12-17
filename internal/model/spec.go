@@ -28,6 +28,12 @@ type User struct {
 	// checks. Users without a bound seed are rendered with an
 	// explicit unbound marker instead, so the helper refuses them.
 	VPNTOTPSecret string `json:"ovpnTotpSecret,omitempty"`
+	// OVPNModeOverride is the user's per-user OpenVPN auth mode
+	// override (ovpn-auth-batch2): "" follows the inbound mode,
+	// "certonly" / "certpass" override it for this user only (see
+	// ProtocolSpec.EffectiveOVPNMode for the resolution and the
+	// TOTP rule). Populated for OpenVPN inbounds.
+	OVPNModeOverride string `json:"ovpnModeOverride,omitempty"`
 	// VPNStaticIP pins the client's tunnel address on OpenVPN inbounds
 	// with static allocation enabled (allocated by the panel).
 	VPNStaticIP string `json:"vpnStaticIp,omitempty"`

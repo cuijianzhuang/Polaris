@@ -643,6 +643,18 @@ const m: Record<string, string> = {
   '已选': 'Selected',
   '该入站 Top 用户': 'Top users on this inbound',
   'Top 用户': 'Top users',
+  'OpenVPN 认证模式覆盖': 'OpenVPN auth mode override',
+  '仅对 OpenVPN 入站生效，覆盖入站的认证模式：跟随入站为默认；改为「证书 + 密码」后该用户必须用上面的 VPN 密码连接（未设置 VPN 密码则连不上）；改为「仅证书」后该用户在证书 + 密码入站上免密连接。入站开启 TOTP 时，「仅证书」覆盖不绕过 TOTP，该用户仍须按证书 + 密码 + 动态码连接': 'Applies to OpenVPN inbounds only and overrides the inbound auth mode for this user: following the inbound is the default; "certificate + password" means this user must connect with the VPN password above (with no VPN password set they cannot connect); "certificate only" lets this user connect without a password on a certificate + password inbound. When the inbound requires TOTP, a "certificate only" override does not bypass TOTP — the user still connects as certificate + password + code',
+  '跟随入站': 'Follow the inbound',
+  '仅证书（免密）': 'Certificate only (no password)',
+  '密码失败锁定阈值（次）': 'Password failure lockout threshold',
+  '窗口内密码验证失败达到该次数后锁定该用户名，锁定期间密码正确也拒绝；留空用默认 5，填 0 关闭锁定。锁定只发生在节点本地，与面板登录封禁无关，触发时会在连接事件里记一条 locked': 'After this many failed password attempts inside the window the username is locked; while locked even the correct password is refused. Empty uses the default of 5; 0 disables the lockout. The lockout lives on the node only, is unrelated to panel login bans, and records a "locked" connection event when it engages',
+  '失败计数窗口（分钟）': 'Failure counting window (minutes)',
+  '只统计该窗口内的失败次数；留空用默认 10': 'Only failures inside this window count; empty uses the default of 10',
+  '锁定时长（分钟）': 'Lock duration (minutes)',
+  '触发锁定后拒绝该用户名的时长；留空用默认 15': 'How long the username stays refused once locked; empty uses the default of 15',
+  '已锁定': 'Locked',
+  '（至 {t}）': ' (until {t})',
 }
 
 export default m

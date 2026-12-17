@@ -50,6 +50,7 @@ type instance struct {
 	// lines never replay.
 	authOff int64
 	discOff int64
+	lockOff int64 // drain offset into lockouts.log (locked events)
 
 	// sess is the feed's live management session (nil while the
 	// feed is down); status polls and kills ride it instead of
@@ -147,7 +148,7 @@ func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
 				return nil, err
 			}
 		}
-		if in.Protocol.OVPNMode == "certpass" {
+		if ovpnNeedsAuth(in) {
 			if err := writeAuthFiles(in, dir, a.opt.HelperPath); err != nil {
 				return nil, err
 			}
@@ -185,6 +186,7 @@ func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
 			nx.feedCancel = cur.feedCancel
 			nx.authOff = cur.authOff
 			nx.discOff = cur.discOff
+			nx.lockOff = cur.lockOff
 			cur.feedCancel = nil // ownership moved; do not stop it below
 		}
 	}
@@ -301,7 +303,7 @@ func renderServerConf(in model.Inbound, dir string, ipnet *net.IPNet) string {
 	// change than this audit trail warrants (see events.go).
 	b.WriteString("script-security 2\n")
 	fmt.Fprintf(&b, "client-disconnect %s\n", filepath.Join(dir, "disconnect.sh"))
-	if in.Protocol.OVPNMode == "certpass" {
+	if ovpnNeedsAuth(in) {
 		fmt.Fprintf(&b, "auth-user-pass-verify %s via-file\n", filepath.Join(dir, "auth.sh"))
 	}
 	b.WriteString("data-ciphers AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305\n")
@@ -517,32 +519,64 @@ var runCmd = func(ctx context.Context, name string, args ...string) ([]byte, err
 	return exec.CommandContext(ctx, name, args...).CombinedOutput()
 }
 
-// writeAuthFiles renders the certificate+password mode material:
-// a tab-separated credentials file (the spec's cert holders with a
-// VPN password) and the verify script openvpn calls per login. The
-// script requires the typed username to equal the certificate CN, so
-// a password can only ever authenticate its own certificate.
+// ovpnNeedsAuth reports whether the inbound renders the
+// auth-user-pass-verify hook at all: a certpass inbound always
+// does; a certificate-only inbound does once any served user's
+// override (or a TOTP rule, which only ever forces certpass — see
+// EffectiveOVPNMode) makes that user authenticate with a password.
+// A pure certificate-only inbound with no overrides keeps the
+// pre-batch2 shape exactly: no hook, no auth files.
+func ovpnNeedsAuth(in model.Inbound) bool {
+	if in.Protocol.OVPNMode == model.OVPNModeCertPass {
+		return true
+	}
+	for _, u := range in.Users {
+		if mode, _ := in.Protocol.EffectiveOVPNMode(u.OVPNModeOverride); mode == model.OVPNModeCertPass {
+			return true
+		}
+	}
+	return false
+}
+
+// writeAuthFiles renders the authentication material for an
+// inbound that verifies (ovpnNeedsAuth): the credentials file, the
+// lockout policy file and the verify script openvpn calls per
+// login.
 //
-// On a TOTP-required inbound (ovpn-totp) the credentials file gains
-// a third column — the user's TOTP seed, or the unbound marker —
-// and auth.sh stops comparing in shell: it execs the agent binary's
-// ovpn-auth helper (auth.go), which splits password+code, checks
-// the code inside its time window and enforces one-use per step.
-// The verify chain is unchanged (auth-user-pass-verify via-file);
-// only the comparison behind it moves into Go.
+// users.txt rows are tab-separated with five columns (auth.go
+// documents the format and the legacy shapes the helper still
+// reads): username, VPN password (empty for a certonly user who
+// never set one), the user's effective mode on this inbound
+// ("certonly" / "certpass" — the per-user override already
+// resolved, including the rule that a certonly override never
+// bypasses a TOTP requirement), the TOTP seed or the unbound
+// marker, and "1" when the user must append a TOTP code. A
+// certpass user with no VPN password is not rendered at all: they
+// cannot authenticate, and their absence is the refusal (the panel
+// documents that a certpass override needs a VPN password set).
+//
+// auth.sh always execs the agent binary's ovpn-auth helper
+// (auth.go) — since ovpn-auth-batch2 the plain password path no
+// longer compares in shell, because per-user modes and the failure
+// lockout both need the stateful Go implementation; the verdicts
+// for the pre-existing cases are unchanged. The helper also
+// records failures to auth-failures.log (a failed verification is
+// invisible to the management interface — non-deferred via-file
+// auth emits no CLIENT notification on failure, verified against
+// the real daemon), which the adapter's event drain tails
+// (events.go).
 func writeAuthFiles(in model.Inbound, dir, helperPath string) error {
-	totpRequired := in.Protocol.OVPNTOTPRequired
 	var users strings.Builder
 	for _, u := range in.Users {
-		if u.VPNUsername == "" || u.VPNPassword == "" {
+		if u.VPNUsername == "" {
 			continue
+		}
+		mode, totp := in.Protocol.EffectiveOVPNMode(u.OVPNModeOverride)
+		if mode == model.OVPNModeCertPass && u.VPNPassword == "" {
+			continue // cannot authenticate; absence is the refusal
 		}
 		if strings.ContainsAny(u.VPNUsername+u.VPNPassword, "\t\n") {
 			return fmt.Errorf("openvpn: inbound %s: VPN credentials must not contain tab or newline", in.Tag)
-		}
-		if !totpRequired {
-			fmt.Fprintf(&users, "%s\t%s\n", u.VPNUsername, u.VPNPassword)
-			continue
 		}
 		seed := u.VPNTOTPSecret
 		if seed == "" {
@@ -551,48 +585,33 @@ func writeAuthFiles(in model.Inbound, dir, helperPath string) error {
 		if strings.ContainsAny(seed, "\t\n") {
 			return fmt.Errorf("openvpn: inbound %s: TOTP seed must not contain tab or newline", in.Tag)
 		}
-		fmt.Fprintf(&users, "%s\t%s\t%s\n", u.VPNUsername, u.VPNPassword, seed)
+		totpFlag := "0"
+		if totp {
+			totpFlag = "1"
+		}
+		fmt.Fprintf(&users, "%s\t%s\t%s\t%s\t%s\n", u.VPNUsername, u.VPNPassword, mode, seed, totpFlag)
 	}
 	if err := core.AtomicWrite(filepath.Join(dir, "users.txt"), []byte(users.String()), 0o600); err != nil {
 		return err
 	}
-	// A failed verification is invisible to the management
-	// interface (non-deferred via-file auth emits no CLIENT
-	// notification on failure — verified against the real daemon),
-	// so the hook itself records it: fail() appends one
-	// tab-separated line "<unix>\t<username>\t<common_name>\t<ip>"
-	// to auth-failures.log before exiting non-zero, and the
-	// adapter's event drain tails that file (events.go). Logging
-	// must never change the verdict, hence the || true shape: a
-	// full disk degrades the audit trail, never the authentication.
-	failLog := filepath.Join(dir, authFailuresName)
-	if totpRequired {
-		exe := helperPath
-		if exe == "" {
-			var err error
-			exe, err = os.Executable()
-			if err != nil {
-				return fmt.Errorf("openvpn: inbound %s: locate agent binary for the TOTP verify helper: %w", in.Tag, err)
-			}
+	cfgRaw, err := json.Marshal(lockoutConfigFor(in.Protocol))
+	if err != nil {
+		return err
+	}
+	if err := core.AtomicWrite(filepath.Join(dir, lockoutConfigName), cfgRaw, 0o600); err != nil {
+		return err
+	}
+	exe := helperPath
+	if exe == "" {
+		var err error
+		exe, err = os.Executable()
+		if err != nil {
+			return fmt.Errorf("openvpn: inbound %s: locate agent binary for the auth verify helper: %w", in.Tag, err)
 		}
-		script := "#!/bin/sh\n" +
-			"# generated by Polaris; do not edit\n" +
-			"exec " + shellQuote(exe) + " ovpn-auth " + shellQuote(dir) + " \"$1\"\n"
-		return core.AtomicWrite(filepath.Join(dir, "auth.sh"), []byte(script), 0o700)
 	}
 	script := "#!/bin/sh\n" +
 		"# generated by Polaris; do not edit\n" +
-		"u=$(sed -n '1p' \"$1\")\n" +
-		"p=$(sed -n '2p' \"$1\")\n" +
-		"fail() {\n" +
-		"  printf '%s\\t%s\\t%s\\t%s\\n' \"$(date +%s)\" \"$u\" \"$common_name\" \"$untrusted_ip\" >> " + failLog + " 2>/dev/null || true\n" +
-		"  exit 1\n" +
-		"}\n" +
-		"[ \"$u\" = \"$common_name\" ] || fail\n" +
-		"while IFS='\t' read -r fu fp; do\n" +
-		"  if [ \"$fu\" = \"$u\" ] && [ \"$fp\" = \"$p\" ]; then exit 0; fi\n" +
-		"done < " + filepath.Join(dir, "users.txt") + "\n" +
-		"fail\n"
+		"exec " + shellQuote(exe) + " ovpn-auth " + shellQuote(dir) + " \"$1\"\n"
 	return core.AtomicWrite(filepath.Join(dir, "auth.sh"), []byte(script), 0o700)
 }
 

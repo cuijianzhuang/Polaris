@@ -58,7 +58,7 @@ func (s *Server) ovpnEventsQuery(c *gin.Context) (*gorm.DB, error) {
 	}
 	switch kind := c.Query("kind"); kind {
 	case "":
-	case model.OVPNEventConnect, model.OVPNEventDisconnect, model.OVPNEventAuthFailed:
+	case model.OVPNEventConnect, model.OVPNEventDisconnect, model.OVPNEventAuthFailed, model.OVPNEventLocked:
 		q = q.Where("kind = ?", kind)
 	default:
 		return nil, fmt.Errorf("未知事件类型 %q", kind)
@@ -121,6 +121,7 @@ func (s *Server) ovpnEventRows(events []store.OVPNEvent) []gin.H {
 			"nodeId": e.NodeID, "nodeName": nodeNames[e.NodeID],
 			"remoteIp": e.RemoteIP, "virtualIp": e.VirtualIP,
 			"bytesIn": e.BytesIn, "bytesOut": e.BytesOut,
+			"lockedUntil": e.LockedUntil,
 		})
 	}
 	return out
@@ -177,9 +178,13 @@ func (s *Server) ovpnEventsCSVHandler(c *gin.Context) {
 	c.Header("Content-Type", "text/csv; charset=utf-8")
 	c.Header("Content-Disposition", "attachment; filename=\"openvpn-events.csv\"")
 	w := csv.NewWriter(c.Writer)
-	_ = w.Write([]string{"time", "kind", "username", "cn", "inbound", "node", "remote_ip", "virtual_ip", "bytes_in", "bytes_out"})
+	_ = w.Write([]string{"time", "kind", "username", "cn", "inbound", "node", "remote_ip", "virtual_ip", "bytes_in", "bytes_out", "locked_until"})
 	for _, r := range rows {
 		at, _ := r["at"].(time.Time)
+		lockedUntil := ""
+		if lu, _ := r["lockedUntil"].(time.Time); !lu.IsZero() {
+			lockedUntil = lu.UTC().Format(time.RFC3339)
+		}
 		_ = w.Write([]string{
 			at.UTC().Format(time.RFC3339),
 			r["kind"].(string),
@@ -191,6 +196,7 @@ func (s *Server) ovpnEventsCSVHandler(c *gin.Context) {
 			r["virtualIp"].(string),
 			strconv.FormatInt(r["bytesIn"].(int64), 10),
 			strconv.FormatInt(r["bytesOut"].(int64), 10),
+			lockedUntil,
 		})
 	}
 	w.Flush()
