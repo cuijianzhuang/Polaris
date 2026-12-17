@@ -41,12 +41,13 @@ type Edit = {
   resetPolicy: string; resetDay: string; deviceLimit: string; ipLimit: string; nodeLimit: string; speedUp: string; speedDown: string; fallbackId: string
   sale: boolean; priceStars: string; priceCny: string; priceUsdt: string
   nodeRates: Record<string, string>
+  nodeLimits: Record<string, string>
   fwdMax: string; fwdPortLo: string; fwdPortHi: string; fwdGB: string; fwdRate: string; fwdSpeed: string
   game: GameForm
   viewGroups: string[]
 }
 
-const blank: Edit = { name: '', price: '', sort: 0, level: 1, nodeIds: [], limitGB: '', days: '30', resetPolicy: 'none', resetDay: '1', deviceLimit: '0', ipLimit: '0', nodeLimit: '0', speedUp: '', speedDown: '', fallbackId: '', sale: false, priceStars: '', priceCny: '', priceUsdt: '', nodeRates: {}, fwdMax: '', fwdPortLo: '', fwdPortHi: '', fwdGB: '', fwdRate: '', fwdSpeed: '', game: { mode: '', devices: '0', trafficGB: '', timeHours: '', unlimited: false, services: [] }, viewGroups: [] }
+const blank: Edit = { name: '', price: '', sort: 0, level: 1, nodeIds: [], limitGB: '', days: '30', resetPolicy: 'none', resetDay: '1', deviceLimit: '0', ipLimit: '0', nodeLimit: '0', speedUp: '', speedDown: '', fallbackId: '', sale: false, priceStars: '', priceCny: '', priceUsdt: '', nodeRates: {}, nodeLimits: {}, fwdMax: '', fwdPortLo: '', fwdPortHi: '', fwdGB: '', fwdRate: '', fwdSpeed: '', game: { mode: '', devices: '0', trafficGB: '', timeHours: '', unlimited: false, services: [] }, viewGroups: [] }
 
 function toEdit(p: Group): Edit {
   return {
@@ -56,6 +57,7 @@ function toEdit(p: Group): Edit {
     speedUp: p.speedUpMbps ? String(p.speedUpMbps) : '', speedDown: p.speedDownMbps ? String(p.speedDownMbps) : '', fallbackId: p.fallbackId ?? '',
     sale: !!p.sale, priceStars: p.priceStars ? String(p.priceStars) : '', priceCny: p.priceCny ? String(p.priceCny) : '', priceUsdt: p.priceUsdt ? String(p.priceUsdt) : '',
     nodeRates: Object.fromEntries(Object.entries(p.nodeRates ?? {}).map(([k, v]) => [k, String(v)])),
+    nodeLimits: Object.fromEntries(Object.entries(p.nodeLimits ?? {}).map(([k, v]) => [k, String(+(v / GB).toFixed(2))])),
     fwdMax: p.fwdMax ? String(p.fwdMax) : '', fwdPortLo: p.fwdPortLo ? String(p.fwdPortLo) : '', fwdPortHi: p.fwdPortHi ? String(p.fwdPortHi) : '',
     fwdGB: p.fwdTraffic ? String(+(p.fwdTraffic / GB).toFixed(2)) : '', fwdRate: p.fwdRate ? String(p.fwdRate) : '', fwdSpeed: p.fwdSpeedMbps ? String(p.fwdSpeedMbps) : '',
     game: {
@@ -90,6 +92,7 @@ function planBody(e: Edit) {
     speedUpMbps: Number(e.speedUp) || 0, speedDownMbps: Number(e.speedDown) || 0, fallbackId: e.fallbackId,
     sale: e.sale, priceStars: Math.round(Number(e.priceStars) || 0), priceCny: Number(e.priceCny) || 0, priceUsdt: Number(e.priceUsdt) || 0,
     nodeRates: Object.fromEntries(Object.entries(e.nodeRates).map(([k, v]) => [k, Number(v) || 0]).filter(([, v]) => (v as number) > 0)),
+    nodeLimits: Object.fromEntries(Object.entries(e.nodeLimits).map(([k, v]) => [k, Math.round((Number(v) || 0) * GB)]).filter(([, v]) => (v as number) > 0)),
     fwdMax: Math.round(Number(e.fwdMax) || 0), fwdPortLo: Math.round(Number(e.fwdPortLo) || 0), fwdPortHi: Math.round(Number(e.fwdPortHi) || 0),
     fwdTraffic: Math.round(Number(e.fwdGB || 0) * GB), fwdRate: Number(e.fwdRate) || 0, fwdSpeedMbps: Math.round(Number(e.fwdSpeed) || 0),
     game_billing_mode: e.game.mode, game_devices: Math.round(Number(e.game.devices) || 0), game_services: e.game.services,
@@ -227,6 +230,21 @@ export function PlansPanel({ onChanged }: { onChanged?: () => void }) {
             </div>
           </Field>
         )}
+        {reach.length > 0 && (
+          <Field label={<>{t('套餐节点流量上限')}<ProTag on={addonsOK} /></>} hint={t('本套餐用户每个流量周期在该节点最多用多少，超出只停该节点；按节点倍率换算')}>
+            <div className="form-grid">
+              {reach.map((n) => (
+                <label key={n.id} className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
+                  <span style={{ minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.name}</span>
+                  <input className="input mono" style={{ width: 110 }} inputMode="decimal" disabled={!addonsOK} aria-label={t('{node} 的流量上限 (GB)', { node: n.name })}
+                    placeholder={t('不限')} value={edit.nodeLimits[n.id] ?? ''}
+                    onChange={(e) => set('nodeLimits', { ...edit.nodeLimits, [n.id]: e.target.value })} />
+                  <span className="mute small">GB</span>
+                </label>
+              ))}
+            </div>
+          </Field>
+        )}
         <Field label={<>{t('端口转发')}<ProTag on={addonsOK} /></>} hint={t('用户可在用户中心自助添加端口转发（GOST），只能用在上面这些可用节点上；转发流量单独计算，用完后转发暂停、代理不受影响。条数为 0 = 不开放。')}>
           <div className="form-grid">
             <Field label={t('最多条数')} htmlFor="p-fwd-max"><GlassFieldInput inputClassName="mono" id="p-fwd-max" inputMode="numeric" disabled={!addonsOK} placeholder="0" value={edit.fwdMax} onChange={(e) => set('fwdMax', e.target.value)} /></Field>
@@ -247,6 +265,7 @@ export function PlansPanel({ onChanged }: { onChanged?: () => void }) {
         </Field>
         <ViewGroupPicker value={edit.viewGroups} onChange={(v) => set('viewGroups', v)} />
         {edit.id && <div className="sub">{t('修改后：已开通的用户立即按新的节点和限速生效；流量、到期时间在下次开通或续费时更新。')}</div>}
+        {edit.id && <div className="sub">{t('节点流量上限修改后立即同步到已开通用户（只覆盖套餐下发的条目，管理员给单个用户手工设的上限保留）。')}</div>}
       </Modal>
     )
   }
