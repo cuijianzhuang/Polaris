@@ -111,9 +111,31 @@ document.querySelectorAll('.ovpn-qr-btn').forEach(function(b){
   });
   document.querySelectorAll('.ovpn-dev-rename').forEach(function(b){
     b.addEventListener('click',function(){
-      var n=prompt('{{t .Lang "ovpnDeviceName"}}',b.dataset.name||'');
-      if(n===null)return;
-      post('/u/vpn/ovpn/devices/rename',{deviceId:b.dataset.deviceId,deviceName:n.trim()}).then(function(){location.reload()}).catch(fail);
+      var host=b.parentElement;
+      var old=host.querySelector('.ovpn-dev-edit');
+      if(old){old.remove();return}
+      var box=document.createElement('p');
+      box.className='ovpn-dev-edit';
+      box.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex-basis:100%;margin:8px 0 0';
+      var input=document.createElement('input');
+      input.type='text';input.maxLength=128;input.value=b.dataset.name||'';
+      input.placeholder='{{t .Lang "ovpnDeviceNamePh"}}';input.setAttribute('aria-label','{{t .Lang "ovpnDeviceName"}}');
+      input.style.cssText='flex:1;min-width:180px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit';
+      var save=document.createElement('button');
+      save.type='button';save.className='btn pri';save.textContent='{{t .Lang "ovpnSave"}}';
+      var cancel=document.createElement('button');
+      cancel.type='button';cancel.className='btn alt';cancel.textContent='{{t .Lang "ovpnCancel"}}';
+      function done(){box.remove()}
+      cancel.addEventListener('click',done);
+      function submit(){
+        save.disabled=true;
+        post('/u/vpn/ovpn/devices/rename',{deviceId:b.dataset.deviceId,deviceName:input.value.trim()}).then(function(){location.reload()}).catch(function(e){save.disabled=false;fail(e)});
+      }
+      save.addEventListener('click',submit);
+      input.addEventListener('keydown',function(e){if(e.key==='Enter')submit();if(e.key==='Escape')done()});
+      box.appendChild(input);box.appendChild(save);box.appendChild(cancel);
+      host.appendChild(box);
+      input.focus();input.select();
     });
   });
   document.querySelectorAll('.ovpn-dev-revoke').forEach(function(b){

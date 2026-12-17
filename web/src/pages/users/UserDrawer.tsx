@@ -610,6 +610,8 @@ export function OVPNCertSection({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [newName, setNewName] = useState('')
+  const [editKey, setEditKey] = useState<string | null>(null)
+  const [editName, setEditName] = useState('')
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true); setErr('')
     try { await fn(); data.reload() } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
@@ -630,10 +632,13 @@ export function OVPNCertSection({ userId }: { userId: string }) {
               <div className="small" style={{ fontWeight: 500 }}>{label(r)}{r.deviceId && <span className="mute mono"> · ~{r.deviceId}</span>}</div>
               <div className="hint">{statusText(r)} · {t('序列号')} <span className="mono">{r.serial.slice(0, 12)}…</span> · {t('到期')} {r.expiresAt ? date(r.expiresAt) : ''}</div>
             </div>
-            <GlassButton size="sm" disabled={busy} onClick={() => {
-              const name = window.prompt(t('设备名'), r.deviceName ?? '')
-              if (name !== null) act(() => put(`/users/${userId}/ovpn-cert/device-name`, { deviceId: r.deviceId ?? '', deviceName: name }))
-            }}>{t('改名')}</GlassButton>
+            {editKey === (r.deviceId ?? '') ? <>
+              <GlassFieldInput value={editName} onChange={(e) => setEditName(e.target.value)} placeholder={t('设备名')} style={{ width: 130 }} onKeyDown={(e) => { if (e.key === 'Enter') { const name = editName; setEditKey(null); act(() => put(`/users/${userId}/ovpn-cert/device-name`, { deviceId: r.deviceId ?? '', deviceName: name })) } if (e.key === 'Escape') setEditKey(null) }} />
+              <GlassButton size="sm" material="tinted" disabled={busy} onClick={() => { const name = editName; setEditKey(null); act(() => put(`/users/${userId}/ovpn-cert/device-name`, { deviceId: r.deviceId ?? '', deviceName: name })) }}>{t('保存')}</GlassButton>
+              <GlassButton size="sm" disabled={busy} onClick={() => setEditKey(null)}>{t('取消')}</GlassButton>
+            </> : (
+              <GlassButton size="sm" disabled={busy} onClick={() => { setEditKey(r.deviceId ?? ''); setEditName(r.deviceName ?? '') }}>{t('改名')}</GlassButton>
+            )}
             {r.status === 'active' && <>
               <GlassButton size="sm" disabled={busy} onClick={() => act(() => post(`/users/${userId}/ovpn-cert/reissue`, { certId: r.id }))}>{t('重签')}</GlassButton>
               <GlassButton size="sm" danger disabled={busy} onClick={() => act(() => del(`/users/${userId}/ovpn-cert`, { certId: r.id }))}>{t('吊销')}</GlassButton>
