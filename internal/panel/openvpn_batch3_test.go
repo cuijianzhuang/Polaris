@@ -213,6 +213,13 @@ func TestOVPNStaticIPReleasedOnRevoke(t *testing.T) {
 		return got
 	}
 	issue(aliceID)
+	// Allocate alice's address in its own spec build, like
+	// TestOVPNStaticIPAllocationStable: within one build the order
+	// users are visited is the spec's, which is not an allocation
+	// guarantee — the guarantee is lowest-free at first sight.
+	if got := alloc(); got["alice-vpn"] != "10.11.0.2" {
+		t.Fatalf("alice first allocation = %v", got)
+	}
 	_, bob := c.do("POST", "/users", map[string]any{"username": "bob", "nodeIds": []string{"n1"}})
 	bobID := bob["id"].(string)
 	if code, out := c.do("PUT", "/users/"+bobID, map[string]any{
