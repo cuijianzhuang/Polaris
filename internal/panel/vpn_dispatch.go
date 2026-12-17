@@ -69,6 +69,14 @@ func vpnDispatchBlock(features []string, m *model.Inbound) string {
 		if m.Protocol.OVPNTLSServerKey == "" {
 			return "tlskey"
 		}
+		// DCO is fail-closed like the base capability: an inbound
+		// with the knob on is held back from nodes whose kernel
+		// lacks the ovpn_dco_v2 module (the agent advertises
+		// vpn-openvpn-dco-v1 only when it is loaded), because the
+		// daemon would fail to start there.
+		if m.Protocol.OVPNDCO && !slices.Contains(features, model.VPNOpenVPNDCOFeature) {
+			return "feature:" + model.VPNOpenVPNDCOFeature
+		}
 	}
 	return ""
 }

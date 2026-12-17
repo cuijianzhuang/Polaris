@@ -11,4 +11,10 @@ const (
 	// it only when a usable openvpn binary (>= 2.5) and a tun device
 	// are present on the node (design openvpn-module D9).
 	VPNOpenVPNFeature = "vpn-openvpn-v1"
+	// VPNOpenVPNDCOFeature gates OpenVPN inbounds that enable DCO
+	// (data-channel offload): the agent advertises it only when the
+	// ovpn_dco_v2 kernel module is loaded on the node, and the panel
+	// fails closed (never dispatches a DCO inbound) when the flag is
+	// absent — openvpn would otherwise die on the missing module.
+	VPNOpenVPNDCOFeature = "vpn-openvpn-dco-v1"
 )

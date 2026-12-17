@@ -188,6 +188,37 @@ type ProtocolSpec struct {
 	OVPNTLSServerKey     string `json:"ovpnTlsServerKey,omitempty"` // sealed at rest
 	OVPNServerDirectives string `json:"ovpnServerDirectives,omitempty"`
 	OVPNClientExtra      string `json:"ovpnClientExtra,omitempty"`
+	// Render knobs (ovpn enhancement batch 2). Every field defaults
+	// to its zero value, and the zero value renders byte-identically
+	// to the pre-knob output.
+	// OVPNLocal pins the address openvpn binds (server.conf `local`):
+	// an IP literal or a hostname. Empty keeps the generic Listen
+	// behaviour (an IP Listen is rendered as `local`, anything else
+	// binds all interfaces).
+	OVPNLocal string `json:"ovpnLocal,omitempty"`
+	// OVPNDomain is pushed to clients as their connection-specific
+	// DNS suffix (push "dhcp-option DOMAIN …"), alongside the
+	// VPNDNS dhcp-option DNS pushes. Empty pushes nothing.
+	OVPNDomain string `json:"ovpnDomain,omitempty"`
+	// OVPNRenegSec sets the data-channel key renegotiation interval
+	// in seconds (reneg-sec), rendered on BOTH the server and every
+	// client profile — the two ends must agree for the knob to mean
+	// anything. 0 renders nothing (OpenVPN's own default, 3600).
+	OVPNRenegSec int `json:"ovpnRenegSec,omitempty"`
+	// OVPNTunMTU sets the tunnel MTU (tun-mtu), rendered on BOTH
+	// ends for the same reason as reneg-sec. 0 renders nothing
+	// (OpenVPN's own default, 1500).
+	OVPNTunMTU int `json:"ovpnTunMtu,omitempty"`
+	// OVPNMSSFix overrides the UDP mssfix budget (serverMSSFix,
+	// 1400) rendered for UDP inbounds. 0 keeps the built-in default.
+	OVPNMSSFix int `json:"ovpnMssFix,omitempty"`
+	// OVPNDCO enables the kernel data-channel offload (server.conf
+	// `ovpn-dco`). Fail-closed: the panel only dispatches the
+	// inbound to nodes whose agent advertises vpn-openvpn-dco-v1
+	// (the ovpn_dco_v2 kernel module is loaded there), and save-time
+	// validation rejects custom directives that would negotiate a
+	// non-AEAD data cipher, which DCO cannot serve.
+	OVPNDCO bool `json:"ovpnDco,omitempty"`
 
 	UDP bool `json:"udp,omitempty"` // socks
 
@@ -418,6 +449,9 @@ func (in *Inbound) Validate() error {
 			return err
 		}
 		if err := ValidateOVPNClientDirectives(in.Protocol.OVPNClientExtra); err != nil {
+			return err
+		}
+		if err := in.Protocol.ValidateOVPNKnobs(); err != nil {
 			return err
 		}
 	}

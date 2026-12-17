@@ -108,6 +108,16 @@ func (s *Server) assembleOVPN(u *store.User, in *store.Inbound, node *store.Node
 	}
 	b.WriteString("resolv-retry infinite\nnobind\npersist-key\npersist-tun\nremote-cert-tls server\n")
 	b.WriteString("data-ciphers AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305\nauth SHA256\nverb 3\n")
+	// Batch-2 render knobs mirrored from the server side: reneg-sec
+	// and tun-mtu only take effect when both ends agree, so the
+	// profile carries the same values server.conf renders. Unset
+	// knobs render nothing, keeping the profile byte-identical.
+	if m.Protocol.OVPNRenegSec > 0 {
+		fmt.Fprintf(&b, "reneg-sec %d\n", m.Protocol.OVPNRenegSec)
+	}
+	if m.Protocol.OVPNTunMTU > 0 {
+		fmt.Fprintf(&b, "tun-mtu %d\n", m.Protocol.OVPNTunMTU)
+	}
 	if m.Protocol.OVPNMode == "certpass" {
 		b.WriteString("auth-user-pass\n")
 	}
