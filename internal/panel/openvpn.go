@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 
 	"github.com/cuijianzhuang/polaris/internal/model"
 	"github.com/cuijianzhuang/polaris/internal/pki"
@@ -499,6 +500,30 @@ func (s *Server) revokeOVPNCertRow(row *store.UserOVPNCert) (*store.UserOVPNCert
 	return row, nil
 }
 
+// revokeDeviceCertAndRelease revokes a device's live certificate
+// and releases the static tunnel addresses pinned to that device
+// (the OVPNStaticIP rows keyed user × device, across every
+// inbound), so a revoked device's addresses return to the pool
+// instead of leaking for the life of the row. The group-networking
+// config riding on those rows belongs to the device and goes with
+// it. Deliberate reissue does NOT come through here: it retires the
+// old row via revokeOVPNCertRow and keeps the device's address.
+func (s *Server) revokeDeviceCertAndRelease(row *store.UserOVPNCert) (*store.UserOVPNCert, error) {
+	now := time.Now()
+	err := s.st.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(row).Update("revoked_at", now).Error; err != nil {
+			return err
+		}
+		return tx.Where("user_id = ? AND device_id = ?", row.UserID, row.DeviceID).
+			Delete(&store.OVPNStaticIP{}).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+	row.RevokedAt = &now
+	return row, nil
+}
+
 // revokeOVPNCert revokes the user's live DEFAULT-device certificate.
 func (s *Server) revokeOVPNCert(u *store.User) (*store.UserOVPNCert, error) {
 	return s.revokeOVPNCertForDevice(u, "")
@@ -514,7 +539,7 @@ func (s *Server) revokeOVPNCertForDevice(u *store.User, deviceID string) (*store
 	if active == nil {
 		return nil, fmt.Errorf("该设备没有可吊销的有效证书")
 	}
-	return s.revokeOVPNCertRow(active)
+	return s.revokeDeviceCertAndRelease(active)
 }
 
 // revokeOVPNCertByID revokes the live certificate row with this ID,
@@ -527,7 +552,7 @@ func (s *Server) revokeOVPNCertByID(u *store.User, certID string) (*store.UserOV
 	if active == nil {
 		return nil, fmt.Errorf("该用户没有这张可吊销的有效证书")
 	}
-	return s.revokeOVPNCertRow(active)
+	return s.revokeDeviceCertAndRelease(active)
 }
 
 func ovpnCertView(row *store.UserOVPNCert) gin.H {
