@@ -138,6 +138,13 @@ func (a *Adapter) feedConn(ctx context.Context, inst *instance) error {
 	if _, err := sess.command("bytecount 5", false); err != nil {
 		return err
 	}
+	// Re-baseline metering on every (re)connect: while the feed was
+	// down, CollectTraffic's status-polling fallback may already
+	// have credited part of the outage window, and the bytecount
+	// path — whose credited marks still predate the outage — would
+	// credit that window a second time. One status read re-syncs
+	// the marks to the daemon's current counters.
+	rebaselineMeter(inst.meter, inst)
 	inst.meter.mu.Lock()
 	inst.meter.live = true
 	inst.meter.mu.Unlock()
@@ -231,6 +238,53 @@ func (h *notifyHandler) handle(line string) {
 			m.mu.Unlock()
 		} else if k, v, ok := strings.Cut(kv, "="); ok {
 			h.capEnv[k] = v
+		}
+	}
+}
+
+// rebaselineMeter re-syncs one instance's bytecount marks from a
+// fresh status read when the feed (re)connects. Connections the
+// daemon still lists get cum and credited both set to the status
+// counters (nothing before this instant is credited again, by
+// either source); connections it no longer lists are dropped, so a
+// stale cid cannot leak into a later connection reusing it. When
+// the status read fails, existing entries are simply baselined at
+// their last bytecount values — the double count is prevented
+// either way, only the stale-entry cleanup is skipped.
+func rebaselineMeter(m *meterState, inst *instance) {
+	conns, err := statusFor(inst)
+	applyRebaseline(m, conns, err)
+}
+
+func applyRebaseline(m *meterState, conns []mgmtClientConn, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err != nil {
+		for cid, cur := range m.cum {
+			m.credited[cid] = cur
+		}
+		return
+	}
+	byCN := map[string][2]uint64{}
+	for _, cc := range conns {
+		byCN[cc.CN] = [2]uint64{cc.BytesIn, cc.BytesOut}
+	}
+	for cid, cn := range m.cnOf {
+		cur, ok := byCN[cn]
+		if !ok {
+			delete(m.cnOf, cid)
+			delete(m.cum, cid)
+			delete(m.credited, cid)
+			continue
+		}
+		m.cum[cid] = cur
+		m.credited[cid] = cur
+	}
+	// Bytecount may have raced ahead of ESTABLISHED for a cid whose
+	// CN is not known yet: baseline it like the others.
+	for cid, cur := range m.cum {
+		if _, known := m.cnOf[cid]; !known {
+			m.credited[cid] = cur
 		}
 	}
 }
