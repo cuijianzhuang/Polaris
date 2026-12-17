@@ -71,10 +71,10 @@ func (in *instance) setSession(s *mgmtSession) {
 }
 
 type Adapter struct {
-	opt   core.Options
-	mu    sync.Mutex
-	insts map[string]*instance
-	pools []string
+	opt      core.Options
+	mu       sync.Mutex
+	insts    map[string]*instance
+	policies []natPolicy
 }
 
 func New(o core.Options) *Adapter {
@@ -116,7 +116,7 @@ func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
 	sort.Slice(ins, func(i, j int) bool { return ins[i].Tag < ins[j].Tag })
 	combined := map[string]string{}
 	next := map[string]*instance{}
-	var pools []string
+	var policies []natPolicy
 	for _, in := range ins {
 		if in.Transport.Type != "" && in.Transport.Type != model.TransUDP && in.Transport.Type != model.TransTCP {
 			return nil, fmt.Errorf("openvpn: inbound %s: unsupported transport %q", in.Tag, in.Transport.Type)
@@ -173,10 +173,7 @@ func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
 			}
 		}
 		next[in.Tag] = &instance{tag: in.Tag, inboundID: in.ID, dir: dir, cfgPath: cfgPath, hash: hash, users: users, pool: in.Protocol.VPNPoolV4}
-		pools = append(pools, in.Protocol.VPNPoolV4)
-		if in.Protocol.VPNPoolV6 != "" {
-			pools = append(pools, in.Protocol.VPNPoolV6)
-		}
+		policies = append(policies, natPoliciesFor(in)...)
 	}
 	a.mu.Lock()
 	// Carry live processes and metering state over to the new
@@ -200,7 +197,7 @@ func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
 		}
 	}
 	a.insts = next
-	a.pools = pools
+	a.policies = policies
 	a.mu.Unlock()
 	out, _ := json.Marshal(combined)
 	return out, nil
@@ -269,7 +266,15 @@ func renderServerConf(in model.Inbound, dir string, ipnet *net.IPNet) string {
 	if in.Protocol.OVPNMaxClients > 0 {
 		fmt.Fprintf(&b, "max-clients %d\n", in.Protocol.OVPNMaxClients)
 	}
-	if in.Protocol.OVPNClientToClient {
+	// client-to-client is rendered only for a plain "all" grade
+	// with no directional group rules: the daemon then routes
+	// inter-client traffic internally and it never reaches the
+	// iptables FORWARD chain. Every graded mode (off / group /
+	// rules present) leaves the directive out so the kernel
+	// forwards the traffic and the nat.go policy rules decide.
+	// A legacy OVPNClientToClient=true with a non-empty grade or
+	// rules therefore does NOT render it — the grade wins.
+	if in.Protocol.EffectiveOVPNInterClient() == model.OVPNInterAll && len(in.Protocol.OVPNGroupRules) == 0 {
 		b.WriteString("client-to-client\n")
 	}
 	// User-announced subnets (ccd iroute): the server needs a

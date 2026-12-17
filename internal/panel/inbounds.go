@@ -202,6 +202,11 @@ func (s *Server) prepareInbound(m *model.Inbound) error {
 	if m.Sniffing.Enabled && len(m.Sniffing.DestOverride) == 0 {
 		m.Sniffing.DestOverride = []string{"http", "tls", "quic"}
 	}
+	if m.Protocol.Type == model.ProtoOpenVPN {
+		if err := s.prepareOVPNPolicy(m); err != nil {
+			return err
+		}
+	}
 	return m.Validate()
 }
 
