@@ -409,6 +409,16 @@ func (s *Server) buildSpec(nodeID string) (*model.NodeSpec, map[string]string, e
 						continue
 					}
 					mu.VPNPassword = s.st.Box.MustOpen(u.VPNPasswordEnc)
+					// TOTP second factor (ovpn-totp): the seed rides
+					// along only when this inbound requires it and
+					// the user finished binding. An unbound user
+					// stays in the set with an empty seed, which the
+					// adapter renders as an explicit unbound marker
+					// so the verify helper refuses the login instead
+					// of the user silently vanishing from the node.
+					if m.Protocol.OVPNTOTPRequired && u.VPNTOTPEnabled && u.VPNTOTPSecretEnc != "" {
+						mu.VPNTOTPSecret = s.st.Box.MustOpen(u.VPNTOTPSecretEnc)
+					}
 				}
 			}
 			if m.Core == model.CoreStrongswan {

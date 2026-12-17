@@ -45,10 +45,14 @@ type portalOVPNRow struct {
 	Transport      string
 	Port           int
 	Certpass       bool
-	HasCert        bool
-	CertExpiry     string
-	DownloadURL    string
-	QRURL          string
+	// TOTPRequired: this inbound demands a bound TOTP second factor
+	// (ovpn-totp); the page warns users who have not bound one that
+	// they will be refused at connect time.
+	TOTPRequired bool
+	HasCert      bool
+	CertExpiry   string
+	DownloadURL  string
+	QRURL        string
 }
 
 // portalVPNAccess lists the VPN inbounds (both cores) the user is
@@ -117,12 +121,13 @@ func (s *Server) portalVPNAccess(u *store.User) (ike []portalVPNRow, ovpn []port
 			ike = append(ike, row)
 		case model.ProtoOpenVPN:
 			row := portalOVPNRow{
-				NodeName:    node.Name,
-				Host:        host,
-				Port:        m.Port,
-				Certpass:    m.Protocol.OVPNMode == "certpass",
-				DownloadURL: fmt.Sprintf("%s/vpn/ovpn/%s", portalPath, ins[i].ID),
-				QRURL:       fmt.Sprintf("%s/vpn/ovpn/%s/qr", portalPath, ins[i].ID),
+				NodeName:     node.Name,
+				Host:         host,
+				Port:         m.Port,
+				Certpass:     m.Protocol.OVPNMode == "certpass",
+				TOTPRequired: m.Protocol.OVPNMode == "certpass" && m.Protocol.OVPNTOTPRequired,
+				DownloadURL:  fmt.Sprintf("%s/vpn/ovpn/%s", portalPath, ins[i].ID),
+				QRURL:        fmt.Sprintf("%s/vpn/ovpn/%s/qr", portalPath, ins[i].ID),
 			}
 			if m.Transport.Type == model.TransTCP {
 				row.Transport = "TCP"
@@ -150,12 +155,20 @@ type portalVPNView struct {
 	Lang        string
 	Username    string
 	HasPassword bool
-	IKE         []portalVPNRow
-	OVPN        []portalOVPNRow
-	Devices     []portalOVPNDevice
-	DeviceCount int    // live devices (cap accounting)
-	DeviceCap   int    // ovpn_max_devices_per_user; <= 0 = unlimited
-	CapText     string // "3 / 5" style summary, empty when unlimited
+	// TOTP state for the binding card (ovpn-totp): whether any of
+	// the user's OpenVPN inbounds is certpass at all (the card only
+	// makes sense there), whether a seed is bound, and whether an
+	// inbound REQUIRES it while the user has none — the page calls
+	// that out explicitly because such a user is refused at connect.
+	HasCertpass       bool
+	TOTPEnabled       bool
+	TOTPMissingNeeded bool
+	IKE               []portalVPNRow
+	OVPN              []portalOVPNRow
+	Devices           []portalOVPNDevice
+	DeviceCount       int    // live devices (cap accounting)
+	DeviceCap         int    // ovpn_max_devices_per_user; <= 0 = unlimited
+	CapText           string // "3 / 5" style summary, empty when unlimited
 }
 
 // portalVPN is GET /u/vpn.
@@ -176,11 +189,20 @@ func (s *Server) portalVPN(c *gin.Context) {
 		Lang:        lang,
 		Username:    u.VPNUsername,
 		HasPassword: u.VPNPasswordEnc != "",
+		TOTPEnabled: u.VPNTOTPEnabled,
 		IKE:         ike,
 		OVPN:        ovpn,
 		Devices:     devices,
 		DeviceCount: count,
 		DeviceCap:   cap,
+	}
+	for _, r := range ovpn {
+		if r.Certpass {
+			data.HasCertpass = true
+		}
+		if r.TOTPRequired && !u.VPNTOTPEnabled {
+			data.TOTPMissingNeeded = true
+		}
 	}
 	if cap > 0 {
 		data.CapText = fmt.Sprintf("%d / %d", count, cap)
