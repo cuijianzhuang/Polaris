@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { del, get, post, put } from '../api'
+import { del, download, get, post, put } from '../api'
 import { useNodes } from '../App'
 import { GlassButton } from '../components/glass'
 import { PageSizeSelect, usePageSize } from '../components/PageSize'
@@ -75,6 +75,19 @@ function sessionDeviceLabel(r: SessionRow): string {
   return `${r.deviceName || t('未命名设备')} · ~${r.deviceId}`
 }
 
+type EventRow = {
+  id: string; at: string; kind: 'connect' | 'disconnect' | 'auth_failed'
+  userId: string; username: string; cn: string
+  inboundId: string; inboundTag: string; nodeId: string; nodeName: string
+  remoteIp: string; virtualIp: string; bytesIn: number; bytesOut: number
+}
+
+const eventKindLabel: Record<EventRow['kind'], string> = {
+  connect: t('连接'),
+  disconnect: t('断开'),
+  auth_failed: t('认证失败'),
+}
+
 type TrafficResp = {
   days: number; from: string; to: string
   daily: { day: string; up: number; down: number }[]
@@ -131,6 +144,31 @@ export default function OpenVPN() {
   useEffect(() => { const maxPage = Math.max(0, Math.ceil(rosterTotal / pageSize) - 1); if (rpage > maxPage) setRpage(maxPage) }, [rosterTotal, rpage, pageSize])
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [batchResults, setBatchResults] = useState<BatchResult[] | null>(null)
+  // Events tab: connection / disconnect / auth-failure history,
+  // server-side filtered + paged like the roster (same shared page
+  // size). The CSV export reuses the exact same filter string.
+  const [tab, setTab] = useState<'main' | 'events'>('main')
+  const [evQ, setEvQ] = useState('')
+  const [evKind, setEvKind] = useState<'' | EventRow['kind']>('')
+  const [evInbound, setEvInbound] = useState('')
+  const [evFrom, setEvFrom] = useState('')
+  const [evTo, setEvTo] = useState('')
+  const [evPage, setEvPage] = useState(0)
+  useEffect(() => setEvPage(0), [evQ, evKind, evInbound, evFrom, evTo, pageSize])
+  const evQuery = useMemo(() => {
+    const p = new URLSearchParams()
+    if (evQ) p.set('q', evQ)
+    if (evKind) p.set('kind', evKind)
+    if (evInbound) p.set('inbound', evInbound)
+    if (evFrom) p.set('from', new Date(evFrom).toISOString())
+    if (evTo) p.set('to', new Date(evTo).toISOString())
+    return p.toString()
+  }, [evQ, evKind, evInbound, evFrom, evTo])
+  const events = useLoad((signal) => get<{ items: EventRow[]; total: number }>(
+    `/openvpn/events?limit=${pageSize}&offset=${evPage * pageSize}${evQuery ? `&${evQuery}` : ''}`, signal),
+    [evQuery, evPage, pageSize])
+  const evRows = events.data?.items ?? []
+  const evTotal = events.data?.total ?? 0
   // Per-inbound enabled overrides so a toggle refreshes just that
   // row instead of reloading the whole table.
   const [enabledOverride, setEnabledOverride] = useState<Record<string, boolean>>({})
@@ -222,6 +260,12 @@ export default function OpenVPN() {
         </section>
       )}
 
+      <div className="seg-mini" style={{ marginBottom: 12 }}>
+        <button type="button" className={tab === 'main' ? 'on' : ''} onClick={() => setTab('main')}>{t('总览')}</button>
+        <button type="button" className={tab === 'events' ? 'on' : ''} onClick={() => setTab('events')}>{t('事件历史')}</button>
+      </div>
+
+      {tab === 'main' && <>
       <section className="card">
         <h2>{t('CA 状态')}</h2>
         <VPNCASettings key={caEpoch} />
@@ -442,6 +486,65 @@ export default function OpenVPN() {
           </div>
         )}
       </section>
+      </>}
+
+      {tab === 'events' && (
+      <section className="card flush scroll">
+        <h2 style={{ padding: '16px 20px 0' }}>{t('事件历史')}</h2>
+        <div className="hint" style={{ padding: '0 20px' }}>{t('连接、断开与认证失败事件，保留 30 天。认证失败会记下尝试的用户名与来源 IP——节点守护进程的管理接口看不到失败的密码验证，失败记录来自节点上的认证钩子。')}</div>
+        <div style={{ padding: '0 20px' }}>
+          <Toolbar label={t('事件历史')}>
+            <input className="input search" style={{ width: 'auto' }} placeholder={t('搜索用户 / CN / 来源 IP')} value={evQ} onChange={(e) => setEvQ(e.target.value)} aria-label={t('搜索事件')} />
+            <select className="input" style={{ width: 'auto', minHeight: 34 }} value={evKind} onChange={(e) => setEvKind(e.target.value as typeof evKind)} aria-label={t('事件类型')}>
+              <option value="">{t('全部类型')}</option>
+              <option value="connect">{t('连接')}</option>
+              <option value="disconnect">{t('断开')}</option>
+              <option value="auth_failed">{t('认证失败')}</option>
+            </select>
+            <select className="input" style={{ width: 'auto', minHeight: 34 }} value={evInbound} onChange={(e) => setEvInbound(e.target.value)} aria-label={t('入站')}>
+              <option value="">{t('全部入站')}</option>
+              {(inbounds.data ?? []).map((inb) => <option key={inb.id} value={inb.id}>{inb.tag}</option>)}
+            </select>
+            <input className="input" style={{ width: 'auto' }} type="datetime-local" value={evFrom} onChange={(e) => setEvFrom(e.target.value)} aria-label={t('起始时间')} />
+            <input className="input" style={{ width: 'auto' }} type="datetime-local" value={evTo} onChange={(e) => setEvTo(e.target.value)} aria-label={t('结束时间')} />
+            <PageSizeSelect value={pageSize} onChange={setPageSize} />
+            <span className="small mute">{t('共 {n} 条', { n: evTotal })}</span>
+            <button className="btn sm" type="button" disabled={busy || evTotal === 0} onClick={() => run(async () => download(`/openvpn/events.csv${evQuery ? `?${evQuery}` : ''}`, 'openvpn-events.csv'), t('已导出'))}>{t('导出 CSV')}</button>
+          </Toolbar>
+        </div>
+        {events.error && <div style={{ padding: '12px 20px 0' }}><div className="note bad" role="alert">{t('事件历史加载失败，请重试')} <button className="link" type="button" disabled={events.loading} onClick={events.reload}>{t('重试')}</button></div></div>}
+        {events.data && evTotal === 0 ? <Empty>{t('所选范围内没有事件。')}</Empty> : (
+          <table className="rtable">
+            <thead><tr><th>{t('时间')}</th><th>{t('类型')}</th><th>{t('用户')}</th><th>{t('CN')}</th><th>{t('入站')}</th><th>{t('节点')}</th><th>{t('来源 IP')}</th><th>{t('虚拟 IP')}</th><th>{t('上行')}</th><th>{t('下行')}</th></tr></thead>
+            <tbody>
+              {events.loading && !events.data ? <SkelRows rows={5} cols={10} /> : evRows.map((r) => (
+                <tr key={r.id}>
+                  <td className="rt-head mono">{datetime(r.at)}</td>
+                  <td data-label={t('类型')}>{r.kind === 'auth_failed'
+                    ? <span className="tag off" style={{ color: 'var(--bad)' }}>{eventKindLabel[r.kind]}</span>
+                    : <span className="tag">{eventKindLabel[r.kind]}</span>}</td>
+                  <td data-label={t('用户')}>{r.username || '—'}</td>
+                  <td data-label={t('CN')} className="mono">{r.cn}</td>
+                  <td data-label={t('入站')}>{r.inboundTag || r.inboundId || '—'}</td>
+                  <td data-label={t('节点')}>{r.nodeName || r.nodeId || '—'}</td>
+                  <td data-label={t('来源 IP')} className="mono">{r.remoteIp || '—'}</td>
+                  <td data-label={t('虚拟 IP')} className="mono">{r.virtualIp || '—'}</td>
+                  <td data-label={t('上行')} className="mono">{r.kind === 'disconnect' ? bytes(r.bytesIn) : '—'}</td>
+                  <td data-label={t('下行')} className="mono">{r.kind === 'disconnect' ? bytes(r.bytesOut) : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {evTotal > pageSize && (
+          <div className="row" style={{ padding: '10px 20px' }}>
+            <span className="small mute">{t('第 {from}–{to} 个，共 {total} 个', { from: evPage * pageSize + 1, to: Math.min(evTotal, (evPage + 1) * pageSize), total: evTotal })}</span>
+            <GlassButton size="sm" disabled={evPage === 0} onClick={() => setEvPage(evPage - 1)}>{t('上一页')}</GlassButton>
+            <GlassButton size="sm" disabled={(evPage + 1) * pageSize >= evTotal} onClick={() => setEvPage(evPage + 1)}>{t('下一页')}</GlassButton>
+          </div>
+        )}
+      </section>
+      )}
 
       {logView && (
         <Modal wide title={logView.title} onClose={() => setLogView(null)} footer={<GlassButton size="md" onClick={() => setLogView(null)}>{t('关闭')}</GlassButton>}>

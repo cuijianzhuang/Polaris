@@ -470,6 +470,8 @@ func (s *Server) Router() http.Handler {
 	p.GET("/openvpn/sessions", s.listOVPNSessionsHandler)
 	p.POST("/openvpn/sessions/kill", s.killOVPNSessionHandler)
 	p.GET("/openvpn/traffic", s.ovpnTrafficHandler)
+	p.GET("/openvpn/events", s.listOVPNEventsHandler)
+	p.GET("/openvpn/events.csv", s.ovpnEventsCSVHandler)
 	p.GET("/users/:id/ovpn-cert", s.getOVPNCertHandler)
 	p.POST("/users/:id/ovpn-cert", s.issueOVPNCertHandler)
 	p.POST("/users/:id/ovpn-cert/reissue", s.reissueOVPNCertHandler)

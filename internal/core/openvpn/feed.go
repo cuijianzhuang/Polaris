@@ -34,6 +34,24 @@ type meterState struct {
 	credited   map[int][2]uint64
 	finals     []finalEvent
 	statusBase map[string][2]uint64
+	// events buffers connect events captured from the feed's
+	// ESTABLISHED notifications until DrainOVPNEvents takes them
+	// (disconnect / auth_failed arrive via the hook logs instead —
+	// see events.go). UserID / InboundID are resolved at drain
+	// time against the instance's then-current user map.
+	events []model.OVPNEvent
+}
+
+// maxBufferedEvents bounds the per-instance event buffer: a node
+// whose agent stops draining (panel unreachable for days) must not
+// grow memory without limit; the oldest events drop first.
+const maxBufferedEvents = 1024
+
+func (m *meterState) addEvent(ev model.OVPNEvent) {
+	m.events = append(m.events, ev)
+	if len(m.events) > maxBufferedEvents {
+		m.events = m.events[len(m.events)-maxBufferedEvents:]
+	}
 }
 
 func newMeterState() *meterState {
@@ -191,11 +209,24 @@ func (h *notifyHandler) handle(line string) {
 				m.finals = append(m.finals, finalEvent{
 					cn: cn, cum: [2]uint64{inB, outB}, credited: m.credited[h.capCID],
 				})
+				// No disconnect EVENT is recorded here: on the
+				// real daemon this notification only fires with
+				// --management-client-auth (deferred management
+				// auth), which Polaris deliberately does not use —
+				// disconnect events come from the client-disconnect
+				// hook instead (events.go). The finals above stay
+				// as a metering belt-and-braces for daemons that
+				// do emit it.
 				delete(m.cnOf, h.capCID)
 				delete(m.cum, h.capCID)
 				delete(m.credited, h.capCID)
 			} else {
 				m.cnOf[h.capCID] = cn
+				m.addEvent(model.OVPNEvent{
+					Kind: model.OVPNEventConnect, CN: cn,
+					RemoteIP: h.capEnv["untrusted_ip"], VirtualIP: h.capEnv["ifconfig_pool_remote_ip"],
+					At: time.Now().UTC(),
+				})
 			}
 			m.mu.Unlock()
 		} else if k, v, ok := strings.Cut(kv, "="); ok {
