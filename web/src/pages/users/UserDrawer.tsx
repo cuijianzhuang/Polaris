@@ -456,7 +456,7 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
       {user && <UserLinks userId={user.id} />}
       {user && <OVPNCertSection key={'ovpn-' + user.id} userId={user.id} />}
       {user && <OVPNClientNetSection key={'ovpnnet-' + user.id} userId={user.id} />}
-      {user && <NodeQuotas userId={user.id} />}
+      {user && <NodeQuotas userId={user.id} planName={plans.find((p) => p.id === user.planId)?.name} />}
       {user && <Devices userId={user.id} limit={user.deviceLimit} />}
       {user && <SubCheck userId={user.id} />}
       {user && <div className="field"><TrafficChart query={'user=' + user.id} title={t('流量统计')} /></div>}
@@ -642,12 +642,19 @@ export function OVPNCertSection({ userId }: { userId: string }) {
 }
 
 // NodeQuotas: per-node traffic packs (node-only, spent before the account
-// quota, one-off) and per-node caps (each traffic period).
-export function NodeQuotas({ userId }: { userId: string }) {
+// quota, one-off) and per-node caps (each traffic period). A cap's source
+// says who owns it: "plan" caps are materialised from the user's plan and
+// stay read-only here until the admin converts the row to a manual one;
+// the pack is always the admin's, whatever the cap's source.
+export function NodeQuotas({ userId, planName }: { userId: string; planName?: string }) {
   const data = useLoad((signal) => get<NodeQuota[]>(`/users/${userId}/node-quotas`, signal), [userId])
   const { nodes } = useNodes()
   const { busy, run } = useAction()
+  const confirm = useConfirm()
   const [f, setF] = useState({ nodeId: '', add: '', limit: '' })
+  // Node id whose plan cap is loaded into the form for conversion to a
+  // manual setting; saving the form with a limit flips the row's source.
+  const [takeover, setTakeover] = useState('')
   const qs = data.data ?? []
   const gb = (v: string) => Math.round((Number(v) || 0) * GB)
   const save = () => run(async () => {
@@ -655,29 +662,44 @@ export function NodeQuotas({ userId }: { userId: string }) {
     if (f.add) body.addExtra = gb(f.add)
     if (f.limit !== '') body.limit = gb(f.limit)
     await put(`/users/${userId}/node-quotas/${f.nodeId}`, body)
-    setF({ nodeId: '', add: '', limit: '' }); data.reload()
+    setF({ nodeId: '', add: '', limit: '' }); setTakeover(''); data.reload()
   }, t('已保存'))
   return (
     <details className="more" open={qs.length > 0}>
       <summary>{t('节点流量（{n}）', { n: qs.length })}</summary>
       <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
         <div className="hint">{t('流量包：只能在该节点使用，先于总流量扣除，总流量用完后仍可用，用完为止（重置流量不补回）。节点上限：每个流量周期在该节点最多用多少，超出后只停这个节点。按节点倍率换算。')}</div>
-        {qs.map((q) => (
+        <div className="hint">{t('带「套餐」标注的上限由用户所在套餐下发；手工设置的不受套餐同步影响。')}</div>
+        {qs.map((q) => {
+          const fromPlan = q.source === 'plan'
+          return (
           <div key={q.nodeId} className="row" style={{ flexWrap: 'nowrap' }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="small" style={{ fontWeight: 500 }}>{q.nodeName || q.nodeId}</div>
+              <div className="small" style={{ fontWeight: 500 }}>{q.nodeName || q.nodeId}{fromPlan && <span className="tag info-tag" style={{ marginLeft: 6 }}>{t('套餐下发')}</span>}</div>
               <div className="hint">
                 {q.extra > 0 && <>{t('流量包 剩余 {left} / {total}', { left: bytes(Math.max(q.extra - q.extraUsed, 0)), total: bytes(q.extra) })}</>}
                 {q.extra > 0 && q.limit > 0 && ' · '}
-                {q.limit > 0 && <span style={q.used >= q.limit ? { color: 'var(--bad)' } : undefined}>{t('本期 {used} / {limit}', { used: bytes(q.used), limit: bytes(q.limit) })}{q.used >= q.limit ? t('（已停用该节点）') : ''}</span>}
+                {q.limit > 0 && <span style={q.used >= q.limit ? { color: 'var(--bad)' } : fromPlan ? { color: 'var(--mute)' } : undefined}>{t('本期 {used} / {limit}', { used: bytes(q.used), limit: bytes(q.limit) })}{q.used >= q.limit ? t('（已停用该节点）') : ''}</span>}
                 {!q.extra && !q.limit && t('未设置')}
+                {fromPlan && q.limit > 0 && <div>{planName ? t('由套餐「{name}」下发，在套餐编辑里修改', { name: planName }) : t('由套餐下发，在套餐编辑里修改')}</div>}
               </div>
             </div>
             {q.limit > 0 && q.used > 0 && <GlassButton size="sm" disabled={busy} onClick={() => run(async () => { await put(`/users/${userId}/node-quotas/${q.nodeId}`, { resetUsed: true }); data.reload() }, t('已清零'))}>{t('清零本期')}</GlassButton>}
-            <GlassButton size="sm" onClick={() => setF({ nodeId: q.nodeId, add: '', limit: q.limit ? String(+(q.limit / GB).toFixed(2)) : '' })}>{t('编辑')}</GlassButton>
-            <GlassButton size="sm" danger disabled={busy} onClick={() => run(async () => { await del(`/users/${userId}/node-quotas/${q.nodeId}`); data.reload() }, t('已移除'))}>{t('移除')}</GlassButton>
+            {fromPlan ? <>
+              <GlassButton size="sm" onClick={() => { setTakeover(''); setF({ nodeId: q.nodeId, add: '', limit: '' }) }}>{t('加流量包')}</GlassButton>
+              <GlassButton size="sm" onClick={() => { setTakeover(q.nodeId); setF({ nodeId: q.nodeId, add: '', limit: q.limit ? String(+(q.limit / GB).toFixed(2)) : '' }) }}>{t('改为手工')}</GlassButton>
+              <GlassButton size="sm" danger disabled={busy} onClick={async () => {
+                if (await confirm(t('清掉这条的套餐上限？流量包会保留，该条转为手工设置，之后套餐同步不会再覆盖它。'), { danger: true, ok: t('清掉上限') }))
+                  run(async () => { await put(`/users/${userId}/node-quotas/${q.nodeId}`, { limit: 0 }); data.reload() }, t('已清掉'))
+              }}>{t('移除')}</GlassButton>
+            </> : <>
+              <GlassButton size="sm" onClick={() => { setTakeover(''); setF({ nodeId: q.nodeId, add: '', limit: q.limit ? String(+(q.limit / GB).toFixed(2)) : '' }) }}>{t('编辑')}</GlassButton>
+              <GlassButton size="sm" danger disabled={busy} onClick={() => run(async () => { await del(`/users/${userId}/node-quotas/${q.nodeId}`); data.reload() }, t('已移除'))}>{t('移除')}</GlassButton>
+            </>}
           </div>
-        ))}
+          )
+        })}
+        {takeover && f.nodeId === takeover && <div className="note bad">{t('保存后该条转为手工设置，套餐再改上限不会同步到这条。')}</div>}
         <div className="form-grid">
           <Field label={t('节点')}>
             <GlassSelectField value={f.nodeId} onChange={(e) => setF({ ...f, nodeId: e.target.value })}>

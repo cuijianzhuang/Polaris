@@ -6,7 +6,7 @@ import { GlassButton } from '../components/glass'
 import { PageSizeSelect, usePageSize } from '../components/PageSize'
 import { StackedBars } from '../components/Charts'
 import { VPNCASettings } from '../components/VPNCASettings'
-import { Empty, Modal, PageHeader, Switch, Toolbar, useAction, useConfirm, useLoad, usePoll, useToast } from '../components/ui'
+import { copyText, Empty, Modal, PageHeader, Switch, Toolbar, useAction, useConfirm, useLoad, usePoll, useToast } from '../components/ui'
 import { ago, bytes, date, datetime, daysLeft, uptime } from '../format'
 import { t } from '../i18n'
 import type { Inbound } from '../types'
@@ -169,6 +169,25 @@ export default function OpenVPN() {
     [evQuery, evPage, pageSize])
   const evRows = events.data?.items ?? []
   const evTotal = events.data?.total ?? 0
+  // Admin-issued one-time download link: the roster row picks the
+  // user + certificate, the modal picks the inbound, and the minted
+  // URL is held only in this state — the server stores just its
+  // hash, so closing the modal loses it for good.
+  const [linkRow, setLinkRow] = useState<RosterRow | null>(null)
+  const [linkInbound, setLinkInbound] = useState('')
+  const [linkResult, setLinkResult] = useState<{ url: string; expiresAt: string } | null>(null)
+
+  const openLinkModal = (r: RosterRow) => {
+    setLinkRow(r)
+    setLinkInbound(inbounds.data?.[0]?.id ?? '')
+    setLinkResult(null)
+  }
+
+  const mintLink = async () => {
+    if (!linkRow || !linkInbound) return
+    const res = await run(() => post<{ url: string; expiresAt: string }>('/openvpn/certs/token-link', { userId: linkRow.userId, inboundId: linkInbound, certId: linkRow.id }))
+    if (res) setLinkResult(res)
+  }
   // Per-inbound enabled overrides so a toggle refreshes just that
   // row instead of reloading the whole table.
   const [enabledOverride, setEnabledOverride] = useState<Record<string, boolean>>({})
@@ -463,7 +482,8 @@ export default function OpenVPN() {
                   <td data-label={t('可用入站')} className="mono">{r.inboundCount}</td>
                   <td className="rt-actions" style={{ textAlign: 'right' }}>
                     {r.status === 'active' && <>
-                      <button className="link" type="button" disabled={busy} onClick={async () => {
+                      <button className="link" type="button" disabled={busy} onClick={() => openLinkModal(r)}>{t('生成一次性链接')}</button>
+                      <button className="link" type="button" style={{ marginLeft: 12 }} disabled={busy} onClick={async () => {
                         if (await confirm(t('给 {name} 重签证书？旧证书立即吊销，用户需重新下载 .ovpn。', { name: r.username })))
                           run(async () => { await post(`/users/${r.userId}/ovpn-cert/reissue`, { certId: r.id }); afterMutation() }, t('证书已重签'))
                       }}>{t('重签')}</button>
@@ -544,6 +564,40 @@ export default function OpenVPN() {
           </div>
         )}
       </section>
+      )}
+
+      {linkRow && (
+        <Modal title={t('一次性下载链接')} onClose={() => { setLinkRow(null); setLinkResult(null) }} footer={linkResult
+          ? <GlassButton size="md" onClick={() => { setLinkRow(null); setLinkResult(null) }}>{t('完成')}</GlassButton>
+          : <>
+            <GlassButton size="md" onClick={() => setLinkRow(null)}>{t('取消')}</GlassButton>
+            <GlassButton size="md" material="tinted" disabled={busy || !linkInbound} onClick={mintLink}>{t('生成链接')}</GlassButton>
+          </>}>
+          {!linkResult ? (
+            <>
+              <p style={{ marginTop: 0 }}>{t('为 {name} 生成一次性下载链接', { name: linkRow.username })}</p>
+              <div>
+                <label className="lbl" htmlFor="ovpn-link-inbound">{t('选择入站')}</label>
+                <select id="ovpn-link-inbound" className="input" value={linkInbound} onChange={(e) => setLinkInbound(e.target.value)}>
+                  {(inbounds.data ?? []).map((inb) => <option key={inb.id} value={inb.id}>{inb.tag}</option>)}
+                </select>
+              </div>
+              <p className="hint">{t('链接绑定这张证书与所选入站，5 分钟内有效、只能成功下载一次；生成新链接会作废同一用户、同一入站、同一设备尚未使用的旧链接。用户对所选入站没有使用权时会被直接拒绝。')}</p>
+            </>
+          ) : (
+            <>
+              <div className="note bad" role="alert">{t('链接只显示这一次：服务端只保存链接的哈希，关掉弹窗后无法再查看，丢失后重新生成一条即可（旧的会被作废）。')}</div>
+              <p className="hint">{t('这条链接等同于该用户的 .ovpn 下载凭证，拿到链接的人在有效期内可下载一次配置，请只通过可信渠道转发给用户本人。')}</p>
+              <div>
+                <label className="lbl" htmlFor="ovpn-link-url">{t('有效期至 {time}', { time: datetime(linkResult.expiresAt) })}</label>
+                <span style={{ display: 'flex', gap: 8 }}>
+                  <input id="ovpn-link-url" className="input mono" readOnly value={linkResult.url} onFocus={(e) => e.target.select()} />
+                  <GlassButton size="md" onClick={async () => { try { await copyText(linkResult.url); toast(t('已复制')) } catch { toast(t('复制失败，请手动复制：'), true) } }}>{t('复制链接')}</GlassButton>
+                </span>
+              </div>
+            </>
+          )}
+        </Modal>
       )}
 
       {logView && (
