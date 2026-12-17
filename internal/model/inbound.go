@@ -155,17 +155,14 @@ type ProtocolSpec struct {
 	// inbound can reach each other (and each other's announced
 	// subnets) through the server instead of only reaching the
 	// server side. Default off.
-	OVPNClientToClient bool     `json:"ovpnClientToClient,omitempty"`
-	OVPNRoutes         []string `json:"ovpnRoutes,omitempty"`
-	OVPNMaxClients     int      `json:"ovpnMaxClients,omitempty"`
-	OVPNStaticIP       bool     `json:"ovpnStaticIp,omitempty"`
-	// OVPNTOTPRequired makes certificate+password authentication on
-	// this inbound demand a TOTP second factor (ovpn-totp): the
-	// password field must carry password+6-digit code, and users who
-	// have not bound a TOTP seed in the user center are refused.
-	// Meaningful only with OVPNMode == "certpass"; default off.
-	OVPNTOTPRequired bool   `json:"ovpnTotpRequired,omitempty"`
-	OVPNTLSServerKey string `json:"ovpnTlsServerKey,omitempty"` // sealed at rest
+	OVPNClientToClient   bool     `json:"ovpnClientToClient,omitempty"`
+	OVPNRoutes           []string `json:"ovpnRoutes,omitempty"`
+	OVPNMaxClients       int      `json:"ovpnMaxClients,omitempty"`
+	OVPNStaticIP         bool     `json:"ovpnStaticIp,omitempty"`
+	OVPNTOTPRequired     bool     `json:"ovpnTotpRequired,omitempty"`
+	OVPNTLSServerKey     string   `json:"ovpnTlsServerKey,omitempty"` // sealed at rest
+	OVPNServerDirectives string   `json:"ovpnServerDirectives,omitempty"`
+	OVPNClientExtra      string   `json:"ovpnClientExtra,omitempty"`
 
 	UDP bool `json:"udp,omitempty"` // socks
 
@@ -388,6 +385,14 @@ func (in *Inbound) Validate() error {
 	}
 	if in.Protocol.Type == ProtoSnell {
 		if err := in.ValidateSnell(); err != nil {
+			return err
+		}
+	}
+	if in.Protocol.Type == ProtoOpenVPN {
+		if err := ValidateOVPNServerDirectives(in.Protocol.OVPNServerDirectives); err != nil {
+			return err
+		}
+		if err := ValidateOVPNClientDirectives(in.Protocol.OVPNClientExtra); err != nil {
 			return err
 		}
 	}

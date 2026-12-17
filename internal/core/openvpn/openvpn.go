@@ -290,6 +290,17 @@ func renderServerConf(in model.Inbound, dir string, ipnet *net.IPNet) string {
 	} else {
 		b.WriteString("tls-version-min 1.2\nauth SHA256\nkeepalive 10 120\nexplicit-exit-notify 1\nverb 3\n")
 	}
+	// Administrator escape hatch: the inbound's custom server
+	// directives go last, verbatim (validated against the forbidden
+	// list at save time — see model.ValidateOVPNServerDirectives), so
+	// for repeated options the appended line wins over the rendering
+	// above. Empty keeps the output byte-identical to the plain
+	// declarative rendering.
+	if extra := strings.TrimRight(in.Protocol.OVPNServerDirectives, " \t\r\n"); extra != "" {
+		b.WriteString("# polaris: custom server directives\n")
+		b.WriteString(extra)
+		b.WriteString("\n")
+	}
 	return b.String()
 }
 

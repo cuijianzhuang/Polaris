@@ -264,6 +264,12 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
           <label className="chk full"><input type="checkbox" checked={!!p.ovpnRedirectGw} onChange={(e) => setP({ ovpnRedirectGw: e.target.checked })} />{t('全局转发（redirect-gateway，客户端全部流量走隧道）')}</label>
           <label className="chk full"><input type="checkbox" checked={!!p.ovpnStaticIp} onChange={(e) => setP({ ovpnStaticIp: e.target.checked })} />{t('静态 IP（每位用户固定隧道地址，面板按地址池顺序分配）')}</label>
           <label className="chk full"><input type="checkbox" checked={!!p.ovpnClientToClient} onChange={(e) => setP({ ovpnClientToClient: e.target.checked })} />{t('客户端互访（client-to-client，客户端之间及彼此宣告的子网可互通）')}</label>
+          <Field full label={t('服务端附加指令（高级）')} htmlFor="f-ovpn-server-directives" hint={t('管理员逃生口：每行一条 OpenVPN 指令，原样追加到 server.conf 末尾。与声明式渲染冲突的指令后果自负，写错可能导致内核起不来；端口、证书、密钥、management、脚本类等指令会被保存校验拒绝。')}>
+            <textarea id="f-ovpn-server-directives" className="input mono" rows={4} value={p.ovpnServerDirectives ?? ''} onChange={(e) => setP({ ovpnServerDirectives: e.target.value })} placeholder={'verb 4'} />
+          </Field>
+          <Field full label={t('客户端追加段（高级）')} htmlFor="f-ovpn-client-extra" hint={t('管理员逃生口：每行一条 OpenVPN 指令，原样追加到下发的 .ovpn 配置末尾（用户中心下载、一次性链接与管理员导出都会带上）。与声明式渲染冲突的指令后果自负；remote、密钥材料块、auth-user-pass、脚本类等指令会被保存校验拒绝。')}>
+            <textarea id="f-ovpn-client-extra" className="input mono" rows={4} value={p.ovpnClientExtra ?? ''} onChange={(e) => setP({ ovpnClientExtra: e.target.value })} placeholder={'verb 4'} />
+          </Field>
           <label className="chk full"><input type="checkbox" checked={!!p.ovpnTotpRequired} onChange={(e) => setP({ ovpnTotpRequired: e.target.checked })} />{t('要求 TOTP 二次验证（仅证书 + 密码模式：密码须为「VPN 密码 + 6 位动态码」，未在用户中心绑定 TOTP 的用户将被拒绝连接）')}</label>
         </div>
       )}
