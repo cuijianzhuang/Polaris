@@ -21,6 +21,13 @@ type User struct {
 	// decrypted VPN password the adapter renders into EAP / CHAP secrets.
 	VPNUsername string `json:"vpnUsername,omitempty"`
 	VPNPassword string `json:"vpnPassword,omitempty"`
+	// VPNTOTPSecret is the user's decrypted TOTP seed (base32),
+	// populated only for OpenVPN certpass inbounds that require TOTP
+	// and only for users who completed binding; the adapter renders
+	// it into the node-local credentials file the verify helper
+	// checks. Users without a bound seed are rendered with an
+	// explicit unbound marker instead, so the helper refuses them.
+	VPNTOTPSecret string `json:"ovpnTotpSecret,omitempty"`
 	// VPNStaticIP pins the client's tunnel address on OpenVPN inbounds
 	// with static allocation enabled (allocated by the panel).
 	VPNStaticIP string `json:"vpnStaticIp,omitempty"`

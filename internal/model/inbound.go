@@ -159,7 +159,13 @@ type ProtocolSpec struct {
 	OVPNRoutes         []string `json:"ovpnRoutes,omitempty"`
 	OVPNMaxClients     int      `json:"ovpnMaxClients,omitempty"`
 	OVPNStaticIP       bool     `json:"ovpnStaticIp,omitempty"`
-	OVPNTLSServerKey   string   `json:"ovpnTlsServerKey,omitempty"` // sealed at rest
+	// OVPNTOTPRequired makes certificate+password authentication on
+	// this inbound demand a TOTP second factor (ovpn-totp): the
+	// password field must carry password+6-digit code, and users who
+	// have not bound a TOTP seed in the user center are refused.
+	// Meaningful only with OVPNMode == "certpass"; default off.
+	OVPNTOTPRequired bool   `json:"ovpnTotpRequired,omitempty"`
+	OVPNTLSServerKey string `json:"ovpnTlsServerKey,omitempty"` // sealed at rest
 
 	UDP bool `json:"udp,omitempty"` // socks
 
