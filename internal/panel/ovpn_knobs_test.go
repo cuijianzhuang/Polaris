@@ -55,12 +55,11 @@ func TestOVPNDCODispatchFailClosed(t *testing.T) {
 }
 
 func TestOVPNProfileKnobs(t *testing.T) {
-	s, _, aliceID := ovpnFixture(t, []string{model.VPNOpenVPNFeature})
-	var alice store.User
-	if err := s.st.DB.First(&alice, "id = ?", aliceID).Error; err != nil {
-		t.Fatal(err)
-	}
-	base := assembleFixtureProfile(t, s, &alice)
+	// The batch-3 fixture carries a real tls-crypt-v2 server key,
+	// which profile assembly requires (ovpnFixture's stub key
+	// cannot wrap client keys).
+	s, _, alice, _ := ovpnBatch3Fixture(t)
+	base := assembleFixtureProfile(t, s, alice)
 	for _, unwanted := range []string{"reneg-sec", "tun-mtu"} {
 		if strings.Contains(base, unwanted) {
 			t.Fatalf("default profile must not contain %q:\n%s", unwanted, base)
@@ -71,7 +70,7 @@ func TestOVPNProfileKnobs(t *testing.T) {
 		p.OVPNRenegSec = 1800
 		p.OVPNTunMTU = 1400
 	})
-	got := assembleFixtureProfile(t, s, &alice)
+	got := assembleFixtureProfile(t, s, alice)
 	for _, want := range []string{"reneg-sec 1800\n", "tun-mtu 1400\n"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("profile missing %q:\n%s", want, got)
