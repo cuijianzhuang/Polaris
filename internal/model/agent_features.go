@@ -28,6 +28,7 @@ var AgentFeatures = []string{
 	VPNIKEv2Feature,
 	VPNL2TPFeature,
 	VPNOpenVPNFeature,
+	VPNOpenVPNDCOFeature,
 }
 
 // IsAgentFeature reports whether name is a known agent feature flag.

@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/cuijianzhuang/polaris/internal/model"
@@ -97,6 +98,41 @@ func selfBuiltOpenVPNBinary(coresDir string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// dcoModuleLoaded reports whether the OpenVPN DCO kernel module
+// (ovpn-dco-v2, module name ovpn_dco_v2) is loaded on this node.
+// Probe choice, fail-closed: a loaded module appears both as a
+// /sys/module/<name> directory and as a line in /proc/modules;
+// either witness is accepted. modinfo is deliberately NOT used —
+// it answers "the module file exists on disk", and a module that
+// is merely installable cannot serve DCO until it is actually
+// loaded (an admin can `modprobe ovpn-dco-v2` to make the node
+// eligible). A variable so tests can substitute a fake.
+var dcoModuleLoaded = func() bool {
+	for _, name := range []string{"ovpn_dco_v2", "ovpn_dco"} {
+		if st, err := os.Stat(filepath.Join("/sys/module", name)); err == nil && st.IsDir() {
+			return true
+		}
+	}
+	data, err := os.ReadFile("/proc/modules")
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if f := strings.Fields(line); len(f) > 0 && (f[0] == "ovpn_dco_v2" || f[0] == "ovpn_dco") {
+			return true
+		}
+	}
+	return false
+}
+
+// vpnOpenVPNDCOSupported gates the vpn-openvpn-dco-v1
+// advertisement: Linux node with the DCO kernel module loaded. The
+// base OpenVPN capability is gated separately (vpn-openvpn-v1);
+// the panel requires both before dispatching a DCO inbound.
+func vpnOpenVPNDCOSupported() bool {
+	return runtime.GOOS == "linux" && dcoModuleLoaded()
 }
 
 // vpnL2TPSupported gates the vpn-l2tp-v1 advertisement: on top of the
