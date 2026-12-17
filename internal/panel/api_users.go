@@ -1190,6 +1190,7 @@ func (s *Server) deleteGroup(c *gin.Context) {
 	s.st.DB.Where("group_id = ?", g.ID).Delete(&store.UserGroup{})
 	if g.Plan { // its users keep their limits, without a plan
 		s.st.DB.Where("plan_id = ?", g.ID).Delete(&store.PlanNodeRate{})
+		s.st.DB.Where("plan_id = ?", g.ID).Delete(&store.PlanNodeLimit{})
 		s.st.DB.Model(&store.User{}).Where("plan_id = ?", g.ID).Update("plan_id", "")
 		s.st.DB.Model(&store.Group{}).Where("fallback_id = ?", g.ID).Update("fallback_id", "")
 	}

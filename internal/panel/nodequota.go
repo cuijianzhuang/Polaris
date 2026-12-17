@@ -187,11 +187,17 @@ func (s *Server) putNodeQuota(c *gin.Context) {
 	}
 	q := store.UserNodeQuota{UserID: u.ID, NodeID: n.ID}
 	s.st.DB.Where("user_id = ? AND node_id = ?", u.ID, n.ID).First(&q)
+	prevSource := q.Source
 	if req.Extra != nil {
 		q.Extra = max(*req.Extra, 0)
 	}
 	if req.Limit != nil {
+		// Explicitly setting a cap is the one way a row changes owner:
+		// it becomes the admin's manual setting, even when it started
+		// life as a plan-materialised cap (§5.3). Touching only the
+		// pack or the period counter leaves the source alone.
 		q.Limit = max(*req.Limit, 0)
+		q.Source = "manual"
 	}
 	if req.AddExtra > 0 {
 		q.Extra += req.AddExtra
@@ -211,6 +217,9 @@ func (s *Server) putNodeQuota(c *gin.Context) {
 	}
 	if q.Limit > 0 {
 		parts = append(parts, "cap "+sub.HumanBytes(q.Limit))
+	}
+	if req.Limit != nil && prevSource == "plan" {
+		parts = append(parts, "由套餐下发改为手工")
 	}
 	s.auditCtx(c, "user.node_quota", u.Username+"@"+n.Name, strings.Join(parts, ", "))
 	c.JSON(http.StatusOK, nodeQuotaView{UserNodeQuota: q, NodeName: n.Name})
