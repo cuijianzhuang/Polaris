@@ -3,6 +3,7 @@ package openvpn
 import (
 	"crypto/subtle"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -37,8 +38,11 @@ import (
 // inbound per node). The ±1-step window bounds any residual risk to
 // ~90 seconds around a wipe.
 //
-// Failure handling: a failed attempt is simply refused (exit 1) and
-// the daemon logs its usual AUTH_FAILED line. The verify hook has
+// Failure handling: a failed attempt is refused (exit 1), the
+// daemon logs its usual AUTH_FAILED line, and RunAuthHelper also
+// appends to auth-failures.log so the failure lands in the panel's
+// connection-event history (the plain shell hook records it the
+// same way; see logAuthFailure). The verify hook has
 // never had a failure counter — the pre-TOTP shell script had none
 // either — so no new lockout machinery is introduced here; online
 // brute force against a 6-digit code inside a 30-second step still
@@ -66,9 +70,26 @@ func RunAuthHelper(args []string) int {
 		return 1
 	}
 	if !verifyAuthAttempt(args[0], lines[0], lines[1], os.Getenv("common_name"), time.Now()) {
+		logAuthFailure(args[0], lines[0])
 		return 1
 	}
 	return 0
+}
+
+// logAuthFailure appends one tab-separated line
+// "<unix>\t<username>\t<common_name>\t<ip>" to auth-failures.log in
+// the instance dir — the same record the plain shell hook's fail()
+// writes (openvpn.go), so the event drain (events.go) sees TOTP-mode
+// failures too. Best-effort by design: a logging error must never
+// change the verdict, so every failure here is swallowed.
+func logAuthFailure(dir, username string) {
+	line := fmt.Sprintf("%d\t%s\t%s\t%s\n", time.Now().Unix(), username, os.Getenv("common_name"), os.Getenv("untrusted_ip"))
+	f, err := os.OpenFile(filepath.Join(dir, authFailuresName), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	_, _ = f.WriteString(line)
+	_ = f.Close()
 }
 
 // verifyAuthAttempt checks one login against dir/users.txt: the
