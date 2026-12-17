@@ -46,9 +46,10 @@ const ovpnQRSymbolPx = 600
 // regenerating the QR code kills the previous code (other devices'
 // codes survive) — and sweeps expired tokens opportunistically, so
 // the table stays tiny without a dedicated scheduler.
-func (s *Server) mintOVPNProfileToken(userID, inboundID, certID string) (string, error) {
+func (s *Server) mintOVPNProfileToken(userID, inboundID, certID string) (string, time.Time, error) {
 	tok := pki.Token(24) // 192 bits of crypto-random, base64url
 	now := time.Now().UTC()
+	expires := now.Add(ovpnProfileTokenTTL)
 	err := s.st.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("user_id = ? AND inbound_id = ? AND cert_id = ? AND used_at IS NULL", userID, inboundID, certID).
 			Delete(&store.OVPNProfileToken{}).Error; err != nil {
@@ -60,13 +61,13 @@ func (s *Server) mintOVPNProfileToken(userID, inboundID, certID string) (string,
 		return tx.Create(&store.OVPNProfileToken{
 			ID: store.NewID(), TokenHash: hashToken(tok),
 			UserID: userID, InboundID: inboundID, CertID: certID,
-			CreatedAt: now, ExpiresAt: now.Add(ovpnProfileTokenTTL),
+			CreatedAt: now, ExpiresAt: expires,
 		}).Error
 	})
 	if err != nil {
-		return "", err
+		return "", time.Time{}, err
 	}
-	return tok, nil
+	return tok, expires, nil
 }
 
 // ovpnQRSinglePNG renders one QR symbol for content. Modules are
@@ -135,7 +136,7 @@ func (s *Server) portalVPNOVPNQR(c *gin.Context) {
 		}
 		certID = cert.ID
 	}
-	tok, err := s.mintOVPNProfileToken(u.ID, in.ID, certID)
+	tok, _, err := s.mintOVPNProfileToken(u.ID, in.ID, certID)
 	if err != nil {
 		serverError(c, err)
 		return
