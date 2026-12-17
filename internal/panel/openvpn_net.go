@@ -20,6 +20,44 @@ import (
 // validated here on write, and reaches the daemon through spec
 // builds (model.User.OVPN*).
 
+// prepareOVPNPolicy validates the traffic-policy fields of an
+// OpenVPN inbound at save time (called from prepareInbound): the
+// DMZ user must exist (by VPN username, the identity CCD entries
+// use) — its static-IP requirement is structural and checked by
+// model validation — and every group named by a directional group
+// rule must be an existing panel user group. OVPNDMZIP is
+// spec-only material resolved during spec builds, so any value an
+// admin payload carried is stripped here.
+func (s *Server) prepareOVPNPolicy(m *model.Inbound) error {
+	m.Protocol.OVPNDMZIP = ""
+	if m.Protocol.OVPNDMZUser != "" {
+		var n int64
+		if err := s.st.DB.Model(&store.User{}).Where("vpn_username = ?", m.Protocol.OVPNDMZUser).Count(&n).Error; err != nil {
+			return err
+		}
+		if n == 0 {
+			return fmt.Errorf("OpenVPN DMZ 用户 %q 不存在（按 VPN 用户名匹配）", m.Protocol.OVPNDMZUser)
+		}
+	}
+	seen := map[string]bool{}
+	for _, r := range m.Protocol.OVPNGroupRules {
+		for _, name := range []string{r.From, r.To} {
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			var n int64
+			if err := s.st.DB.Model(&store.Group{}).Where("name = ?", name).Count(&n).Error; err != nil {
+				return err
+			}
+			if n == 0 {
+				return fmt.Errorf("OpenVPN 组间规则引用了不存在的用户分组 %q", name)
+			}
+		}
+	}
+	return nil
+}
+
 // ovpnStringList decodes one JSON list column of an OVPNStaticIP row.
 func ovpnStringList(raw string) []string {
 	if raw == "" {

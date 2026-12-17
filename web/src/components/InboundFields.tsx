@@ -3,12 +3,29 @@
 import type { CapSet, Certificate, CoreType, Protocol, ProtocolSpec, Security, SecuritySpec, SniffSpec, Transport, TransportSpec } from '../types'
 import { coreLabel, protoLabel, secLabel, transLabel } from '../format'
 import { Field, Switch, TagInput, fromLines } from './ui'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ECHField, RealityAdvanced, RealityScanner, SniffExtras, TestSeed, VlessEncryption, hasFeature } from './XrayExtras'
 import InboundPresetBar from './InboundPresets'
 import { t } from '../i18n'
 import SnellOwner from './SnellOwner'
 import {GlassButton, GlassFieldInput, GlassSelectField} from './glass'
+
+// OVPNGroupRulesInput edits the directional group rules as one
+// "from -> to" line per rule. The raw text lives in local state so
+// half-typed lines survive re-renders; only complete lines are
+// parsed up into the draft.
+function OVPNGroupRulesInput({ rules, onRules }: { rules: { from: string; to: string }[]; onRules: (rs: { from: string; to: string }[]) => void }) {
+  const render = (rs: { from: string; to: string }[]) => rs.map((r) => `${r.from} -> ${r.to}`).join('\n')
+  const parse = (text: string) => text.split('\n').map((x) => x.split('->').map((y) => y.trim())).filter((x) => x.length === 2 && x[0] && x[1]).map((x) => ({ from: x[0], to: x[1] }))
+  const [text, setText] = useState(() => render(rules))
+  useEffect(() => {
+    // External change (another inbound loaded): adopt it. While the
+    // admin types, parse(text) tracks rules and this is a no-op.
+    if (render(parse(text)) !== render(rules) && render(rules) !== text) setText(render(rules))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rules])
+  return <textarea id="f-ovpn-group-rules" className="input mono" rows={3} value={text} onChange={(e) => { setText(e.target.value); onRules(parse(e.target.value)) }} placeholder={'staff -> guests'} />
+}
 
 export interface InboundDraft {
   core: CoreType
@@ -264,6 +281,21 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
           <label className="chk full"><input type="checkbox" checked={!!p.ovpnRedirectGw} onChange={(e) => setP({ ovpnRedirectGw: e.target.checked })} />{t('全局转发（redirect-gateway，客户端全部流量走隧道）')}</label>
           <label className="chk full"><input type="checkbox" checked={!!p.ovpnStaticIp} onChange={(e) => setP({ ovpnStaticIp: e.target.checked })} />{t('静态 IP（每位用户固定隧道地址，面板按地址池顺序分配）')}</label>
           <label className="chk full"><input type="checkbox" checked={!!p.ovpnClientToClient} onChange={(e) => setP({ ovpnClientToClient: e.target.checked })} />{t('客户端互访（client-to-client，客户端之间及彼此宣告的子网可互通）')}</label>
+          <Field label={t('客户端互访分级')} htmlFor="f-ovpn-inter" hint={t('非空时覆盖上面的互访开关：同组 = 仅同用户分组互访（靠 iptables 按静态 IP 隔离，无静态 IP 的客户端在分级生效时不可互访）；有组间方向规则时组间一律按规则走')}>
+            <GlassSelectField id="f-ovpn-inter" value={p.ovpnInterClient ?? ''} onChange={(e) => setP({ ovpnInterClient: e.target.value })}>
+              <option value="">{t('跟随互访开关')}</option>
+              <option value="off">{t('禁止互访')}</option>
+              <option value="group">{t('仅同组互访')}</option>
+              <option value="all">{t('全部互访')}</option>
+            </GlassSelectField>
+          </Field>
+          <Field label={t('DMZ 主机')} htmlFor="f-ovpn-dmz" hint={t('填 VPN 用户名：发往地址池内未被任何静态 IP 客户端占用的地址的外部流量会被转发给该客户端（暴露主机）。必须开启静态 IP 且该用户已分配固定地址，否则保存会被拒绝')}>
+            <GlassFieldInput inputClassName="mono" id="f-ovpn-dmz" value={p.ovpnDmzUser ?? ''} onChange={(e) => setP({ ovpnDmzUser: e.target.value })} placeholder="alice-vpn" />
+          </Field>
+          <Field full label={t('组间方向规则')} htmlFor="f-ovpn-group-rules" hint={t('每行一条「来源分组 -> 目标分组」（分组名）：来源组客户端可访问目标组客户端及其宣告子网，反向不可。只要有一条规则，组间互通默认拒绝、只放行列明方向；组内互通仍由上面的分级决定。分组不存在会在保存时报错')}>
+            <OVPNGroupRulesInput rules={p.ovpnGroupRules ?? []} onRules={(rs) => setP({ ovpnGroupRules: rs })} />
+          </Field>
+          <label className="chk full"><input type="checkbox" checked={!!p.ovpnBlockHostAccess} onChange={(e) => setP({ ovpnBlockHostAccess: e.target.checked })} />{t('禁止访问网关本机服务（客户端不能访问网关主机自身任何地址上的服务；不影响客户端互访与上网）')}</label>
           <label className="chk full"><input type="checkbox" checked={!!p.ovpnMultiRemote} onChange={(e) => setP({ ovpnMultiRemote: e.target.checked })} />{t('多入口故障转移（multi-remote，主入口连不上时按顺序尝试备用入口）')}</label>
           {!!p.ovpnMultiRemote && (
             <>

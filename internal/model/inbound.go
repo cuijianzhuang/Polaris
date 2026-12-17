@@ -157,6 +157,53 @@ type ProtocolSpec struct {
 	// server side. Default off.
 	OVPNClientToClient bool     `json:"ovpnClientToClient,omitempty"`
 	OVPNRoutes         []string `json:"ovpnRoutes,omitempty"`
+	// OVPNBlockHostAccess closes the gateway host's own services to
+	// VPN clients. Default (false) preserves the historical
+	// behaviour: pool traffic addressed to a host-local address is
+	// governed only by the host's own INPUT policy, and on a stock
+	// node that means reachable. When true, the adapter renders an
+	// INPUT DROP for pool sources, so clients cannot reach any
+	// service on the host itself (its tunnel gateway address or any
+	// public / LAN address) — the daemon's own listen port is
+	// unaffected, since clients reach it from their real address,
+	// outside the tunnel. Client-to-client traffic and pushed
+	// routes are not affected.
+	OVPNBlockHostAccess bool `json:"ovpnBlockHostAccess,omitempty"`
+	// OVPNInterClient grades client-to-client reachability above
+	// the legacy boolean: "" follows OVPNClientToClient (true =
+	// "all", false = "off"), "off" forbids inter-client traffic,
+	// "group" allows it only between clients whose users share a
+	// panel user group, "all" allows it between every client. A
+	// non-empty value wins over the boolean. See
+	// EffectiveOVPNInterClient. The "group" grade (and any
+	// OVPNGroupRules) are enforced with iptables FORWARD rules keyed
+	// on clients' pinned tunnel addresses, so they strictly apply
+	// only to users with a static IP (OVPNStaticIP); dynamic-pool
+	// clients fall back to no inter-client access whenever iptables
+	// enforcement is active.
+	OVPNInterClient string `json:"ovpnInterClient,omitempty"`
+	// OVPNGroupRules are directional inter-group allowances, by
+	// panel user-group name: {From: "a", To: "b"} lets group a's
+	// clients reach group b's clients (and their announced subnets),
+	// not the reverse. When the list is non-empty, inter-group
+	// traffic is denied except along listed directions; intra-group
+	// traffic still follows OVPNInterClient's grade. With no rules,
+	// everything follows the grade alone.
+	OVPNGroupRules []OVPNGroupRule `json:"ovpnGroupRules,omitempty"`
+	// OVPNDMZUser names the DMZ client (by VPN username, the same
+	// identity the CCD entries and users.txt use): forwarded traffic
+	// arriving from outside the pool and destined to a pool address
+	// that no static-IP client owns is DNAT'd to this client, which
+	// becomes the pool's exposed host. Requires OVPNStaticIP and a
+	// pinned address for that user; the panel validates both at save
+	// time and resolves the address into OVPNDMZIP when building the
+	// node spec.
+	OVPNDMZUser string `json:"ovpnDmzUser,omitempty"`
+	// OVPNDMZIP is the panel-resolved tunnel address of OVPNDMZUser.
+	// Spec-only material like Security.CertPEM: never accepted from
+	// an admin payload (the panel strips / overwrites it on save and
+	// when building a spec).
+	OVPNDMZIP string `json:"ovpnDmzIp,omitempty"`
 	// OVPNMultiRemote opts the client profile into multi-remote
 	// failover: after the primary remote (this inbound's node host
 	// and port) the profile lists OVPNBackupRemotes in order, and
@@ -194,6 +241,38 @@ type ProtocolSpec struct {
 	// Fallbacks route handshakes this inbound does not accept to other
 	// inbounds (xray "fallbacks"), so several protocols share one TLS port.
 	Fallbacks []Fallback `json:"fallbacks,omitempty"`
+}
+
+// OVPNGroupRule is one directional inter-group allowance on an
+// OpenVPN inbound: clients of group From may reach clients of group
+// To (and their announced subnets); the reverse is not implied.
+// Groups are named by their panel user-group name.
+type OVPNGroupRule struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// OpenVPN inter-client grades (OVPNInterClient).
+const (
+	OVPNInterOff   = "off"
+	OVPNInterGroup = "group"
+	OVPNInterAll   = "all"
+)
+
+// EffectiveOVPNInterClient normalises the inter-client grade: a
+// non-empty OVPNInterClient wins; otherwise the legacy boolean maps
+// true -> "all", false -> "off" (the historical semantics). Unknown
+// grades fall back to the boolean mapping (save-time validation
+// rejects them before they can persist).
+func (p *ProtocolSpec) EffectiveOVPNInterClient() string {
+	switch p.OVPNInterClient {
+	case OVPNInterOff, OVPNInterGroup, OVPNInterAll:
+		return p.OVPNInterClient
+	}
+	if p.OVPNClientToClient {
+		return OVPNInterAll
+	}
+	return OVPNInterOff
 }
 
 // Fallback sends unmatched traffic on a VLESS / Trojan TCP + TLS / REALITY
@@ -419,6 +498,22 @@ func (in *Inbound) Validate() error {
 		}
 		if err := ValidateOVPNClientDirectives(in.Protocol.OVPNClientExtra); err != nil {
 			return err
+		}
+		switch in.Protocol.OVPNInterClient {
+		case "", OVPNInterOff, OVPNInterGroup, OVPNInterAll:
+		default:
+			return fmt.Errorf("openvpn inter-client grade %q is not one of off/group/all", in.Protocol.OVPNInterClient)
+		}
+		for _, r := range in.Protocol.OVPNGroupRules {
+			if r.From == "" || r.To == "" {
+				return fmt.Errorf("openvpn group rule needs both from and to groups")
+			}
+			if r.From == r.To {
+				return fmt.Errorf("openvpn group rule %q -> %q is intra-group; intra-group traffic follows the inter-client grade, not a rule", r.From, r.To)
+			}
+		}
+		if in.Protocol.OVPNDMZUser != "" && !in.Protocol.OVPNStaticIP {
+			return fmt.Errorf("openvpn DMZ host requires static IP allocation (ovpnStaticIp) so the DMZ client owns a pinned tunnel address")
 		}
 	}
 	if len(in.Extra) > 0 && !json.Valid(in.Extra) {
