@@ -274,6 +274,26 @@ message TrafficBatch {
   // rides this queue so session deltas inherit its persistence and the
   // panel's batch-level deduplication. Absent from older agents.
   repeated GameSessionDelta game_sessions = 6;
+  // OpenVPN connection / authentication events observed by the node's
+  // openvpn adapter (connect / disconnect / auth_failed): rides this
+  // queue for the same persistence and exactly-once folding as the
+  // session deltas above. Absent from older agents.
+  repeated OVPNEvent ovpn_events = 7;
+}
+
+// OVPNEvent is one OpenVPN connection or authentication event on the
+// reporting node, from the daemon's management feed (connect /
+// disconnect) or the auth hook's failure log (auth_failed).
+message OVPNEvent {
+  string inbound_id = 1; // panel-side store Inbound ID of the daemon instance
+  string kind = 2;       // connect | disconnect | auth_failed
+  string user_id = 3;    // panel user the CN maps to; "" when unknown
+  string cn = 4;         // certificate common name / attempted username
+  string remote_ip = 5;  // client source address as seen by the daemon (no port)
+  string virtual_ip = 6; // tunnel address; "" for auth_failed
+  uint64 bytes_in = 7;   // disconnect only: session totals
+  uint64 bytes_out = 8;  // disconnect only: session totals
+  int64 at = 9;          // unix seconds, node wall clock
 }
 
 // GameSessionDelta is the metering state of one game session: a

@@ -157,6 +157,11 @@ func (s *Server) ingestTraffic(nodeID string, batches []*polarisv1.TrafficBatch,
 					carries = true
 				}
 			}
+			for _, ev := range b.OvpnEvents {
+				if ev != nil && ev.InboundId != "" {
+					carries = true
+				}
+			}
 		}
 		if carries {
 			var ins []store.Inbound
@@ -201,12 +206,49 @@ func (s *Server) ingestTraffic(nodeID string, batches []*polarisv1.TrafficBatch,
 		}
 		return out
 	}
+	// OpenVPN events are audit rows, not billing: an event whose CN
+	// is not a user of this node is still recorded (a failed login
+	// under an unknown name is exactly what the history is for), so
+	// the anti-spoofing gate only strips the claimed user id — an
+	// id this node does not serve is dropped, the CN / IP evidence
+	// stays. The inbound id gets the same treatment as traffic
+	// attribution: unknown inbound degrades to "".
 	now := time.Now().UTC()
+	appendOVPNEvents := func(b *polarisv1.TrafficBatch, out []store.OVPNEvent) []store.OVPNEvent {
+		for _, ev := range b.OvpnEvents {
+			if ev == nil || ev.Cn == "" {
+				continue
+			}
+			switch ev.Kind {
+			case model.OVPNEventConnect, model.OVPNEventDisconnect, model.OVPNEventAuthFailed:
+			default:
+				continue
+			}
+			at := time.Unix(ev.At, 0).UTC()
+			if ev.At <= 0 || at.After(now.Add(time.Hour)) || at.Before(now.AddDate(0, 0, -31)) {
+				at = now // a node clock too far off must not plant rows outside the retention window
+			}
+			uid := ev.UserId
+			if !allowed[uid] {
+				uid = ""
+			}
+			out = append(out, store.OVPNEvent{
+				ID: store.NewID(), NodeID: nodeID, InboundID: validInbound(ev.InboundId),
+				UserID: uid, CN: truncateRunes(ev.Cn, 128), Kind: ev.Kind,
+				RemoteIP: truncateRunes(ev.RemoteIp, 64), VirtualIP: truncateRunes(ev.VirtualIp, 64),
+				BytesIn: int64(min(ev.BytesIn, uint64(math.MaxInt64))), BytesOut: int64(min(ev.BytesOut, uint64(math.MaxInt64))),
+				At: at, CreatedAt: now,
+			})
+		}
+		return out
+	}
+	now = time.Now().UTC()
 	var exhaustedUsers []string
 	err = s.st.DB.Transaction(func(tx *gorm.DB) error {
 		dup = 0
 		var all []model.TrafficDelta
 		var sessionDeltas []*polarisv1.GameSessionDelta
+		var ovpnEvents []store.OVPNEvent
 		for epoch, bs := range byEpoch {
 			sort.Slice(bs, func(i, j int) bool { return bs[i].Seq < bs[j].Seq })
 			var cur store.TrafficCursor
@@ -226,6 +268,7 @@ func (s *Server) ingestTraffic(nodeID string, batches []*polarisv1.TrafficBatch,
 				last = seq
 				all = append(all, deltas(b)...)
 				sessionDeltas = appendSessions(b, sessionDeltas)
+				ovpnEvents = appendOVPNEvents(b, ovpnEvents)
 			}
 			if last == cur.LastSeq && found {
 				continue
@@ -262,6 +305,7 @@ func (s *Server) ingestTraffic(nodeID string, batches []*polarisv1.TrafficBatch,
 			}
 			all = append(all, deltas(b)...)
 			sessionDeltas = appendSessions(b, sessionDeltas)
+			ovpnEvents = appendOVPNEvents(b, ovpnEvents)
 		}
 		if err := addInbox(tx, nodeID, all); err != nil {
 			return err
@@ -273,6 +317,14 @@ func (s *Server) ingestTraffic(nodeID string, batches []*polarisv1.TrafficBatch,
 			return err
 		}
 		exhaustedUsers = exhausted
+		// OpenVPN events land in the same transaction: the batch
+		// dedup above makes the insert exactly-once, and a failed
+		// insert rolls the whole batch back so the agent retries.
+		if len(ovpnEvents) > 0 {
+			if err := tx.CreateInBatches(ovpnEvents, settleBatch).Error; err != nil {
+				return err
+			}
+		}
 		return nil
 	})
 	if err != nil {
