@@ -763,7 +763,25 @@ func (a *Agent) collectFrom(ctx context.Context, ms ...*managed) {
 	// flowing on nodes whose game inbounds carry no counted traffic
 	// deltas this round.
 	sessionDeltas := a.game.deltas(time.Now())
-	if len(merged) == 0 && len(sessionDeltas) == 0 {
+	// OpenVPN connection / auth events ride the same batch for the
+	// same reason: the durable queue is what guarantees the panel's
+	// audit history survives a dropped stream, and an event-only
+	// round (a failed login meters no traffic) must still queue one.
+	var ovpnEvents []*polarisv1.OVPNEvent
+	for _, m := range ms {
+		src, ok := m.adapter.(core.OVPNEventSource)
+		if !ok {
+			continue
+		}
+		for _, ev := range src.DrainOVPNEvents() {
+			ovpnEvents = append(ovpnEvents, &polarisv1.OVPNEvent{
+				InboundId: ev.InboundID, Kind: ev.Kind, UserId: ev.UserID, Cn: ev.CN,
+				RemoteIp: ev.RemoteIP, VirtualIp: ev.VirtualIP,
+				BytesIn: ev.BytesIn, BytesOut: ev.BytesOut, At: ev.At.Unix(),
+			})
+		}
+	}
+	if len(merged) == 0 && len(sessionDeltas) == 0 && len(ovpnEvents) == 0 {
 		return
 	}
 	b := &polarisv1.TrafficBatch{BatchId: store.NewID(), CollectedAt: time.Now().Unix()}
@@ -771,6 +789,7 @@ func (a *Agent) collectFrom(ctx context.Context, ms ...*managed) {
 		b.Users = append(b.Users, &polarisv1.UserTraffic{UserId: d.UserID, InboundId: d.InboundID, Up: d.Up, Down: d.Down})
 	}
 	b.GameSessions = sessionDeltas
+	b.OvpnEvents = ovpnEvents
 	a.queueMu.Lock()
 	if a.epoch == "" { // loadQueue not run (tests); start an epoch now
 		a.epoch, a.nextSeq = store.NewID(), 1
