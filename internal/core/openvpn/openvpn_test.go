@@ -169,7 +169,7 @@ func TestRenderOpenVPNFailClosed(t *testing.T) {
 	}
 	dir2 := filepath.Join(a.opt.WorkDir, "ovpn-ovpn-jp")
 	users, err := os.ReadFile(filepath.Join(dir2, "users.txt"))
-	if err != nil || string(users) != "alice\tpw-1\n" {
+	if err != nil || string(users) != "alice\tpw-1\tcertpass\t-\t0\n" {
 		t.Fatalf("users.txt = %q, %v", users, err)
 	}
 	conf, _ := os.ReadFile(filepath.Join(dir2, "server.conf"))

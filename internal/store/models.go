@@ -236,13 +236,19 @@ type User struct {
 	// proven with a valid code — it authenticates nothing until
 	// VPNTOTPEnabled flips, at which point the pending seed moves to
 	// VPNTOTPSecretEnc and the old seed stops working immediately.
-	VPNTOTPSecretEnc  string     `gorm:"column:vpn_totp_secret_enc;size:255" json:"-"`
-	VPNTOTPPendingEnc string     `gorm:"column:vpn_totp_pending_enc;size:255" json:"-"`
-	VPNTOTPEnabled    bool       `gorm:"column:vpn_totp_enabled" json:"vpnTotpEnabled"`
-	TrafficLimit      int64      `json:"trafficLimit"` // bytes, 0 = unlimited
-	UsedUp            int64      `json:"usedUp"`
-	UsedDown          int64      `json:"usedDown"`
-	ExpireAt          *time.Time `gorm:"index:idx_users_status_expire,priority:2" json:"expireAt"`
+	VPNTOTPSecretEnc  string `gorm:"column:vpn_totp_secret_enc;size:255" json:"-"`
+	VPNTOTPPendingEnc string `gorm:"column:vpn_totp_pending_enc;size:255" json:"-"`
+	VPNTOTPEnabled    bool   `gorm:"column:vpn_totp_enabled" json:"vpnTotpEnabled"`
+	// OVPNModeOverride is the user's per-user OpenVPN auth mode
+	// override (ovpn-auth-batch2): "" follows the inbound mode,
+	// "certonly" / "certpass" override it for this user (see
+	// model.ProtocolSpec.EffectiveOVPNMode; a certonly override
+	// never bypasses an inbound's TOTP requirement).
+	OVPNModeOverride string     `gorm:"column:ovpn_mode_override;size:16" json:"ovpnModeOverride,omitempty"`
+	TrafficLimit     int64      `json:"trafficLimit"` // bytes, 0 = unlimited
+	UsedUp           int64      `json:"usedUp"`
+	UsedDown         int64      `json:"usedDown"`
+	ExpireAt         *time.Time `gorm:"index:idx_users_status_expire,priority:2" json:"expireAt"`
 	// ExpireAfterDays starts the validity period on first use (ExpireAt is
 	// set when traffic is first seen).
 	ExpireAfterDays int    `json:"expireAfterDays"`

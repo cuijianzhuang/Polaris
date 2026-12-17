@@ -118,7 +118,15 @@ func (s *Server) assembleOVPN(u *store.User, in *store.Inbound, node *store.Node
 	if m.Protocol.OVPNTunMTU > 0 {
 		fmt.Fprintf(&b, "tun-mtu %d\n", m.Protocol.OVPNTunMTU)
 	}
-	if m.Protocol.OVPNMode == "certpass" {
+	// The client is asked for credentials exactly when this user's
+	// effective mode on the inbound authenticates with a password
+	// (ovpn-auth-batch2): a certpass inbound, or a certpass override
+	// on a certificate-only inbound. A certonly-effective user on a
+	// certpass inbound keeps the line — the daemon's hook runs for
+	// every login on that inbound — but the helper accepts them
+	// with any (or no) password content.
+	if effMode, _ := m.Protocol.EffectiveOVPNMode(u.OVPNModeOverride); effMode == model.OVPNModeCertPass || m.Protocol.OVPNMode == "certpass" {
+
 		b.WriteString("auth-user-pass\n")
 	}
 	fmt.Fprintf(&b, "<ca>\n%s</ca>\n", trust)

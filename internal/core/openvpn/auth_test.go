@@ -101,7 +101,7 @@ func TestRenderTOTPRequiredAuthFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "alice\tpw-1\t" + testSeed + "\nbob\tpw-2\t-\n"
+	want := "alice\tpw-1\tcertpass\t" + testSeed + "\t1\nbob\tpw-2\tcertpass\t-\t1\n"
 	if string(users) != want {
 		t.Fatalf("users.txt = %q, want %q", users, want)
 	}

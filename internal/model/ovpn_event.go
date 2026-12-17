@@ -8,6 +8,11 @@ const (
 	OVPNEventConnect    = "connect"
 	OVPNEventDisconnect = "disconnect"
 	OVPNEventAuthFailed = "auth_failed"
+	// OVPNEventLocked records the moment the hook-side auth lockout
+	// (ovpn-auth-batch2) engaged for a username: the triggering
+	// failure reached the inbound's threshold, and LockedUntil
+	// carries when the lock expires on the node.
+	OVPNEventLocked = "locked"
 )
 
 // OVPNEvent is one connection or authentication event observed by a
@@ -33,5 +38,8 @@ type OVPNEvent struct {
 	VirtualIP string // tunnel address; "" for auth_failed
 	BytesIn   uint64 // disconnect only: session totals at disconnect
 	BytesOut  uint64
-	At        time.Time // when the event happened on the node (UTC)
+	// LockedUntil is set only on locked events: when the username's
+	// hook-side lock expires on the node.
+	LockedUntil time.Time
+	At          time.Time // when the event happened on the node (UTC)
 }

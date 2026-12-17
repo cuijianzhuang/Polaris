@@ -286,7 +286,7 @@ message TrafficBatch {
 // disconnect) or the auth hook's failure log (auth_failed).
 message OVPNEvent {
   string inbound_id = 1; // panel-side store Inbound ID of the daemon instance
-  string kind = 2;       // connect | disconnect | auth_failed
+  string kind = 2;       // connect | disconnect | auth_failed | locked
   string user_id = 3;    // panel user the CN maps to; "" when unknown
   string cn = 4;         // certificate common name / attempted username
   string remote_ip = 5;  // client source address as seen by the daemon (no port)
@@ -294,6 +294,7 @@ message OVPNEvent {
   uint64 bytes_in = 7;   // disconnect only: session totals
   uint64 bytes_out = 8;  // disconnect only: session totals
   int64 at = 9;          // unix seconds, node wall clock
+  int64 locked_until = 10; // locked kind only: unix seconds when the hook-side lock expires
 }
 
 // GameSessionDelta is the metering state of one game session: a

@@ -53,6 +53,10 @@ type userReq struct {
 	VPNUsername *string `json:"vpnUsername"`
 	VPNPassword string  `json:"vpnPassword"`
 	VPNClear    bool    `json:"vpnClear"`
+	// OVPNModeOverride is the per-user OpenVPN auth mode override
+	// (ovpn-auth-batch2): nil = unchanged, "" = follow the inbound
+	// mode, "certonly" / "certpass" = override for this user.
+	OVPNModeOverride *string `json:"ovpnModeOverride"`
 	// Game is the direct-grant game entitlement group (game-acceleration
 	// D4): nil = leave the game entitlement untouched.
 	Game *userGameReq `json:"game"`
@@ -825,8 +829,8 @@ func (s *Server) updateUser(c *gin.Context) {
 				return err
 			}
 		}
-		if req.VPNUsername != nil || req.VPNPassword != "" || req.VPNClear {
-			if err := tx.Model(&u).Select("vpn_username", "vpn_password_enc").Updates(&u).Error; err != nil {
+		if req.VPNUsername != nil || req.VPNPassword != "" || req.VPNClear || req.OVPNModeOverride != nil {
+			if err := tx.Model(&u).Select("vpn_username", "vpn_password_enc", "ovpn_mode_override").Updates(&u).Error; err != nil {
 				return err
 			}
 		}

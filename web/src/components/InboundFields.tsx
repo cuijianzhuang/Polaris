@@ -296,6 +296,15 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
             <textarea id="f-ovpn-client-extra" className="input mono" rows={4} value={p.ovpnClientExtra ?? ''} onChange={(e) => setP({ ovpnClientExtra: e.target.value })} placeholder={'verb 4'} />
           </Field>
           <label className="chk full"><input type="checkbox" checked={!!p.ovpnTotpRequired} onChange={(e) => setP({ ovpnTotpRequired: e.target.checked })} />{t('要求 TOTP 二次验证（仅证书 + 密码模式：密码须为「VPN 密码 + 6 位动态码」，未在用户中心绑定 TOTP 的用户将被拒绝连接）')}</label>
+          <Field label={t('密码失败锁定阈值（次）')} htmlFor="f-ovpn-lock-threshold" hint={t('窗口内密码验证失败达到该次数后锁定该用户名，锁定期间密码正确也拒绝；留空用默认 5，填 0 关闭锁定。锁定只发生在节点本地，与面板登录封禁无关，触发时会在连接事件里记一条 locked')}>
+            <GlassFieldInput inputClassName="mono" id="f-ovpn-lock-threshold" type="number" min={0} value={p.ovpnLockoutThreshold ?? ''} onChange={(e) => setP({ ovpnLockoutThreshold: e.target.value === '' ? undefined : Number(e.target.value) })} placeholder="5" />
+          </Field>
+          <Field label={t('失败计数窗口（分钟）')} htmlFor="f-ovpn-lock-window" hint={t('只统计该窗口内的失败次数；留空用默认 10')}>
+            <GlassFieldInput inputClassName="mono" id="f-ovpn-lock-window" type="number" min={0} value={p.ovpnLockoutWindowMin ?? ''} onChange={(e) => setP({ ovpnLockoutWindowMin: e.target.value === '' ? undefined : Number(e.target.value) })} placeholder="10" />
+          </Field>
+          <Field label={t('锁定时长（分钟）')} htmlFor="f-ovpn-lock-minutes" hint={t('触发锁定后拒绝该用户名的时长；留空用默认 15')}>
+            <GlassFieldInput inputClassName="mono" id="f-ovpn-lock-minutes" type="number" min={0} value={p.ovpnLockoutMinutes ?? ''} onChange={(e) => setP({ ovpnLockoutMinutes: e.target.value === '' ? undefined : Number(e.target.value) })} placeholder="15" />
+          </Field>
         </div>
       )}
 

@@ -220,7 +220,7 @@ func (s *Server) ingestTraffic(nodeID string, batches []*polarisv1.TrafficBatch,
 				continue
 			}
 			switch ev.Kind {
-			case model.OVPNEventConnect, model.OVPNEventDisconnect, model.OVPNEventAuthFailed:
+			case model.OVPNEventConnect, model.OVPNEventDisconnect, model.OVPNEventAuthFailed, model.OVPNEventLocked:
 			default:
 				continue
 			}
@@ -232,12 +232,17 @@ func (s *Server) ingestTraffic(nodeID string, batches []*polarisv1.TrafficBatch,
 			if !allowed[uid] {
 				uid = ""
 			}
+			lockedUntil := time.Time{}
+			if ev.LockedUntil > 0 {
+				lockedUntil = time.Unix(ev.LockedUntil, 0).UTC()
+			}
 			out = append(out, store.OVPNEvent{
 				ID: store.NewID(), NodeID: nodeID, InboundID: validInbound(ev.InboundId),
 				UserID: uid, CN: truncateRunes(ev.Cn, 128), Kind: ev.Kind,
 				RemoteIP: truncateRunes(ev.RemoteIp, 64), VirtualIP: truncateRunes(ev.VirtualIp, 64),
 				BytesIn: int64(min(ev.BytesIn, uint64(math.MaxInt64))), BytesOut: int64(min(ev.BytesOut, uint64(math.MaxInt64))),
-				At: at, CreatedAt: now,
+				LockedUntil: lockedUntil,
+				At:          at, CreatedAt: now,
 			})
 		}
 		return out

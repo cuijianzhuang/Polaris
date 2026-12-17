@@ -41,6 +41,9 @@ import (
 //     environment carries the attempted username (the via-file's
 //     first line), the certificate CN and untrusted_ip — exactly
 //     the troubleshooting value of the event.
+//   - locked rides the same hook: when a failure engages the
+//     per-username lockout (lockout.go), the helper appends one
+//     line to lockouts.log carrying the lock's expiry.
 //
 // DrainOVPNEvents implements core.OVPNEventSource.
 func (a *Adapter) DrainOVPNEvents() []model.OVPNEvent {
@@ -64,6 +67,7 @@ func (a *Adapter) DrainOVPNEvents() []model.OVPNEvent {
 			}
 		}
 		out = append(out, a.drainAuthFailures(in)...)
+		out = append(out, a.drainLockouts(in)...)
 		out = append(out, a.drainDisconnects(in)...)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].At.Before(out[j].At) })
@@ -155,6 +159,44 @@ func (a *Adapter) drainAuthFailures(inst *instance) []model.OVPNEvent {
 			InboundID: inst.inboundID, Kind: model.OVPNEventAuthFailed,
 			UserID: inst.users[cn], CN: cn, RemoteIP: f[3],
 			At: time.Unix(ts, 0).UTC(),
+		})
+	}
+	return out
+}
+
+// drainLockouts converts the instance's lockout lines —
+// "<unix>\t<username>\t<common_name>\t<source ip>\t<locked-until unix>"
+// appended by the verify helper at the moment a lock engages
+// (lockout.go) — to locked events. Like auth_failed, the attempted
+// username is the identity an admin searches for, so it becomes
+// the event's CN.
+func (a *Adapter) drainLockouts(inst *instance) []model.OVPNEvent {
+	var out []model.OVPNEvent
+	for _, line := range tailHookLog(filepath.Join(inst.dir, lockoutsLogName), &inst.lockOff) {
+		f := strings.Split(line, "\t")
+		if len(f) != 5 {
+			continue
+		}
+		ts, err := strconv.ParseInt(f[0], 10, 64)
+		if err != nil {
+			continue
+		}
+		until, err := strconv.ParseInt(f[4], 10, 64)
+		if err != nil {
+			continue
+		}
+		cn := f[1]
+		if cn == "" {
+			cn = f[2]
+		}
+		if cn == "" {
+			continue
+		}
+		out = append(out, model.OVPNEvent{
+			InboundID: inst.inboundID, Kind: model.OVPNEventLocked,
+			UserID: inst.users[cn], CN: cn, RemoteIP: f[3],
+			LockedUntil: time.Unix(until, 0).UTC(),
+			At:          time.Unix(ts, 0).UTC(),
 		})
 	}
 	return out

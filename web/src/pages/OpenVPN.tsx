@@ -76,16 +76,18 @@ function sessionDeviceLabel(r: SessionRow): string {
 }
 
 type EventRow = {
-  id: string; at: string; kind: 'connect' | 'disconnect' | 'auth_failed'
+  id: string; at: string; kind: 'connect' | 'disconnect' | 'auth_failed' | 'locked'
   userId: string; username: string; cn: string
   inboundId: string; inboundTag: string; nodeId: string; nodeName: string
   remoteIp: string; virtualIp: string; bytesIn: number; bytesOut: number
+  lockedUntil?: string
 }
 
 const eventKindLabel: Record<EventRow['kind'], string> = {
   connect: t('连接'),
   disconnect: t('断开'),
   auth_failed: t('认证失败'),
+  locked: t('已锁定'),
 }
 
 type TrafficResp = {
@@ -520,6 +522,7 @@ export default function OpenVPN() {
               <option value="connect">{t('连接')}</option>
               <option value="disconnect">{t('断开')}</option>
               <option value="auth_failed">{t('认证失败')}</option>
+              <option value="locked">{t('已锁定')}</option>
             </select>
             <select className="input" style={{ width: 'auto', minHeight: 34 }} value={evInbound} onChange={(e) => setEvInbound(e.target.value)} aria-label={t('入站')}>
               <option value="">{t('全部入站')}</option>
@@ -540,8 +543,8 @@ export default function OpenVPN() {
               {events.loading && !events.data ? <SkelRows rows={5} cols={10} /> : evRows.map((r) => (
                 <tr key={r.id}>
                   <td className="rt-head mono">{datetime(r.at)}</td>
-                  <td data-label={t('类型')}>{r.kind === 'auth_failed'
-                    ? <span className="tag off" style={{ color: 'var(--bad)' }}>{eventKindLabel[r.kind]}</span>
+                  <td data-label={t('类型')}>{r.kind === 'auth_failed' || r.kind === 'locked'
+                    ? <span className="tag off" style={{ color: 'var(--bad)' }}>{eventKindLabel[r.kind]}{r.kind === 'locked' && r.lockedUntil ? t('（至 {t}）', { t: datetime(r.lockedUntil) }) : ''}</span>
                     : <span className="tag">{eventKindLabel[r.kind]}</span>}</td>
                   <td data-label={t('用户')}>{r.username || '—'}</td>
                   <td data-label={t('CN')} className="mono">{r.cn}</td>
