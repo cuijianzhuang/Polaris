@@ -109,6 +109,23 @@ OpenVPN 入站默认只做「客户端 → 服务端方向」的远程接入。�
 - 宣告子网背后的设备要能把回程流量送回隧道：通常需要在该局域网的网关（即充当客户端的那台设备）上开启 IP 转发与 NAT，或给局域网设备加一条经该设备回隧道的静态路由——这部分是客户端一侧的局域网配置，面板管不到。
 - 改组网配置后节点会自动重新下发配置；已连接的客户端需要重连一次才能拿到新的 iroute 与推送。
 
+## OpenVPN 高级指令（附加 directives）
+
+声明式表单没有覆盖的 OpenVPN 选项，可以用入站编辑里 OpenVPN 段的两个高级字段直接写原始指令（管理员逃生口），两个字段都留空时渲染结果与不用本功能时逐字节一致：
+
+- **服务端附加指令**：多行文本，每行一条指令，保存后原样追加到节点上该入站 `server.conf` 的末尾（重复出现的选项以附加段为准）。改完节点会按新配置重启该入站的 OpenVPN 进程，已连接的客户端会断开并自动重连。
+- **客户端追加段**：多行文本，每行一条指令，原样追加到下发的 `.ovpn` 配置末尾。用户中心下载、一次性链接下载与管理员导出走同一条组装路径，都会带上追加段；已下载到设备的旧配置不会自动更新，需要用户重新下载。
+
+**禁止清单**（保存时逐行校验，命中直接报错并指出行号）：
+
+- 服务端禁止：`port`、`proto`、`dev` / `dev-type`、`local`（监听身份由入站渲染）、`ca` / `cert` / `key` / `dh` / `crl-verify` / `tls-crypt` / `tls-crypt-v2` / `tls-auth`（密钥与信任材料由面板管理）、`server` / `server-ipv6`（地址池）、`management`（面板的会话与计量通道）、`status`、`log` / `log-append`、`daemon`、`writepid`（守护进程生命周期归面板管）、`plugin`、`script-security` 与全部脚本钩子（`auth-user-pass-verify`、`client-connect` / `client-disconnect`、`up`、`down`、`route-up`、`route-pre-down`、`ipchange`、`learn-address`、`tls-verify`）。
+- 客户端禁止：`ca` / `cert` / `key` / `tls-crypt` / `tls-crypt-v2` / `tls-auth` / `pkcs12` / `secret` / `extra-certs` 的指令与同名内联块（密钥材料由组装路径按用户内联）、`remote`、`dev` / `dev-type`、`proto`（连接端点由节点与入站渲染）、`auth-user-pass`（由入站认证模式的渲染控制）、`plugin`、`script-security` 与全部脚本钩子（同上）。
+- 空行与 `#` / `;` 开头的注释行放行。
+
+**风险提示**：附加指令与声明式渲染冲突、或写了当前 OpenVPN 版本不认识的指令时，后果自负——轻则该选项被渲染值覆盖或不生效，重则 OpenVPN 起不来、整条入站不可用（先看 OpenVPN 内核日志定位）。改之前建议先在测试入站验证。
+
+典型用法：给服务端提高日志详细度并给全体客户端多推一条路由——服务端附加指令填 `verb 4` 与 `push "route 10.99.0.0 255.255.255.0"`；只想让客户端更安静重试，则在客户端追加段填 `mute 10` 与 `connect-retry 2 30`。
+
 ## 证书到期告警
 
 除模块页的横幅外，面板每小时扫描一次 OpenVPN 证书到期状态，并通过**现有通知通道**外发提醒（不新建通道）：

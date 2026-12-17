@@ -46,6 +46,17 @@ func (s *Server) assembleOVPN(u *store.User, in *store.Inbound, node *store.Node
 	fmt.Fprintf(&b, "<cert>\n%s</cert>\n", cert.CertPEM)
 	fmt.Fprintf(&b, "<key>\n%s</key>\n", s.st.Box.MustOpen(cert.KeyEnc))
 	fmt.Fprintf(&b, "<tls-crypt-v2>\n%s</tls-crypt-v2>\n", clientKey)
+	// Administrator escape hatch: the inbound's client append block
+	// goes last, verbatim (validated against the forbidden list at
+	// save time — see model.ValidateOVPNClientDirectives). Every
+	// download path funnels through here, so the portal download,
+	// the one-time-token download and the admin export all carry it.
+	// Empty keeps the profile byte-identical to the plain assembly.
+	if extra := strings.TrimRight(m.Protocol.OVPNClientExtra, " \t\r\n"); extra != "" {
+		b.WriteString("# polaris: custom client directives\n")
+		b.WriteString(extra)
+		b.WriteString("\n")
+	}
 	return b.String(), nil
 }
 

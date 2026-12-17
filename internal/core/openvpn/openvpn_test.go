@@ -92,6 +92,45 @@ func TestRenderOpenVPN(t *testing.T) {
 	}
 }
 
+// Custom server directives (ovpn enhancement: directives
+// passthrough) are appended verbatim at the very end of server.conf,
+// after every rendered line; an empty (or whitespace-only) value
+// leaves the rendered bytes exactly as the declarative rendering.
+func TestRenderOpenVPNCustomDirectives(t *testing.T) {
+	dir := t.TempDir()
+	a := New(core.Options{WorkDir: dir})
+	read := func(t *testing.T, spec *model.NodeSpec) string {
+		t.Helper()
+		if _, err := a.Render(spec); err != nil {
+			t.Fatal(err)
+		}
+		conf, err := os.ReadFile(filepath.Join(dir, "ovpn-ovpn-jp", "server.conf"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(conf)
+	}
+
+	base := read(t, ovpnSpec())
+	if strings.Contains(base, "custom server directives") {
+		t.Fatalf("baseline conf must not carry the append block:\n%s", base)
+	}
+
+	ws := ovpnSpec()
+	ws.Inbounds[0].Protocol.OVPNServerDirectives = "  \n\n"
+	if got := read(t, ws); got != base {
+		t.Fatalf("whitespace-only directives changed the rendering:\n%q\nwant:\n%q", got, base)
+	}
+
+	spec := ovpnSpec()
+	spec.Inbounds[0].Protocol.OVPNServerDirectives = "verb 4\npush \"route 10.99.0.0 255.255.255.0\"\n"
+	got := read(t, spec)
+	want := base + "# polaris: custom server directives\nverb 4\npush \"route 10.99.0.0 255.255.255.0\"\n"
+	if got != want {
+		t.Fatalf("conf = declarative rendering + append block expected:\n%s\nwant:\n%s", got, want)
+	}
+}
+
 // The push options are strictly opt-in: with no DNS and the
 // redirect-gateway switch off, the rendered config must not push
 // anything (the baseline TestRenderOpenVPN covers the on state).

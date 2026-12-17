@@ -160,6 +160,15 @@ type ProtocolSpec struct {
 	OVPNMaxClients     int      `json:"ovpnMaxClients,omitempty"`
 	OVPNStaticIP       bool     `json:"ovpnStaticIp,omitempty"`
 	OVPNTLSServerKey   string   `json:"ovpnTlsServerKey,omitempty"` // sealed at rest
+	// OVPNServerDirectives / OVPNClientExtra are the administrator
+	// escape hatch (ovpn enhancement: custom directives passthrough):
+	// raw multi-line OpenVPN directives appended verbatim to the end
+	// of the rendered server.conf / the assembled client profile.
+	// Both are validated against a forbidden-directive list at save
+	// time (see ovpn_directives.go); empty means the rendered output
+	// is byte-identical to the declarative rendering.
+	OVPNServerDirectives string `json:"ovpnServerDirectives,omitempty"`
+	OVPNClientExtra      string `json:"ovpnClientExtra,omitempty"`
 
 	UDP bool `json:"udp,omitempty"` // socks
 
@@ -382,6 +391,14 @@ func (in *Inbound) Validate() error {
 	}
 	if in.Protocol.Type == ProtoSnell {
 		if err := in.ValidateSnell(); err != nil {
+			return err
+		}
+	}
+	if in.Protocol.Type == ProtoOpenVPN {
+		if err := ValidateOVPNServerDirectives(in.Protocol.OVPNServerDirectives); err != nil {
+			return err
+		}
+		if err := ValidateOVPNClientDirectives(in.Protocol.OVPNClientExtra); err != nil {
 			return err
 		}
 	}
