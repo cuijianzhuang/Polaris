@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/cuijianzhuang/polaris/internal/model"
+	"github.com/cuijianzhuang/polaris/internal/pki"
 	"github.com/cuijianzhuang/polaris/internal/store"
 )
 
@@ -14,12 +15,16 @@ func ovpnFixture(t *testing.T, features []string) (*Server, *apiClient, string) 
 	t.Helper()
 	s, _, c := newAdminClient(t)
 	db := s.st.DB
+	serverKey, err := pki.TLSCryptServerKey()
+	if err != nil {
+		t.Fatal(err)
+	}
 	db.Create(&store.Node{ID: "n1", Name: "line-jp", Domain: "jp.example.com", AgentFeatures: store.NewJSON(features)})
 	db.Create(&store.Inbound{
 		ID: "o1", NodeID: "n1", Tag: "ovpn-jp", Core: model.CoreOpenVPN, Port: 1194, Enabled: true,
 		Protocol: store.NewJSON(model.ProtocolSpec{
 			Type: model.ProtoOpenVPN, VPNPoolV4: "10.11.0.0/24",
-			OVPNTLSServerKey: s.st.Box.Seal("-----BEGIN OpenVPN tls-crypt-v2 server key-----\nAAAA\n-----END OpenVPN tls-crypt-v2 server key-----"),
+			OVPNTLSServerKey: s.st.Box.Seal(string(serverKey)),
 		}),
 		Security: store.NewJSON(model.SecuritySpec{}),
 	})
