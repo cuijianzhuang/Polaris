@@ -51,7 +51,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible,s
 .p-side-bottom { margin-top:auto; padding-top:12px; border-top:1px solid var(--line); min-width:0; }
 .p-side-bottom>span { display:block; overflow-wrap:anywhere; padding:8px 14px; }
 .p-workspace { margin-left:232px; width:calc(100% - 232px); min-width:0; }
-.p-header { height:58px; border-bottom:1px solid var(--line); background:var(--card); display:flex; align-items:center; padding:0 28px; gap:16px; backdrop-filter:none; -webkit-backdrop-filter:none; }
+.p-header { height:58px; border-bottom:1px solid var(--line); background:var(--card); display:flex; align-items:center; padding:0 28px; gap:16px; backdrop-filter:none; -webkit-backdrop-filter:none; position:sticky; top:0; z-index:40; }
 .p-breadcrumb { font-size:13px; color:var(--mute); }
 .p-breadcrumb>span { margin:0 10px; }
 .p-breadcrumb b { font-weight:500; }
