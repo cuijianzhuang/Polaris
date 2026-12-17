@@ -772,8 +772,10 @@ kbd { font-family: var(--sans); font-size: 11px; font-weight: 500; color: var(--
 .gauge-v small { font-size: 8px; font-weight: 500; color: var(--mute); margin-left: 1px; }
 .gauge-l { font-size: 10.5px; color: var(--mute); margin-top: 2px; }
 .nc-off { height: 60px; display: flex; align-items: center; justify-content: center; border-radius: var(--r); background: var(--soft); color: var(--faint); font-size: 12.5px; }
-.nc-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line-2); font-size: 12px; color: var(--mute); }
-.nc-foot .tag { margin: 0 0 0 4px; }
+.nc-foot { display: flex; justify-content: space-between; align-items: center; gap: 6px 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--line-2); font-size: 12px; color: var(--mute); }
+.nc-today { flex: none; white-space: nowrap; }
+.nc-cores { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-left: auto; }
+.nc-foot .tag { margin: 0; }
 .ncard.down { background: var(--soft-2); }
 @media (max-width: 760px) { .nodes { grid-template-columns: minmax(0, 1fr); gap: 10px; } }
 

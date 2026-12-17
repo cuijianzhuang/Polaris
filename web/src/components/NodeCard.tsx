@@ -167,8 +167,8 @@ export default function NodeCard({ n, on, onClick, traffic, badge, ownerKind }: 
       <NodeActivity n={n} compact />
       <NetUsage n={n} />
       <div className="nc-foot">
-        <span className="mono">{traffic ? t('今日 {n}', { n: bytes(traffic.todayUp + traffic.todayDown) }) : t('今日 —')}</span>
-        <span>{n.cores.map((c) => <span key={c.id} className={coreTagClass(c.type)}>{coreShort[c.type]}</span>)}</span>
+        <span className="nc-today mono">{traffic ? t('今日 {n}', { n: bytes(traffic.todayUp + traffic.todayDown) }) : t('今日 —')}</span>
+        <span className="nc-cores">{n.cores.map((c) => <span key={c.id} className={coreTagClass(c.type)}>{coreShort[c.type]}</span>)}</span>
       </div>
     </button>
   )
