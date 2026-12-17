@@ -188,11 +188,16 @@ func newIPLimiter(perMinute int) *ipLimiter {
 	return &ipLimiter{per: rate.Limit(float64(perMinute) / 60), m: map[string]*rate.Limiter{}, seen: map[string]time.Time{}}
 }
 
-func (l *ipLimiter) Allow(ip string) bool {
+func (l *ipLimiter) Allow(ip string) bool { return l.AllowAt(ip, time.Now()) }
+
+// AllowAt is Allow evaluated at an explicit instant. The shared-state
+// backends pass their own clock so tests can freeze time: with a frozen
+// clock the bucket never refills mid-test, however slow the calls are.
+func (l *ipLimiter) AllowAt(ip string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if len(l.m) > 10000 {
-		cut := time.Now().Add(-10 * time.Minute)
+		cut := now.Add(-10 * time.Minute)
 		for k, t := range l.seen {
 			if t.Before(cut) {
 				delete(l.m, k)
@@ -205,8 +210,8 @@ func (l *ipLimiter) Allow(ip string) bool {
 		lim = rate.NewLimiter(l.per, 10)
 		l.m[ip] = lim
 	}
-	l.seen[ip] = time.Now()
-	return lim.Allow()
+	l.seen[ip] = now
+	return lim.AllowN(now, 1)
 }
 
 // trustedProxies is set from the config (trusted_proxies).

@@ -45,7 +45,19 @@ type memState struct {
 	alerts map[string]time.Time
 	limMu  sync.Mutex
 	lims   map[string]*ipLimiter
+	// nowFn is the clock allow() reads; nil means time.Now. Tests freeze
+	// it so rate-limit assertions do not race wall-clock refills.
+	nowFn func() time.Time
 }
+
+func (m *memState) now() time.Time {
+	if m.nowFn != nil {
+		return m.nowFn()
+	}
+	return time.Now()
+}
+
+func (m *memState) setNowFunc(f func() time.Time) { m.nowFn = f }
 
 func newMemState() *memState {
 	return &memState{ips: map[string]map[string]map[string]time.Time{}, alerts: map[string]time.Time{}, lims: map[string]*ipLimiter{}}
@@ -114,7 +126,7 @@ func (m *memState) allow(name string, perMinute int, key string) bool {
 		m.lims[name] = l
 	}
 	m.limMu.Unlock()
-	return l.Allow(key)
+	return l.AllowAt(key, m.now())
 }
 
 func (m *memState) once(key string, every time.Duration) bool {
@@ -147,6 +159,20 @@ type redisState struct {
 	log    *slog.Logger
 	warn   sync.Mutex
 	last   time.Time
+	// nowFn is the clock allow() buckets by; nil means time.Now.
+	nowFn func() time.Time
+}
+
+func (r *redisState) now() time.Time {
+	if r.nowFn != nil {
+		return r.nowFn()
+	}
+	return time.Now()
+}
+
+func (r *redisState) setNowFunc(f func() time.Time) {
+	r.nowFn = f
+	r.mem.setNowFunc(f) // the fallback limiter reads the same clock
 }
 
 func newRedisState(url string, log *slog.Logger) (*redisState, error) {
@@ -268,7 +294,7 @@ func (r *redisState) allow(name string, perMinute int, key string) bool {
 	}
 	ctx, cancel := r.ctx()
 	defer cancel()
-	k := fmt.Sprintf("%srl:%s:%s:%d", r.prefix, name, key, time.Now().Unix()/60)
+	k := fmt.Sprintf("%srl:%s:%s:%d", r.prefix, name, key, r.now().Unix()/60)
 	p := r.c.TxPipeline()
 	incr := p.Incr(ctx, k)
 	p.Expire(ctx, k, 2*time.Minute)

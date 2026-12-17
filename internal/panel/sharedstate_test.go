@@ -120,6 +120,31 @@ func TestRedisLimitsShared(t *testing.T) {
 	}
 }
 
+// With the clock frozen, the in-memory limiter admits exactly the burst
+// and then refuses, however long the calls take; advancing the clock
+// past the refill horizon admits again. This is the deterministic core
+// TestHAJoinRateLimited relies on.
+func TestMemAllowFrozenClock(t *testing.T) {
+	m := newMemState()
+	now := time.Unix(1700000000, 0)
+	m.setNowFunc(func() time.Time { return now })
+	for i := 0; i < 10; i++ {
+		if !m.allow("ha-join", 10, "1.2.3.4") {
+			t.Fatalf("attempt %d refused under a frozen clock", i+1)
+		}
+	}
+	if m.allow("ha-join", 10, "1.2.3.4") {
+		t.Fatal("11th attempt allowed under a frozen clock")
+	}
+	if !m.allow("ha-join", 10, "5.6.7.8") {
+		t.Fatal("frozen clock leaked the limit to another key")
+	}
+	now = now.Add(61 * time.Second)
+	if !m.allow("ha-join", 10, "1.2.3.4") {
+		t.Fatal("attempt after the refill horizon still refused")
+	}
+}
+
 // When Redis goes away the panel keeps working on its own memory.
 func TestRedisFallback(t *testing.T) {
 	r := testRedis(t)
