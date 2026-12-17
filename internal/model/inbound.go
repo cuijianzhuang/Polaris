@@ -184,8 +184,10 @@ type ProtocolSpec struct {
 	// password field must carry password+6-digit code, and users who
 	// have not bound a TOTP seed in the user center are refused.
 	// Meaningful only with OVPNMode == "certpass"; default off.
-	OVPNTOTPRequired bool   `json:"ovpnTotpRequired,omitempty"`
-	OVPNTLSServerKey string `json:"ovpnTlsServerKey,omitempty"` // sealed at rest
+	OVPNTOTPRequired     bool   `json:"ovpnTotpRequired,omitempty"`
+	OVPNTLSServerKey     string `json:"ovpnTlsServerKey,omitempty"` // sealed at rest
+	OVPNServerDirectives string `json:"ovpnServerDirectives,omitempty"`
+	OVPNClientExtra      string `json:"ovpnClientExtra,omitempty"`
 
 	UDP bool `json:"udp,omitempty"` // socks
 
@@ -408,6 +410,14 @@ func (in *Inbound) Validate() error {
 	}
 	if in.Protocol.Type == ProtoSnell {
 		if err := in.ValidateSnell(); err != nil {
+			return err
+		}
+	}
+	if in.Protocol.Type == ProtoOpenVPN {
+		if err := ValidateOVPNServerDirectives(in.Protocol.OVPNServerDirectives); err != nil {
+			return err
+		}
+		if err := ValidateOVPNClientDirectives(in.Protocol.OVPNClientExtra); err != nil {
 			return err
 		}
 	}

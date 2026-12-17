@@ -16,6 +16,7 @@ export interface ProtocolSpec {
   vpnPoolV4?: string; vpnPoolV6?: string; vpnDns?: string[]; vpnPsk?: string; vpnSelfSigned?: boolean; vpnGroup?: string
   ovpnMode?: string; ovpnRedirectGw?: boolean; ovpnRoutes?: string[]; ovpnMaxClients?: number; ovpnStaticIp?: boolean; ovpnClientToClient?: boolean; ovpnTotpRequired?: boolean
   ovpnMultiRemote?: boolean; ovpnBackupRemotes?: string[]; ovpnRemoteRandom?: boolean
+  ovpnServerDirectives?: string; ovpnClientExtra?: string
 }
 export interface TransportSpec { type: Transport; path?: string; host?: string; serviceName?: string; mode?: string; headerType?: string; seed?: string; acceptProxyProtocol?: boolean }
 export interface SecuritySpec {
