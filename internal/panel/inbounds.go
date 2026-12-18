@@ -239,6 +239,11 @@ func (s *Server) prepareInbound(m *model.Inbound) error {
 			return err
 		}
 	}
+	if m.Protocol.Type == model.ProtoWireGuard {
+		if err := s.prepareWGPolicy(m); err != nil {
+			return err
+		}
+	}
 	return m.Validate()
 }
 

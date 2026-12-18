@@ -512,6 +512,13 @@ func (s *Server) buildSpec(nodeID string) (*model.NodeSpec, map[string]string, e
 				if row, ok := wgNet[m.ID][netKey(u.ID, e.deviceID)]; ok {
 					mu.WGSubnets = wgSubnetList(row)
 				}
+				// Graded inter-client groups (batch 3): the
+				// adapter's FORWARD policy keys on the group the
+				// panel resolved for this user; ungrouped users
+				// carry "" and form singleton groups node-side.
+				if m.Protocol.WGGroupsActive() {
+					mu.WGGroup = m.Protocol.WGGroupOf(u.ID)
+				}
 			}
 			if m.Core == model.CoreStrongswan {
 				// VPN inbounds serve only main identities holding a

@@ -167,12 +167,23 @@ func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
 			Addresses:  []string{fmt.Sprintf("%s/%d", serverIP.String(), ones)},
 			Peers:      peers,
 		}
+		pols := natPoliciesFor(in)
+		policies = append(policies, pols...)
+		// The digest covers the NAT policy as well as the interface
+		// config: the reconcile loop skips a core whose digest is
+		// unchanged, and a group-rules-only edit (batch 3) changes
+		// no peer or address — without the policy in the hash it
+		// would never reach the node.
 		sumBytes, _ := json.Marshal(cfg)
-		sum := sha256.Sum256(sumBytes)
-		hash := hex.EncodeToString(sum[:])
+		h := sha256.New()
+		h.Write(sumBytes)
+		for _, r := range poolPoliciesRules(pols) {
+			h.Write([]byte(strings.Join(r.args, " ")))
+			h.Write([]byte{0})
+		}
+		hash := hex.EncodeToString(h.Sum(nil))
 		combined[in.Tag] = hash
 		next[in.Tag] = &instance{tag: in.Tag, inboundID: in.ID, iface: cfg.Name, hash: hash, cfg: cfg, routes: routes, owners: owners}
-		policies = append(policies, natPoliciesFor(in)...)
 	}
 	a.mu.Lock()
 	a.insts = next
