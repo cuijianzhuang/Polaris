@@ -22,6 +22,7 @@ import (
 // standard), not a download token — there is no token to expire.
 
 type portalWGRow struct {
+	InboundID      string
 	NodeName, Host string
 	Port           int
 	Pool           string
@@ -29,6 +30,11 @@ type portalWGRow struct {
 	AllowDirect    bool // inbound allows self-built-client direct connections
 	DownloadURL    string
 	QRURL          string
+	// Graded inter-client groups (batch 3), resolved for the
+	// viewing user: Grouped says the inbound defines groups at
+	// all, GroupName is this user's group ("" = ungrouped).
+	Grouped   bool
+	GroupName string
 }
 
 type portalWGDeviceDL struct {
@@ -54,6 +60,21 @@ type portalWGDevice struct {
 	KeySource string
 	IsClient  bool
 	Downloads []portalWGDeviceDL
+	Nets      []portalWGDeviceNet
+}
+
+// portalWGDeviceNet is one device's networking state on one
+// inbound (batch 3): its group membership (read-only — groups are
+// the admin's call) and its announced subnets (user-editable).
+type portalWGDeviceNet struct {
+	InboundID    string
+	Label        string // inbound node name
+	Grouped      bool   // the inbound defines groups at all
+	GroupName    string // this user's group on the inbound ("" = ungrouped)
+	StaticIP     string
+	Subnets      []string
+	SubnetsText  string // newline-joined, for the editor textarea
+	SubnetsLabel string // comma-joined display form ("" when none)
 }
 
 // portalWGAccess lists the WireGuard inbounds the user is entitled
@@ -92,6 +113,7 @@ func (s *Server) portalWGAccess(u *store.User) []portalWGRow {
 		}
 		m := s.toModelInbound(&ins[i])
 		out = append(out, portalWGRow{
+			InboundID:   ins[i].ID,
 			NodeName:    node.Name,
 			Host:        nodeHost(&node),
 			Port:        m.Port,
@@ -100,6 +122,8 @@ func (s *Server) portalWGAccess(u *store.User) []portalWGRow {
 			AllowDirect: m.Protocol.WGAllowDirect,
 			DownloadURL: fmt.Sprintf("%s/vpn/wg/%s", portalPath, ins[i].ID),
 			QRURL:       fmt.Sprintf("%s/vpn/wg/%s/qr", portalPath, ins[i].ID),
+			Grouped:     m.Protocol.WGGroupsActive(),
+			GroupName:   m.Protocol.WGGroupOf(u.ID),
 		})
 	}
 	return out
@@ -138,6 +162,14 @@ func (s *Server) portalWGDevices(c *gin.Context, u *store.User, wg []portalWGRow
 			certName[r.DeviceID] = r.DeviceName
 		}
 	}
+	// Announced subnets + pinned addresses per (inbound, device),
+	// for the per-inbound networking blocks of each device card.
+	var netRows []store.WGStaticIP
+	_ = s.st.DB.Where("user_id = ?", u.ID).Find(&netRows).Error
+	netOf := map[string]store.WGStaticIP{}
+	for _, r := range netRows {
+		netOf[r.InboundID+"\x00"+r.DeviceID] = r
+	}
 	// ids is already default-first ("" sorts first in both queries).
 	out := make([]portalWGDevice, 0, len(ids))
 	for _, id := range ids {
@@ -169,6 +201,19 @@ func (s *Server) portalWGDevices(c *gin.Context, u *store.User, wg []portalWGRow
 			d.StatusLabel = sub.PortalText(lang, "ovpnStatusActive")
 			d.Fingerprint = wgShortFingerprint(key.PubKey)
 			d.Issued = key.CreatedAt.Format("2006-01-02")
+		}
+		for _, in := range wg {
+			n := portalWGDeviceNet{
+				InboundID: in.InboundID, Label: in.NodeName,
+				Grouped: in.Grouped, GroupName: in.GroupName,
+			}
+			if row, ok := netOf[in.InboundID+"\x00"+id]; ok {
+				n.StaticIP = row.IP
+				n.Subnets = wgSubnetList(row)
+				n.SubnetsText = strings.Join(n.Subnets, "\n")
+				n.SubnetsLabel = strings.Join(n.Subnets, ", ")
+			}
+			d.Nets = append(d.Nets, n)
 		}
 		// Downloads are offered for live keys and for devices with
 		// no key yet (the download issues the first key). A revoked
@@ -284,6 +329,52 @@ func (s *Server) portalWGDeviceRevoke(c *gin.Context) {
 	}
 	s.audit(s.portalActorFor(c, u), "user.wg_device_revoke", u.Username,
 		"设备 "+row.DeviceID+"，公钥指纹 "+wgShortFingerprint(row.PubKey), clientIP(c.Request))
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// portalWGDeviceSubnets is POST /u/vpn/wg/devices/subnets
+// {deviceId, inboundId, subnets}: the user edits the subnets one
+// of their devices announces on one inbound (batch 3). Validation
+// is the admin path's (saveWGClientNet): CIDR syntax, no overlap
+// with the pool or with any other device's announcements on the
+// inbound. Group membership is NOT editable here — it is the
+// admin's call and only displayed on the page.
+func (s *Server) portalWGDeviceSubnets(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	u := s.portalWGDeviceUser(c)
+	if u == nil {
+		return
+	}
+	var req struct {
+		DeviceID  string   `json:"deviceId"`
+		InboundID string   `json:"inboundId"`
+		Subnets   []string `json:"subnets"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, err)
+		return
+	}
+	deviceID := strings.TrimSpace(req.DeviceID)
+	if deviceID != "" && !ovpnDeviceIDRe.MatchString(deviceID) {
+		badRequest(c, fmt.Errorf("deviceId %q 不是 8 位小写 hex 设备 ID", deviceID))
+		return
+	}
+	in, status, msg, err := s.resolveWGInbound(u, req.InboundID)
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	if in == nil {
+		c.JSON(status, gin.H{"error": msg})
+		return
+	}
+	if err := s.saveWGClientNet(u, in, deviceID, req.Subnets); err != nil {
+		badRequest(c, err)
+		return
+	}
+	s.MarkDirty("wireguard client net", in.NodeID)
+	s.audit(s.portalActorFor(c, u), "user.wg_client_net", u.Username,
+		"入站 "+in.Tag+"，设备 "+deviceID, clientIP(c.Request))
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
