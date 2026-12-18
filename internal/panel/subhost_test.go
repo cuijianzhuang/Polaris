@@ -107,3 +107,74 @@ func TestSubHostGuardsAdminLockout(t *testing.T) {
 		t.Fatalf("saved anyway: %q", got)
 	}
 }
+
+// The mirror rule: with a separate subscription domain in strict
+// mode, user-center and subscription loads that land on the panel
+// host redirect to the same path on the subscription domain, while
+// actions (non-GET), the API, the admin UI and the subscription
+// host itself are untouched.
+func TestSubHostRedirectsUserPagesToSub(t *testing.T) {
+	s := newTestServer(t)
+	s.cfg.PublicURL = "https://panel.example.com"
+	s.st.SetSetting("sub_base_url", "https://sub.example.com")
+	resetSubHostCache()
+	h := s.Router()
+	req := func(method, host, path string) (int, string) {
+		r := httptest.NewRequest(method, path, nil)
+		r.Host = host
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code, w.Header().Get("Location")
+	}
+
+	// User center on the panel host → 302 to the subscription
+	// domain, path and query preserved.
+	if code, loc := req(http.MethodGet, "panel.example.com", "/u"); code != http.StatusFound || loc != "https://sub.example.com/u" {
+		t.Errorf("panel host GET /u: %d %q, want 302 to the sub domain", code, loc)
+	}
+	auth := "/u/wg-client/authorize?deviceName=pc&platform=windows"
+	if code, loc := req(http.MethodGet, "panel.example.com", auth); code != http.StatusFound || loc != "https://sub.example.com"+auth {
+		t.Errorf("panel host GET authorize: %d %q, want 302 with the query intact", code, loc)
+	}
+	if code, loc := req(http.MethodHead, "panel.example.com", "/u"); code != http.StatusFound || loc != "https://sub.example.com/u" {
+		t.Errorf("panel host HEAD /u: %d %q, want 302 to the sub domain", code, loc)
+	}
+	// Subscription fetches redirect too (the handler would have
+	// answered 200 for this token had it been reached).
+	s.st.DB.Create(&store.User{ID: "u1", Username: "alice", UUID: "11111111-1111-1111-1111-111111111111", Password: "p", Status: "active", SubToken: "tok1-0123456789abcdef"})
+	if code, loc := req(http.MethodGet, "panel.example.com", "/sub/tok1-0123456789abcdef"); code != http.StatusFound || loc != "https://sub.example.com/sub/tok1-0123456789abcdef" {
+		t.Errorf("panel host GET /sub/<token>: %d %q, want 302 to the sub domain", code, loc)
+	}
+	// Non-GET actions are served, never redirected (a 302 could
+	// drop the method or body).
+	if code, loc := req(http.MethodPost, "panel.example.com", "/u/wg-client/authorize/confirm"); code == http.StatusFound || loc != "" {
+		t.Errorf("panel host POST confirm: %d %q, want no redirect", code, loc)
+	}
+	// The API and the admin side stay on the panel host.
+	if code, loc := req(http.MethodGet, "panel.example.com", s.cfg.APIBase()+"/auth/me"); code == http.StatusFound || loc != "" {
+		t.Errorf("panel host GET api auth/me: %d %q, want no redirect", code, loc)
+	}
+	// The subscription host itself never redirects (no loop).
+	if code, loc := req(http.MethodGet, "sub.example.com", "/u"); code == http.StatusFound || loc != "" {
+		t.Errorf("sub host GET /u: %d %q, want no redirect", code, loc)
+	}
+	// Strict mode off: no separation, no redirect.
+	s.st.SetSetting("sub_host_strict", "0")
+	resetSubHostCache()
+	if code, loc := req(http.MethodGet, "panel.example.com", "/u"); code == http.StatusFound || loc != "" {
+		t.Errorf("non-strict panel host GET /u: %d %q, want no redirect", code, loc)
+	}
+}
+
+func TestSubHostNoRedirectWithoutSubDomain(t *testing.T) {
+	s := newTestServer(t)
+	s.cfg.PublicURL = "https://panel.example.com"
+	resetSubHostCache()
+	r := httptest.NewRequest(http.MethodGet, "/u", nil)
+	r.Host = "panel.example.com"
+	w := httptest.NewRecorder()
+	s.Router().ServeHTTP(w, r)
+	if w.Code == http.StatusFound || w.Header().Get("Location") != "" {
+		t.Errorf("no sub domain configured: %d %q, want no redirect", w.Code, w.Header().Get("Location"))
+	}
+}

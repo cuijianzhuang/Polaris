@@ -2,6 +2,7 @@ package panel
 
 import (
 	"net"
+	"net/http"
 	"net/url"
 	"strings"
 	"sync"
@@ -17,6 +18,9 @@ import (
 // session) with the client download route it points at. Everything else
 // on that host gets the decoy, so the domain handed to users (often
 // behind a CDN) never exposes the admin UI or the rest of the admin API.
+// The mirror rule lives in the same gate: user-center and subscription
+// loads that arrive on the panel's own domain redirect to the
+// subscription domain, so user-facing pages only ever live there.
 
 var subHostCache struct {
 	sync.Mutex
@@ -80,7 +84,16 @@ func (s *Server) subOnlyPath(p string) bool {
 	return strings.HasPrefix(p, "/client-download/")
 }
 
-// subHostGate keeps the subscription domain to subscription routes.
+// subRedirectPath lists the user-facing paths that belong on the
+// subscription domain: the user center and subscription fetches
+// (including the game/share/rule-set subpaths under /sub/).
+func subRedirectPath(p string) bool {
+	return strings.HasPrefix(p, "/sub/") || p == portalPath || strings.HasPrefix(p, portalPath+"/")
+}
+
+// subHostGate keeps the subscription domain to subscription routes,
+// and sends user-facing page loads that land on any other host (the
+// panel's own domain) over to the subscription domain.
 func (s *Server) subHostGate(decoy gin.HandlerFunc) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		h := s.subHost()
@@ -92,11 +105,27 @@ func (s *Server) subHostGate(decoy gin.HandlerFunc) gin.HandlerFunc {
 		if hh, _, err := net.SplitHostPort(host); err == nil {
 			host = hh
 		}
-		if !strings.EqualFold(host, h) || s.subOnlyPath(c.Request.URL.Path) {
-			c.Next()
+		if strings.EqualFold(host, h) {
+			if s.subOnlyPath(c.Request.URL.Path) {
+				c.Next()
+				return
+			}
+			decoy(c)
+			c.Abort()
 			return
 		}
-		decoy(c)
-		c.Abort()
+		// Mirror side: on the panel host, the user center and
+		// subscription fetches redirect to the same path on the
+		// subscription domain, so users never stay on the admin
+		// address. Only GET/HEAD redirect: a 302 on a POST could
+		// drop the method or body, and non-GET requests to these
+		// paths are actions issued from a page that has already
+		// been redirected, so they are served as-is.
+		if (c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead) && subRedirectPath(c.Request.URL.Path) {
+			c.Redirect(http.StatusFound, s.subBase()+c.Request.URL.RequestURI())
+			c.Abort()
+			return
+		}
+		c.Next()
 	}
 }
