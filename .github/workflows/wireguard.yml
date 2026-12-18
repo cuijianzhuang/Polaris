@@ -16,7 +16,7 @@ on:
       version:
         description: 'wireguard-go version to build'
         required: false
-        default: '0.0.20230223'
+        default: '0.0.20250522'
       force:
         description: 'Rebuild and republish even if the release exists'
         type: boolean
@@ -49,7 +49,7 @@ jobs:
           FORCE: ${{ inputs.force }}
         run: |
           set -euo pipefail
-          v="${INPUT_VERSION:-0.0.20230223}"; v="${v#v}"
+          v="${INPUT_VERSION:-0.0.20250522}"; v="${v#v}"
           build=true
           if [ "$FORCE" != "true" ] && gh release view "wireguard-v$v" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             build=false

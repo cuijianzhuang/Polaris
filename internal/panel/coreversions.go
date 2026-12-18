@@ -252,7 +252,7 @@ var fallbackVersions = map[model.CoreType]string{
 	model.CoreForwarder: "2.7.0", model.CoreMihomo: "1.19.15", model.CoreCaddy: "2.10.2", model.CoreGost: "3.2.6",
 	model.CoreStrongswan: "6.2.0",        // first self-built release (design vpn-binary-distribution Q2)
 	model.CoreOpenVPN:    "2.6.22",       // first self-built release (design vpn-binary-distribution Q3)
-	model.CoreWireGuard:  "0.0.20230223", // wireguard-go fallback build (design wireguard-mesh §8)
+	model.CoreWireGuard:  "0.0.20250522", // wireguard-go fallback build (design wireguard-mesh §8)
 }
 
 var coreDefaultKeys = map[model.CoreType]string{model.CoreXray: "default_xray", model.CoreSingbox: "default_singbox",
