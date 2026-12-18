@@ -6,7 +6,7 @@ import UserTrafficSources from '../../components/UserTrafficSources'
 import { UserOnlineDetails } from '../../components/UserOnline'
 import { del, download, get, post, put } from '../../api'
 import { useNodes } from '../../App'
-import { Copy, Drawer, Field, QR, useAction, useConfirm, useLoad, Section } from '../../components/ui'
+import { Copy, Drawer, Field, QR, Switch, useAction, useConfirm, useLoad, Section } from '../../components/ui'
 import { ago, bytes, date, datetime, GB } from '../../format'
 import type { Group, Inbound, NodeQuota, User, UserDevice } from '../../types'
 import { TrafficEdit } from '../../components/UserTools'
@@ -147,6 +147,11 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
   const gamePlanManaged = user?.game_source === 'plan'
   const [gameConvert, setGameConvert] = useState(false)
   const gameRO = gamePlanManaged && !gameConvert
+  // Same discipline for the remote-desktop entitlement
+  // (remote-desktop §5): plan-managed is read-only until converted.
+  const rdPlanManaged = user?.rd_source === 'plan'
+  const [rdConvert, setRdConvert] = useState(false)
+  const rdRO = rdPlanManaged && !rdConvert
   const confirm = useConfirm()
   const [f, setF] = useState({
     username: user?.username ?? '', limitGB: initLimitGB,
@@ -163,6 +168,8 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
     gameGB: initGameGB, gameHours: initGameHours, gameUnlimited: !!user?.game_unlimited,
     gameServices: user?.game_services ?? [] as string[],
     gameResetDay: String(user?.game_reset_day ?? 0), gameExpire: user?.game_expire_at ? date(user.game_expire_at) : '',
+    rdEnabled: !!user?.rd_enabled, rdMax: user?.rd_max_sessions ? String(user.rd_max_sessions) : '',
+    rdExpire: user?.rd_expire_at ? date(user.rd_expire_at) : '',
     loginPw: '', clearLoginPw: false,
     vpnName: user?.vpnUsername ?? '', vpnPw: '', clearVpn: false, ovpnMode: user?.ovpnModeOverride ?? '',
     deviceLimit: String(user?.deviceLimit ?? 0),
@@ -194,6 +201,13 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
   }) !== JSON.stringify({
     m: user.game_billing_mode ?? '', d: String(user.game_devices ?? 0), gb: initGameGB, h: initGameHours, u: !!user.game_unlimited,
     s: user.game_services ?? [], r: String(user.game_reset_day ?? 0), e: user.game_expire_at ? date(user.game_expire_at) : '',
+  }))
+  // Same dirty discipline as the game group: an untouched RD group
+  // would still be applied by the server and audited on every save.
+  const rdDirty = !!user && (rdConvert || JSON.stringify({
+    e: f.rdEnabled, m: f.rdMax, x: f.rdExpire,
+  }) !== JSON.stringify({
+    e: !!user.rd_enabled, m: user.rd_max_sessions ? String(user.rd_max_sessions) : '', x: user.rd_expire_at ? date(user.rd_expire_at) : '',
   }))
   const { busy, run } = useAction()
   const save = () => run(async () => {
@@ -237,6 +251,16 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
           unlimited: f.gameUnlimited, resetDay: Number(f.gameResetDay) || 0,
           expireAt: f.gameExpire ? new Date(f.gameExpire + 'T23:59:59').toISOString() : null,
           convert: gameConvert,
+        },
+      } : {}),
+      // The RD grant group, same rule as the game group above.
+      // Switching the toggle off is the revocation entry: the
+      // server clears the source and audits it (rd.grant_update).
+      ...(user && !rdRO && rdDirty ? {
+        rd: {
+          enabled: f.rdEnabled, maxSessions: Number(f.rdMax) || 0,
+          expireAt: f.rdExpire ? new Date(f.rdExpire + 'T23:59:59').toISOString() : null,
+          convert: rdConvert,
         },
       } : {}),
     }
@@ -431,11 +455,42 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
           {!!user.game_billing_mode && <GameUsageDetails userId={user.id} />}
         </Section>
       )}
-      <Section step={6 + sp} title={t('节点授权')}>
+      {user && (
+        <Section step={6 + sp} title={t('远程桌面')} summary={[
+          rdPlanManaged ? t('套餐 · {name}', { name: plans.find((p) => p.id === user.planId)?.name ?? user.planId }) : user.rd_source === 'grant' ? t('管理员直授') : user.rd_enabled ? t('来源未知') : t('未开通'),
+          user.rd_enabled ? t('并发上限 {n} 路', { n: user.rd_max_sessions || 2 }) : '',
+          user.rd_expire_at ? t('远程桌面 {date} 到期', { date: date(user.rd_expire_at) }) : '',
+        ].filter(Boolean).join(' · ')}>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <span className="small mute">
+              {user.rd_enabled ? t('已开通远程桌面') : t('尚未开通远程桌面')}
+            </span>
+            <span className="row" style={{ gap: 6 }}>
+              {rdPlanManaged && !rdConvert && (
+                <GlassButton size="sm" onClick={async () => {
+                  if (await confirm(t('转为直授后，这份远程桌面权益与套餐脱钩、按下方的填值执行；之后套餐续费或重新开通会整组覆盖它，并留下审计记录。'), { ok: t('转为直授') })) setRdConvert(true)
+                }}>{t('转为直授')}</GlassButton>
+              )}
+              {rdConvert && <span className="tag info-tag">{t('已转为直授，保存后生效')}</span>}
+            </span>
+          </div>
+          {rdRO && <div className="hint">{t('这份权益由套餐管理，此处只读；要单独调整，先转为直授。')}</div>}
+          {!rdPlanManaged && !!user.rd_enabled && !user.rd_source && <div className="hint">{t('来源未知（早期数据），保存后即认领为直授。')}</div>}
+          <div className="form-grid">
+            <div className="toggle"><span>{t('允许远程桌面')}</span><Switch label={t('允许远程桌面')} on={f.rdEnabled} disabled={rdRO} onChange={(v) => set('rdEnabled', v)} /></div>
+            <Field label={t('并发会话上限（路）')} htmlFor="u-rd-max" hint={t('该用户同时进行的主控 + 被控会话总数；留空为默认 2 路')}>
+              <GlassFieldInput inputClassName="mono" id="u-rd-max" inputMode="numeric" disabled={rdRO} placeholder="2" value={f.rdMax} onChange={(e) => set('rdMax', e.target.value)} />
+            </Field>
+            <Field label={t('远程桌面到期')} htmlFor="u-rd-exp" hint={t('留空为跟随账号到期；设置后与账号到期取先到者，只停远程桌面不停账号')}><input id="u-rd-exp" className="input mono" type="date" disabled={rdRO} value={f.rdExpire} onChange={(e) => set('rdExpire', e.target.value)} /></Field>
+          </div>
+          <div className="hint">{t('关闭「允许远程桌面」并保存即撤销这份直授，来源随之清空并记入审计；套餐重新开通会整组覆盖直授，同样留痕。')}</div>
+        </Section>
+      )}
+      <Section step={7 + sp} title={t('节点授权')}>
         <Access groups={groups} nodeIds={f.nodeIds} groupIds={f.groupIds} inboundIds={f.inboundIds}
           onChange={(k, v) => set(k, v)} />
       </Section>
-      <Section step={7 + sp} title={t('Telegram 与邮箱')} defaultOpen={!!user?.telegramId || !!user?.email}
+      <Section step={8 + sp} title={t('Telegram 与邮箱')} defaultOpen={!!user?.telegramId || !!user?.email}
         summary={[f.telegramId ? t('已绑定 {id}', { id: f.telegramId }) : t('未绑定'), f.email].filter(Boolean).join(' · ')}>
           <Field label="Telegram User ID" htmlFor="u-tg" full hint={user?.telegramId ? t('已绑定 · 清空即解绑；用户可在机器人中查询流量、到期并接收提醒') : t('纯数字，用户在机器人里发 /whoami 可查看；也可让用户发「/bind 订阅链接」自行绑定')}>
             <GlassFieldInput inputClassName="mono" id="u-tg" inputMode="numeric" value={f.telegramId} onChange={(e) => set('telegramId', e.target.value.replace(/[^\d]/g, ''))} placeholder={t('例如 123456789')} />

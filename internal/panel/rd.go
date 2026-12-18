@@ -2,6 +2,7 @@ package panel
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/cuijianzhuang/polaris/internal/store"
@@ -66,4 +67,65 @@ func rdMaxSessions(u *store.User) int {
 		return u.RDMaxSessions
 	}
 	return defaultRDMaxSessions
+}
+
+// --- direct grants ---
+
+// userRDReq is the direct-grant remote-desktop entitlement group of
+// an updateUser request (design remote-desktop §5). A nil group
+// leaves the entitlement untouched; inside the group a nil field
+// keeps its current value, except ExpireAt: absent = unchanged,
+// null = follow the account expiry, a value = set — the
+// userGameReq discipline.
+type userRDReq struct {
+	Enabled     *bool       `json:"enabled"`
+	MaxSessions *int        `json:"maxSessions"`
+	ExpireAt    **time.Time `json:"expireAt"`
+	Convert     bool        `json:"convert"` // take a plan-managed entitlement over as a direct grant
+}
+
+// applyRDGrant validates a direct grant and applies it to u in
+// memory, returning an audit detail. It is applyGameGrant's shape
+// for the RD entitlement: a plan-managed entitlement (RDSource
+// "plan") is read-only here — the admin must convert it first,
+// which copies the current values into a grant detached from the
+// plan. Switching the entitlement off revokes: the source clears
+// with it, and the same audit action records the revocation. A
+// plan application later overwrites a grant whole and audits the
+// overwrite (rd.grant_overwritten_by_plan, see applyPlan) — that
+// rule is #722's and is not changed here.
+func applyRDGrant(u *store.User, req *userRDReq) (string, error) {
+	if u.RDSource == "plan" && !req.Convert {
+		return "", errors.New("该用户的远程桌面权益由套餐管理，请先转为直授")
+	}
+	ent := u.RDEntitlement
+	if req.Enabled != nil {
+		ent.RDEnabled = *req.Enabled
+	}
+	if req.MaxSessions != nil {
+		ent.RDMaxSessions = *req.MaxSessions
+	}
+	if err := validRDEntitlement(&ent); err != nil {
+		return "", err
+	}
+	prev := u.RDSource
+	u.RDEntitlement = ent
+	if req.ExpireAt != nil {
+		u.RDExpireAt = *req.ExpireAt
+	}
+	if ent.RDEnabled {
+		u.RDSource = "grant"
+	} else {
+		u.RDSource = ""
+	}
+	maxLabel := fmt.Sprintf("%d 路", ent.RDMaxSessions)
+	if ent.RDMaxSessions == 0 {
+		maxLabel = fmt.Sprintf("默认 %d 路", defaultRDMaxSessions)
+	}
+	detail := fmt.Sprintf("来源 %s → %s：允许远程桌面 %v，并发上限 %s",
+		orDefault(prev, "无"), orDefault(u.RDSource, "无"), ent.RDEnabled, maxLabel)
+	if u.RDExpireAt != nil && ent.RDEnabled {
+		detail += "，远程桌面到期 " + u.RDExpireAt.Format("2006-01-02")
+	}
+	return detail, nil
 }
