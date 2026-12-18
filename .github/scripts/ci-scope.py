@@ -1,4 +1,15 @@
-"""Conservative PR test selection. Releases, unknown files and shared code run all."""
+"""Conservative PR test selection. Releases, unknown files and shared code run all.
+
+Two outputs are path-gated even on broad changes, because their cost
+is high and their surface is narrow; both still run in full on
+releases (any non-PR event) and the browser suites also run nightly:
+- protocols: the mihomo/sing-box/Snell suites rebuild third-party
+  cores from source. They only bear on core/agent changes and on
+  files named for a protocol core.
+- heavy_browser: the full-page browser tours (every admin page,
+  websites, personal-CDN reliability). They only bear on web and
+  portal-template changes; backend-only PRs skip them per-PR.
+"""
 import json, os, re, subprocess
 from pathlib import Path
 
@@ -10,11 +21,19 @@ SUITES = {
  'nodes-users':'rollout-result-ui-smoke.py nodes-browser-ui-smoke.py user-online-ui-smoke.py user-state-ui-smoke.py relay-endpoint-ui-smoke.py proxy-chain-ui-smoke.py account-navigation-ui-smoke.py traffic-meter-ui-smoke.py',
 }
 
+PROTO_PREFIXES=('internal/core/','internal/agent/')
+PROTO_WORDS=('snell','singbox','mihomo','xray')
+def _proto_hit(paths):
+    return any(p.startswith(PROTO_PREFIXES) or any(w in p.lower() for w in PROTO_WORDS) for p in paths)
+def _heavy_hit(paths):
+    return any(p.startswith(('web/','internal/sub/')) for p in paths)
+
 def select(paths, event='pull_request'):
     flags=dict.fromkeys(['go','postgres','redis','pro','protocols','web','portal','full'],False)
     suites=set()
+    heavy=False
     def full():
-        return {**dict.fromkeys(flags,True),'matrix':{'include':[{'suite':s,'scripts':scripts} for s,scripts in SUITES.items()]},'browser':True}
+        return {**dict.fromkeys(flags,True),'matrix':{'include':[{'suite':s,'scripts':scripts} for s,scripts in SUITES.items()]},'browser':True,'heavy_browser':True}
     if event!='pull_request' or not paths:return full()
     for path in paths:
         if path.startswith('docs/') or path.endswith('.md') or path in {'.gitignore','LICENSE'}:continue
@@ -23,6 +42,7 @@ def select(paths, event='pull_request'):
             if not matches:return full()
             suites.update(matches);flags['web']=True;continue
         if path.startswith('web/src/pages/') and path.endswith(('.tsx','.css')):
+            heavy=True
             name=Path(path).name
             # The real-backend browser job (passkeys) opens every admin page;
             # since the Vite-mock suites left CI it is the page change guard.
@@ -33,8 +53,12 @@ def select(paths, event='pull_request'):
                 suites.update(['settings','settings-state']);flags['portal']=True;continue
         # Generated protocol files, Go, dependencies, shared UI, workflows and
         # unmapped paths are deliberately broad. Renames/deletions count too.
-        return full()
-    return {**flags,'matrix':{'include':[{'suite':s,'scripts':SUITES[s]} for s in SUITES if s in suites]},'browser':bool(suites)}
+        # Only the two narrow-surface outputs above stay path-gated.
+        result=full()
+        result['protocols']=_proto_hit(paths)
+        result['heavy_browser']=_heavy_hit(paths)
+        return result
+    return {**flags,'matrix':{'include':[{'suite':s,'scripts':SUITES[s]} for s in SUITES if s in suites]},'browser':bool(suites),'heavy_browser':heavy}
 
 def main():
     event=os.environ.get('CI_SCOPE_EVENT','workflow_call')

@@ -1,0 +1,87 @@
+name: nightly-browser
+# The heavy real-browser tours (every admin page, websites,
+# personal-CDN reliability) are path-gated out of backend-only PRs
+# by ci-scope's heavy_browser output; this workflow runs them once
+# a night against main so coverage is delayed, never dropped.
+on:
+  schedule:
+    - cron: '30 19 * * *'
+  workflow_dispatch:
+
+jobs:
+  heavy-browser:
+    # Keep this image tag in sync with web/scripts/browser-requirements.txt
+    # and with the passkeys job in ci.yml.
+    container: mcr.microsoft.com/playwright/python:v1.64.1-noble
+    defaults:
+      run:
+        shell: bash
+    env:
+      POLARIS_BROWSER_DIAGNOSTICS: '1'
+      POLARIS_BROWSER_ARTIFACTS: /tmp/polaris-browser-artifacts
+      PYTHONPATH: ${{ github.workspace }}/.github/scripts/browser_support
+      POLARIS_CDN_ARTIFACTS: /tmp/polaris-portal-cdn-screenshots
+      CGO_ENABLED: '0'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the actual admin UI
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install -r web/scripts/browser-requirements.txt
+          python .github/scripts/check-browser-runtime.py
+          echo "POLARIS_PLAYWRIGHT_MODULE=$(python -c 'import pathlib, playwright; print(pathlib.Path(playwright.__file__).parent / "driver/package/index.mjs")')" >> "$GITHUB_ENV"
+      - name: Compile browser integration tests once
+        run: go test -c -o "$RUNNER_TEMP/polaris-browser.test" ./internal/panel
+      - name: Personal CDN imports, probe pairing, expiry and stale editor protection
+        working-directory: internal/panel
+        env:
+          POLARIS_PERSONAL_CDN_BROWSER_TEST: '1'
+          POLARIS_PERSONAL_CDN_RELIABILITY_BROWSER_TEST: '1'
+        run: |
+          "$RUNNER_TEMP/polaris-browser.test" -test.v -test.timeout=5m -test.run '^TestLivePersonalCDN(Pool|Reliability)Browser$'
+      - name: Website uploads and unified entry preview in Chromium and WebKit
+        working-directory: internal/panel
+        env:
+          POLARIS_WEBSITES_BROWSER_TEST: '1'
+        run: |
+          "$RUNNER_TEMP/polaris-browser.test" -test.v -test.timeout=5m -test.run '^TestLiveWebsitesBrowser$'
+      - name: Every admin page loads in a real browser (desktop, phone, English)
+        working-directory: internal/panel
+        env:
+          POLARIS_PAGES_BROWSER_TEST: '1'
+        run: |
+          "$RUNNER_TEMP/polaris-browser.test" -test.v -test.timeout=5m -test.run '^TestLiveAdminPagesBrowser$'
+      - name: Upload portal layout screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-cdn-layout-nightly
+          path: /tmp/polaris-portal-cdn-screenshots
+          if-no-files-found: ignore
+      - name: Upload browser failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-evidence-nightly
+          path: |
+            /tmp/polaris-browser-artifacts
+            /tmp/browser-vite.log
+          retention-days: 7
+          if-no-files-found: ignore
