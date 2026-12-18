@@ -69,6 +69,7 @@ jobs:
       web: ${{ steps.scope.outputs.web }}
       portal: ${{ steps.scope.outputs.portal }}
       browser: ${{ steps.scope.outputs.browser }}
+      heavy_browser: ${{ steps.scope.outputs.heavy_browser }}
       matrix: ${{ steps.scope.outputs.matrix }}
       full: ${{ steps.scope.outputs.full }}
     steps:
@@ -617,6 +618,7 @@ jobs:
         run: |
           "$RUNNER_TEMP/polaris-services.test" -test.v -test.timeout=4m -test.run '^TestLivePortalServicesBrowser$'
       - name: Personal CDN imports, probe pairing, expiry and stale editor protection
+        if: needs.changes.outputs.heavy_browser == 'true'
         working-directory: internal/panel
         env:
           POLARIS_PERSONAL_CDN_BROWSER_TEST: '1'
@@ -624,12 +626,14 @@ jobs:
         run: |
           "$RUNNER_TEMP/polaris-browser.test" -test.v -test.timeout=5m -test.run '^TestLivePersonalCDN(Pool|Reliability)Browser$'
       - name: Website uploads and unified entry preview in Chromium and WebKit
+        if: needs.changes.outputs.heavy_browser == 'true'
         working-directory: internal/panel
         env:
           POLARIS_WEBSITES_BROWSER_TEST: '1'
         run: |
           "$RUNNER_TEMP/polaris-browser.test" -test.v -test.timeout=5m -test.run '^TestLiveWebsitesBrowser$'
       - name: Every admin page loads in a real browser (desktop, phone, English)
+        if: needs.changes.outputs.heavy_browser == 'true'
         working-directory: internal/panel
         env:
           POLARIS_PAGES_BROWSER_TEST: '1'

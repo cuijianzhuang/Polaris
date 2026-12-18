@@ -22,3 +22,16 @@ class ScopeTests(unittest.TestCase):
  def test_unknown_mixed_with_docs_does_not_skip(self):
   self.assertTrue(scope.select(['docs/help.md','deploy/new-config'])['full'])
  def test_empty_fails_closed(self):self.assertTrue(scope.select([])['full'])
+
+ def test_protocols_path_gated(self):
+  self.assertFalse(scope.select(['internal/panel/server.go'])['protocols'])
+  self.assertTrue(scope.select(['internal/panel/server.go'])['full'])
+  self.assertTrue(scope.select(['internal/core/singbox/adapter.go'])['protocols'])
+  self.assertTrue(scope.select(['internal/panel/snell.go'])['protocols'])
+  self.assertTrue(scope.select(['internal/panel/server.go'],'workflow_call')['protocols'])
+ def test_heavy_browser_path_gated(self):
+  self.assertFalse(scope.select(['internal/panel/server.go'])['heavy_browser'])
+  self.assertTrue(scope.select(['web/src/pages/Nodes.tsx'])['heavy_browser'])
+  self.assertTrue(scope.select(['web/src/new-shared.ts'])['heavy_browser'])
+  self.assertTrue(scope.select(['internal/sub/portal.html'])['heavy_browser'])
+  self.assertTrue(scope.select(['internal/panel/server.go'],'workflow_call')['heavy_browser'])
