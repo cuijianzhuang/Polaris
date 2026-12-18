@@ -22,7 +22,7 @@ var defaultSettings = map[string]string{
 	"default_singbox":        "latest",
 	"default_strongswan":     "6.2.0",
 	"default_openvpn":        "2.6.22",
-	"default_wireguard":      "0.0.20230223",
+	"default_wireguard":      "0.0.20250522",
 	"converter_mode":         "builtin",
 	"converter_backend":      "",
 	"converter_config":       "",

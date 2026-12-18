@@ -27,7 +27,7 @@ func wireguardTarball(t *testing.T) []byte {
 		mode int64
 	}{
 		{"wireguard-go", "wireguard-go-binary", 0o755},
-		{"polaris-build.json", `{"name":"wireguard-go","version":"0.0.20230223"}`, 0o644},
+		{"polaris-build.json", `{"name":"wireguard-go","version":"0.0.20250522"}`, 0o644},
 	}
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
@@ -54,12 +54,12 @@ func wireguardAsset(v string) string {
 }
 
 func TestReleaseForWireGuard(t *testing.T) {
-	rel, err := releaseFor(model.CoreWireGuard, "0.0.20230223")
+	rel, err := releaseFor(model.CoreWireGuard, "0.0.20250522")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "https://github.com/" + StatsBuildRepo + "/releases/download/wireguard-v0.0.20230223/" + wireguardAsset("0.0.20230223")
-	if rel.url != want || rel.binary != "wireguard-go" || rel.repo != StatsBuildRepo || rel.tag != "wireguard-v0.0.20230223" {
+	want := "https://github.com/" + StatsBuildRepo + "/releases/download/wireguard-v0.0.20250522/" + wireguardAsset("0.0.20250522")
+	if rel.url != want || rel.binary != "wireguard-go" || rel.repo != StatsBuildRepo || rel.tag != "wireguard-v0.0.20250522" {
 		t.Fatalf("release = %+v, want url %s", rel, want)
 	}
 	if rel.fallback != nil {
@@ -70,24 +70,24 @@ func TestReleaseForWireGuard(t *testing.T) {
 func TestEnsureWireGuardSelfBuiltInstall(t *testing.T) {
 	gh := &fakeGitHub{assets: map[string][]byte{}}
 	_, client := fakeGHClient(t, gh)
-	gh.add(StatsBuildRepo, "wireguard-v0.0.20230223", wireguardAsset("0.0.20230223"), wireguardTarball(t))
+	gh.add(StatsBuildRepo, "wireguard-v0.0.20250522", wireguardAsset("0.0.20250522"), wireguardTarball(t))
 	i := &Installer{Dir: t.TempDir(), HTTP: client}
-	cs := model.CoreSpec{Type: model.CoreWireGuard, Version: "0.0.20230223"}
+	cs := model.CoreSpec{Type: model.CoreWireGuard, Version: "0.0.20250522"}
 	bin, err := i.Ensure(context.Background(), cs)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bin != i.BinPath(model.CoreWireGuard, "0.0.20230223") {
+	if bin != i.BinPath(model.CoreWireGuard, "0.0.20250522") {
 		t.Fatalf("bin = %q", bin)
 	}
 	if st, err := os.Stat(bin); err != nil || st.Mode().Perm()&0o111 == 0 {
 		t.Fatalf("installed binary unusable: %v", err)
 	}
 	cur, err := os.Readlink(filepath.Join(i.Dir, "wireguard", "current"))
-	if err != nil || cur != "0.0.20230223" {
+	if err != nil || cur != "0.0.20250522" {
 		t.Fatalf("current = %q, %v", cur, err)
 	}
-	if got := i.Installed(model.CoreWireGuard); len(got) == 0 || got[0] != "0.0.20230223" {
+	if got := i.Installed(model.CoreWireGuard); len(got) == 0 || got[0] != "0.0.20250522" {
 		t.Fatalf("Installed = %v", got)
 	}
 }
@@ -98,14 +98,14 @@ func TestEnsureWireGuardPrefersInstalledDir(t *testing.T) {
 	i := &Installer{Dir: t.TempDir(), HTTP: &http.Client{Transport: rtFunc(func(r *http.Request) (*http.Response, error) {
 		return nil, fmt.Errorf("offline")
 	})}}
-	bin := i.BinPath(model.CoreWireGuard, "0.0.20230223")
+	bin := i.BinPath(model.CoreWireGuard, "0.0.20250522")
 	if err := os.MkdirAll(filepath.Dir(bin), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(bin, []byte("wireguard-go-binary"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	got, err := i.Ensure(context.Background(), model.CoreSpec{Type: model.CoreWireGuard, Version: "0.0.20230223"})
+	got, err := i.Ensure(context.Background(), model.CoreSpec{Type: model.CoreWireGuard, Version: "0.0.20250522"})
 	if err != nil {
 		t.Fatal(err)
 	}
