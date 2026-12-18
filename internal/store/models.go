@@ -1293,7 +1293,7 @@ func AllModels() []any {
 		&DNSConfig{}, &RuleSet{}, &APIToken{}, &IdempotencyKey{}, &Webhook{}, &WebhookDelivery{}, &Plugin{},
 		&Order{}, &RedeemCode{}, &TrafficPack{}, &PlanNodeRate{}, &PlanNodeLimit{}, &UserNotice{},
 		&ClusterOperation{}, &ClusterDelivery{}, &OperationalStatus{}, &NotificationState{}, &RelayBusinessStatus{}, &PaymentReceipt{}, &ShopBuyerLock{}, &RefundJob{}, &USDTReservation{}, &TrafficInbox{}, &TrafficCursor{}, &TrafficBatchSeen{}, &ClusterLease{}, &ClusterSecret{}, &AgentPresence{}, &BusPayload{}, &EphemeralKV{}, &ClusterMember{}, &Coupon{}, &CouponUse{}, &Ticket{}, &TicketMessage{}, &NodeProvider{}, &ProbeTarget{}, &NodeLatency{}, &NodeRouteTrace{}, &NodeRouteLine{}, &NodeRouteSchedule{}, &NodeRouteScheduleState{}, &NodeMediaCheck{}, &NodeUnlock{}, &UnlockClient{}, &UnlockTrafficDay{}, &NodeGame{}, &GameTrafficDay{}, &GameSession{}, &UpgradeRollout{}, &NodeExternalMetric{}, &CDNIPReport{}, &NodeLineAccess{},
-		&RemotePanel{}, &HAJoinToken{}, &HAPeer{}, &VPNCa{}, &UserOVPNCert{}, &OVPNProfileToken{}, &OVPNServerCert{}, &OVPNStaticIP{}, &OVPNCertAlert{}, &OVPNEvent{}, &UserWGKey{}, &WGStaticIP{}, &WGProfileToken{}, &WGRegCode{}, &WGDeviceToken{}, &WGPeerPSK{}, &RDDevice{}, &RDSession{},
+		&RemotePanel{}, &HAJoinToken{}, &HAPeer{}, &VPNCa{}, &UserOVPNCert{}, &OVPNProfileToken{}, &OVPNServerCert{}, &OVPNStaticIP{}, &OVPNCertAlert{}, &OVPNEvent{}, &UserWGKey{}, &WGStaticIP{}, &WGProfileToken{}, &WGRegCode{}, &WGDeviceToken{}, &WGPeerPSK{}, &RDDevice{}, &RDSession{}, &ClientRelease{},
 	}
 }
 

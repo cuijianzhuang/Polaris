@@ -10,6 +10,7 @@ import { UserNodesSettings } from '../components/UserNodesSettings'
 import { UnlockSettings } from '../components/UnlockSettings'
 import { GameSettings } from '../components/GameSettings'
 import { VPNCASettings } from '../components/VPNCASettings'
+import { ClientDistSettings } from '../components/ClientDistSettings'
 import { useEffect, useRef, useState } from 'react'
 import { get, post, put, setToken, takeOAuthResult } from '../api'
 import { APITokens, LoginProtection, RecoveryCodesModal, Sessions, SSOProviders } from '../components/SecurityCards'
@@ -178,7 +179,7 @@ export default function Settings() {
           <div className="note">{t('后台路径、域名、端口和公开地址可在上方「面板访问」修改；数据库与加密密钥通过 /etc/polaris/polaris.env 设置（见 README）。使用后台路径时，其他路径一律返回 404 或伪装站点。')}</div>
         </div></details>
         </>}
-        {tab === 'update' && <><Updates /><Cluster /><OperationalHealth /></>}
+        {tab === 'update' && <><Updates /><ClientDistSettings /><Cluster /><OperationalHealth /></>}
         {tab === 'appearance' && <Appearance />}
         {tab === 'backup' && <Backups />}
         {tab === 'mail' && <MailSettings />}

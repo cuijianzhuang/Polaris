@@ -1,0 +1,21 @@
+<section class="p-service-page">
+<div class="p-heading"><div><h1>客户端下载</h1><p class="mute">Polaris 自研桌面客户端（代理 / 组网 / 远程桌面）：下载后按客户端内的指引连接本面板。安装包由本面板镜像分发，下载前已按发布方的 sha256sums.txt 逐个校验。</p></div><a class="btn alt" href="/u#account">个人中心</a></div>
+{{if not .HasRelease}}
+<section class="card"><h2>暂未提供</h2>
+<p class="mute">管理员尚未同步客户端版本，暂时没有可下载的安装包。请稍后再来，或联系管理员。</p>
+</section>
+{{else}}
+<section class="card"><h2>当前版本 {{.Version}}</h2>
+<dl class="p-definition">
+<div><dt>发布时间</dt><dd>{{.PublishedText}}</dd></div>
+<div><dt>同步时间</dt><dd>{{.SyncedText}}</dd></div>
+</dl>
+{{if .Notes}}<h3>发布说明</h3>
+{{range .Notes}}<p style="margin:6px 0">{{.}}</p>{{end}}{{end}}
+</section>
+{{range .Groups}}<section class="card"><h2>{{.Label}}</h2>
+{{range .Assets}}<article class="p-forward-row"><div><b>{{.Name}}</b><p class="mute">{{.Arch}} · {{.SizeText}}<br>SHA-256：<code style="word-break:break-all">{{.SHA256}}</code></p></div><a class="btn pri" href="{{.URL}}">下载</a></article>{{end}}
+</section>{{end}}
+<p class="mute">下载后可用任意校验工具核对文件的 SHA-256 与上方一致再安装。客户端启动后使用本面板的设备令牌检查更新，新版本发布后回到本页即可下载新版。</p>
+{{end}}
+</section>

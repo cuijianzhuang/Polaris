@@ -482,6 +482,9 @@ func (s *Server) portalPage(c *gin.Context) {
 	if s.portalVPNVisible(u) {
 		info.PortalVPNURL = portalPath + "/vpn"
 	}
+	if s.portalClientVisible(u) {
+		info.PortalClientURL = portalPath + "/client"
+	}
 	if s.aiPortalOn() {
 		info.PortalAIURL = portalPath + "/assistant"
 	}
