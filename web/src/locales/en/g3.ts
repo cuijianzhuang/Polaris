@@ -134,6 +134,8 @@ const m: Record<string, string> = {
   '入站未绑定证书或证书材料缺失': 'The inbound has no certificate bound, or its certificate material is missing',
   '入站缺少预共享密钥（PSK）': 'The inbound is missing its pre-shared key (PSK)',
   '入站缺少 tls-crypt 服务器密钥（编辑并保存入站可重新生成）': 'The inbound is missing its tls-crypt server key (edit and save the inbound to regenerate it)',
+  '节点未上报 {feature} 能力（需要节点内核已加载 wireguard 模块，或 wireguard-go 与 /dev/net/tun 就位）': 'The node does not advertise the {feature} capability (requires the wireguard kernel module loaded on the node, or wireguard-go plus /dev/net/tun in place)',
+  '入站缺少 WireGuard 服务器密钥对（编辑并保存入站可重新生成）': 'The inbound is missing its WireGuard server keypair (edit and save the inbound to regenerate it)',
   '入站协议与所属内核不匹配': 'The inbound protocol does not match its core',
   '节点用户流量': 'Node user traffic',
   '处理中…': 'Processing…',

@@ -39,6 +39,7 @@ import (
 	_ "github.com/cuijianzhuang/polaris/internal/core/openvpn"
 	_ "github.com/cuijianzhuang/polaris/internal/core/singbox"
 	_ "github.com/cuijianzhuang/polaris/internal/core/strongswan"
+	_ "github.com/cuijianzhuang/polaris/internal/core/wireguard"
 	_ "github.com/cuijianzhuang/polaris/internal/core/xray"
 )
 
@@ -397,6 +398,13 @@ func (a *Agent) featureSet() []string {
 			// on the node; the panel holds DCO inbounds back from
 			// nodes without it (fail-closed).
 			if !vpnOpenVPNDCOSupported() {
+				continue
+			}
+		case model.VPNWireGuardFeature:
+			// Advertised only when a WireGuard data plane exists:
+			// the kernel module, or wireguard-go plus a tun device
+			// (design wireguard-mesh §3).
+			if !vpnWireGuardSupported(a.coresDir()) {
 				continue
 			}
 		}

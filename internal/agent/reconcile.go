@@ -75,6 +75,7 @@ var cfgNames = map[model.CoreType]string{
 	model.CoreXray: "xray.json", model.CoreSingbox: "singbox.json", model.CoreHysteria: "hysteria.json",
 	model.CoreForwarder: "realm.toml", model.CoreMihomo: "mihomo.yaml", model.CoreCaddy: "Caddyfile", model.CoreGost: "gost.yaml",
 	model.CoreCloudflared: "tunnels.json", model.CoreStrongswan: "swanctl.conf", model.CoreOpenVPN: "openvpn.json",
+	model.CoreWireGuard: "wireguard.json",
 }
 
 // applyResult describes one reconcile.

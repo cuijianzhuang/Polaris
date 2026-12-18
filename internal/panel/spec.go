@@ -269,11 +269,39 @@ func (s *Server) buildSpec(nodeID string) (*model.NodeSpec, map[string]string, e
 			}
 		}
 	}
+	// netKey joins a (user, device) pair for the per-device
+	// network-config maps below (OpenVPN and WireGuard alike).
+	netKey := func(userID, deviceID string) string { return userID + "\x00" + deviceID }
+	// Live WireGuard device keys grouped by user (design
+	// wireguard-mesh batch 0): a user with N devices expands to N
+	// spec entries, one per peer public key, all with the user's ID
+	// so traffic still books to the user.
+	wgByUser := map[string][]store.UserWGKey{}
+	// Per-device WireGuard network config (pinned address +
+	// announced subnets), keyed inbound -> (user, device) with the
+	// same key shape as ovpnNet.
+	wgNet := map[string]map[string]store.WGStaticIP{}
+	if hasWireGuardInbound(ins) {
+		if m, err := s.activeWGKeysByUser(); err == nil {
+			wgByUser = m
+		}
+		var rows []store.WGStaticIP
+		if err := s.st.DB.Find(&rows).Error; err == nil {
+			for _, r := range rows {
+				byDevice := wgNet[r.InboundID]
+				if byDevice == nil {
+					byDevice = map[string]store.WGStaticIP{}
+					wgNet[r.InboundID] = byDevice
+				}
+				byDevice[netKey(r.UserID, r.DeviceID)] = r
+			}
+		}
+	}
 	// Per-device OpenVPN client network config (static IP +
 	// announced subnets + push options), keyed inbound -> (user,
 	// device).
 	ovpnNet := map[string]map[string]store.OVPNStaticIP{}
-	ovpnNetKey := func(userID, deviceID string) string { return userID + "\x00" + deviceID }
+	ovpnNetKey := netKey
 	if hasOpenVPNInbound(ins) {
 		if m, err := s.activeOVPNCNs(); err == nil {
 			ovpnByUser = activeOVPNCertsByUser(m)
@@ -328,14 +356,15 @@ func (s *Server) buildSpec(nodeID string) (*model.NodeSpec, map[string]string, e
 				m.Security.KeyPEM = s.st.Box.MustOpen(c.Key)
 			}
 		}
-		if m.Core == model.CoreStrongswan || m.Core == model.CoreOpenVPN {
-			// VPN inbounds (design vpn-protocols D2/D4, openvpn-module)
-			// fail closed: never dispatched to a node whose agent does
-			// not advertise the per-protocol capability, and an inbound
-			// missing its key material (certificate for IKEv2, PSK for
-			// L2TP/XAUTH, tls-crypt server key for OpenVPN) is dropped
-			// rather than rendered broken on the node. The block code
-			// is recorded so the drop is visible in the panel, not
+		if m.Core == model.CoreStrongswan || m.Core == model.CoreOpenVPN || m.Core == model.CoreWireGuard {
+			// VPN inbounds (design vpn-protocols D2/D4, openvpn-module,
+			// wireguard-mesh §8) fail closed: never dispatched to a node
+			// whose agent does not advertise the per-protocol capability,
+			// and an inbound missing its key material (certificate for
+			// IKEv2, PSK for L2TP/XAUTH, tls-crypt server key for
+			// OpenVPN, server keypair for WireGuard) is dropped rather
+			// than rendered broken on the node. The block code is
+			// recorded so the drop is visible in the panel, not
 			// silent (see vpnDispatchBlock).
 			if code := vpnDispatchBlock(node.AgentFeatures.V, &m); code != "" {
 				blocks[m.ID] = code
@@ -375,13 +404,14 @@ func (s *Server) buildSpec(nodeID string) (*model.NodeSpec, map[string]string, e
 		if gs, isGame := gameUsers[m.ID]; isGame {
 			inUsers = gs // game inbound: shadow identities only (D3)
 		}
-		// Device expansion (OpenVPN only): each served user yields
-		// one entry per live device certificate; every other core
-		// yields the single plain entry it always did.
+		// Device expansion (OpenVPN and WireGuard): each served user
+		// yields one entry per live device credential; every other
+		// core yields the single plain entry it always did.
 		type specEntry struct {
 			u        store.User
 			cn       string // device certificate CN (OpenVPN only)
 			deviceID string
+			wgKey    *store.UserWGKey // device key (WireGuard only)
 		}
 		var entries []specEntry
 		for _, u := range inUsers {
@@ -391,6 +421,16 @@ func (s *Server) buildSpec(nodeID string) (*model.NodeSpec, map[string]string, e
 				}
 				for _, ref := range ovpnByUser[u.ID] {
 					entries = append(entries, specEntry{u: u, cn: certCN(ref.Cert.CertPEM), deviceID: ref.Cert.DeviceID})
+				}
+				continue
+			}
+			if m.Core == model.CoreWireGuard {
+				if strings.Contains(u.ID, "#") {
+					continue // share shadows never hold device keys
+				}
+				for i := range wgByUser[u.ID] {
+					key := wgByUser[u.ID][i]
+					entries = append(entries, specEntry{u: u, deviceID: key.DeviceID, wgKey: &key})
 				}
 				continue
 			}
@@ -450,6 +490,29 @@ func (s *Server) buildSpec(nodeID string) (*model.NodeSpec, map[string]string, e
 					}
 				}
 			}
+			if m.Core == model.CoreWireGuard {
+				// Only devices holding a live WireGuard key are
+				// served; the adapter maps entries by public key.
+				// Every served device owns a pinned address (there
+				// is no dynamic-pool mode in the mesh design), and
+				// its announced subnets ride along for the peer's
+				// AllowedIPs.
+				if e.wgKey == nil || e.wgKey.PubKey == "" {
+					continue // unknown identity: fail closed
+				}
+				ip, err := s.wgStaticIPFor(u.ID, e.deviceID, m.ID, m.Protocol.VPNPoolV4)
+				if err != nil {
+					return nil, nil, err
+				}
+				mu.VPNStaticIP = ip
+				mu.WGPubKey = e.wgKey.PubKey
+				if e.wgKey.PskEnc != "" {
+					mu.WGPresharedKey = s.st.Box.MustOpen(e.wgKey.PskEnc)
+				}
+				if row, ok := wgNet[m.ID][netKey(u.ID, e.deviceID)]; ok {
+					mu.WGSubnets = wgSubnetList(row)
+				}
+			}
 			if m.Core == model.CoreStrongswan {
 				// VPN inbounds serve only main identities holding a
 				// complete VPN credential pair (design D3); share
@@ -470,10 +533,14 @@ func (s *Server) buildSpec(nodeID string) (*model.NodeSpec, map[string]string, e
 			if m.Users[a].ID != m.Users[b].ID {
 				return m.Users[a].ID < m.Users[b].ID
 			}
-			// One user expands to one entry per OpenVPN device:
-			// order those by CN (the default device's bare username
-			// sorts before its "~"-suffixed siblings).
-			return m.Users[a].VPNUsername < m.Users[b].VPNUsername
+			// One user expands to one entry per VPN device: order
+			// those by CN for OpenVPN (the default device's bare
+			// username sorts before its "~"-suffixed siblings) and
+			// by peer public key for WireGuard.
+			if m.Users[a].VPNUsername != m.Users[b].VPNUsername {
+				return m.Users[a].VPNUsername < m.Users[b].VPNUsername
+			}
+			return m.Users[a].WGPubKey < m.Users[b].WGPubKey
 		})
 		if m.Core == model.CoreOpenVPN && m.Protocol.OVPNDMZUser != "" {
 			// Resolve the DMZ client to its pinned tunnel address:
@@ -490,7 +557,7 @@ func (s *Server) buildSpec(nodeID string) (*model.NodeSpec, map[string]string, e
 				}
 			}
 		}
-		if m.Core != model.CoreHysteria && m.Core != model.CoreStrongswan && m.Core != model.CoreOpenVPN { // Hysteria2 / VPN cores cannot route by user
+		if m.Core != model.CoreHysteria && m.Core != model.CoreStrongswan && m.Core != model.CoreOpenVPN && m.Core != model.CoreWireGuard { // Hysteria2 / VPN cores cannot route by user
 			for _, u := range users[m.ID] {
 				if !capped[u.ID] {
 					limited[u.ID] = u

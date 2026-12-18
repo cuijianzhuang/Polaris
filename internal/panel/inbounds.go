@@ -36,6 +36,7 @@ func (s *Server) toModelInbound(in *store.Inbound) model.Inbound {
 	m.Protocol.Decryption = s.st.Box.MustOpen(m.Protocol.Decryption)
 	m.Protocol.VPNPSK = s.st.Box.MustOpen(m.Protocol.VPNPSK)
 	m.Protocol.OVPNTLSServerKey = s.st.Box.MustOpen(m.Protocol.OVPNTLSServerKey)
+	m.Protocol.WGServerPrivateKey = s.st.Box.MustOpen(m.Protocol.WGServerPrivateKey)
 	m.Security.RealityMldsa65Seed = s.st.Box.MustOpen(m.Security.RealityMldsa65Seed)
 	return m
 }
@@ -56,6 +57,14 @@ func keepSecrets(m, old *model.Inbound) {
 		// round-trips through the form; always carry it over.
 		m.Protocol.OVPNTLSServerKey = old.Protocol.OVPNTLSServerKey
 	}
+	if m.Protocol.Type == model.ProtoWireGuard && old.Protocol.Type == model.ProtoWireGuard && m.Protocol.WGServerPrivateKey == "" {
+		// The WireGuard server keypair is panel-generated and the
+		// private half never round-trips through the form; always
+		// carry the pair over (the public half is display data and
+		// may be re-sent, but the two must stay a pair).
+		m.Protocol.WGServerPrivateKey = old.Protocol.WGServerPrivateKey
+		m.Protocol.WGServerPublicKey = old.Protocol.WGServerPublicKey
+	}
 	if m.Protocol.Decryption == "" && m.Protocol.Encryption != "" && m.Protocol.Encryption == old.Protocol.Encryption {
 		m.Protocol.Decryption = old.Protocol.Decryption
 	}
@@ -74,6 +83,7 @@ func (s *Server) sealInbound(in *store.Inbound) {
 	in.Security.V.ECHServerKeys = s.st.Box.Seal(in.Security.V.ECHServerKeys)
 	in.Protocol.V.VPNPSK = s.st.Box.Seal(in.Protocol.V.VPNPSK)
 	in.Protocol.V.OVPNTLSServerKey = s.st.Box.Seal(in.Protocol.V.OVPNTLSServerKey)
+	in.Protocol.V.WGServerPrivateKey = s.st.Box.Seal(in.Protocol.V.WGServerPrivateKey)
 	// Never persist resolved PEM inside the inbound row.
 	in.Security.V.CertPEM, in.Security.V.KeyPEM = "", ""
 	in.Security.V.CACertPEM, in.Security.V.CRLPEM = "", ""
@@ -160,6 +170,28 @@ func (s *Server) prepareInbound(m *model.Inbound) error {
 		}
 		if err := validateOVPNBackupRemotes(m.Protocol.OVPNBackupRemotes); err != nil {
 			return err
+		}
+	}
+	if m.Protocol.Type == model.ProtoWireGuard {
+		// The server keypair is generated once at inbound creation
+		// (design wireguard-mesh §3.3); rotating it is a deliberate
+		// action (it invalidates every client config), never a side
+		// effect of an edit.
+		if m.Protocol.WGServerPrivateKey == "" {
+			priv, pub, err := wgKeyPair()
+			if err != nil {
+				return err
+			}
+			m.Protocol.WGServerPrivateKey, m.Protocol.WGServerPublicKey = priv, pub
+		} else if m.Protocol.WGServerPublicKey == "" {
+			pub, err := wgPublicKey(m.Protocol.WGServerPrivateKey)
+			if err != nil {
+				return fmt.Errorf("wireguard server private key: %w", err)
+			}
+			m.Protocol.WGServerPublicKey = pub
+		}
+		if m.Protocol.VPNPoolV4 == "" {
+			return fmt.Errorf("WireGuard 入站需要填写 IPv4 地址池")
 		}
 	}
 	if m.Protocol.Type == model.ProtoTUIC && m.Security.Type == model.SecTLS && len(m.Security.ALPN) == 0 {

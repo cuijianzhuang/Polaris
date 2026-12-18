@@ -91,6 +91,8 @@ export function dispatchBlockText(block: string): string {
         return t('节点未上报 {feature} 能力（需要可用的 strongSwan：自建版或系统 charon + swanctl）', { feature })
       case 'vpn-l2tp-v1':
         return t('节点未上报 {feature} 能力（需要 strongSwan 以及 xl2tpd、pppd 系统包）', { feature })
+      case 'vpn-wireguard-v1':
+        return t('节点未上报 {feature} 能力（需要节点内核已加载 wireguard 模块，或 wireguard-go 与 /dev/net/tun 就位）', { feature })
       default:
         return t('节点未上报 {feature} 能力', { feature })
     }
@@ -102,6 +104,8 @@ export function dispatchBlockText(block: string): string {
       return t('入站缺少预共享密钥（PSK）')
     case 'tlskey':
       return t('入站缺少 tls-crypt 服务器密钥（编辑并保存入站可重新生成）')
+    case 'wgkey':
+      return t('入站缺少 WireGuard 服务器密钥对（编辑并保存入站可重新生成）')
     case 'protocol':
       return t('入站协议与所属内核不匹配')
     default:

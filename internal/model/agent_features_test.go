@@ -38,6 +38,7 @@ func TestAgentFeaturesRegistered(t *testing.T) {
 		VPNL2TPFeature,
 		VPNOpenVPNFeature,
 		VPNOpenVPNDCOFeature,
+		VPNWireGuardFeature,
 	}
 	if len(AgentFeatures) != len(want) {
 		t.Errorf("len(AgentFeatures) = %d, want %d: table and this test have drifted", len(AgentFeatures), len(want))

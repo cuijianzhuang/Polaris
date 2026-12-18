@@ -1279,7 +1279,7 @@ func AllModels() []any {
 		&DNSConfig{}, &RuleSet{}, &APIToken{}, &IdempotencyKey{}, &Webhook{}, &WebhookDelivery{}, &Plugin{},
 		&Order{}, &RedeemCode{}, &TrafficPack{}, &PlanNodeRate{}, &PlanNodeLimit{}, &UserNotice{},
 		&ClusterOperation{}, &ClusterDelivery{}, &OperationalStatus{}, &NotificationState{}, &RelayBusinessStatus{}, &PaymentReceipt{}, &ShopBuyerLock{}, &RefundJob{}, &USDTReservation{}, &TrafficInbox{}, &TrafficCursor{}, &TrafficBatchSeen{}, &ClusterLease{}, &ClusterSecret{}, &AgentPresence{}, &BusPayload{}, &EphemeralKV{}, &ClusterMember{}, &Coupon{}, &CouponUse{}, &Ticket{}, &TicketMessage{}, &NodeProvider{}, &ProbeTarget{}, &NodeLatency{}, &NodeRouteTrace{}, &NodeRouteLine{}, &NodeRouteSchedule{}, &NodeRouteScheduleState{}, &NodeMediaCheck{}, &NodeUnlock{}, &UnlockClient{}, &UnlockTrafficDay{}, &NodeGame{}, &GameTrafficDay{}, &GameSession{}, &UpgradeRollout{}, &NodeExternalMetric{}, &CDNIPReport{}, &NodeLineAccess{},
-		&RemotePanel{}, &HAJoinToken{}, &HAPeer{}, &VPNCa{}, &UserOVPNCert{}, &OVPNProfileToken{}, &OVPNServerCert{}, &OVPNStaticIP{}, &OVPNCertAlert{}, &OVPNEvent{},
+		&RemotePanel{}, &HAJoinToken{}, &HAPeer{}, &VPNCa{}, &UserOVPNCert{}, &OVPNProfileToken{}, &OVPNServerCert{}, &OVPNStaticIP{}, &OVPNCertAlert{}, &OVPNEvent{}, &UserWGKey{}, &WGStaticIP{},
 	}
 }
 
@@ -1990,6 +1990,49 @@ type OVPNServerCert struct {
 	KeyEnc    string    `gorm:"type:text" json:"-"`
 	ExpiresAt time.Time `json:"expiresAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// UserWGKey is one device's WireGuard keypair (design wireguard-mesh
+// §3.2). The device dimension is shared with OpenVPN: the row is
+// keyed (UserID, DeviceID) exactly like the device's UserOVPNCert
+// rows — "" is the default device, a non-empty DeviceID is the same
+// 8-hex identifier — so one physical device holds one row here and
+// its certificates there, under a single display name. There is one
+// row per device (not one per issuance as with certificates):
+// reissuing replaces the key material in place and clears
+// RevokedAt, because a WireGuard peer has no serial / CRL machinery
+// to keep history for — the public key IS the identity, and the
+// roster only needs the live key plus the revocation fact. The
+// private key and the preshared key are panel-generated and sealed
+// at rest; neither ever leaves the server except inside the
+// device's own rendered client config (batch 1) or a node spec.
+type UserWGKey struct {
+	UserID     string     `gorm:"primaryKey;size:64" json:"userId"`
+	DeviceID   string     `gorm:"primaryKey;size:64;not null;default:''" json:"deviceId,omitempty"`
+	PubKey     string     `gorm:"size:64;index" json:"pubKey"`
+	PrivKeyEnc string     `gorm:"type:text" json:"-"`
+	PskEnc     string     `gorm:"type:text" json:"-"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	RevokedAt  *time.Time `json:"revokedAt,omitempty"`
+}
+
+// WGStaticIP is the WireGuard twin of OVPNStaticIP (design
+// wireguard-mesh §4.1): one row per user × device × WireGuard
+// inbound holding the panel-allocated fixed tunnel address (empty
+// until the allocator runs) and the subnets the device announces
+// into the mesh (JSON-encoded CIDR list, validated by the panel on
+// write, rendered into the peer's AllowedIPs). The key is
+// (UserID, DeviceID, InboundID) — never a key-row reference — so
+// reissuing a device's keypair keeps its address. Revoking a
+// device deletes its rows on every inbound (the #708 release
+// rule), returning the addresses to the pools.
+type WGStaticIP struct {
+	UserID    string `gorm:"primaryKey;size:64"`
+	DeviceID  string `gorm:"primaryKey;size:64;not null;default:''"`
+	InboundID string `gorm:"primaryKey;size:64;index"`
+	IP        string `gorm:"size:45"`
+	Subnets   string `gorm:"type:text" json:"-"`
+	CreatedAt time.Time
 }
 
 // OVPNCertAlert records that one expiry warning tier was already sent
