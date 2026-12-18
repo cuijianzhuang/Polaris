@@ -147,6 +147,40 @@ func (o *netlinkOps) SyncPeers(ctx context.Context, name string, peers []Peer) e
 	return nil
 }
 
+// Peers reads the interface's live peer table through wgctrl: the
+// kernel (or wireguard-go) reports cumulative byte counters, the
+// last handshake time and the current endpoint per peer — the raw
+// material for metering and session rows.
+func (o *netlinkOps) Peers(ctx context.Context, name string) ([]PeerState, error) {
+	c, err := o.client()
+	if err != nil {
+		return nil, err
+	}
+	defer c.Close()
+	dev, err := c.Device(name)
+	if err != nil {
+		return nil, fmt.Errorf("wireguard: read peers on %s: %w", name, err)
+	}
+	out := make([]PeerState, 0, len(dev.Peers))
+	for _, p := range dev.Peers {
+		st := PeerState{
+			PublicKey:     p.PublicKey.String(),
+			LastHandshake: p.LastHandshakeTime,
+		}
+		if p.Endpoint != nil {
+			st.Endpoint = p.Endpoint.String()
+		}
+		if p.ReceiveBytes > 0 {
+			st.ReceiveBytes = uint64(p.ReceiveBytes)
+		}
+		if p.TransmitBytes > 0 {
+			st.TransmitBytes = uint64(p.TransmitBytes)
+		}
+		out = append(out, st)
+	}
+	return out, nil
+}
+
 func (o *netlinkOps) SyncRoutes(ctx context.Context, name string, cidrs []string) error {
 	link, err := netlink.LinkByName(name)
 	if err != nil {

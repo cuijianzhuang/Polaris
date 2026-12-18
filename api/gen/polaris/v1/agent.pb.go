@@ -1381,7 +1381,13 @@ type UserIPs struct {
 	// Absent from older agents and from every other core; the panel
 	// then derives sessions from the IPs alone, with the rich fields
 	// empty.
-	OvpnSessions  []*OVPNSession `protobuf:"bytes,4,rep,name=ovpn_sessions,json=ovpnSessions,proto3" json:"ovpn_sessions,omitempty"`
+	OvpnSessions []*OVPNSession `protobuf:"bytes,4,rep,name=ovpn_sessions,json=ovpnSessions,proto3" json:"ovpn_sessions,omitempty"`
+	// wg_sessions carries the WireGuard peer session rows (last
+	// handshake, endpoint, byte counters) behind this user's peers:
+	// the WireGuard twin of ovpn_sessions. Absent from older agents;
+	// the panel then simply has no WireGuard session rows for the
+	// node.
+	WgSessions    []*WGSession `protobuf:"bytes,5,rep,name=wg_sessions,json=wgSessions,proto3" json:"wg_sessions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1440,6 +1446,13 @@ func (x *UserIPs) GetConnections() int32 {
 func (x *UserIPs) GetOvpnSessions() []*OVPNSession {
 	if x != nil {
 		return x.OvpnSessions
+	}
+	return nil
+}
+
+func (x *UserIPs) GetWgSessions() []*WGSession {
+	if x != nil {
+		return x.WgSessions
 	}
 	return nil
 }
@@ -1538,6 +1551,101 @@ func (x *OVPNSession) GetConnectedSince() int64 {
 	return 0
 }
 
+// WGSession is one WireGuard peer with a recent handshake on the
+// reporting node, from the kernel device's peer table: the public
+// key is the device identity the panel attributes by exact lookup.
+type WGSession struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	InboundId     string                 `protobuf:"bytes,1,opt,name=inbound_id,json=inboundId,proto3" json:"inbound_id,omitempty"`              // panel-side store Inbound ID of the wg interface
+	PubKey        string                 `protobuf:"bytes,2,opt,name=pub_key,json=pubKey,proto3" json:"pub_key,omitempty"`                       // peer public key (device identity)
+	VirtualIp     string                 `protobuf:"bytes,3,opt,name=virtual_ip,json=virtualIp,proto3" json:"virtual_ip,omitempty"`              // the peer's pinned tunnel address
+	Endpoint      string                 `protobuf:"bytes,4,opt,name=endpoint,proto3" json:"endpoint,omitempty"`                                 // client source address as seen by the kernel, ip:port
+	BytesIn       uint64                 `protobuf:"varint,5,opt,name=bytes_in,json=bytesIn,proto3" json:"bytes_in,omitempty"`                   // bytes received from the peer
+	BytesOut      uint64                 `protobuf:"varint,6,opt,name=bytes_out,json=bytesOut,proto3" json:"bytes_out,omitempty"`                // bytes sent to the peer
+	LastHandshake int64                  `protobuf:"varint,7,opt,name=last_handshake,json=lastHandshake,proto3" json:"last_handshake,omitempty"` // unix seconds of the latest handshake; 0 when never
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WGSession) Reset() {
+	*x = WGSession{}
+	mi := &file_polaris_v1_agent_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WGSession) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WGSession) ProtoMessage() {}
+
+func (x *WGSession) ProtoReflect() protoreflect.Message {
+	mi := &file_polaris_v1_agent_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WGSession.ProtoReflect.Descriptor instead.
+func (*WGSession) Descriptor() ([]byte, []int) {
+	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *WGSession) GetInboundId() string {
+	if x != nil {
+		return x.InboundId
+	}
+	return ""
+}
+
+func (x *WGSession) GetPubKey() string {
+	if x != nil {
+		return x.PubKey
+	}
+	return ""
+}
+
+func (x *WGSession) GetVirtualIp() string {
+	if x != nil {
+		return x.VirtualIp
+	}
+	return ""
+}
+
+func (x *WGSession) GetEndpoint() string {
+	if x != nil {
+		return x.Endpoint
+	}
+	return ""
+}
+
+func (x *WGSession) GetBytesIn() uint64 {
+	if x != nil {
+		return x.BytesIn
+	}
+	return 0
+}
+
+func (x *WGSession) GetBytesOut() uint64 {
+	if x != nil {
+		return x.BytesOut
+	}
+	return 0
+}
+
+func (x *WGSession) GetLastHandshake() int64 {
+	if x != nil {
+		return x.LastHandshake
+	}
+	return 0
+}
+
 type PanelMessage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Msg:
@@ -1551,7 +1659,7 @@ type PanelMessage struct {
 
 func (x *PanelMessage) Reset() {
 	*x = PanelMessage{}
-	mi := &file_polaris_v1_agent_proto_msgTypes[16]
+	mi := &file_polaris_v1_agent_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1563,7 +1671,7 @@ func (x *PanelMessage) String() string {
 func (*PanelMessage) ProtoMessage() {}
 
 func (x *PanelMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_polaris_v1_agent_proto_msgTypes[16]
+	mi := &file_polaris_v1_agent_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1576,7 +1684,7 @@ func (x *PanelMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PanelMessage.ProtoReflect.Descriptor instead.
 func (*PanelMessage) Descriptor() ([]byte, []int) {
-	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{16}
+	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *PanelMessage) GetMsg() isPanelMessage_Msg {
@@ -1629,7 +1737,7 @@ type SpecChanged struct {
 
 func (x *SpecChanged) Reset() {
 	*x = SpecChanged{}
-	mi := &file_polaris_v1_agent_proto_msgTypes[17]
+	mi := &file_polaris_v1_agent_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1641,7 +1749,7 @@ func (x *SpecChanged) String() string {
 func (*SpecChanged) ProtoMessage() {}
 
 func (x *SpecChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_polaris_v1_agent_proto_msgTypes[17]
+	mi := &file_polaris_v1_agent_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1654,7 +1762,7 @@ func (x *SpecChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpecChanged.ProtoReflect.Descriptor instead.
 func (*SpecChanged) Descriptor() ([]byte, []int) {
-	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{17}
+	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SpecChanged) GetRev() int64 {
@@ -1677,7 +1785,7 @@ type Command struct {
 
 func (x *Command) Reset() {
 	*x = Command{}
-	mi := &file_polaris_v1_agent_proto_msgTypes[18]
+	mi := &file_polaris_v1_agent_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1689,7 +1797,7 @@ func (x *Command) String() string {
 func (*Command) ProtoMessage() {}
 
 func (x *Command) ProtoReflect() protoreflect.Message {
-	mi := &file_polaris_v1_agent_proto_msgTypes[18]
+	mi := &file_polaris_v1_agent_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1702,7 +1810,7 @@ func (x *Command) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Command.ProtoReflect.Descriptor instead.
 func (*Command) Descriptor() ([]byte, []int) {
-	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{18}
+	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *Command) GetId() string {
@@ -1736,7 +1844,7 @@ type GetSpecRequest struct {
 
 func (x *GetSpecRequest) Reset() {
 	*x = GetSpecRequest{}
-	mi := &file_polaris_v1_agent_proto_msgTypes[19]
+	mi := &file_polaris_v1_agent_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1748,7 +1856,7 @@ func (x *GetSpecRequest) String() string {
 func (*GetSpecRequest) ProtoMessage() {}
 
 func (x *GetSpecRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_polaris_v1_agent_proto_msgTypes[19]
+	mi := &file_polaris_v1_agent_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1761,7 +1869,7 @@ func (x *GetSpecRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSpecRequest.ProtoReflect.Descriptor instead.
 func (*GetSpecRequest) Descriptor() ([]byte, []int) {
-	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{19}
+	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetSpecRequest) GetRev() int64 {
@@ -1781,7 +1889,7 @@ type GetSpecResponse struct {
 
 func (x *GetSpecResponse) Reset() {
 	*x = GetSpecResponse{}
-	mi := &file_polaris_v1_agent_proto_msgTypes[20]
+	mi := &file_polaris_v1_agent_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1793,7 +1901,7 @@ func (x *GetSpecResponse) String() string {
 func (*GetSpecResponse) ProtoMessage() {}
 
 func (x *GetSpecResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_polaris_v1_agent_proto_msgTypes[20]
+	mi := &file_polaris_v1_agent_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1806,7 +1914,7 @@ func (x *GetSpecResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSpecResponse.ProtoReflect.Descriptor instead.
 func (*GetSpecResponse) Descriptor() ([]byte, []int) {
-	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{20}
+	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetSpecResponse) GetRev() int64 {
@@ -1832,7 +1940,7 @@ type ReportTrafficRequest struct {
 
 func (x *ReportTrafficRequest) Reset() {
 	*x = ReportTrafficRequest{}
-	mi := &file_polaris_v1_agent_proto_msgTypes[21]
+	mi := &file_polaris_v1_agent_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1844,7 +1952,7 @@ func (x *ReportTrafficRequest) String() string {
 func (*ReportTrafficRequest) ProtoMessage() {}
 
 func (x *ReportTrafficRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_polaris_v1_agent_proto_msgTypes[21]
+	mi := &file_polaris_v1_agent_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1857,7 +1965,7 @@ func (x *ReportTrafficRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportTrafficRequest.ProtoReflect.Descriptor instead.
 func (*ReportTrafficRequest) Descriptor() ([]byte, []int) {
-	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{21}
+	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ReportTrafficRequest) GetBatches() []*TrafficBatch {
@@ -1894,7 +2002,7 @@ type TrafficBatch struct {
 
 func (x *TrafficBatch) Reset() {
 	*x = TrafficBatch{}
-	mi := &file_polaris_v1_agent_proto_msgTypes[22]
+	mi := &file_polaris_v1_agent_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1906,7 +2014,7 @@ func (x *TrafficBatch) String() string {
 func (*TrafficBatch) ProtoMessage() {}
 
 func (x *TrafficBatch) ProtoReflect() protoreflect.Message {
-	mi := &file_polaris_v1_agent_proto_msgTypes[22]
+	mi := &file_polaris_v1_agent_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1919,7 +2027,7 @@ func (x *TrafficBatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrafficBatch.ProtoReflect.Descriptor instead.
 func (*TrafficBatch) Descriptor() ([]byte, []int) {
-	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{22}
+	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *TrafficBatch) GetBatchId() string {
@@ -1992,7 +2100,7 @@ type OVPNEvent struct {
 
 func (x *OVPNEvent) Reset() {
 	*x = OVPNEvent{}
-	mi := &file_polaris_v1_agent_proto_msgTypes[23]
+	mi := &file_polaris_v1_agent_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2004,7 +2112,7 @@ func (x *OVPNEvent) String() string {
 func (*OVPNEvent) ProtoMessage() {}
 
 func (x *OVPNEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_polaris_v1_agent_proto_msgTypes[23]
+	mi := &file_polaris_v1_agent_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2017,7 +2125,7 @@ func (x *OVPNEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OVPNEvent.ProtoReflect.Descriptor instead.
 func (*OVPNEvent) Descriptor() ([]byte, []int) {
-	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{23}
+	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *OVPNEvent) GetInboundId() string {
@@ -2121,7 +2229,7 @@ type GameSessionDelta struct {
 
 func (x *GameSessionDelta) Reset() {
 	*x = GameSessionDelta{}
-	mi := &file_polaris_v1_agent_proto_msgTypes[24]
+	mi := &file_polaris_v1_agent_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2133,7 +2241,7 @@ func (x *GameSessionDelta) String() string {
 func (*GameSessionDelta) ProtoMessage() {}
 
 func (x *GameSessionDelta) ProtoReflect() protoreflect.Message {
-	mi := &file_polaris_v1_agent_proto_msgTypes[24]
+	mi := &file_polaris_v1_agent_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2146,7 +2254,7 @@ func (x *GameSessionDelta) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GameSessionDelta.ProtoReflect.Descriptor instead.
 func (*GameSessionDelta) Descriptor() ([]byte, []int) {
-	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{24}
+	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GameSessionDelta) GetSessionId() string {
@@ -2221,7 +2329,7 @@ type UserTraffic struct {
 
 func (x *UserTraffic) Reset() {
 	*x = UserTraffic{}
-	mi := &file_polaris_v1_agent_proto_msgTypes[25]
+	mi := &file_polaris_v1_agent_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2233,7 +2341,7 @@ func (x *UserTraffic) String() string {
 func (*UserTraffic) ProtoMessage() {}
 
 func (x *UserTraffic) ProtoReflect() protoreflect.Message {
-	mi := &file_polaris_v1_agent_proto_msgTypes[25]
+	mi := &file_polaris_v1_agent_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2246,7 +2354,7 @@ func (x *UserTraffic) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserTraffic.ProtoReflect.Descriptor instead.
 func (*UserTraffic) Descriptor() ([]byte, []int) {
-	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{25}
+	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *UserTraffic) GetUserId() string {
@@ -2286,7 +2394,7 @@ type ReportTrafficResponse struct {
 
 func (x *ReportTrafficResponse) Reset() {
 	*x = ReportTrafficResponse{}
-	mi := &file_polaris_v1_agent_proto_msgTypes[26]
+	mi := &file_polaris_v1_agent_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2298,7 +2406,7 @@ func (x *ReportTrafficResponse) String() string {
 func (*ReportTrafficResponse) ProtoMessage() {}
 
 func (x *ReportTrafficResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_polaris_v1_agent_proto_msgTypes[26]
+	mi := &file_polaris_v1_agent_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2311,7 +2419,7 @@ func (x *ReportTrafficResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportTrafficResponse.ProtoReflect.Descriptor instead.
 func (*ReportTrafficResponse) Descriptor() ([]byte, []int) {
-	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{26}
+	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ReportTrafficResponse) GetAcceptedBatchIds() []string {
@@ -2333,7 +2441,7 @@ type TrafficQueueStatus struct {
 
 func (x *TrafficQueueStatus) Reset() {
 	*x = TrafficQueueStatus{}
-	mi := &file_polaris_v1_agent_proto_msgTypes[27]
+	mi := &file_polaris_v1_agent_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2345,7 +2453,7 @@ func (x *TrafficQueueStatus) String() string {
 func (*TrafficQueueStatus) ProtoMessage() {}
 
 func (x *TrafficQueueStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_polaris_v1_agent_proto_msgTypes[27]
+	mi := &file_polaris_v1_agent_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2358,7 +2466,7 @@ func (x *TrafficQueueStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrafficQueueStatus.ProtoReflect.Descriptor instead.
 func (*TrafficQueueStatus) Descriptor() ([]byte, []int) {
-	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{27}
+	return file_polaris_v1_agent_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *TrafficQueueStatus) GetPendingBatches() uint32 {
@@ -2515,12 +2623,14 @@ const file_polaris_v1_agent_proto_rawDesc = "" +
 	"\x05error\x18\x03 \x01(\tR\x05error\x12\x16\n" +
 	"\x06output\x18\x04 \x01(\tR\x06output\"6\n" +
 	"\tOnlineIPs\x12)\n" +
-	"\x05users\x18\x01 \x03(\v2\x13.polaris.v1.UserIPsR\x05users\"\x94\x01\n" +
+	"\x05users\x18\x01 \x03(\v2\x13.polaris.v1.UserIPsR\x05users\"\xcc\x01\n" +
 	"\aUserIPs\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x10\n" +
 	"\x03ips\x18\x02 \x03(\tR\x03ips\x12 \n" +
 	"\vconnections\x18\x03 \x01(\x05R\vconnections\x12<\n" +
-	"\rovpn_sessions\x18\x04 \x03(\v2\x17.polaris.v1.OVPNSessionR\fovpnSessions\"\xd9\x01\n" +
+	"\rovpn_sessions\x18\x04 \x03(\v2\x17.polaris.v1.OVPNSessionR\fovpnSessions\x126\n" +
+	"\vwg_sessions\x18\x05 \x03(\v2\x15.polaris.v1.WGSessionR\n" +
+	"wgSessions\"\xd9\x01\n" +
 	"\vOVPNSession\x12\x1d\n" +
 	"\n" +
 	"inbound_id\x18\x01 \x01(\tR\tinboundId\x12\x0e\n" +
@@ -2530,7 +2640,17 @@ const file_polaris_v1_agent_proto_rawDesc = "" +
 	"\treal_addr\x18\x04 \x01(\tR\brealAddr\x12\x19\n" +
 	"\bbytes_in\x18\x05 \x01(\x04R\abytesIn\x12\x1b\n" +
 	"\tbytes_out\x18\x06 \x01(\x04R\bbytesOut\x12'\n" +
-	"\x0fconnected_since\x18\a \x01(\x03R\x0econnectedSince\"\x84\x01\n" +
+	"\x0fconnected_since\x18\a \x01(\x03R\x0econnectedSince\"\xdd\x01\n" +
+	"\tWGSession\x12\x1d\n" +
+	"\n" +
+	"inbound_id\x18\x01 \x01(\tR\tinboundId\x12\x17\n" +
+	"\apub_key\x18\x02 \x01(\tR\x06pubKey\x12\x1d\n" +
+	"\n" +
+	"virtual_ip\x18\x03 \x01(\tR\tvirtualIp\x12\x1a\n" +
+	"\bendpoint\x18\x04 \x01(\tR\bendpoint\x12\x19\n" +
+	"\bbytes_in\x18\x05 \x01(\x04R\abytesIn\x12\x1b\n" +
+	"\tbytes_out\x18\x06 \x01(\x04R\bbytesOut\x12%\n" +
+	"\x0elast_handshake\x18\a \x01(\x03R\rlastHandshake\"\x84\x01\n" +
 	"\fPanelMessage\x12<\n" +
 	"\fspec_changed\x18\x01 \x01(\v2\x17.polaris.v1.SpecChangedH\x00R\vspecChanged\x12/\n" +
 	"\acommand\x18\x02 \x01(\v2\x13.polaris.v1.CommandH\x00R\acommandB\x05\n" +
@@ -2616,7 +2736,7 @@ func file_polaris_v1_agent_proto_rawDescGZIP() []byte {
 	return file_polaris_v1_agent_proto_rawDescData
 }
 
-var file_polaris_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_polaris_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_polaris_v1_agent_proto_goTypes = []any{
 	(*EnrollRequest)(nil),         // 0: polaris.v1.EnrollRequest
 	(*EnrollResponse)(nil),        // 1: polaris.v1.EnrollResponse
@@ -2634,19 +2754,20 @@ var file_polaris_v1_agent_proto_goTypes = []any{
 	(*OnlineIPs)(nil),             // 13: polaris.v1.OnlineIPs
 	(*UserIPs)(nil),               // 14: polaris.v1.UserIPs
 	(*OVPNSession)(nil),           // 15: polaris.v1.OVPNSession
-	(*PanelMessage)(nil),          // 16: polaris.v1.PanelMessage
-	(*SpecChanged)(nil),           // 17: polaris.v1.SpecChanged
-	(*Command)(nil),               // 18: polaris.v1.Command
-	(*GetSpecRequest)(nil),        // 19: polaris.v1.GetSpecRequest
-	(*GetSpecResponse)(nil),       // 20: polaris.v1.GetSpecResponse
-	(*ReportTrafficRequest)(nil),  // 21: polaris.v1.ReportTrafficRequest
-	(*TrafficBatch)(nil),          // 22: polaris.v1.TrafficBatch
-	(*OVPNEvent)(nil),             // 23: polaris.v1.OVPNEvent
-	(*GameSessionDelta)(nil),      // 24: polaris.v1.GameSessionDelta
-	(*UserTraffic)(nil),           // 25: polaris.v1.UserTraffic
-	(*ReportTrafficResponse)(nil), // 26: polaris.v1.ReportTrafficResponse
-	(*TrafficQueueStatus)(nil),    // 27: polaris.v1.TrafficQueueStatus
-	nil,                           // 28: polaris.v1.Command.ArgsEntry
+	(*WGSession)(nil),             // 16: polaris.v1.WGSession
+	(*PanelMessage)(nil),          // 17: polaris.v1.PanelMessage
+	(*SpecChanged)(nil),           // 18: polaris.v1.SpecChanged
+	(*Command)(nil),               // 19: polaris.v1.Command
+	(*GetSpecRequest)(nil),        // 20: polaris.v1.GetSpecRequest
+	(*GetSpecResponse)(nil),       // 21: polaris.v1.GetSpecResponse
+	(*ReportTrafficRequest)(nil),  // 22: polaris.v1.ReportTrafficRequest
+	(*TrafficBatch)(nil),          // 23: polaris.v1.TrafficBatch
+	(*OVPNEvent)(nil),             // 24: polaris.v1.OVPNEvent
+	(*GameSessionDelta)(nil),      // 25: polaris.v1.GameSessionDelta
+	(*UserTraffic)(nil),           // 26: polaris.v1.UserTraffic
+	(*ReportTrafficResponse)(nil), // 27: polaris.v1.ReportTrafficResponse
+	(*TrafficQueueStatus)(nil),    // 28: polaris.v1.TrafficQueueStatus
+	nil,                           // 29: polaris.v1.Command.ArgsEntry
 }
 var file_polaris_v1_agent_proto_depIdxs = []int32{
 	6,  // 0: polaris.v1.AgentMessage.heartbeat:type_name -> polaris.v1.Heartbeat
@@ -2659,30 +2780,31 @@ var file_polaris_v1_agent_proto_depIdxs = []int32{
 	8,  // 7: polaris.v1.Heartbeat.system:type_name -> polaris.v1.SystemStats
 	9,  // 8: polaris.v1.Heartbeat.cores:type_name -> polaris.v1.CoreState
 	7,  // 9: polaris.v1.Heartbeat.limited:type_name -> polaris.v1.LimitedUser
-	27, // 10: polaris.v1.Heartbeat.traffic_queue:type_name -> polaris.v1.TrafficQueueStatus
+	28, // 10: polaris.v1.Heartbeat.traffic_queue:type_name -> polaris.v1.TrafficQueueStatus
 	10, // 11: polaris.v1.CoreState.traffic_meter:type_name -> polaris.v1.TrafficMeter
 	14, // 12: polaris.v1.OnlineIPs.users:type_name -> polaris.v1.UserIPs
 	15, // 13: polaris.v1.UserIPs.ovpn_sessions:type_name -> polaris.v1.OVPNSession
-	17, // 14: polaris.v1.PanelMessage.spec_changed:type_name -> polaris.v1.SpecChanged
-	18, // 15: polaris.v1.PanelMessage.command:type_name -> polaris.v1.Command
-	28, // 16: polaris.v1.Command.args:type_name -> polaris.v1.Command.ArgsEntry
-	22, // 17: polaris.v1.ReportTrafficRequest.batches:type_name -> polaris.v1.TrafficBatch
-	25, // 18: polaris.v1.TrafficBatch.users:type_name -> polaris.v1.UserTraffic
-	24, // 19: polaris.v1.TrafficBatch.game_sessions:type_name -> polaris.v1.GameSessionDelta
-	23, // 20: polaris.v1.TrafficBatch.ovpn_events:type_name -> polaris.v1.OVPNEvent
-	0,  // 21: polaris.v1.AgentService.Enroll:input_type -> polaris.v1.EnrollRequest
-	2,  // 22: polaris.v1.AgentService.Connect:input_type -> polaris.v1.AgentMessage
-	19, // 23: polaris.v1.AgentService.GetSpec:input_type -> polaris.v1.GetSpecRequest
-	21, // 24: polaris.v1.AgentService.ReportTraffic:input_type -> polaris.v1.ReportTrafficRequest
-	1,  // 25: polaris.v1.AgentService.Enroll:output_type -> polaris.v1.EnrollResponse
-	16, // 26: polaris.v1.AgentService.Connect:output_type -> polaris.v1.PanelMessage
-	20, // 27: polaris.v1.AgentService.GetSpec:output_type -> polaris.v1.GetSpecResponse
-	26, // 28: polaris.v1.AgentService.ReportTraffic:output_type -> polaris.v1.ReportTrafficResponse
-	25, // [25:29] is the sub-list for method output_type
-	21, // [21:25] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	16, // 14: polaris.v1.UserIPs.wg_sessions:type_name -> polaris.v1.WGSession
+	18, // 15: polaris.v1.PanelMessage.spec_changed:type_name -> polaris.v1.SpecChanged
+	19, // 16: polaris.v1.PanelMessage.command:type_name -> polaris.v1.Command
+	29, // 17: polaris.v1.Command.args:type_name -> polaris.v1.Command.ArgsEntry
+	23, // 18: polaris.v1.ReportTrafficRequest.batches:type_name -> polaris.v1.TrafficBatch
+	26, // 19: polaris.v1.TrafficBatch.users:type_name -> polaris.v1.UserTraffic
+	25, // 20: polaris.v1.TrafficBatch.game_sessions:type_name -> polaris.v1.GameSessionDelta
+	24, // 21: polaris.v1.TrafficBatch.ovpn_events:type_name -> polaris.v1.OVPNEvent
+	0,  // 22: polaris.v1.AgentService.Enroll:input_type -> polaris.v1.EnrollRequest
+	2,  // 23: polaris.v1.AgentService.Connect:input_type -> polaris.v1.AgentMessage
+	20, // 24: polaris.v1.AgentService.GetSpec:input_type -> polaris.v1.GetSpecRequest
+	22, // 25: polaris.v1.AgentService.ReportTraffic:input_type -> polaris.v1.ReportTrafficRequest
+	1,  // 26: polaris.v1.AgentService.Enroll:output_type -> polaris.v1.EnrollResponse
+	17, // 27: polaris.v1.AgentService.Connect:output_type -> polaris.v1.PanelMessage
+	21, // 28: polaris.v1.AgentService.GetSpec:output_type -> polaris.v1.GetSpecResponse
+	27, // 29: polaris.v1.AgentService.ReportTraffic:output_type -> polaris.v1.ReportTrafficResponse
+	26, // [26:30] is the sub-list for method output_type
+	22, // [22:26] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_polaris_v1_agent_proto_init() }
@@ -2698,7 +2820,7 @@ func file_polaris_v1_agent_proto_init() {
 		(*AgentMessage_Progress)(nil),
 		(*AgentMessage_DestStats)(nil),
 	}
-	file_polaris_v1_agent_proto_msgTypes[16].OneofWrappers = []any{
+	file_polaris_v1_agent_proto_msgTypes[17].OneofWrappers = []any{
 		(*PanelMessage_SpecChanged)(nil),
 		(*PanelMessage_Command)(nil),
 	}
@@ -2708,7 +2830,7 @@ func file_polaris_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_polaris_v1_agent_proto_rawDesc), len(file_polaris_v1_agent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   29,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

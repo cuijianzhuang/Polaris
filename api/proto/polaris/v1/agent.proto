@@ -212,6 +212,12 @@ message UserIPs {
   // then derives sessions from the IPs alone, with the rich fields
   // empty.
   repeated OVPNSession ovpn_sessions = 4;
+  // wg_sessions carries the WireGuard peer session rows (last
+  // handshake, endpoint, byte counters) behind this user's peers:
+  // the WireGuard twin of ovpn_sessions. Absent from older agents;
+  // the panel then simply has no WireGuard session rows for the
+  // node.
+  repeated WGSession wg_sessions = 5;
 }
 
 // OVPNSession is one live OpenVPN client connection on the reporting
@@ -224,6 +230,19 @@ message OVPNSession {
   uint64 bytes_in = 5;   // bytes received from the client
   uint64 bytes_out = 6;  // bytes sent to the client
   int64 connected_since = 7; // unix seconds; 0 when unknown
+}
+
+// WGSession is one WireGuard peer with a recent handshake on the
+// reporting node, from the kernel device's peer table: the public
+// key is the device identity the panel attributes by exact lookup.
+message WGSession {
+  string inbound_id = 1; // panel-side store Inbound ID of the wg interface
+  string pub_key = 2;    // peer public key (device identity)
+  string virtual_ip = 3; // the peer's pinned tunnel address
+  string endpoint = 4;   // client source address as seen by the kernel, ip:port
+  uint64 bytes_in = 5;   // bytes received from the peer
+  uint64 bytes_out = 6;  // bytes sent to the peer
+  int64 last_handshake = 7; // unix seconds of the latest handshake; 0 when never
 }
 
 message PanelMessage {

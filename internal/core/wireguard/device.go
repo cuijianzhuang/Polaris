@@ -8,7 +8,10 @@
 // and announced subnets into the spec's per-device entries.
 package wireguard
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // Peer is one WireGuard peer as the device layer sees it: an
 // identity key, the optional preshared key, and the AllowedIPs the
@@ -28,6 +31,19 @@ type Interface struct {
 	MTU        int
 	Addresses  []string // interface addresses as CIDRs (server address inside the pool)
 	Peers      []Peer
+}
+
+// PeerState is one peer's live state as read back from the device:
+// the metering and session source. ReceiveBytes counts bytes the
+// device received FROM the peer (the user's upload), TransmitBytes
+// bytes sent TO the peer (the user's download) — the kernel's
+// naming, kept verbatim so the direction mapping stays auditable.
+type PeerState struct {
+	PublicKey     string
+	Endpoint      string // ip:port as seen by the kernel; "" until the first handshake
+	LastHandshake time.Time
+	ReceiveBytes  uint64
+	TransmitBytes uint64
 }
 
 // DeviceOps abstracts every host mutation the adapter needs, so the
@@ -51,4 +67,9 @@ type DeviceOps interface {
 	// RemoveInterface deletes the interface (and, with it, its
 	// peers and routes). A missing interface is not an error.
 	RemoveInterface(ctx context.Context, name string) error
+	// Peers reads the interface's live peer table (cumulative
+	// counters, last handshake, endpoint) for metering and
+	// sessions. A missing interface is an error: the caller treats
+	// it as "no data this round", never as zero counters.
+	Peers(ctx context.Context, name string) ([]PeerState, error)
 }

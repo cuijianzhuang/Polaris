@@ -965,6 +965,29 @@ func (a *Agent) sendOnlineIPs(ctx context.Context) {
 			})
 		}
 	}
+	// WireGuard peer session rows ride the same report too: the
+	// kernel peer table knows each peer's endpoint, counters and
+	// last handshake.
+	wgSessions := map[string][]*polarisv1.WGSession{}
+	for _, m := range a.coreSnapshot() {
+		src, ok := m.adapter.(core.WGSessionSource)
+		if !ok {
+			continue
+		}
+		sessions, err := src.OnlineWGSessions(ctx)
+		if err != nil {
+			continue
+		}
+		for _, s := range sessions {
+			if strings.HasSuffix(s.UserID, model.LimitAlias) || model.IsDiagnosticCounter(s.UserID) {
+				continue
+			}
+			wgSessions[s.UserID] = append(wgSessions[s.UserID], &polarisv1.WGSession{
+				InboundId: s.InboundID, PubKey: s.PubKey, VirtualIp: s.VirtualIP, Endpoint: s.Endpoint,
+				BytesIn: s.BytesIn, BytesOut: s.BytesOut, LastHandshake: s.LastHandshake,
+			})
+		}
+	}
 	merged := map[string]map[string]bool{}
 	for _, m := range a.coreSnapshot() {
 		ips, err := m.adapter.OnlineIPs(ctx)
@@ -983,7 +1006,7 @@ func (a *Agent) sendOnlineIPs(ctx context.Context) {
 			}
 		}
 	}
-	if len(merged) == 0 && len(ovpnSessions) == 0 {
+	if len(merged) == 0 && len(ovpnSessions) == 0 && len(wgSessions) == 0 {
 		return
 	}
 	msg := &polarisv1.OnlineIPs{}
@@ -994,8 +1017,11 @@ func (a *Agent) sendOnlineIPs(ctx context.Context) {
 	for u := range ovpnSessions {
 		users[u] = true
 	}
+	for u := range wgSessions {
+		users[u] = true
+	}
 	for u := range users {
-		x := &polarisv1.UserIPs{UserId: u, Connections: int32(counts[u]), OvpnSessions: ovpnSessions[u]}
+		x := &polarisv1.UserIPs{UserId: u, Connections: int32(counts[u]), OvpnSessions: ovpnSessions[u], WgSessions: wgSessions[u]}
 		for ip := range merged[u] {
 			x.Ips = append(x.Ips, ip)
 		}

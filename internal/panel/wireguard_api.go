@@ -375,9 +375,17 @@ func (s *Server) wgSummaryHandler(c *gin.Context) {
 	for _, r := range rows {
 		devices[r.UserID+"\x00"+r.DeviceID] = true
 	}
+	// Sessions counted from the same rows the sessions table
+	// serves, so the strip can never drift from it (batch 2).
+	sessRows, err := s.wgSessionRows()
+	if err != nil {
+		serverError(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"inbounds": len(ins), "nodes": len(nodes),
 		"peers": live, "revoked": revoked, "devices": len(devices),
+		"sessions": len(sessRows),
 	})
 }
 
