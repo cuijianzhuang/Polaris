@@ -504,23 +504,37 @@ func ovpnRowTime(r gin.H, key string) time.Time {
 
 // ovpnTrafficHandler aggregates the per-inbound traffic dimension for
 // the OpenVPN module page: GET /openvpn/traffic?days=30&user=&inbound=.
+// wgTrafficHandler is the WireGuard twin (GET /wireguard/traffic,
+// same shapes); both share vpnTrafficHandler, scoped by core.
 //
-// Only attributed rows (inbound_id <> ”) can appear here: they are
-// exactly the OpenVPN rows, since OpenVPN is the only per-inbound
-// metering core. Traffic settled before the dimension existed — and
-// every other core's traffic — sits in unattributed rows and stays
-// visible per user on the stats pages; it is NOT missing, it simply
-// has no inbound split. The page says so next to the chart.
+// Only attributed rows (inbound_id <> ”) can appear here. Since
+// WireGuard batch 2 there are two per-inbound metering cores, so the
+// scope is decided by the CURRENT inbound table: the WireGuard page
+// takes exactly the rows of live WireGuard inbounds, and the OpenVPN
+// page takes every other attributed row — which keeps a deleted
+// OpenVPN inbound's historical rows counting here, as before.
+// Traffic settled before the dimension existed — and every other
+// core's traffic — sits in unattributed rows and stays visible per
+// user on the stats pages; it is NOT missing, it simply has no
+// inbound split. The pages say so next to the chart.
 //
 //   - daily: per-day totals over the window, zero-filled, honouring
 //     both filters.
 //   - inbounds: per-inbound totals over the window, honouring the user
 //     filter only, so the admin can compare inbounds and switch.
 //   - topUsers: the biggest users over the window, honouring the
-//     inbound filter (all attributed traffic when unset).
-//   - users: everyone with attributed traffic in the window, for the
+//     inbound filter (all in-scope traffic when unset).
+//   - users: everyone with in-scope traffic in the window, for the
 //     user picker.
 func (s *Server) ovpnTrafficHandler(c *gin.Context) {
+	s.vpnTrafficHandler(c, model.CoreOpenVPN)
+}
+
+func (s *Server) wgTrafficHandler(c *gin.Context) {
+	s.vpnTrafficHandler(c, model.CoreWireGuard)
+}
+
+func (s *Server) vpnTrafficHandler(c *gin.Context, coreType model.CoreType) {
 	days, ok := positiveQuery(c, "days", 30, 90)
 	if !ok {
 		return
@@ -531,9 +545,24 @@ func (s *Server) ovpnTrafficHandler(c *gin.Context) {
 	fromDay := now.AddDate(0, 0, -(days - 1))
 	from := fromDay.Format(dayLayout)
 
+	// Core scope (see the handler comment): the live WireGuard
+	// inbound ids partition the attributed rows between the two
+	// module pages.
+	var wgInIDs []string
+	s.st.DB.Model(&store.Inbound{}).Where("core = ?", model.CoreWireGuard).Pluck("id", &wgInIDs)
 	base := func() *gorm.DB {
-		return realUsers(s.st.DB.Model(&store.TrafficDaily{}).
+		q := realUsers(s.st.DB.Model(&store.TrafficDaily{}).
 			Where("day >= ? AND day <= ? AND inbound_id <> ''", from, to))
+		if coreType == model.CoreWireGuard {
+			if len(wgInIDs) == 0 {
+				return q.Where("1 = 0")
+			}
+			return q.Where("inbound_id IN ?", wgInIDs)
+		}
+		if len(wgInIDs) > 0 {
+			return q.Where("inbound_id NOT IN ?", wgInIDs)
+		}
+		return q
 	}
 	type sumRow struct {
 		Key  string
