@@ -357,10 +357,7 @@ func (s *Server) portalGate(decoy, h gin.HandlerFunc) gin.HandlerFunc {
 // portalPage: GET /u — the user's info page, or the sign-in page.
 func (s *Server) portalPage(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
-	next := portalPath
-	if c.Query("next") == shopWebPath {
-		next = shopWebPath
-	}
+	next := portalNextTarget(c.Query("next"))
 	u := s.portalUser(c)
 	if u != nil && c.Request.URL.Path != portalPath {
 		c.Redirect(http.StatusFound, next)

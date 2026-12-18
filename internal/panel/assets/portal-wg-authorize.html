@@ -39,7 +39,7 @@ body{font-family:var(--ui-font)}.card{border-radius:var(--ui-radius-card)}button
 {{else if not .LoggedIn}}
 <h1>{{t .Lang "wgAuthTitle"}}</h1>
 <p class="intro">{{t .Lang "wgAuthNeedLogin"}}</p>
-<a class="btn" href="/u/login">{{t .Lang "wgAuthGoLogin"}}</a>
+<a class="btn" href="{{.LoginURL}}">{{t .Lang "wgAuthGoLogin"}}</a>
 {{else}}
 <h1>{{t .Lang "wgAuthTitle"}}</h1>
 <p class="intro">{{t .Lang "wgAuthIntro"}}</p>

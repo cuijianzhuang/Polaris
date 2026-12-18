@@ -99,11 +99,30 @@ var wgAuthorizeTpl = template.Must(template.New("wgAuthorize").Funcs(template.Fu
 	"t":        sub.PortalText,
 }).Parse(wgAuthorizeHTML))
 
+// portalNextTarget resolves the user center's post-login landing
+// page from the next query parameter. Only two in-portal targets
+// are allowed — the shop, and the client authorization page with
+// its device parameters (so a signed-out authorization visit can
+// send the user to sign in and bring them straight back) —
+// anything else falls back to the portal home, so the sign-in
+// page can never become an open redirect.
+func portalNextTarget(raw string) string {
+	if raw == shopWebPath {
+		return shopWebPath
+	}
+	if u, err := url.Parse(raw); err == nil && u.Scheme == "" && u.Host == "" &&
+		u.Path == portalPath+"/wg-client/authorize" {
+		return raw
+	}
+	return portalPath
+}
+
 // portalWGClientAuthorize is GET /u/wg-client/authorize: the
-// approval page. Signed out, it renders the sign-in prompt (the
-// client flow simply restarts after sign-in); signed in, it shows
-// the device the client claims to be — name, platform and the
-// public key's fingerprint — for the user to check before
+// approval page. Signed out, it renders the sign-in prompt whose
+// sign-in link carries this page as the post-login target, so
+// signing in returns here to finish the approval; signed in, it
+// shows the device the client claims to be — name, platform and
+// the public key's fingerprint — for the user to check before
 // approving.
 func (s *Server) portalWGClientAuthorize(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
@@ -113,6 +132,7 @@ func (s *Server) portalWGClientAuthorize(c *gin.Context) {
 		"Lang":       portalLang(c),
 		"Title":      s.subTitle(s.st.GetSetting("site_title", "Polaris")),
 		"LoggedIn":   u != nil,
+		"LoginURL":   portalPath + "/login?next=" + url.QueryEscape(c.Request.URL.RequestURI()),
 		"DeviceName": params.DeviceName,
 		"Platform":   params.Platform,
 		"PublicKey":  params.PublicKey,
