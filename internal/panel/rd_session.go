@@ -30,6 +30,11 @@ import (
 //	POST /wg-client/rd/sessions/:id/respond   host accept / reject
 //	POST /wg-client/rd/sessions/:id/end       either party closes
 //	POST /wg-client/rd/sessions/:id/report    report the media path taken
+//	POST /wg-client/rd/sessions/:id/display   switch display (R2, rd_r2r3.go)
+//	POST /wg-client/rd/sessions/:id/transfers propose a file transfer (R3)
+//	GET  /wg-client/rd/sessions/:id/transfers the session's transfer ledger
+//	POST /wg-client/rd/transfers/:tid/respond   receiver accepts / refuses
+//	POST /wg-client/rd/transfers/:tid/complete  outcome + byte-count report
 //	GET  /wg-client/rd/inbox       long-poll event feed (both roles)
 //	GET  /rd-sessions              admin read-only ledger (session = audit)
 
@@ -93,12 +98,14 @@ func (s *Server) rdSettingsView(u *store.User, deviceID string) (gin.H, error) {
 	out := gin.H{
 		"allowHost": false, "consentMode": rdConsentConfirm,
 		"hasAccessPassword": false, "tempCodeExpiresAt": nil,
+		"capabilities": nil,
 	}
 	if dev != nil {
 		out["allowHost"] = dev.AllowHost
 		out["consentMode"] = rdConsentMode(dev)
 		out["hasAccessPassword"] = dev.AccessPassHash != ""
 		out["tempCodeExpiresAt"] = dev.TempCodeExpiresAt
+		out["capabilities"] = rdCapsView(dev)
 		out["updatedAt"] = dev.UpdatedAt
 	}
 	return out, nil
@@ -138,13 +145,14 @@ func (s *Server) rdClientUpdateSettings(c *gin.Context) {
 		return
 	}
 	var req struct {
-		AllowHost           *bool   `json:"allowHost"`
-		ConsentMode         *string `json:"consentMode"`
-		AccessPassword      *string `json:"accessPassword"`
-		ClearAccessPassword bool    `json:"clearAccessPassword"`
-		TempCode            *string `json:"tempCode"`
-		TempCodeMinutes     *int    `json:"tempCodeMinutes"`
-		ClearTempCode       bool    `json:"clearTempCode"`
+		AllowHost           *bool                 `json:"allowHost"`
+		ConsentMode         *string               `json:"consentMode"`
+		AccessPassword      *string               `json:"accessPassword"`
+		ClearAccessPassword bool                  `json:"clearAccessPassword"`
+		TempCode            *string               `json:"tempCode"`
+		TempCodeMinutes     *int                  `json:"tempCodeMinutes"`
+		ClearTempCode       bool                  `json:"clearTempCode"`
+		Capabilities        *store.RDCapabilities `json:"capabilities"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		badRequest(c, err)
@@ -160,6 +168,22 @@ func (s *Server) rdClientUpdateSettings(c *gin.Context) {
 	}
 	if req.AllowHost != nil {
 		dev.AllowHost = *req.AllowHost
+	}
+	if req.Capabilities != nil {
+		// A present capabilities object replaces the report
+		// wholesale (the client re-declares its full set on
+		// start and on change); absent means "no news", which
+		// for a v1 client is forever.
+		if err := validRDCapabilities(req.Capabilities); err != nil {
+			badRequest(c, err)
+			return
+		}
+		caps := *req.Capabilities
+		if caps.Displays == nil {
+			caps.Displays = []store.RDDisplay{}
+		}
+		dev.Capabilities = store.NewJSON(caps)
+		dev.CapsReported = true
 	}
 	if req.ConsentMode != nil {
 		switch *req.ConsentMode {
@@ -671,6 +695,27 @@ func (s *Server) rdSessionViews(rows []store.RDSession) []gin.H {
 			inTags[in.ID] = in.Tag
 		}
 	}
+	// Host capabilities (R2/R3 negotiation context), resolved live
+	// like the device names: a host that re-declares mid-session
+	// is validated against its newest report.
+	hostCaps := map[string]any{}
+	{
+		hostUsers := map[string]bool{}
+		for _, r := range rows {
+			hostUsers[r.HostUserID] = true
+		}
+		if len(hostUsers) > 0 {
+			ids := make([]string, 0, len(hostUsers))
+			for id := range hostUsers {
+				ids = append(ids, id)
+			}
+			var devs []store.RDDevice
+			s.st.DB.Where("user_id IN ?", ids).Find(&devs)
+			for i := range devs {
+				hostCaps[devs[i].UserID+"\x00"+devs[i].DeviceID] = rdCapsView(&devs[i])
+			}
+		}
+	}
 	out := make([]gin.H, 0, len(rows))
 	for _, r := range rows {
 		ck := r.ControllerUserID + "\x00" + r.ControllerDeviceID
@@ -688,6 +733,8 @@ func (s *Server) rdSessionViews(rows []store.RDSession) []gin.H {
 			"hostDeviceId": r.HostDeviceID, "hostDeviceName": devNames[hk],
 			"inboundId": r.InboundID, "inboundTag": inTags[r.InboundID],
 			"path": r.Path, "consentMode": r.ConsentMode, "status": r.Status, "reason": r.Reason,
+			"displayId": r.DisplayID, "displaySwitches": r.DisplaySwitches,
+			"audioEnabled": r.AudioEnabled, "hostCapabilities": hostCaps[hk],
 			"createdAt": r.CreatedAt, "startedAt": r.StartedAt, "endedAt": r.EndedAt,
 		})
 	}
@@ -736,11 +783,13 @@ func (s *Server) rdClientCreateSession(c *gin.Context) {
 		return
 	}
 	var req struct {
-		HostUserID     string `json:"hostUserId"`
-		HostDeviceID   string `json:"hostDeviceId"`
-		InboundID      string `json:"inboundId"`
-		AccessPassword string `json:"accessPassword"`
-		TempCode       string `json:"tempCode"`
+		HostUserID        string `json:"hostUserId"`
+		HostDeviceID      string `json:"hostDeviceId"`
+		InboundID         string `json:"inboundId"`
+		AccessPassword    string `json:"accessPassword"`
+		TempCode          string `json:"tempCode"`
+		SelectedDisplayID string `json:"selectedDisplayId"`
+		AudioEnabled      bool   `json:"audioEnabled"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		badRequest(c, err)
@@ -822,13 +871,25 @@ func (s *Server) rdClientCreateSession(c *gin.Context) {
 		return
 	}
 	mode := rdConsentMode(dev)
+	// R2/R3 negotiation, settled before consent: the display pick
+	// must name a display the host actually reported (a refusal
+	// like any other pre-check, on the ledger via record below);
+	// audio degrades silently to the capability bit.
+	caps := rdHostCaps(dev)
+	displayID, ok := rdNegotiateDisplay(caps, req.SelectedDisplayID)
+	if !ok {
+		record(http.StatusBadRequest, "invalid_display", "目标显示器不在被控端上报的显示器列表内", mode, tr)
+		return
+	}
 	sess := &store.RDSession{
 		ID:               store.NewID(),
 		ControllerUserID: cu.ID, ControllerDeviceID: ckey.DeviceID,
 		HostUserID: hu.ID, HostDeviceID: req.HostDeviceID,
 		InboundID: tr.inbound.ID, ConsentMode: mode,
+		DisplayID: displayID,
 		CreatedAt: now, UpdatedAt: now,
 	}
+	sess.AudioEnabled = req.AudioEnabled && caps != nil && caps.Audio
 	if tr.kind == "ovpn" {
 		sess.Path = "ovpn-relay"
 	}
@@ -1078,6 +1139,7 @@ func (s *Server) rdClientHosts(c *gin.Context) {
 				"deviceId": d.DeviceID, "deviceName": s.rdDeviceName(hu.ID, d.DeviceID),
 				"inboundId": tr.inbound.ID, "inboundTag": tr.inbound.Tag,
 				"transport": tr.kind, "consentMode": rdConsentMode(&d),
+				"capabilities": rdCapsView(&d),
 			})
 		}
 	}
@@ -1119,6 +1181,30 @@ func (s *Server) rdInboxSnapshot(userID, deviceID string) ([]gin.H, string) {
 		}
 		events = append(events, gin.H{"type": typ, "session": views[i]})
 		parts = append(parts, r.ID+"="+r.Status+"@"+r.UpdatedAt.Format(time.RFC3339Nano))
+	}
+	// File transfers (R3) ride the same feed: a proposal, an
+	// answer and a completion in any of these sessions are
+	// transfer_update events, versioned like the sessions so a
+	// transition wakes the peer's long-poll. Live transfers
+	// always ride; terminal ones are bounded to the last day,
+	// the session rule.
+	if len(rows) > 0 {
+		sids := make([]string, 0, len(rows))
+		for _, r := range rows {
+			sids = append(sids, r.ID)
+		}
+		var trs []store.RDFileTransfer
+		s.st.DB.Where("session_id IN ?", sids).
+			Order("created_at DESC").Limit(200).Find(&trs)
+		for i := range trs {
+			tr := &trs[i]
+			live := tr.Status == rdTransferProposed || tr.Status == rdTransferAccepted
+			if !live && time.Since(tr.UpdatedAt) > 24*time.Hour {
+				continue
+			}
+			events = append(events, gin.H{"type": "transfer_update", "transfer": rdTransferView(tr)})
+			parts = append(parts, "ft:"+tr.ID+"="+tr.Status+"@"+tr.UpdatedAt.Format(time.RFC3339Nano))
+		}
 	}
 	return events, hashToken(strings.Join(parts, "|"))
 }

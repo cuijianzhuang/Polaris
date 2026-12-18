@@ -285,6 +285,11 @@ func (s *Server) Router() http.Handler {
 	api.POST("/wg-client/rd/sessions/:id/respond", s.rdClientRespondSession)
 	api.POST("/wg-client/rd/sessions/:id/end", s.rdClientEndSession)
 	api.POST("/wg-client/rd/sessions/:id/report", s.rdClientReportSession)
+	api.POST("/wg-client/rd/sessions/:id/display", s.rdClientSwitchDisplay)
+	api.POST("/wg-client/rd/sessions/:id/transfers", s.rdClientProposeTransfer)
+	api.GET("/wg-client/rd/sessions/:id/transfers", s.rdClientListTransfers)
+	api.POST("/wg-client/rd/transfers/:tid/respond", s.rdClientRespondTransfer)
+	api.POST("/wg-client/rd/transfers/:tid/complete", s.rdClientCompleteTransfer)
 
 	p := api.Group("", s.authRequired, s.adminRoleGuard, s.scopeGuard, s.licenseManagementGuard, s.trackChanges, s.idempotency)
 	p.GET("/websites", s.listWebsites)

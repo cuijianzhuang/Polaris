@@ -1,6 +1,6 @@
 # 远程桌面控制（自研客户端应用层）
 
-> 状态：**设计已批准（2026-12-18）；R0 面板侧已实现**——套餐权益开关与物化、会话模型与信令（§10 校验点全表、同意三档、30 秒超时、惰性终止）、管理端只读会话列表 API 已落地并有测试覆盖；**未做**：自研客户端本体（浏览器授权流接入、抓屏 / 注入 / 媒体管线）、R0 spike 真机延迟验证、管理端会话页面。客户端不存在前，会话信令只有接口与状态机、没有端到端连通结论。（同日评审追加：①自研客户端对接面板用户系统与套餐——浏览器授权流登录为主路径、登记码降为兜底，远程桌面按套餐权益授权；②承载隧道不绑死 WireGuard，OpenVPN 组网同为一等路径。）本稿是 `docs/design/wireguard-p2p-client.md` 的续篇：组网（wireguard-mesh）与自研客户端（wireguard-p2p-client）的控制面、直连 / 中继状态机已定，本稿只解决「在已有隧道之上，远程桌面怎么做」。面板只做授权与会话信令，不进媒体路径。
+> 状态：**设计已批准（2026-12-18）；R0 面板侧已实现**——套餐权益开关与物化、会话模型与信令（§10 校验点全表、同意三档、30 秒超时、惰性终止）、管理端只读会话列表 API 已落地并有测试覆盖；**R2/R3 面板信令扩展已实现（2026-12-18，契约见 §16）**——能力协商（显示器列表 / 文件传输 / 声音位）、多屏选择与切换信令、文件传输提议台账与审计；**未做**：自研客户端本体（浏览器授权流接入、抓屏 / 注入 / 媒体管线，含多屏切换的抓屏侧执行、文件数据通道、WASAPI 抓声）、R0 spike 真机延迟验证、管理端会话页面。客户端不存在前，会话信令只有接口与状态机、没有端到端连通结论。（同日评审追加：①自研客户端对接面板用户系统与套餐——浏览器授权流登录为主路径、登记码降为兜底，远程桌面按套餐权益授权；②承载隧道不绑死 WireGuard，OpenVPN 组网同为一等路径。）本稿是 `docs/design/wireguard-p2p-client.md` 的续篇：组网（wireguard-mesh）与自研客户端（wireguard-p2p-client）的控制面、直连 / 中继状态机已定，本稿只解决「在已有隧道之上，远程桌面怎么做」。面板只做授权与会话信令，不进媒体路径。
 >
 > 一句话方案：**远程桌面是自研客户端的一个应用层角色：被控端（host）与主控端（controller）都是自研客户端，客户端经浏览器授权流登录面板账号（复用统一登录页，登记码兜底）拿到设备令牌、按套餐权益建会话；媒体走 WebRTC（pion）跑在隧道地址上——WireGuard 组网（可直连）或 OpenVPN 隧道（仅中继）均可承载，输入 / 剪贴板走 WebRTC 数据通道；面板只负责会话信令、同意模式校验与审计。v1 只做 Windows host + Windows controller 的最小闭环，目标是「能用、延迟可接受」，不对标 UU 的帧率与画质。**
 
@@ -220,3 +220,58 @@ host 侧三档，按设备设置：
 - **Q4 是否并行评估 RustDesk 路线**：建议 **R0 设一个限时 spike 同时验证两条路**——主线按本稿的 pion 路线走；备选路线只评估「直接集成 RustDesk 协议栈 / 客户端组件」的可行性（它是 Rust 栈，与 Go 客户端的集成方式只有进程级拼装或整体换栈，且其协议与本项目的设备授权模型要再做一层映射）。spike 给结论即可，不等它、不押它；只有当主线延迟实测不达标时才认真考虑换路线（与 §8 留档小节的自研协议触发条件是两条不同的备选，别混）。
 - **Q5 v1 画质目标**：建议**流畅优先**——自适应顺序先保帧率与延迟、画质让步（§7）；若选画质优先（办公看文档 / 代码的文字锐利度优先），降级顺序要反过来（先降帧率保分辨率与码率），请二选一。
 - **Q6 套餐开关粒度**：建议**总开关 + 并发限额一起做**（§5）：只有总开关时，一个开了权益的账号能同时拉起多路中继高码率会话，节点带宽没有闸；并发限额默认每用户 2 路、套餐模板可调，实现成本低。若评审认为 v1 只做总开关，限额就只留口径不实现——但建议一次做齐，免得上线后补闸还要再动套餐模板与校验点。
+
+## 16. R2/R3 信令契约（面板实现，2026-12-18）
+
+本节是 §12 里 R2 多屏与 R3 文件互传 / 声音回传的**面板信令部分**的落地契约（客户端的抓屏切换执行、数据通道传文件、WASAPI 抓声仍是客户端批次，未做）。权益口径不变：三样都跟随既有 `rd_enabled` 权益与并发计数，不新增门控；发起侧校验顺序沿用 §10，新增协商校验接在「可达 + 被控开关」之后、同意校验之前，预检拒绝同样落 rejected 行留痕（`presented=false`）。
+
+### 能力协商
+
+- **上报**：被控端在 `POST /wg-client/rd/settings` 里带 `capabilities`（出现即整体替换，客户端在启动与变更时全量重报；不带 = 无新消息）：
+  ```json
+  {"capabilities": {"displays": [{"id": "d1", "width": 1920, "height": 1080, "primary": true}], "fileTransfer": true, "audio": true}}
+  ```
+  校验：`displays` ≤ 16 条、每条 `id` 非空且 ≤ 64 字符、同一报告内不重复、宽高 0–16384；违规 400 拒绝整份声明。
+- **存储**：`rd_devices` 存最新一份报告（JSON 列 + 「已上报」标记）；从未上报与上报空能力集是两回事，前者是 v1 客户端。
+- **下发**：`GET /wg-client/rd/settings` 回 `capabilities`（未上报为 `null`）；`GET /wg-client/rd/hosts` 每条带 `capabilities`；会话视图带 `hostCapabilities`（按被控最新报告实时解析）。
+- **降级**：未上报能力的被控 = v1 语义——单块隐式显示器（会话 `displayId` 恒为 `""`）、无文件传输、无声音。请求一律按此降级、不报错：声音请求静默协商为关、未点名显示器时默认显示器为空；**唯一例外**是点名一个未上报的 `displayId`，明确拒绝（下文 `invalid_display`），因为那不是降级、是寻址错误。
+
+### 多屏（R2）
+
+- **发起选屏**：`POST /wg-client/rd/sessions` 可带 `selectedDisplayId`（与 `audioEnabled`，见声音节）。`selectedDisplayId` 必须在被控上报的 `displays` 内，否则 **400 `invalid_display`** 并落预检拒绝行；未带时默认主显示器（无主屏标记取第一块；v1 被控为 `""`）。协商结果落 `rd_sessions.display_id`。
+- **会话中切换**：`POST /wg-client/rd/sessions/:id/display`，请求体 `{"displayId": "d2"}`。主控专属（被控调用按会话不存在处理，与 respond 端点的角色口径一致）；会话须 `accepted`，否则 **409 `session_not_active`**；`displayId` 非法（含空）**400 `invalid_display`**。切换落库 `display_id` 并累加 `display_switches`，被控经 inbox 的 `session_update` 感知新值——**会话视图本身即切换信令**，不另设消息通道；切到当前显示器是 no-op、不计数。
+- **审计**：`rd_sessions.display_id`（当前显示器）+ `display_switches`（切换次数）随会话视图与管理端台账一并可见。
+
+### 文件传输（R3）
+
+文件字节走会话数据通道在两台设备之间直传，**永不经过面板**；面板只中继提议 / 应答 / 完成三段信令并记元数据台账（新表 `rd_file_transfers`）。
+
+- **提议**：`POST /wg-client/rd/sessions/:id/transfers`
+  ```json
+  {"fileName": "logs.zip", "size": 12345, "sha256": "<64 位 hex>", "direction": "to_host"}
+  ```
+  `direction` 是文件落点：`to_host` = 主控发、被控收；`to_controller` = 被控发、主控收。**提议方恒为发送方**，方向与角色不符 **400 `invalid_direction`**。字段形状问题（文件名为空 / 超 255 字 / 含路径分隔符、`size` 缺失或为负、`sha256` 非 64 位 hex）一律 400 且**不落库**（sha256 大小写不敏感、落库统一小写）。会话非 `accepted` → **409 `session_not_active`**。
+- **面板预检（拒绝也落库留痕）**，在字段校验之后、生成 `proposed` 行之前：
+  - 被控未上报文件传输能力（含 v1 被控）→ **403 `file_transfer_unsupported`**，落 `rejected` 行（`reason=file_transfer_unsupported`）；
+  - `size` 超过单文件上限 → **413 `file_too_large`**，落 `rejected` 行（`reason=file_too_large`）。上限是设置项 **`rd_file_transfer_max_bytes`**（字节），未设或非法时默认 **2 GiB**。
+- **应答**：`POST /wg-client/rd/transfers/:tid/respond`，请求体 `{"accept": true|false}`。仅接收方能应答（提议方与第三方一律 404 `transfer_not_found`，与会话的无线索口径一致）；非 `proposed` 状态 → **409 `transfer_closed`**。拒绝落 `reason=receiver_rejected`。
+- **完成回报**：`POST /wg-client/rd/transfers/:tid/complete`，请求体 `{"success": true, "bytesTransferred": 12345, "reason": ""}`。会话任一方可报，**首个终态回报为准**：`proposed` 未接受时报完成 → **409 `transfer_not_accepted`**；已终态再报 → **409 `transfer_closed`**。落库状态 `completed` / `failed`；**字节数以完成回报为准**（面板看不见数据通道），成功且未报字节数时按提议 `size` 记。
+- **发现通道**：inbox 新增 `transfer_update` 事件（载完整传输视图，与会话事件同一长轮询、同一 24 小时终态保留口径）；`GET /wg-client/rd/sessions/:id/transfers` 是会话传输台账的补读。
+- **审计字段**：双方用户 / 设备、方向、文件名、大小、sha256、状态机（`proposed / accepted / rejected / completed / failed`）、拒绝 / 失败原因、完成回报字节数、起止时间。
+
+### 声音回传（R3）
+
+仅能力位协商：被控以 `capabilities.audio` 上报，主控在发起时以 `audioEnabled` 表达意愿，协商结果 = 意愿 **AND** 被控能力，落 `rd_sessions.audio_enabled` 并随会话视图下发。音频轨本身走 WebRTC（§8），面板不处理任何音频数据。
+
+### 拒绝码汇总（本批新增）
+
+| 码 | HTTP | 出现点 |
+|---|---|---|
+| `invalid_display` | 400 | 发起选屏 / 会话中切换：displayId 不在被控上报列表内 |
+| `invalid_direction` | 400 | 文件提议：方向与提议方角色不符（或方向值非法） |
+| `file_transfer_unsupported` | 403 | 文件提议：被控未上报文件传输能力（落 rejected 行） |
+| `file_too_large` | 413 | 文件提议：超过 `rd_file_transfer_max_bytes`（落 rejected 行） |
+| `session_not_active` | 409 | 切屏 / 文件提议：会话不在 accepted |
+| `transfer_not_found` | 404 | 传输应答 / 回报 / 读取：非当事人（或不存在） |
+| `transfer_not_accepted` | 409 | 完成回报：传输尚在 proposed |
+| `transfer_closed` | 409 | 应答 / 完成回报：传输已终态（或应答时已非 proposed） |
