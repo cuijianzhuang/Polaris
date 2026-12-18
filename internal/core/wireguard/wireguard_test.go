@@ -23,10 +23,14 @@ type fakeOps struct {
 	routes  map[string][]string
 	removed []string
 	err     error
+	// states is the fake kernel peer table Peers() reads back;
+	// tests drive metering by rewriting it between collects.
+	states   map[string][]PeerState
+	peersErr error
 }
 
 func newFakeOps() *fakeOps {
-	return &fakeOps{ensured: map[string]Interface{}, peers: map[string][]Peer{}, routes: map[string][]string{}}
+	return &fakeOps{ensured: map[string]Interface{}, peers: map[string][]Peer{}, routes: map[string][]string{}, states: map[string][]PeerState{}}
 }
 
 func (f *fakeOps) EnsureInterface(ctx context.Context, cfg Interface) error {
@@ -57,6 +61,13 @@ func (f *fakeOps) RemoveInterface(ctx context.Context, name string) error {
 	f.removed = append(f.removed, name)
 	delete(f.ensured, name)
 	return nil
+}
+
+func (f *fakeOps) Peers(ctx context.Context, name string) ([]PeerState, error) {
+	if f.peersErr != nil {
+		return nil, f.peersErr
+	}
+	return append([]PeerState(nil), f.states[name]...), nil
 }
 
 // recordCmd swaps the package runCmd for a recorder: -C checks fail
@@ -196,8 +207,8 @@ func TestWGRenderApplySyncsInterfacePeersRoutesAndNAT(t *testing.T) {
 	if !st.Running || st.Inbounds != 1 || st.Error != "" {
 		t.Fatalf("health = %+v, want running with 1 inbound", st)
 	}
-	if a.PerUserTraffic() {
-		t.Fatal("batch 0 must not claim per-user traffic (metering is batch 2)")
+	if !a.PerUserTraffic() {
+		t.Fatal("batch 2 meters per-user traffic; the adapter must claim it")
 	}
 }
 

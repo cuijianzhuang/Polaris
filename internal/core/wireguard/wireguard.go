@@ -28,6 +28,16 @@ type instance struct {
 	hash      string
 	cfg       Interface
 	routes    []string // announced subnets of the peer set, unioned
+	// owners maps a peer public key to the panel user and pinned
+	// tunnel address Render resolved it to: the attribution table
+	// metering and sessions read the kernel counters against.
+	owners map[string]peerOwner
+}
+
+// peerOwner is one peer's panel identity for attribution.
+type peerOwner struct {
+	userID    string
+	virtualIP string
 }
 
 type Adapter struct {
@@ -40,6 +50,10 @@ type Adapter struct {
 	applied         map[string]bool      // interface names currently converged
 	appliedPolicies []natPolicy
 	stateErr        string
+	// meter holds the last-seen cumulative kernel counters per
+	// interface and peer public key (meter.go): the baseline the
+	// next CollectTraffic diffs against.
+	meter map[string]map[string]peerBase
 }
 
 func New(o core.Options) *Adapter {
@@ -47,7 +61,7 @@ func New(o core.Options) *Adapter {
 }
 
 func newAdapter(o core.Options, ops DeviceOps) *Adapter {
-	return &Adapter{opt: o, ops: ops, insts: map[string]*instance{}, applied: map[string]bool{}}
+	return &Adapter{opt: o, ops: ops, insts: map[string]*instance{}, applied: map[string]bool{}, meter: map[string]map[string]peerBase{}}
 }
 
 func (a *Adapter) Type() model.CoreType { return model.CoreWireGuard }
@@ -63,10 +77,10 @@ func (a *Adapter) Capabilities(v string) model.CapSet {
 	}
 }
 
-// PerUserTraffic: metering lands in batch 2 (design wireguard-mesh
-// §10); until then the heartbeat must not claim per-user traffic
-// for this core.
-func (a *Adapter) PerUserTraffic() bool { return false }
+// PerUserTraffic: batch 2 — the kernel peer counters are metered
+// per public key and attributed to the owning user (meter.go), so
+// the heartbeat may claim per-user traffic for this core.
+func (a *Adapter) PerUserTraffic() bool { return true }
 
 // ifaceName derives the kernel interface name from the inbound ID:
 // "wg" plus the ID's first 12 sanitised characters (IFNAMSIZ caps
@@ -119,6 +133,7 @@ func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
 		ones, _ := ipnet.Mask.Size()
 
 		peers := make([]Peer, 0, len(in.Users))
+		owners := make(map[string]peerOwner, len(in.Users))
 		routeSet := map[string]bool{}
 		for _, u := range in.Users {
 			// The panel serves only devices with a live key and a
@@ -135,6 +150,7 @@ func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
 				}
 			}
 			peers = append(peers, Peer{PublicKey: u.WGPubKey, PresharedKey: u.WGPresharedKey, AllowedIPs: allowed})
+			owners[u.WGPubKey] = peerOwner{userID: u.ID, virtualIP: u.VPNStaticIP}
 		}
 		sort.Slice(peers, func(i, j int) bool { return peers[i].PublicKey < peers[j].PublicKey })
 		routes := make([]string, 0, len(routeSet))
@@ -155,7 +171,7 @@ func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
 		sum := sha256.Sum256(sumBytes)
 		hash := hex.EncodeToString(sum[:])
 		combined[in.Tag] = hash
-		next[in.Tag] = &instance{tag: in.Tag, inboundID: in.ID, iface: cfg.Name, hash: hash, cfg: cfg, routes: routes}
+		next[in.Tag] = &instance{tag: in.Tag, inboundID: in.ID, iface: cfg.Name, hash: hash, cfg: cfg, routes: routes, owners: owners}
 		policies = append(policies, natPoliciesFor(in)...)
 	}
 	a.mu.Lock()
@@ -237,16 +253,8 @@ func (a *Adapter) AddUsers(context.Context, string, []model.User) error { return
 
 func (a *Adapter) RemoveUsers(context.Context, string, []string) error { return core.ErrNotSupported }
 
-// CollectTraffic: batch 2 (design wireguard-mesh §5) — the wgctrl
-// peer counters become TrafficDeltas there. Batch 0 reports
-// nothing rather than something wrong.
-func (a *Adapter) CollectTraffic(context.Context) ([]model.TrafficDelta, error) {
-	return nil, nil
-}
-
-func (a *Adapter) OnlineIPs(context.Context) (map[string][]string, error) {
-	return nil, nil
-}
+// CollectTraffic, OnlineIPs and OnlineWGSessions live in meter.go
+// (batch 2): they read the kernel peer table through DeviceOps.
 
 func (a *Adapter) Health(context.Context) model.CoreStatus {
 	st := model.CoreStatus{Type: model.CoreWireGuard, Version: a.opt.Version}
