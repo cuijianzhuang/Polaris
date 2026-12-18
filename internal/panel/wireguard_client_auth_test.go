@@ -80,9 +80,11 @@ func TestWGClientAuthExchangeFlow(t *testing.T) {
 	}
 	fp := wgPubFingerprint(pub)
 
-	// Signed out: the page is the sign-in prompt, no approval UI.
+	// Signed out: the page is the sign-in prompt, no approval UI,
+	// and its sign-in link carries this page as the post-login
+	// target so signing in returns here to finish the approval.
 	code, page := anon.req("GET", "/u/wg-client/authorize?deviceName=x", nil, false)
-	if code != http.StatusOK || !strings.Contains(page, "/u/login") || strings.Contains(page, "wg-confirm") {
+	if code != http.StatusOK || !strings.Contains(page, "/u/login?next=%2Fu%2Fwg-client%2Fauthorize%3FdeviceName%3Dx") || strings.Contains(page, "wg-confirm") {
 		t.Fatalf("signed-out authorize page: %d, has confirm=%v", code, strings.Contains(page, "wg-confirm"))
 	}
 
@@ -412,4 +414,29 @@ func wgRawDo(t *testing.T, base, token, method, path string) (int, http.Header, 
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
 	return resp.StatusCode, resp.Header, body
+}
+
+// The post-login target whitelist: the shop and the client
+// authorization page (with its device parameters) are the only
+// next values honored; everything else — above all absolute and
+// protocol-relative URLs — falls back to the portal home so the
+// sign-in page can never become an open redirect.
+func TestPortalNextTarget(t *testing.T) {
+	auth := "/u/wg-client/authorize?deviceName=pc&platform=windows&state=xyz"
+	cases := map[string]string{
+		"":                       "/u",
+		shopWebPath:              shopWebPath,
+		auth:                     auth,
+		"/u/wg-client/authorize": "/u/wg-client/authorize",
+		"https://evil.example/u/wg-client/authorize": "/u",
+		"//evil.example/u/wg-client/authorize":       "/u",
+		"/u/wg-client/authorize/confirm":             "/u",
+		"/u/subscription":                            "/u",
+		"/admin":                                     "/u",
+	}
+	for in, want := range cases {
+		if got := portalNextTarget(in); got != want {
+			t.Errorf("portalNextTarget(%q) = %q, want %q", in, got, want)
+		}
+	}
 }
