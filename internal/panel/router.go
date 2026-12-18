@@ -182,6 +182,7 @@ func (s *Server) Router() http.Handler {
 		r.POST(portalPath+"/vpn/wg/devices", s.portalGate(decoy, s.portalWGDeviceAdd))
 		r.POST(portalPath+"/vpn/wg/devices/rename", s.portalGate(decoy, s.portalWGDeviceRename))
 		r.POST(portalPath+"/vpn/wg/devices/revoke", s.portalGate(decoy, s.portalWGDeviceRevoke))
+		r.POST(portalPath+"/vpn/wg/register-code", s.portalGate(decoy, s.portalWGRegisterCode))
 		r.GET(portalPath+"/vpn/wg-dl/:token", s.portalWGDownloadByToken)
 		r.POST(portalPath+"/vpn/totp/setup", s.portalGate(decoy, s.portalTOTPSetup))
 		r.GET(portalPath+"/vpn/totp/qr", s.portalGate(decoy, s.portalTOTPQR))
@@ -260,6 +261,15 @@ func (s *Server) Router() http.Handler {
 	// HA join endpoints use one-time join tokens, never the admin session.
 	api.GET("/ha/join-config", s.haJoinAuth, s.haJoinConfig)
 	api.POST("/ha/peers", s.haJoinAuth, s.haRegisterPeer)
+	// WireGuard self-built-client control plane (design
+	// wireguard-p2p-client §5): registration codes and device
+	// tokens are the credentials here, never the admin session.
+	api.POST("/wg-client/register", s.wgClientRegister)
+	api.GET("/wg-client/inbounds", s.wgClientInbounds)
+	api.POST("/wg-client/endpoints", s.wgClientReportEndpoints)
+	api.GET("/wg-client/peers", s.wgClientPeers)
+	api.POST("/wg-client/reregister", s.wgClientReregister)
+	api.POST("/wg-client/logout", s.wgClientLogout)
 
 	p := api.Group("", s.authRequired, s.adminRoleGuard, s.scopeGuard, s.licenseManagementGuard, s.trackChanges, s.idempotency)
 	p.GET("/websites", s.listWebsites)
@@ -502,6 +512,7 @@ func (s *Server) Router() http.Handler {
 	p.POST("/users/:id/wg-key/reissue", s.reissueWGKeyHandler)
 	p.DELETE("/users/:id/wg-key", s.revokeWGKeyHandler)
 	p.PUT("/users/:id/wg-key/device-name", s.renameWGDeviceHandler)
+	p.POST("/users/:id/wg-key/register-code", s.issueWGRegCodeHandler)
 	p.GET("/users/:id/ovpn-client-net", s.getOVPNClientNetHandler)
 	p.PUT("/users/:id/ovpn-client-net", s.putOVPNClientNetHandler)
 	p.POST("/users/:id/reset-game-usage", s.resetUserGameUsage)
