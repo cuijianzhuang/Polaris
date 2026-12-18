@@ -29,9 +29,20 @@ export default function SidebarAccount({ name, role, avatarURL, folded, security
   const place = () => {
     if (!trigger.current || !list.current) return
     const rect = trigger.current.getBoundingClientRect()
-    const left = folded && innerWidth > 760 ? rect.right + 12 : rect.left
     const bottom = Math.max(12, innerHeight - rect.top + 8)
-    list.current.style.left = `${Math.min(Math.max(12, left), innerWidth - Math.min(260, innerWidth - 24) - 12)}px`
+    if (!folded && innerWidth <= 760) {
+      // Mobile drawer: the panel is part of the drawer, not a floating
+      // card — match the account bar's box exactly, or the fixed 260px
+      // width starts at the trigger and spills past the drawer's edge
+      // onto the page behind it.
+      const bar = trigger.current.closest('.side-account-bar')?.getBoundingClientRect() ?? rect
+      list.current.style.left = `${bar.left}px`
+      list.current.style.width = `${bar.width}px`
+    } else {
+      list.current.style.width = ''
+      const left = folded && innerWidth > 760 ? rect.right + 12 : rect.left
+      list.current.style.left = `${Math.min(Math.max(12, left), innerWidth - Math.min(260, innerWidth - 24) - 12)}px`
+    }
     list.current.style.bottom = `${bottom}px`
     list.current.style.maxHeight = `${Math.max(80, innerHeight - bottom - 12)}px`
   }
