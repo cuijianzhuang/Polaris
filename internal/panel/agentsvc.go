@@ -459,6 +459,13 @@ type nodeProgress struct {
 
 const progressLinger = time.Minute
 
+// progressStale bounds an active progress that stops updating. Live
+// activities report at least on every stage change and downloads on a
+// sub-second cadence, so ten silent minutes mean the terminal report
+// was lost (the agent restarted mid-upgrade, or died) — without this
+// the node card shows the frozen activity forever.
+const progressStale = 10 * time.Minute
+
 func (s *Server) handleProgress(nodeID string, p *polarisv1.Progress) {
 	s.hbMu.Lock()
 	if s.progress == nil {
@@ -488,6 +495,14 @@ func (s *Server) nodeProgressFor(nodeID string) *nodeProgress {
 			return nil
 		}
 		p = &shared
+	}
+	if p.Active && time.Since(p.At) > progressStale {
+		s.hbMu.Lock()
+		if cur := s.progress[nodeID]; cur != nil && cur.At.Equal(p.At) {
+			delete(s.progress, nodeID)
+		}
+		s.hbMu.Unlock()
+		return nil
 	}
 	linger := progressLinger
 	if p.Error != "" {

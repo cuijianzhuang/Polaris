@@ -29,15 +29,24 @@ func TestProgressTracker(t *testing.T) {
 		t.Fatalf("activity ended by the inner end: %+v", s)
 	}
 	end(errors.New("boom"))
-	if p.snapshot() != nil {
-		t.Fatal("activity still running after end")
+	if s := p.snapshot(); s == nil || s.Active || s.Error != "boom" || s.Rev != 7 {
+		t.Fatalf("terminal state not kept for reconnect resend: %+v", s)
+	}
+	firstRun := len(got) // messages of the first activity, terminal one last
+	end2 := p.begin(8, "再次应用")
+	if s := p.snapshot(); s == nil || !s.Active || s.Rev != 8 {
+		t.Fatalf("new activity did not replace the terminal state: %+v", s)
+	}
+	end2(nil)
+	if s := p.snapshot(); s == nil || s.Active || s.Error != "" {
+		t.Fatalf("clean terminal state not kept: %+v", s)
 	}
 
 	if len(got) < 4 {
 		t.Fatalf("too few messages: %d", len(got))
 	}
 	var sawDone bool
-	for _, m := range got[:len(got)-1] {
+	for _, m := range got[:firstRun-1] {
 		if !m.Active || m.Rev != 7 || m.StartedAt == 0 {
 			t.Fatalf("bad running message: %+v", m)
 		}
@@ -48,10 +57,10 @@ func TestProgressTracker(t *testing.T) {
 	if !sawDone {
 		t.Fatal("final byte count not reported")
 	}
-	if n := len(got); n > 8 {
-		t.Fatalf("byte updates not throttled: %d messages", n)
+	if firstRun > 8 {
+		t.Fatalf("byte updates not throttled: %d messages", firstRun)
 	}
-	last := got[len(got)-1]
+	last := got[firstRun-1]
 	if last.Active || last.Error != "boom" || last.Rev != 7 {
 		t.Fatalf("bad final message: %+v", last)
 	}
