@@ -50,6 +50,14 @@ type User struct {
 	WGPubKey       string   `json:"wgPubKey,omitempty"`
 	WGPresharedKey string   `json:"wgPsk,omitempty"`
 	WGSubnets      []string `json:"wgSubnets,omitempty"`
+	// WGGroup is the name of the inbound's WireGuard group this
+	// user belongs to (design wireguard-mesh §4.3, batch 3),
+	// resolved by the panel from the inbound's WGGroupRules: the
+	// adapter's graded FORWARD policy keys on it. "" means the user
+	// is in no group; under graded enforcement they then form a
+	// singleton group of their own devices. Only populated when the
+	// inbound defines groups.
+	WGGroup string `json:"wgGroup,omitempty"`
 	// OVPNSubnets are the LAN subnets behind this user's client that
 	// the user announces into the tunnel (ccd iroute + server route).
 	// OVPNPushRoutes / OVPNPushDNS are per-user push options rendered

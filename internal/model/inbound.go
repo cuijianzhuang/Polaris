@@ -306,9 +306,21 @@ type ProtocolSpec struct {
 	// WGClientToClient allows peer-to-peer forwarding through the
 	// server (design §4.3): off means the adapter's FORWARD policy
 	// drops pool->pool traffic; on means peers (and their announced
-	// subnets) can reach each other. Graded inter-client rules are
-	// batch 3 and deliberately not modelled yet.
+	// subnets) can reach each other, graded by WGGroupRules when
+	// those define groups.
 	WGClientToClient bool `json:"wgClientToClient,omitempty"`
+	// WGGroupRules grades client-to-client reachability when
+	// WGClientToClient is on (design §4.3/§7, batch 3): named groups
+	// of panel users plus undirected allow pairs between groups.
+	// With groups defined, a device reaches only devices of its own
+	// group (or of a group paired with its group in Allow); a user
+	// in no group forms a singleton group of their own devices.
+	// Nil (or no groups) keeps the plain boolean behaviour: every
+	// peer reaches every peer. Enforced by the adapter's FORWARD
+	// rules keyed on pinned tunnel addresses (every mesh device
+	// owns one), with announced subnets following their gateway
+	// device's group.
+	WGGroupRules *WGGroupRules `json:"wgGroupRules,omitempty"`
 	// WGRoutes are extra CIDRs pushed into every client config's
 	// mesh-mode AllowedIPs (design §6): networks reachable through
 	// this server beyond the pool and the announced device subnets.
@@ -356,6 +368,117 @@ func (p *ProtocolSpec) EffectiveOVPNInterClient() string {
 		return OVPNInterAll
 	}
 	return OVPNInterOff
+}
+
+// WGGroup is one named group of a WireGuard inbound's graded
+// inter-client rules: a display name plus the panel user IDs that
+// belong to it. Membership is a partition — a user sits in at most
+// one group of an inbound (validated at save time).
+type WGGroup struct {
+	Name    string   `json:"name"`
+	Members []string `json:"members,omitempty"`
+}
+
+// WGGroupAllow is one undirected inter-group allowance: devices of
+// group A may reach devices of group B and vice versa. Intra-group
+// reachability needs no entry (same group always reaches).
+type WGGroupAllow struct {
+	A string `json:"a"`
+	B string `json:"b"`
+}
+
+// WGGroupRules is the graded inter-client rule set of a WireGuard
+// inbound (see ProtocolSpec.WGGroupRules).
+type WGGroupRules struct {
+	Groups []WGGroup      `json:"groups,omitempty"`
+	Allow  []WGGroupAllow `json:"allow,omitempty"`
+}
+
+// Validate checks the rule set's internal consistency: group names
+// present and unique, members present, no user in two groups,
+// allow pairs referencing defined groups, never a group paired
+// with itself, no duplicate pair in either direction. Member user
+// IDs are only checked for shape here; existence is the panel's
+// save-time check (prepareWGPolicy), the same split OpenVPN uses
+// for its group names.
+func (r *WGGroupRules) Validate() error {
+	if r == nil {
+		return nil
+	}
+	known := map[string]bool{}
+	memberOf := map[string]string{}
+	for _, g := range r.Groups {
+		name := strings.TrimSpace(g.Name)
+		if name == "" {
+			return fmt.Errorf("wireguard group name must not be empty")
+		}
+		if known[name] {
+			return fmt.Errorf("wireguard group %q is defined twice", name)
+		}
+		known[name] = true
+		inGroup := map[string]bool{}
+		for _, m := range g.Members {
+			if strings.TrimSpace(m) == "" {
+				return fmt.Errorf("wireguard group %q has an empty member", name)
+			}
+			if inGroup[m] {
+				return fmt.Errorf("wireguard group %q lists member %q twice", name, m)
+			}
+			inGroup[m] = true
+			if prev, dup := memberOf[m]; dup {
+				return fmt.Errorf("wireguard user %q is in both group %q and group %q", m, prev, name)
+			}
+			memberOf[m] = name
+		}
+	}
+	paired := map[string]bool{}
+	for _, a := range r.Allow {
+		x, y := strings.TrimSpace(a.A), strings.TrimSpace(a.B)
+		if x == "" || y == "" {
+			return fmt.Errorf("wireguard group allow pair needs both groups")
+		}
+		if !known[x] || !known[y] {
+			return fmt.Errorf("wireguard group allow pair %q <-> %q references an undefined group", x, y)
+		}
+		if x == y {
+			return fmt.Errorf("wireguard group allow pair %q <-> %q is intra-group; same-group traffic needs no rule", x, y)
+		}
+		key := x + "\x00" + y
+		if x > y {
+			key = y + "\x00" + x
+		}
+		if paired[key] {
+			return fmt.Errorf("wireguard group allow pair %q <-> %q is listed twice", x, y)
+		}
+		paired[key] = true
+	}
+	return nil
+}
+
+// WGGroupsActive reports whether the inbound carries a graded
+// rule set with at least one group defined. Only then does the
+// adapter police peer-to-peer traffic per group; an empty rule set
+// (or none) leaves the WGClientToClient boolean in charge.
+func (p *ProtocolSpec) WGGroupsActive() bool {
+	return p.WGGroupRules != nil && len(p.WGGroupRules.Groups) > 0
+}
+
+// WGGroupOf returns the name of the group containing userID, or ""
+// when the user is in no group (or no rules are defined): under
+// graded enforcement an ungrouped user forms a singleton group of
+// their own devices.
+func (p *ProtocolSpec) WGGroupOf(userID string) string {
+	if p.WGGroupRules == nil {
+		return ""
+	}
+	for _, g := range p.WGGroupRules.Groups {
+		for _, m := range g.Members {
+			if m == userID {
+				return g.Name
+			}
+		}
+	}
+	return ""
 }
 
 // DefaultWGMTU is the WireGuard interface MTU used when an inbound
@@ -710,6 +833,9 @@ func (in *Inbound) Validate() error {
 			if _, ipnet, err := net.ParseCIDR(r); err != nil || ipnet.IP.To4() == nil {
 				return fmt.Errorf("wireguard pushed route %q is not a valid IPv4 CIDR", r)
 			}
+		}
+		if err := in.Protocol.WGGroupRules.Validate(); err != nil {
+			return err
 		}
 	}
 	if len(in.Extra) > 0 && !json.Valid(in.Extra) {

@@ -465,6 +465,7 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
       {user && <UserLinks userId={user.id} />}
       {user && <OVPNCertSection key={'ovpn-' + user.id} userId={user.id} />}
       {user && <WGKeySection key={'wg-' + user.id} userId={user.id} />}
+      {user && <WGClientNetSection key={'wgnet-' + user.id} userId={user.id} />}
       {user && <OVPNClientNetSection key={'ovpnnet-' + user.id} userId={user.id} />}
       {user && <NodeQuotas userId={user.id} planName={plans.find((p) => p.id === user.planId)?.name} />}
       {user && <Devices userId={user.id} limit={user.deviceLimit} />}
@@ -734,6 +735,74 @@ export function WGKeySection({ userId }: { userId: string }) {
           <GlassFieldInput value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t('新设备名，如 我的 iPhone')} />
           <GlassButton size="sm" material="tinted" disabled={busy} onClick={() => act(async () => { await post(`/users/${userId}/wg-key`, { deviceName: newName }); setNewName('') })}>{t('新增设备')}</GlassButton>
         </div>}
+        {err && <div className="sub" style={{ color: 'var(--danger, #c0392b)' }}>{err}</div>}
+      </div>
+    </details>
+  )
+}
+
+type WGClientNetRow = { inboundId: string; inboundTag: string; nodeId: string; deviceId: string; staticIp?: string; subnets: string[] }
+
+// WGClientNetSection edits the per-device, per-inbound WireGuard
+// subnet announcements (batch 3): the LAN segments behind a device
+// that the mesh may reach through it. One CIDR per line. The panel
+// validates and rejects overlaps with the pool and with other
+// devices' announcements on the same inbound; the error surfaces
+// inline. Saving re-dispatches the inbound's spec.
+export function WGClientNetSection({ userId }: { userId: string }) {
+  const data = useLoad((signal) => get<{ wgClientNet: WGClientNetRow[] }>(`/users/${userId}/wg-client-net`, signal), [userId])
+  const keys = useLoad((signal) => get<{ wgKeys?: WGKeyRow[] }>(`/users/${userId}/wg-key`, signal), [userId])
+  const inbounds = useLoad((signal) => get<Inbound[]>(`/inbounds?core=wireguard`, signal), [])
+  const [deviceId, setDeviceId] = useState('')
+  const [inboundId, setInboundId] = useState('')
+  const [subnets, setSubnets] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [saved, setSaved] = useState(false)
+  const rows = data.data?.wgClientNet ?? []
+  const devices = keys.data?.wgKeys ?? []
+  const ins = inbounds.data ?? []
+  const deviceIDs: string[] = []
+  for (const d of [...devices.map((k) => k.deviceId ?? ''), ...rows.map((r) => r.deviceId)]) {
+    if (!deviceIDs.includes(d)) deviceIDs.push(d)
+  }
+  if (!deviceIDs.includes('')) deviceIDs.unshift('')
+  const devLabel = (id: string) => {
+    const k = devices.find((x) => (x.deviceId ?? '') === id)
+    const base = k?.deviceName || (id ? t('未命名设备') : t('默认设备'))
+    return id ? `${base} · ~${id}` : base
+  }
+  const pick = (dev: string, inb: string) => {
+    setDeviceId(dev); setInboundId(inb); setSaved(false)
+    const r = rows.find((x) => x.inboundId === inb && x.deviceId === dev)
+    setSubnets((r?.subnets ?? []).join('\n'))
+  }
+  const save = async () => {
+    setBusy(true); setErr(''); setSaved(false)
+    try {
+      await put(`/users/${userId}/wg-client-net`, { inboundId, deviceId, subnets: subnets.split(/[\n,]/).map((x) => x.trim()).filter(Boolean) })
+      setSaved(true); data.reload()
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+  }
+  const cur = rows.find((x) => x.inboundId === inboundId && x.deviceId === deviceId)
+  return (
+    <details className="more" open={rows.length > 0}>
+      <summary>{t('WireGuard 组网（子网宣告）')}</summary>
+      <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
+        <div className="hint">{t('子网宣告：该设备背后的局域网段（如家里 192.168.1.0/24），经隧道可被有权互通的设备访问（需入站开启客户端互访；有分组时跟随设备所属分组）。不能与地址池或同入站其他设备的宣告重叠。每行一个 CIDR，清空保存即取消宣告。')}</div>
+        <GlassSelectField value={deviceId} onChange={(e) => pick(e.target.value, inboundId)}>
+          {deviceIDs.map((id) => <option key={id} value={id}>{devLabel(id)}</option>)}
+        </GlassSelectField>
+        <GlassSelectField value={inboundId} onChange={(e) => pick(deviceId, e.target.value)}>
+          <option value="">{t('选择 WireGuard 入站')}</option>
+          {ins.map((i) => <option key={i.id} value={i.id}>{i.tag}</option>)}
+        </GlassSelectField>
+        {cur?.staticIp && <div className="hint">{t('钉住地址')} <span className="mono">{cur.staticIp}</span></div>}
+        <textarea className="input mono" rows={3} value={subnets} onChange={(e) => setSubnets(e.target.value)} placeholder={'192.168.1.0/24'} disabled={!inboundId} />
+        <div className="row">
+          <GlassButton size="sm" material="tinted" disabled={busy || !inboundId} onClick={save}>{t('保存组网配置')}</GlassButton>
+          {saved && <span className="sub">{t('已保存')}</span>}
+        </div>
         {err && <div className="sub" style={{ color: 'var(--danger, #c0392b)' }}>{err}</div>}
       </div>
     </details>

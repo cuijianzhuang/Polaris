@@ -2,7 +2,8 @@
 // cannot serve are greyed out; the matrix comes from GET /capabilities.
 import type { CapSet, Certificate, CoreType, Protocol, ProtocolSpec, Security, SecuritySpec, SniffSpec, Transport, TransportSpec } from '../types'
 import { coreLabel, protoLabel, secLabel, transLabel } from '../format'
-import { Field, Switch, TagInput, fromLines } from './ui'
+import { Field, Switch, TagInput, fromLines, useLoad } from './ui'
+import { get } from '../api'
 import { useEffect, useState } from 'react'
 import { ECHField, RealityAdvanced, RealityScanner, SniffExtras, TestSeed, VlessEncryption, hasFeature } from './XrayExtras'
 import InboundPresetBar from './InboundPresets'
@@ -25,6 +26,127 @@ function OVPNGroupRulesInput({ rules, onRules }: { rules: { from: string; to: st
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rules])
   return <textarea id="f-ovpn-group-rules" className="input mono" rows={3} value={text} onChange={(e) => { setText(e.target.value); onRules(parse(e.target.value)) }} placeholder={'staff -> guests'} />
+}
+
+type WGGroupRulesValue = { groups: { name: string; members: string[] }[]; allow: { a: string; b: string }[] }
+
+// WGGroupRulesEditor edits a WireGuard inbound's graded inter-client
+// groups (batch 3): named groups of panel users plus undirected
+// allow pairs between groups. Membership is a partition — adding a
+// user to a group moves them out of whichever group held them.
+// Member search is server-side (/users?q=), so large user bases
+// never render in full; existing members resolve their names lazily
+// through GET /users/:id. Emitting zero groups clears the field
+// (undefined), which is the model's "no grading" state.
+function WGGroupRulesEditor({ value, onChange }: { value?: WGGroupRulesValue; onChange: (v: WGGroupRulesValue | undefined) => void }) {
+  const groups = value?.groups ?? []
+  const allow = value?.allow ?? []
+  const [newGroup, setNewGroup] = useState('')
+  const [names, setNames] = useState<Record<string, string>>({})
+  const [q, setQ] = useState('')
+  const [target, setTarget] = useState('')
+  const results = useLoad((signal) => get<{ items: { id: string; username: string }[] }>(`/users?limit=20&q=${encodeURIComponent(q)}`, signal), [q])
+  const memberIDs = groups.flatMap((g) => g.members)
+  useEffect(() => {
+    let live = true
+    for (const id of memberIDs) {
+      if (names[id]) continue
+      get<{ username?: string }>(`/users/${id}`).then((u) => { if (live && u?.username) setNames((m) => ({ ...m, [id]: u.username! })) }).catch(() => {})
+    }
+    return () => { live = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memberIDs.join(',')])
+  const emit = (gs: { name: string; members: string[] }[], al: { a: string; b: string }[]) => {
+    if (gs.length === 0) { onChange(undefined); return }
+    onChange({ groups: gs, allow: al.filter((p) => gs.some((g) => g.name === p.a) && gs.some((g) => g.name === p.b)) })
+  }
+  const setGroups = (gs: { name: string; members: string[] }[]) => emit(gs, allow)
+  const addGroup = () => {
+    const name = newGroup.trim()
+    if (!name || groups.some((g) => g.name === name)) return
+    setNewGroup('')
+    setGroups([...groups, { name, members: [] }])
+  }
+  const renameGroup = (old: string, next: string) => {
+    const name = next.trim()
+    if (!name || name === old || groups.some((g) => g.name === name)) return
+    emit(groups.map((g) => (g.name === old ? { ...g, name } : g)), allow.map((p) => ({ a: p.a === old ? name : p.a, b: p.b === old ? name : p.b })))
+  }
+  const removeGroup = (name: string) => setGroups(groups.filter((g) => g.name !== name))
+  const addMember = (id: string, username: string) => {
+    const to = target || groups[0]?.name
+    if (!to) return
+    setNames((m) => ({ ...m, [id]: username }))
+    setGroups(groups.map((g) => {
+      const members = g.members.filter((m) => m !== id)
+      return g.name === to ? { ...g, members: [...members, id] } : { ...g, members }
+    }))
+  }
+  const removeMember = (group: string, id: string) => setGroups(groups.map((g) => (g.name === group ? { ...g, members: g.members.filter((m) => m !== id) } : g)))
+  const togglePair = (a: string, b: string, on: boolean) => {
+    const rest = allow.filter((p) => !((p.a === a && p.b === b) || (p.a === b && p.b === a)))
+    emit(groups, on ? [...rest, { a, b }] : rest)
+  }
+  const pairOn = (a: string, b: string) => allow.some((p) => (p.a === a && p.b === b) || (p.a === b && p.b === a))
+  const groupOf = (id: string) => groups.find((g) => g.members.includes(id))?.name
+  return (
+    <div style={{ display: 'grid', gap: 8 }}>
+      {groups.map((g) => (
+        <div key={g.name} style={{ display: 'grid', gap: 4 }}>
+          <div className="row" style={{ flexWrap: 'nowrap' }}>
+            <GlassFieldInput defaultValue={g.name} onBlur={(e) => renameGroup(g.name, e.target.value)} placeholder={t('分组名')} style={{ width: 160 }} />
+            <span className="sub">{t('{n} 名成员', { n: g.members.length })}</span>
+            <GlassButton size="sm" danger onClick={() => removeGroup(g.name)}>{t('删除分组')}</GlassButton>
+          </div>
+          <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+            {g.members.length === 0 && <span className="sub">{t('暂无成员，用下方搜索添加')}</span>}
+            {g.members.map((id) => (
+              <span key={id} className="row" style={{ gap: 4, border: '1px solid var(--line)', borderRadius: 999, padding: '2px 4px 2px 10px' }}>
+                <span className="small">{names[id] ?? id}</span>
+                <GlassButton size="sm" onClick={() => removeMember(g.name, id)}>×</GlassButton>
+              </span>
+            ))}
+          </div>
+        </div>
+      ))}
+      <div className="row">
+        <GlassFieldInput value={newGroup} onChange={(e) => setNewGroup(e.target.value)} placeholder={t('新分组名，如 家庭')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addGroup() } }} />
+        <GlassButton size="sm" material="tinted" disabled={!newGroup.trim()} onClick={addGroup}>{t('新增分组')}</GlassButton>
+      </div>
+      {groups.length > 0 && (
+        <>
+          <div className="row">
+            <GlassFieldInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('搜索用户（用户名 / 邮箱）')} />
+            <GlassSelectField value={target || groups[0].name} onChange={(e) => setTarget(e.target.value)}>
+              {groups.map((g) => <option key={g.name} value={g.name}>{t('加入「{g}」', { g: g.name })}</option>)}
+            </GlassSelectField>
+          </div>
+          {q.trim() && (
+            <div style={{ display: 'grid', gap: 4 }}>
+              {(results.data?.items ?? []).map((u) => (
+                <div key={u.id} className="row" style={{ flexWrap: 'nowrap' }}>
+                  <span className="small" style={{ flex: 1, minWidth: 0 }}>{u.username}{groupOf(u.id) ? <span className="mute"> · {t('已在「{g}」', { g: groupOf(u.id)! })}</span> : null}</span>
+                  <GlassButton size="sm" onClick={() => addMember(u.id, u.username)}>{t('加入')}</GlassButton>
+                </div>
+              ))}
+              {results.data && results.data.items.length === 0 && <span className="sub">{t('没有匹配的用户')}</span>}
+            </div>
+          )}
+          {groups.length > 1 && (
+            <div style={{ display: 'grid', gap: 4 }}>
+              <span className="sub">{t('组间放行（勾选的组对可双向互通；组内天然互通，未分组用户仅自己设备互通）')}</span>
+              {groups.map((a, i) => groups.slice(i + 1).map((b) => (
+                <label key={a.name + '|' + b.name} className="chk">
+                  <input type="checkbox" checked={pairOn(a.name, b.name)} onChange={(e) => togglePair(a.name, b.name, e.target.checked)} />
+                  {a.name} ↔ {b.name}
+                </label>
+              )))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
 }
 
 export interface InboundDraft {
@@ -359,6 +481,9 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
           </Field>
           <label className="chk full"><input type="checkbox" checked={!!p.wgClientToClient} onChange={(e) => setP({ wgClientToClient: e.target.checked })} />{t('客户端互访（设备之间及彼此宣告的子网可互通；关闭时服务端丢弃池内互访流量）')}</label>
           <label className="chk full"><input type="checkbox" checked={!!p.wgFullTunnel} onChange={(e) => setP({ wgFullTunnel: e.target.checked })} />{t('全隧道为默认下载模式（客户端 AllowedIPs = 0.0.0.0/0，全部流量走隧道；关闭时默认组网模式，下载时仍可临时切换）')}</label>
+          <Field full label={t('互访分组（分级）')} hint={t('需开启上面的客户端互访才生效。定义分组后：同组设备互通、勾选放行的组对双向互通、未分组用户仅自己的设备互通，设备宣告的子网跟随其所属分组；不定义任何分组则全部设备互通。一个用户只能在一个分组里，加入新组会自动移出原组。成员必须是已存在的用户，保存时会校验')}>
+            <WGGroupRulesEditor value={p.wgGroupRules} onChange={(v) => setP({ wgGroupRules: v })} />
+          </Field>
         </div>
       )}
 
