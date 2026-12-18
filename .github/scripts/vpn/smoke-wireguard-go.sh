@@ -32,18 +32,22 @@ BIN="$PRODUCT/wireguard-go"
 
 check_product "$PRODUCT" wireguard-go
 
-# Usage probe: with no interface argument the binary must refuse
-# and print its usage (proves the binary executes at all).
-if "$BIN" > "$WORK/usage.log" 2>&1; then
-  echo "smoke: wireguard-go with no arguments unexpectedly succeeded" >&2
+# Version probe: proves the binary executes and is the pinned
+# build. (Upstream 0.0.20250522 changed the no-argument path to
+# print usage and exit 0, so the old "no args must fail" probe no
+# longer holds; --version is explicit in this upstream version.)
+EXPECT_VER="$(basename "$TARBALL" | sed -E 's/^wireguard-go-([^-]+)-linux-.*/\1/')"
+if ! "$BIN" --version > "$WORK/version.log" 2>&1; then
+  echo "smoke: wireguard-go --version failed" >&2
+  cat "$WORK/version.log" >&2
   exit 1
 fi
-grep -qi 'wireguard-go' "$WORK/usage.log" || {
-  echo "smoke: usage output does not mention wireguard-go" >&2
-  cat "$WORK/usage.log" >&2
+grep -q "wireguard-go v$EXPECT_VER" "$WORK/version.log" || {
+  echo "smoke: version output does not match the pinned $EXPECT_VER" >&2
+  cat "$WORK/version.log" >&2
   exit 1
 }
-echo "smoke: usage probe OK"
+echo "smoke: version probe OK ($EXPECT_VER)"
 
 IFACE="wgsmoke0"
 SOCKDIR="/var/run/wireguard"
