@@ -204,6 +204,10 @@ var coreRepos = map[model.CoreType]struct{ repo, tagPrefix string }{
 	model.CoreStrongswan: {"cuijianzhuang/Polaris", "strongswan-v"},
 	// OpenVPN likewise: tags are openvpn-v<version> in the same repo.
 	model.CoreOpenVPN: {"cuijianzhuang/Polaris", "openvpn-v"},
+	// WireGuard likewise: tags are wireguard-v<version> (the
+	// wireguard-go userspace fallback; the kernel module needs no
+	// download at all).
+	model.CoreWireGuard: {"cuijianzhuang/Polaris", "wireguard-v"},
 }
 
 type latestCache struct {
@@ -246,12 +250,13 @@ var fallbackVersions = map[model.CoreType]string{
 	model.CoreCloudflared: model.CloudflaredVersion,
 	model.CoreXray:        "26.3.27", model.CoreSingbox: "1.13.5", model.CoreHysteria: "2.6.1",
 	model.CoreForwarder: "2.7.0", model.CoreMihomo: "1.19.15", model.CoreCaddy: "2.10.2", model.CoreGost: "3.2.6",
-	model.CoreStrongswan: "6.2.0",  // first self-built release (design vpn-binary-distribution Q2)
-	model.CoreOpenVPN:    "2.6.22", // first self-built release (design vpn-binary-distribution Q3)
+	model.CoreStrongswan: "6.2.0",        // first self-built release (design vpn-binary-distribution Q2)
+	model.CoreOpenVPN:    "2.6.22",       // first self-built release (design vpn-binary-distribution Q3)
+	model.CoreWireGuard:  "0.0.20230223", // wireguard-go fallback build (design wireguard-mesh §8)
 }
 
 var coreDefaultKeys = map[model.CoreType]string{model.CoreXray: "default_xray", model.CoreSingbox: "default_singbox",
-	model.CoreStrongswan: "default_strongswan", model.CoreOpenVPN: "default_openvpn"}
+	model.CoreStrongswan: "default_strongswan", model.CoreOpenVPN: "default_openvpn", model.CoreWireGuard: "default_wireguard"}
 
 // defaultCoreVersion is the version new cores get: the configured default,
 // or the newest stable release when it is "latest" (or unset).

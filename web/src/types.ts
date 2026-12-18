@@ -1,6 +1,6 @@
 export type OutboundIPStrategy = 'auto' | 'ipv4_only' | 'ipv6_only' | 'prefer_ipv4' | 'prefer_ipv6'
-export type CoreType = 'xray' | 'singbox' | 'mihomo' | 'hysteria' | 'forwarder' | 'gost' | 'caddy' | 'cloudflared' | 'strongswan' | 'openvpn' | 'auto'
-export type Protocol = 'vless' | 'vmess' | 'trojan' | 'shadowsocks' | 'hysteria2' | 'tuic' | 'anytls' | 'snell' | 'shadowtls' | 'naive' | 'socks' | 'http' | 'ikev2' | 'l2tp' | 'ipsec' | 'openvpn'
+export type CoreType = 'xray' | 'singbox' | 'mihomo' | 'hysteria' | 'forwarder' | 'gost' | 'caddy' | 'cloudflared' | 'strongswan' | 'openvpn' | 'wireguard' | 'auto'
+export type Protocol = 'vless' | 'vmess' | 'trojan' | 'shadowsocks' | 'hysteria2' | 'tuic' | 'anytls' | 'snell' | 'shadowtls' | 'naive' | 'socks' | 'http' | 'ikev2' | 'l2tp' | 'ipsec' | 'openvpn' | 'wireguard'
 export type Transport = 'tcp' | 'ws' | 'grpc' | 'httpupgrade' | 'xhttp' | 'kcp' | 'quic' | 'udp'
 export type Security = 'none' | 'tls' | 'reality'
 
@@ -21,6 +21,7 @@ export interface ProtocolSpec {
   ovpnGroupRules?: { from: string; to: string }[]; ovpnDmzUser?: string
   ovpnLocal?: string; ovpnDomain?: string; ovpnRenegSec?: number; ovpnTunMtu?: number; ovpnMssFix?: number; ovpnDco?: boolean
   ovpnLockoutThreshold?: number; ovpnLockoutWindowMin?: number; ovpnLockoutMinutes?: number
+  wgServerPublicKey?: string; wgMtu?: number; wgClientToClient?: boolean; wgRoutes?: string[]; wgFullTunnel?: boolean
 }
 export interface TransportSpec { type: Transport; path?: string; host?: string; serviceName?: string; mode?: string; headerType?: string; seed?: string; acceptProxyProtocol?: boolean }
 export interface SecuritySpec {

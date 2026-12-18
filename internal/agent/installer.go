@@ -204,6 +204,18 @@ func releaseFor(t model.CoreType, ver string) (*release, error) {
 			url:    "https://github.com/" + StatsBuildRepo + "/releases/download/openvpn-v" + v + "/" + asset,
 			binary: "openvpn", repo: StatsBuildRepo, tag: "openvpn-v" + v, digest: githubDigest,
 		}, nil
+	case model.CoreWireGuard:
+		// Self-built binary distribution: the tarball ships the
+		// single static wireguard-go binary plus the build manifest,
+		// published by this repo's wireguard.yml workflow under the
+		// wireguard-v<version> tag. wireguard-go is only the
+		// userspace fallback data plane — nodes whose kernel module
+		// is loaded never run it (see ensureWireGuardBinary).
+		asset := fmt.Sprintf("wireguard-go-%s-linux-%s.tar.gz", v, arch)
+		return &release{
+			url:    "https://github.com/" + StatsBuildRepo + "/releases/download/wireguard-v" + v + "/" + asset,
+			binary: "wireguard-go", repo: StatsBuildRepo, tag: "wireguard-v" + v, digest: githubDigest,
+		}, nil
 	case model.CoreForwarder:
 		if v == "" {
 			v = "2.7.0"
@@ -445,6 +457,16 @@ func (i *Installer) Installed(t model.CoreType) []string {
 		}
 		return out
 	}
+	if t == model.CoreWireGuard {
+		// "system" for WireGuard means the system data plane is
+		// ready without any download: the kernel module is loaded,
+		// or a distribution wireguard-go is on PATH.
+		out := i.installedDirs(t)
+		if _, ok := wgSystemReady(); ok && !slices.Contains(out, "system") {
+			out = append(out, "system")
+		}
+		return out
+	}
 	return i.installedDirs(t)
 }
 
@@ -471,6 +493,9 @@ func (i *Installer) Ensure(ctx context.Context, cs model.CoreSpec) (string, erro
 	}
 	if cs.Type == model.CoreOpenVPN {
 		return i.ensureOpenVPNBinary(ctx, cs)
+	}
+	if cs.Type == model.CoreWireGuard {
+		return i.ensureWireGuardBinary(ctx, cs)
 	}
 	bin := i.BinPath(cs.Type, cs.Version)
 	rel, relErr := releaseFor(cs.Type, cs.Version)
@@ -678,6 +703,61 @@ func (i *Installer) ensureOpenVPNBinary(ctx context.Context, cs model.CoreSpec) 
 		}
 	}
 	return bin, i.link(cs)
+}
+
+// ensureWireGuardBinary resolves the WireGuard data plane (design
+// wireguard-mesh §8). WireGuard's primary implementation is the
+// kernel module, so "installed" usually means ready with NO binary
+// at all: the returned path is empty and the adapter drives the
+// kernel over netlink. wireguard-go is the fallback for
+// module-less kernels, distributed as a self-built release like
+// the other VPN cores.
+//   - version "system" (or empty): kernel module → ("", nil); else
+//     a wireguard-go on PATH; else an error naming the remedies.
+//   - a pinned version: install the self-built release (a complete
+//     version directory is trusted); if installation fails, fall
+//     back to the system data plane with a step announcement — a
+//     node with the kernel module must not be kept down by a
+//     download problem — and only surface the error when no data
+//     plane exists at all.
+func (i *Installer) ensureWireGuardBinary(ctx context.Context, cs model.CoreSpec) (string, error) {
+	v := strings.TrimPrefix(cs.Version, "v")
+	if v == "" || v == "system" {
+		if p, ok := wgSystemReady(); ok {
+			return p, nil
+		}
+		return "", fmt.Errorf("wireguard 数据面不可用：内核模块未加载且系统无 wireguard-go（可尝试 modprobe wireguard，或为该内核选择自建版本）")
+	}
+	bin := i.BinPath(cs.Type, cs.Version)
+	if statFile(bin) {
+		return bin, i.link(cs)
+	}
+	rel, err := releaseFor(cs.Type, cs.Version)
+	if err != nil {
+		return "", err
+	}
+	if err := i.install(ctx, cs, rel, bin); err != nil {
+		if p, ok := wgSystemReady(); ok {
+			i.step(fmt.Sprintf("wireguard-go %s 自建版本安装失败（%v），已改用系统数据面", v, err), 0, 0)
+			return p, nil
+		}
+		return "", err
+	}
+	return bin, i.link(cs)
+}
+
+// wgSystemReady reports the node's system WireGuard data plane:
+// ("", true) when the kernel module is loaded — the primary data
+// plane, needing no binary — or the PATH wireguard-go when only
+// the userspace implementation exists.
+func wgSystemReady() (string, bool) {
+	if wgModuleLoaded() {
+		return "", true
+	}
+	if p, err := lookPath("wireguard-go"); err == nil {
+		return p, true
+	}
+	return "", false
 }
 
 // openvpnVersionDirUsable reports whether a self-built OpenVPN

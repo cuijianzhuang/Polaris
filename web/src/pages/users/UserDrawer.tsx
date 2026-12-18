@@ -4,7 +4,7 @@ import { useState } from 'react'
 import TrafficChart from '../../components/TrafficChart'
 import UserTrafficSources from '../../components/UserTrafficSources'
 import { UserOnlineDetails } from '../../components/UserOnline'
-import { del, get, post, put } from '../../api'
+import { del, download, get, post, put } from '../../api'
 import { useNodes } from '../../App'
 import { Copy, Drawer, Field, QR, useAction, useConfirm, useLoad, Section } from '../../components/ui'
 import { ago, bytes, date, datetime, GB } from '../../format'
@@ -464,6 +464,7 @@ export function UserDrawer({ user, groups: all, onClose, onSaved, onDelete }: { 
       </Section>
       {user && <UserLinks userId={user.id} />}
       {user && <OVPNCertSection key={'ovpn-' + user.id} userId={user.id} />}
+      {user && <WGKeySection key={'wg-' + user.id} userId={user.id} />}
       {user && <OVPNClientNetSection key={'ovpnnet-' + user.id} userId={user.id} />}
       {user && <NodeQuotas userId={user.id} planName={plans.find((p) => p.id === user.planId)?.name} />}
       {user && <Devices userId={user.id} limit={user.deviceLimit} />}
@@ -648,6 +649,90 @@ export function OVPNCertSection({ userId }: { userId: string }) {
         {devices.length > 0 && <div className="row">
           <GlassFieldInput value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t('新设备名，如 我的 iPhone')} />
           <GlassButton size="sm" material="tinted" disabled={busy} onClick={() => act(async () => { await post(`/users/${userId}/ovpn-cert`, { deviceName: newName }); setNewName('') })}>{t('新增设备')}</GlassButton>
+        </div>}
+        {err && <div className="sub" style={{ color: 'var(--danger, #c0392b)' }}>{err}</div>}
+      </div>
+    </details>
+  )
+}
+
+type WGKeyRow = {
+  deviceId?: string; deviceName?: string
+  pubKey: string; fingerprint: string
+  issuedAt: string; revokedAt?: string | null
+  status: 'active' | 'revoked'
+}
+
+// WGKeySection lists the user's WireGuard devices (batch 1): one
+// row per device key from GET /users/:id/wg-key's wgKeys, with
+// per-device reissue / revoke / rename (the rename is shared with
+// the device's OpenVPN side), per-inbound .conf downloads and
+// one-time links. Devices and the device cap are shared with
+// OpenVPN — a device holding both credentials counts once.
+export function WGKeySection({ userId }: { userId: string }) {
+  const data = useLoad((signal) => get<{ wgKeys?: WGKeyRow[] }>(`/users/${userId}/wg-key`, signal), [userId])
+  const wgInbounds = useLoad((signal) => get<Inbound[]>(`/inbounds?core=wireguard`, signal), [])
+  const rows = data.data?.wgKeys ?? []
+  const ins = wgInbounds.data ?? []
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [newName, setNewName] = useState('')
+  const [editKey, setEditKey] = useState<string | null>(null)
+  const [editName, setEditName] = useState('')
+  const [link, setLink] = useState('')
+  const act = async (fn: () => Promise<unknown>) => {
+    setBusy(true); setErr('')
+    try { await fn(); data.reload() } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+  }
+  const label = (r: WGKeyRow) => r.deviceName || (r.deviceId ? t('未命名设备') : t('默认设备'))
+  const statusText = (r: WGKeyRow) => r.status === 'active' ? t('有效') : t('已吊销')
+  return (
+    <details className="more" open={rows.length > 0}>
+      <summary>{t('WireGuard 设备（{n}）', { n: rows.length })}</summary>
+      <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
+        {rows.length === 0 && <>
+          <div className="sub">{t('尚未签发。签发后用户可在用户中心下载 .conf 配置；WireGuard 不需要 VPN 用户名。')}</div>
+          <div className="row"><GlassButton size="sm" material="tinted" disabled={busy} onClick={() => act(() => post(`/users/${userId}/wg-key`, {}))}>{t('签发密钥')}</GlassButton></div>
+        </>}
+        {rows.map((r) => (
+          <div key={r.deviceId ?? ''} className="row" style={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="small" style={{ fontWeight: 500 }}>{label(r)}{r.deviceId && <span className="mute mono"> · ~{r.deviceId}</span>}</div>
+              <div className="hint">{statusText(r)} · {t('指纹')} <span className="mono">{r.fingerprint.slice(0, 16)}…</span> · {t('签发')} {r.issuedAt ? date(r.issuedAt) : ''}</div>
+              {r.status === 'active' && ins.length > 0 && (
+                <div className="hint" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  {ins.map((i) => (
+                    <span key={i.id}>
+                      <button type="button" className="link" disabled={busy} onClick={() => act(() => download(`/wireguard/peers/download?userId=${userId}&inboundId=${i.id}&deviceId=${r.deviceId ?? ''}`, i.tag.replace(/[^a-zA-Z0-9-_]/g, '-') + '.conf'))}>{t('下载 .conf（{tag}）', { tag: i.tag })}</button>
+                      <button type="button" className="link" style={{ marginLeft: 8 }} disabled={busy} onClick={() => act(async () => {
+                        const out = await post<{ url: string }>('/wireguard/peers/token-link', { userId, inboundId: i.id, deviceId: r.deviceId ?? '' })
+                        setLink(out.url)
+                      })}>{t('一次性链接')}</button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+            {editKey === (r.deviceId ?? '') ? <>
+              <GlassFieldInput value={editName} onChange={(e) => setEditName(e.target.value)} placeholder={t('设备名')} style={{ width: 130 }} onKeyDown={(e) => { if (e.key === 'Enter') { const name = editName; setEditKey(null); act(() => put(`/users/${userId}/wg-key/device-name`, { deviceId: r.deviceId ?? '', deviceName: name })) } if (e.key === 'Escape') setEditKey(null) }} />
+              <GlassButton size="sm" material="tinted" disabled={busy} onClick={() => { const name = editName; setEditKey(null); act(() => put(`/users/${userId}/wg-key/device-name`, { deviceId: r.deviceId ?? '', deviceName: name })) }}>{t('保存')}</GlassButton>
+              <GlassButton size="sm" disabled={busy} onClick={() => setEditKey(null)}>{t('取消')}</GlassButton>
+            </> : (
+              <GlassButton size="sm" disabled={busy} onClick={() => { setEditKey(r.deviceId ?? ''); setEditName(r.deviceName ?? '') }}>{t('改名')}</GlassButton>
+            )}
+            {r.status === 'active' && <>
+              <GlassButton size="sm" disabled={busy} onClick={() => act(() => post(`/users/${userId}/wg-key/reissue`, { deviceId: r.deviceId ?? '' }))}>{t('重签')}</GlassButton>
+              <GlassButton size="sm" danger disabled={busy} onClick={() => act(() => del(`/users/${userId}/wg-key`, { deviceId: r.deviceId ?? '' }))}>{t('吊销')}</GlassButton>
+            </>}
+            {r.status === 'revoked' && <>
+              <GlassButton size="sm" disabled={busy} onClick={() => act(() => post(`/users/${userId}/wg-key/reissue`, { deviceId: r.deviceId ?? '' }))}>{t('重新签发')}</GlassButton>
+            </>}
+          </div>
+        ))}
+        {link && <div className="sub" style={{ wordBreak: 'break-all' }}>{t('一次性链接（5 分钟内有效、只能下载一次）：')}<span className="mono">{link}</span> <Copy text={link} /></div>}
+        {rows.length > 0 && <div className="row">
+          <GlassFieldInput value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t('新设备名，如 我的 iPhone')} />
+          <GlassButton size="sm" material="tinted" disabled={busy} onClick={() => act(async () => { await post(`/users/${userId}/wg-key`, { deviceName: newName }); setNewName('') })}>{t('新增设备')}</GlassButton>
         </div>}
         {err && <div className="sub" style={{ color: 'var(--danger, #c0392b)' }}>{err}</div>}
       </div>

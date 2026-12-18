@@ -309,6 +309,15 @@ type ProtocolSpec struct {
 	// subnets) can reach each other. Graded inter-client rules are
 	// batch 3 and deliberately not modelled yet.
 	WGClientToClient bool `json:"wgClientToClient,omitempty"`
+	// WGRoutes are extra CIDRs pushed into every client config's
+	// mesh-mode AllowedIPs (design §6): networks reachable through
+	// this server beyond the pool and the announced device subnets.
+	WGRoutes []string `json:"wgRoutes,omitempty"`
+	// WGFullTunnel makes full-tunnel (AllowedIPs 0.0.0.0/0) the
+	// default mode for configs downloaded from this inbound
+	// (design §6); the downloader can still pick mesh mode per
+	// download. Off (the default) defaults downloads to mesh mode.
+	WGFullTunnel bool `json:"wgFullTunnel,omitempty"`
 
 	UDP bool `json:"udp,omitempty"` // socks
 
@@ -696,6 +705,11 @@ func (in *Inbound) Validate() error {
 		}
 		if mtu := in.Protocol.WGMTU; mtu != 0 && (mtu < 576 || mtu > 9000) {
 			return fmt.Errorf("wireguard MTU %d out of range (576-9000)", mtu)
+		}
+		for _, r := range in.Protocol.WGRoutes {
+			if _, ipnet, err := net.ParseCIDR(r); err != nil || ipnet.IP.To4() == nil {
+				return fmt.Errorf("wireguard pushed route %q is not a valid IPv4 CIDR", r)
+			}
 		}
 	}
 	if len(in.Extra) > 0 && !json.Valid(in.Extra) {

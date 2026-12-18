@@ -30,7 +30,15 @@ check_product() {
   dir_abs="$(cd "$dir" && pwd)"
   for exe in "$@"; do
     [ -x "$dir_abs/$exe" ] || { echo "check: $exe missing or not executable in $dir_abs" >&2; return 1; }
-    out="$(env -u LD_LIBRARY_PATH ldd "$dir_abs/$exe")"
+    out="$(env -u LD_LIBRARY_PATH ldd "$dir_abs/$exe" 2>&1 || true)"
+    if echo "$out" | grep -q 'not a dynamic executable'; then
+      # Statically linked product (wireguard-go): no dynamic
+      # dependencies exist to resolve. The glibc ceiling scan
+      # below still applies and trivially passes (a static Go
+      # binary carries no GLIBC_ version symbols).
+      echo "check: $exe is statically linked (no dynamic dependencies)"
+      continue
+    fi
     if echo "$out" | grep -q 'not found'; then
       echo "check: $exe has unresolved dependencies:" >&2
       echo "$out" >&2

@@ -35,7 +35,7 @@ export interface InboundDraft {
   sniffing: SniffSpec
 }
 
-const PROTOCOLS: Protocol[] = ['vless', 'vmess', 'trojan', 'shadowsocks', 'hysteria2', 'tuic', 'anytls', 'snell', 'shadowtls', 'naive', 'socks', 'http', 'ikev2', 'l2tp', 'ipsec', 'openvpn']
+const PROTOCOLS: Protocol[] = ['vless', 'vmess', 'trojan', 'shadowsocks', 'hysteria2', 'tuic', 'anytls', 'snell', 'shadowtls', 'naive', 'socks', 'http', 'ikev2', 'l2tp', 'ipsec', 'openvpn', 'wireguard']
 const TRANSPORTS: Transport[] = ['tcp', 'udp', 'ws', 'grpc', 'httpupgrade', 'xhttp', 'kcp', 'quic']
 const SECURITIES: Security[] = ['reality', 'tls', 'none']
 const SS_METHODS = ['2022-blake3-aes-128-gcm', '2022-blake3-aes-256-gcm', '2022-blake3-chacha20-poly1305']
@@ -337,6 +337,28 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
           <Field label={t('锁定时长（分钟）')} htmlFor="f-ovpn-lock-minutes" hint={t('触发锁定后拒绝该用户名的时长；留空用默认 15')}>
             <GlassFieldInput inputClassName="mono" id="f-ovpn-lock-minutes" type="number" min={0} value={p.ovpnLockoutMinutes ?? ''} onChange={(e) => setP({ ovpnLockoutMinutes: e.target.value === '' ? undefined : Number(e.target.value) })} placeholder="15" />
           </Field>
+        </div>
+      )}
+
+      {p.type === 'wireguard' && (
+        <div className="form-grid">
+          <Field label={t('IPv4 地址池')} htmlFor="f-wg-pool4" hint={t('分配给客户端的虚拟地址段，如 10.13.0.0/24；第一个地址作服务端地址，其余按设备钉住分配')}>
+            <GlassFieldInput inputClassName="mono" id="f-wg-pool4" value={p.vpnPoolV4 ?? ''} onChange={(e) => setP({ vpnPoolV4: e.target.value })} placeholder="10.13.0.0/24" />
+          </Field>
+          <Field label={t('下发 DNS')} htmlFor="f-wg-dns" hint={t('逗号分隔，写入客户端 .conf 的 DNS 行')}>
+            <GlassFieldInput inputClassName="mono" id="f-wg-dns" value={(p.vpnDns ?? []).join(',')} onChange={(e) => setP({ vpnDns: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} placeholder="1.1.1.1,8.8.8.8" />
+          </Field>
+          <Field label={t('隧道 MTU')} htmlFor="f-wg-mtu" hint={t('服务端接口与下发的客户端配置同时写入，两端一致才有意义；0 表示用默认 1280；范围 576–9000')}>
+            <GlassFieldInput inputClassName="mono" id="f-wg-mtu" type="number" min={0} value={p.wgMtu ?? 0} onChange={(e) => setP({ wgMtu: Number(e.target.value) || 0 })} />
+          </Field>
+          <Field label={t('推送路由')} htmlFor="f-wg-routes" hint={t('逗号分隔的 CIDR：组网模式下除地址池与设备宣告子网外、额外经隧道可达的网段，写入客户端 AllowedIPs')}>
+            <GlassFieldInput inputClassName="mono" id="f-wg-routes" value={(p.wgRoutes ?? []).join(',')} onChange={(e) => setP({ wgRoutes: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} placeholder="192.168.0.0/24" />
+          </Field>
+          <Field label={t('服务端公钥')} htmlFor="f-wg-pubkey" hint={t('面板在创建入站时自动生成密钥对；公钥写入客户端配置，私钥密封保存、从不下发到面板之外')}>
+            <GlassFieldInput inputClassName="mono" id="f-wg-pubkey" value={p.wgServerPublicKey ?? ''} readOnly placeholder={t('保存后生成')} />
+          </Field>
+          <label className="chk full"><input type="checkbox" checked={!!p.wgClientToClient} onChange={(e) => setP({ wgClientToClient: e.target.checked })} />{t('客户端互访（设备之间及彼此宣告的子网可互通；关闭时服务端丢弃池内互访流量）')}</label>
+          <label className="chk full"><input type="checkbox" checked={!!p.wgFullTunnel} onChange={(e) => setP({ wgFullTunnel: e.target.checked })} />{t('全隧道为默认下载模式（客户端 AllowedIPs = 0.0.0.0/0，全部流量走隧道；关闭时默认组网模式，下载时仍可临时切换）')}</label>
         </div>
       )}
 

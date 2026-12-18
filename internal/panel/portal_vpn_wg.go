@@ -1,0 +1,369 @@
+package panel
+
+import (
+	"fmt"
+	"net/http"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/cuijianzhuang/polaris/internal/model"
+	"github.com/cuijianzhuang/polaris/internal/store"
+	"github.com/cuijianzhuang/polaris/internal/sub"
+)
+
+// Portal WireGuard section (design wireguard-mesh §7, batch 1):
+// the /u/vpn page gains a WireGuard block mirroring the OpenVPN
+// device block — per-device key state, per-inbound .conf downloads
+// and config QR codes, inline rename, dialog-confirmed revoke and
+// add-device. Two deliberate differences from OpenVPN: no VPN
+// username is required (WireGuard authenticates by key alone), and
+// the QR code encodes the config text itself (the WireGuard
+// standard), not a download token — there is no token to expire.
+
+type portalWGRow struct {
+	NodeName, Host string
+	Port           int
+	Pool           string
+	FullTunnel     bool // inbound default download mode
+	DownloadURL    string
+	QRURL          string
+}
+
+type portalWGDeviceDL struct {
+	Label   string // inbound node name
+	URL     string // per-device download (mode = inbound default)
+	QRURL   string // per-device config QR (inbound default mode)
+	MeshURL string // per-device download, mesh mode forced
+	FullURL string // per-device download, full-tunnel mode forced
+}
+
+type portalWGDevice struct {
+	DeviceID    string
+	Name        string
+	IsDefault   bool
+	Fingerprint string // short public-key fingerprint ("" without a key)
+	Issued      string
+	Status      string // active / revoked / none (no key yet)
+	StatusLabel string
+	Downloads   []portalWGDeviceDL
+}
+
+// portalWGAccess lists the WireGuard inbounds the user is entitled
+// to, with their nodes — the WG twin of the OpenVPN half of
+// portalVPNAccess. Entitlement uses the same inboundUsers path, so
+// grants (group / direct / level) behave identically.
+func (s *Server) portalWGAccess(u *store.User) []portalWGRow {
+	var ins []store.Inbound
+	if err := s.st.DB.Where("enabled = ? AND core = ?", true, model.CoreWireGuard).
+		Order("port").Find(&ins).Error; err != nil || len(ins) == 0 {
+		return nil
+	}
+	ids := make([]string, len(ins))
+	for i := range ins {
+		ids[i] = ins[i].ID
+	}
+	users, err := s.inboundUsers(ids)
+	if err != nil {
+		return nil
+	}
+	var out []portalWGRow
+	for i := range ins {
+		mine := false
+		for _, x := range users[ins[i].ID] {
+			if x.ID == u.ID {
+				mine = true
+				break
+			}
+		}
+		if !mine {
+			continue
+		}
+		var node store.Node
+		if err := s.st.DB.First(&node, "id = ?", ins[i].NodeID).Error; err != nil {
+			continue
+		}
+		m := s.toModelInbound(&ins[i])
+		out = append(out, portalWGRow{
+			NodeName:    node.Name,
+			Host:        nodeHost(&node),
+			Port:        m.Port,
+			Pool:        m.Protocol.VPNPoolV4,
+			FullTunnel:  m.Protocol.WGFullTunnel,
+			DownloadURL: fmt.Sprintf("%s/vpn/wg/%s", portalPath, ins[i].ID),
+			QRURL:       fmt.Sprintf("%s/vpn/wg/%s/qr", portalPath, ins[i].ID),
+		})
+	}
+	return out
+}
+
+// portalWGDevices builds the WireGuard device list for the VPN
+// page: the union of the user's devices across both credential
+// kinds (a device known only from OpenVPN appears too — its first
+// WG download issues its key), default device first, then by
+// DeviceID. Name and status come from the WG key row when one
+// exists; the name falls back to the certificate side (renameDevice
+// keeps the two in sync).
+func (s *Server) portalWGDevices(c *gin.Context, u *store.User, wg []portalWGRow) []portalWGDevice {
+	lang := portalLang(c)
+	ids := []string{}
+	seen := map[string]bool{}
+	var keyRows []store.UserWGKey
+	_ = s.st.DB.Where("user_id = ?", u.ID).Order("device_id ASC").Find(&keyRows).Error
+	keyOf := map[string]*store.UserWGKey{}
+	for i := range keyRows {
+		keyOf[keyRows[i].DeviceID] = &keyRows[i]
+		if !seen[keyRows[i].DeviceID] {
+			seen[keyRows[i].DeviceID] = true
+			ids = append(ids, keyRows[i].DeviceID)
+		}
+	}
+	var certs []store.UserOVPNCert
+	_ = s.st.DB.Where("user_id = ?", u.ID).Order("device_id ASC, issued_at DESC").Find(&certs).Error
+	certName := map[string]string{}
+	for _, r := range certs {
+		if !seen[r.DeviceID] {
+			seen[r.DeviceID] = true
+			ids = append(ids, r.DeviceID)
+		}
+		if _, ok := certName[r.DeviceID]; !ok {
+			certName[r.DeviceID] = r.DeviceName
+		}
+	}
+	// ids is already default-first ("" sorts first in both queries).
+	out := make([]portalWGDevice, 0, len(ids))
+	for _, id := range ids {
+		d := portalWGDevice{DeviceID: id, IsDefault: id == ""}
+		key := keyOf[id]
+		switch {
+		case key != nil && key.DeviceName != "":
+			d.Name = key.DeviceName
+		case certName[id] != "":
+			d.Name = certName[id]
+		case id == "":
+			d.Name = sub.PortalText(lang, "ovpnDefaultDevice")
+		default:
+			d.Name = sub.PortalText(lang, "ovpnUnnamedDevice")
+		}
+		switch {
+		case key == nil:
+			d.Status = "none"
+			d.StatusLabel = sub.PortalText(lang, "wgStatusNone")
+		case key.RevokedAt != nil:
+			d.Status = "revoked"
+			d.StatusLabel = sub.PortalText(lang, "ovpnStatusRevoked")
+		default:
+			d.Status = "active"
+			d.StatusLabel = sub.PortalText(lang, "ovpnStatusActive")
+			d.Fingerprint = wgShortFingerprint(key.PubKey)
+			d.Issued = key.CreatedAt.Format("2006-01-02")
+		}
+		// Downloads are offered for live keys and for devices with
+		// no key yet (the download issues the first key). A revoked
+		// key is NOT silently revived by a download click — the
+		// admin reissues it, or the user adds a new device.
+		if d.Status != "revoked" {
+			for _, in := range wg {
+				d.Downloads = append(d.Downloads, portalWGDeviceDL{
+					Label:   in.NodeName,
+					URL:     fmt.Sprintf("%s?deviceId=%s", in.DownloadURL, id),
+					QRURL:   fmt.Sprintf("%s?deviceId=%s", in.QRURL, id),
+					MeshURL: fmt.Sprintf("%s?deviceId=%s&mode=mesh", in.DownloadURL, id),
+					FullURL: fmt.Sprintf("%s?deviceId=%s&mode=full", in.DownloadURL, id),
+				})
+			}
+		}
+		out = append(out, d)
+	}
+	return out
+}
+
+// portalWGDeviceUser is the shared gate of the WG device action
+// endpoints: CSRF header + signed-in portal user. Unlike OpenVPN
+// there is no VPN-username requirement.
+func (s *Server) portalWGDeviceUser(c *gin.Context) *store.User {
+	if !portalWrite(c) {
+		return nil
+	}
+	u := s.portalUser(c)
+	if u == nil {
+		c.JSON(http.StatusForbidden, gin.H{"error": "forbidden"})
+		return nil
+	}
+	return u
+}
+
+// portalWGDeviceAdd is POST /u/vpn/wg/devices {deviceName}: issue a
+// key for a NEW device (shared device cap applies).
+func (s *Server) portalWGDeviceAdd(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	u := s.portalWGDeviceUser(c)
+	if u == nil {
+		return
+	}
+	var req portalOVPNDeviceReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, err)
+		return
+	}
+	row, err := s.issueWGDeviceKey(u, req.DeviceName)
+	if err != nil {
+		badRequest(c, err)
+		return
+	}
+	s.audit(s.portalActorFor(c, u), "user.wg_device_issue", u.Username,
+		"设备 "+row.DeviceID+"，公钥指纹 "+wgShortFingerprint(row.PubKey), clientIP(c.Request))
+	c.JSON(http.StatusOK, gin.H{"ok": true, "deviceId": row.DeviceID})
+}
+
+// portalWGDeviceRename is POST /u/vpn/wg/devices/rename
+// {deviceId, deviceName}: the shared rename — the device's OpenVPN
+// side (if any) takes the same name.
+func (s *Server) portalWGDeviceRename(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	u := s.portalWGDeviceUser(c)
+	if u == nil {
+		return
+	}
+	var req portalOVPNDeviceReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, err)
+		return
+	}
+	deviceID := strings.TrimSpace(req.DeviceID)
+	if deviceID != "" && !ovpnDeviceIDRe.MatchString(deviceID) {
+		badRequest(c, fmt.Errorf("deviceId %q 不是 8 位小写 hex 设备 ID", deviceID))
+		return
+	}
+	if err := s.renameDevice(u.ID, deviceID, req.DeviceName); err != nil {
+		badRequest(c, err)
+		return
+	}
+	s.audit(s.portalActorFor(c, u), "user.wg_device_rename", u.Username,
+		"设备 "+deviceID+" 改名为 "+strings.TrimSpace(req.DeviceName), clientIP(c.Request))
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// portalWGDeviceRevoke is POST /u/vpn/wg/devices/revoke
+// {deviceId}: revoke exactly one device's key and release its
+// pinned tunnel addresses (revokeWGKeyAndRelease).
+func (s *Server) portalWGDeviceRevoke(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	u := s.portalWGDeviceUser(c)
+	if u == nil {
+		return
+	}
+	var req portalOVPNDeviceReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, err)
+		return
+	}
+	deviceID := strings.TrimSpace(req.DeviceID)
+	if deviceID != "" && !ovpnDeviceIDRe.MatchString(deviceID) {
+		badRequest(c, fmt.Errorf("deviceId %q 不是 8 位小写 hex 设备 ID", deviceID))
+		return
+	}
+	row, err := s.revokeWGKeyAndRelease(u.ID, deviceID)
+	if err != nil {
+		badRequest(c, err)
+		return
+	}
+	s.audit(s.portalActorFor(c, u), "user.wg_device_revoke", u.Username,
+		"设备 "+row.DeviceID+"，公钥指纹 "+wgShortFingerprint(row.PubKey), clientIP(c.Request))
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// portalWGProfile is the shared core of the WG download and QR
+// endpoints: it resolves the caller's device (default device when
+// no ?deviceId= is given), issues the device's first key when it
+// has none (a revoked key is never revived here), and renders the
+// config. ?mode=full|mesh overrides the inbound default.
+func (s *Server) portalWGProfile(c *gin.Context) (u *store.User, in *store.Inbound, content string, ok bool) {
+	u = s.portalUser(c)
+	if u == nil {
+		c.Redirect(http.StatusFound, portalPath+"/login")
+		return nil, nil, "", false
+	}
+	inboundID := c.Param("inboundID")
+	deviceID := strings.TrimSpace(c.Query("deviceId"))
+	if deviceID != "" && !ovpnDeviceIDRe.MatchString(deviceID) {
+		c.String(http.StatusBadRequest, "deviceId 不合法")
+		return nil, nil, "", false
+	}
+	key, err := s.activeWGKeyForDevice(u.ID, deviceID)
+	if err != nil {
+		serverError(c, err)
+		return nil, nil, "", false
+	}
+	if key == nil {
+		row, err := s.wgKeyRow(u.ID, deviceID)
+		if err != nil {
+			serverError(c, err)
+			return nil, nil, "", false
+		}
+		if row != nil {
+			c.String(http.StatusNotFound, "这台设备的 WireGuard 密钥已吊销，请联系管理员重签")
+			return nil, nil, "", false
+		}
+		if deviceID != "" {
+			// A named device must be a known device (a certificate
+			// or a retired key identifies it); anything else is a
+			// made-up ID.
+			var n int64
+			if err := s.st.DB.Model(&store.UserOVPNCert{}).
+				Where("user_id = ? AND device_id = ?", u.ID, deviceID).Count(&n).Error; err != nil {
+				serverError(c, err)
+				return nil, nil, "", false
+			}
+			if n == 0 {
+				c.String(http.StatusNotFound, "设备不存在")
+				return nil, nil, "", false
+			}
+		}
+		if _, err := s.issueWGKeyForDevice(u, deviceID, ""); err != nil {
+			badRequest(c, err)
+			return nil, nil, "", false
+		}
+	}
+	in, content, status, msg, err := s.wgConfigFor(u, inboundID, deviceID, wgDownloadMode(c))
+	if err != nil {
+		serverError(c, err)
+		return nil, nil, "", false
+	}
+	if in == nil {
+		c.String(status, msg)
+		return nil, nil, "", false
+	}
+	return u, in, content, true
+}
+
+// portalWGDownload is GET /u/vpn/wg/:inboundID.
+func (s *Server) portalWGDownload(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	u, in, content, ok := s.portalWGProfile(c)
+	if !ok {
+		return
+	}
+	s.audit(s.portalActorFor(c, u), "user.wg_config_download", u.Username, in.Tag, clientIP(c.Request))
+	c.Header("Content-Disposition", "attachment; filename=\""+wgFileName(in)+"\"")
+	c.Data(http.StatusOK, "text/plain; charset=utf-8", []byte(content))
+}
+
+// portalWGQR is GET /u/vpn/wg/:inboundID/qr: a PNG QR of the config
+// text itself (the WireGuard standard import form — the official
+// mobile apps scan exactly this). No token, no expiry: the QR is
+// only reachable behind the portal session.
+func (s *Server) portalWGQR(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	u, in, content, ok := s.portalWGProfile(c)
+	if !ok {
+		return
+	}
+	pngBytes, err := ovpnQRSinglePNG(content)
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	s.audit(s.portalActorFor(c, u), "user.wg_config_qr", u.Username, in.Tag, clientIP(c.Request))
+	c.Data(http.StatusOK, "image/png", pngBytes)
+}

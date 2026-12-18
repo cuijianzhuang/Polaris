@@ -1,0 +1,178 @@
+# Builds the pinned wireguard-go (the WireGuard userspace fallback
+# data plane; the kernel module is the primary one and needs no
+# download) and publishes it as release "wireguard-v<version>" of
+# this repository, after the smoke gate in
+# .github/scripts/vpn/smoke-wireguard-go.sh passes on both
+# architectures. Design: docs/design/wireguard-mesh.md §8.
+# wireguard-go is pure Go, so the build is a static binary on the
+# runner — no glibc baseline container (unlike strongswan.yml /
+# openvpn.yml). The version is pinned in the dispatch input
+# default; upgrading means changing the default in a PR and
+# dispatching — never auto-tracked.
+name: WireGuard builds
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'wireguard-go version to build'
+        required: false
+        default: '0.0.20230223'
+      force:
+        description: 'Rebuild and republish even if the release exists'
+        type: boolean
+        required: false
+        default: false
+  push:
+    branches: [main]
+    paths: ['.github/workflows/wireguard.yml', '.github/scripts/vpn/build-wireguard-go.sh', '.github/scripts/vpn/smoke-wireguard-go.sh', '.github/scripts/vpn/lib-check.sh']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wireguard-builds
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    # Builds are published only from the cuijianzhuang copy, not the mirror.
+    if: github.repository_owner == 'cuijianzhuang'
+    outputs:
+      build: ${{ steps.p.outputs.build }}
+      version: ${{ steps.p.outputs.version }}
+    steps:
+      - id: p
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          v="${INPUT_VERSION:-0.0.20230223}"; v="${v#v}"
+          build=true
+          if [ "$FORCE" != "true" ] && gh release view "wireguard-v$v" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            build=false
+            echo "wireguard-v$v already published; skipping (dispatch with force=true to rebuild)"
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "wireguard-go $v / build=$build"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+      - name: Build wireguard-go
+        env:
+          V: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          bash .github/scripts/vpn/build-wireguard-go.sh "$V" dist
+          ls -la dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wireguard-go-${{ matrix.arch }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  smoke:
+    needs: [plan, build]
+    if: needs.plan.outputs.build == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            image: debian:bullseye
+          - arch: amd64
+            runner: ubuntu-24.04
+            image: ubuntu:24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            image: debian:bullseye
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            image: ubuntu:24.04
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: wireguard-go-${{ matrix.arch }}
+          path: dist
+      - name: Smoke in a clean ${{ matrix.image }} container
+        env:
+          EXPECTED_VERSION: ${{ needs.plan.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          f="$(ls dist/wireguard-go-*-linux-"$ARCH".tar.gz)"
+          echo "smoking $f in $IMAGE"
+          # Hand the container the host tun device when there is one;
+          # the smoke script applies the tun-downgrade rule when
+          # there is not.
+          tun_args=()
+          if [ -e /dev/net/tun ]; then tun_args+=(--device /dev/net/tun); fi
+          docker run --rm --cap-add=NET_ADMIN "${tun_args[@]}" \
+            -e EXPECTED_VERSION \
+            -v "$GITHUB_WORKSPACE:/work" -w /work "$IMAGE" \
+            bash .github/scripts/vpn/smoke-wireguard-go.sh "$f"
+
+  publish:
+    needs: [plan, smoke]
+    if: github.repository_owner == 'cuijianzhuang' && needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: wireguard-go-amd64
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: wireguard-go-arm64
+          path: dist
+      - name: Verify manifests and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd dist
+          # Manifest self-consistency: each tarball's
+          # polaris-build.json must name this build's inputs.
+          for a in amd64 arm64; do
+            f="wireguard-go-$V-linux-$a.tar.gz"
+            [ -f "$f" ] || { echo "missing $f"; exit 1; }
+            manifest="$(tar -xzOf "$f" polaris-build.json)"
+            mv="$(echo "$manifest" | jq -r .version)"
+            [ "$mv" = "$V" ] || { echo "$f manifest version '$mv' != $V"; exit 1; }
+            ma="$(echo "$manifest" | jq -r .arch)"
+            [ "$ma" = "$a" ] || { echo "$f manifest arch '$ma' != $a"; exit 1; }
+          done
+          sha256sum *.tar.gz > checksums.txt
+          cat checksums.txt
+          notes="wireguard-go $V built from the official upstream source as a single static binary: the userspace fallback data plane for nodes without the WireGuard kernel module. Passed the CI smoke gate (binary starts, UAPI socket opens, or the accepted tun-boundary downgrade). Installed automatically by Polaris agents; not a Polaris panel release."
+          gh release delete "wireguard-v$V" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "wireguard-v$V" ./*.tar.gz checksums.txt -R "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "wireguard-go $V (Polaris binary build)" --notes "$notes" \
+            --prerelease --latest=false

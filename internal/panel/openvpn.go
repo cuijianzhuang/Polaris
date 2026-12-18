@@ -352,19 +352,17 @@ func ovpnCertCN(vpnUsername, deviceID string) string {
 	return vpnUsername + "~" + deviceID
 }
 
-// ovpnDeviceCount counts the user's current devices: the distinct
-// DeviceIDs among their live (unrevoked, unexpired) certificates —
-// the cap accounting of design openvpn-devices D4.
+// ovpnDeviceCount counts the user's current devices. Since the
+// WireGuard mesh (design wireguard-mesh §11 Q4) the cap counts
+// DEVICES across both credential kinds: the union of the distinct
+// DeviceIDs among the user's live certificates and live WireGuard
+// keys (deviceIDSet), so one device holding both counts once.
 func (s *Server) ovpnDeviceCount(userID string) (int, error) {
-	rows, err := s.activeOVPNCerts(userID)
+	set, err := s.deviceIDSet(userID)
 	if err != nil {
 		return 0, err
 	}
-	seen := map[string]bool{}
-	for _, r := range rows {
-		seen[r.DeviceID] = true
-	}
-	return len(seen), nil
+	return len(set), nil
 }
 
 // newOVPNDeviceID mints a fresh 8-lowercase-hex DeviceID for the
@@ -423,14 +421,11 @@ func (s *Server) issueOVPNCertForDevice(u *store.User, deviceID, deviceName stri
 	} else if active != nil {
 		return nil, fmt.Errorf("该设备已有有效证书（序列号 %s），请先吊销或使用重签", active.Serial)
 	}
-	if cap := s.ovpnMaxDevicesPerUser(); cap > 0 {
-		count, err := s.ovpnDeviceCount(u.ID)
-		if err != nil {
-			return nil, err
-		}
-		if count >= cap {
-			return nil, fmt.Errorf("该用户已达 OpenVPN 设备上限 %d 台（当前 %d 台有效设备），无法再签发新设备证书", cap, count)
-		}
+	// The cap is shared with WireGuard and counts devices, not
+	// credentials: adding a certificate to a device that already
+	// holds a live WireGuard key consumes no new slot.
+	if err := s.checkDeviceCapForNew(u.ID, deviceID); err != nil {
+		return nil, err
 	}
 	ca, _, err := s.ovpnCA()
 	if err != nil {
@@ -568,22 +563,11 @@ func ovpnCertView(row *store.UserOVPNCert) gin.H {
 // CN (design openvpn-devices §2.1) — so renaming touches no
 // certificate material: every row of the device is updated (the
 // live row drives the UI, retired rows keep the name for a later
-// reissue, which reads it back). An unknown device is an error.
+// reissue, which reads it back). Since the WireGuard mesh the
+// rename is shared with the device's WireGuard key (renameDevice):
+// one device, one name, whichever side the rename comes from.
 func (s *Server) renameOVPNDevice(userID, deviceID, name string) error {
-	name = strings.TrimSpace(name)
-	if len([]rune(name)) > 128 {
-		return fmt.Errorf("设备名过长（最多 128 个字符）")
-	}
-	res := s.st.DB.Model(&store.UserOVPNCert{}).
-		Where("user_id = ? AND device_id = ?", userID, deviceID).
-		Update("device_name", name)
-	if res.Error != nil {
-		return res.Error
-	}
-	if res.RowsAffected == 0 {
-		return fmt.Errorf("该用户没有这台设备")
-	}
-	return nil
+	return s.renameDevice(userID, deviceID, name)
 }
 
 // renameOVPNDeviceHandler is PUT /users/:id/ovpn-cert/device-name

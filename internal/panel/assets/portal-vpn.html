@@ -36,6 +36,19 @@
 <p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="ovpn-dev-name" type="text" maxlength="128" placeholder="{{t .Lang "ovpnDeviceNamePh"}}" aria-label="{{t .Lang "ovpnDeviceName"}}" style="flex:1;min-width:180px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit"><button type="button" class="btn pri" id="ovpn-dev-add">{{t .Lang "ovpnAddDevice"}}</button></p>
 <p class="mute" id="ovpn-dev-err" role="alert" style="color:var(--bad)"></p>
 </section>
+{{if .WG}}<section class="card"><h2>{{t .Lang "wgTitle"}}</h2>
+{{range .WG}}<article class="p-forward-row"><div><b>{{.NodeName}}</b><p class="mute">{{.Host}}:{{.Port}} · {{t $.Lang "wgPool"}} <code>{{.Pool}}</code> · {{if .FullTunnel}}{{t $.Lang "wgModeFull"}}{{else}}{{t $.Lang "wgModeMesh"}}{{end}}（{{t $.Lang "wgModeDefault"}}）</p><p><button type="button" class="btn alt wg-qr-btn" data-qr="{{.QRURL}}">{{t $.Lang "ovpnQRCode"}}</button></p><div class="wg-qr-box" hidden><img alt="WireGuard 配置二维码" style="max-width:280px;height:auto"><p class="mute">{{t $.Lang "wgQRHint"}}</p></div></div><a class="btn pri" href="{{.DownloadURL}}">{{t $.Lang "wgDownloadConf"}}</a></article>{{end}}
+<p class="mute">{{t .Lang "wgInboundHint"}}</p>
+</section>
+<section class="card"><h2>{{t .Lang "wgDevices"}}{{if .CapText}} <span class="mute" style="font-size:13px">{{t .Lang "ovpnCapLabel"}} {{.CapText}}</span>{{end}}</h2>
+<p class="mute">{{t .Lang "wgDevicesHint"}}</p>
+{{range .WGDevices}}<article class="p-forward-row"><div><b>{{.Name}}</b><p class="mute">{{if .Fingerprint}}{{t $.Lang "wgFingerprint"}} {{.Fingerprint}} · {{t $.Lang "ovpnIssued"}} {{.Issued}} · {{end}}{{.StatusLabel}}</p>
+{{range .Downloads}}<p><a class="btn alt" href="{{.URL}}">{{t $.Lang "wgDownloadConf"}}（{{.Label}}）</a> <a href="{{.MeshURL}}">{{t $.Lang "wgModeMesh"}}</a> · <a href="{{.FullURL}}">{{t $.Lang "wgModeFull"}}</a> <button type="button" class="btn alt wg-qr-btn" data-qr="{{.QRURL}}">{{t $.Lang "ovpnQRCode"}}</button></p><div class="wg-qr-box" hidden><img alt="WireGuard 配置二维码" style="max-width:280px;height:auto"><p class="mute">{{t $.Lang "wgQRHint"}}</p></div>{{end}}
+</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn alt wg-dev-rename" data-device-id="{{.DeviceID}}" data-name="{{.Name}}">{{t $.Lang "ovpnRename"}}</button>{{if eq .Status "active"}}<button type="button" class="btn alt wg-dev-revoke" data-device-id="{{.DeviceID}}">{{t $.Lang "ovpnRevokeDevice"}}</button>{{end}}</div></article>{{else}}<p class="mute p-empty">{{t .Lang "wgNoDevices"}}</p>{{end}}
+<p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="wg-dev-name" type="text" maxlength="128" placeholder="{{t .Lang "ovpnDeviceNamePh"}}" aria-label="{{t .Lang "ovpnDeviceName"}}" style="flex:1;min-width:180px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit"><button type="button" class="btn pri" id="wg-dev-add">{{t .Lang "ovpnAddDevice"}}</button></p>
+<p class="mute" id="wg-dev-err" role="alert" style="color:var(--bad)"></p>
+<dialog id="wg-revoke-dialog" aria-labelledby="wg-revoke-title"><div class="p-card-title"><h2 id="wg-revoke-title">{{t .Lang "wgRevokeTitle"}}</h2><button class="p-close" type="button" id="wg-revoke-x" aria-label="关闭">×</button></div><p class="mute">{{t .Lang "wgRevokeConfirm"}}</p><p style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn alt" id="wg-revoke-cancel">{{t .Lang "ovpnCancel"}}</button><button type="button" class="btn pri" id="wg-revoke-ok">{{t .Lang "wgConfirmRevoke"}}</button></p></dialog>
+</section>{{end}}
 </section>
 <script>
 document.querySelectorAll('.ovpn-qr-btn').forEach(function(b){
@@ -142,6 +155,80 @@ document.querySelectorAll('.ovpn-qr-btn').forEach(function(b){
     b.addEventListener('click',function(){
       if(!confirm('{{t .Lang "ovpnRevokeConfirm"}}'))return;
       post('/u/vpn/ovpn/devices/revoke',{certId:b.dataset.certId}).then(function(){location.reload()}).catch(fail);
+    });
+  });
+})();
+</script>
+<script>
+(function(){
+  document.querySelectorAll('.wg-qr-btn').forEach(function(b){
+    var box=b.parentElement.nextElementSibling;
+    if(!box)return;
+    var img=box.querySelector('img');
+    b.addEventListener('click',function(){
+      if(!box.hidden){box.hidden=true;return}
+      img.src=b.dataset.qr+(b.dataset.qr.indexOf('?')<0?'?':'&')+'r='+Date.now();
+      box.hidden=false;
+    });
+  });
+  var err=document.getElementById('wg-dev-err');
+  function post(path,body){
+    return fetch(path,{method:'POST',headers:{'X-Polaris-Portal':'1','Content-Type':'application/json'},body:JSON.stringify(body),credentials:'same-origin'}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(j.error||'{{t .Lang "ovpnOpFailed"}}');return j})});
+  }
+  function fail(e){if(err)err.textContent=e.message||'{{t .Lang "ovpnOpFailed"}}'}
+  var add=document.getElementById('wg-dev-add');
+  if(add)add.addEventListener('click',function(){
+    var input=document.getElementById('wg-dev-name');
+    var name=input.value.trim();
+    if(!name){fail(new Error('{{t .Lang "ovpnNameRequired"}}'));input.focus();return}
+    add.disabled=true;if(err)err.textContent='';
+    post('/u/vpn/wg/devices',{deviceName:name}).then(function(){location.reload()}).catch(function(e){add.disabled=false;fail(e)});
+  });
+  document.querySelectorAll('.wg-dev-rename').forEach(function(b){
+    b.addEventListener('click',function(){
+      var host=b.parentElement;
+      var old=host.querySelector('.wg-dev-edit');
+      if(old){old.remove();return}
+      var box=document.createElement('p');
+      box.className='wg-dev-edit';
+      box.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex-basis:100%;margin:8px 0 0';
+      var input=document.createElement('input');
+      input.type='text';input.maxLength=128;input.value=b.dataset.name||'';
+      input.placeholder='{{t .Lang "ovpnDeviceNamePh"}}';input.setAttribute('aria-label','{{t .Lang "ovpnDeviceName"}}');
+      input.style.cssText='flex:1;min-width:180px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit';
+      var save=document.createElement('button');
+      save.type='button';save.className='btn pri';save.textContent='{{t .Lang "ovpnSave"}}';
+      var cancel=document.createElement('button');
+      cancel.type='button';cancel.className='btn alt';cancel.textContent='{{t .Lang "ovpnCancel"}}';
+      function done(){box.remove()}
+      cancel.addEventListener('click',done);
+      function submit(){
+        save.disabled=true;
+        post('/u/vpn/wg/devices/rename',{deviceId:b.dataset.deviceId,deviceName:input.value.trim()}).then(function(){location.reload()}).catch(function(e){save.disabled=false;fail(e)});
+      }
+      save.addEventListener('click',submit);
+      input.addEventListener('keydown',function(e){if(e.key==='Enter')submit();if(e.key==='Escape')done()});
+      box.appendChild(input);box.appendChild(save);box.appendChild(cancel);
+      host.appendChild(box);
+      input.focus();input.select();
+    });
+  });
+  var dlg=document.getElementById('wg-revoke-dialog'),pendingId=null;
+  var okBtn=document.getElementById('wg-revoke-ok');
+  function closeDlg(){if(dlg&&dlg.open)dlg.close();pendingId=null;if(okBtn)okBtn.disabled=false}
+  if(dlg){
+    document.getElementById('wg-revoke-cancel').addEventListener('click',closeDlg);
+    document.getElementById('wg-revoke-x').addEventListener('click',closeDlg);
+    okBtn.addEventListener('click',function(){
+      if(pendingId===null||pendingId===undefined)return;
+      okBtn.disabled=true;
+      post('/u/vpn/wg/devices/revoke',{deviceId:pendingId}).then(function(){location.reload()}).catch(function(e){closeDlg();fail(e)});
+    });
+  }
+  document.querySelectorAll('.wg-dev-revoke').forEach(function(b){
+    b.addEventListener('click',function(){
+      pendingId=b.dataset.deviceId||'';
+      if(dlg&&dlg.showModal)dlg.showModal();
     });
   });
 })();
