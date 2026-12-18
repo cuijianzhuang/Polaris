@@ -33,3 +33,7 @@ func (o *netlinkOps) SyncRoutes(ctx context.Context, name string, cidrs []string
 func (o *netlinkOps) RemoveInterface(ctx context.Context, name string) error {
 	return fmt.Errorf("wireguard: device operations are only supported on Linux")
 }
+
+func (o *netlinkOps) Peers(ctx context.Context, name string) ([]PeerState, error) {
+	return nil, fmt.Errorf("wireguard: device operations are only supported on Linux")
+}

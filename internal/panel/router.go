@@ -504,6 +504,8 @@ func (s *Server) Router() http.Handler {
 	p.PUT("/users/:id/ovpn-cert/device-name", s.renameOVPNDeviceHandler)
 	p.GET("/wireguard/peers", s.listWGPeersHandler)
 	p.GET("/wireguard/summary", s.wgSummaryHandler)
+	p.GET("/wireguard/sessions", s.listWGSessionsHandler)
+	p.GET("/wireguard/traffic", s.wgTrafficHandler)
 	p.GET("/wireguard/peers/download", s.wgAdminDownloadHandler)
 	p.POST("/wireguard/peers/token-link", s.wgAdminTokenLinkHandler)
 	p.GET("/users/:id/wg-key", s.getWGKeyHandler)

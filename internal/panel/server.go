@@ -114,6 +114,10 @@ type Server struct {
 	// onlineIPWindow as the IP reports they ride.
 	ovpnSessMu sync.Mutex
 	ovpnSess   map[string]map[string][]ovpnRichSession
+	// wgSess is ovpnSess's WireGuard twin: peer session rows from
+	// the latest agent reports (user -> node -> rows), same aging.
+	wgSessMu   sync.Mutex
+	wgSess     map[string]map[string][]wgRichSession
 	pubMu      sync.Mutex
 	relayMu    sync.Mutex // serializes managed relay planning, application and cleanup
 	outboundMu sync.Mutex // serializes outbound dependency validation and mutations

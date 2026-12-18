@@ -1335,6 +1335,26 @@ func (s *Server) handleOnlineIPs(nodeID string, m *polarisv1.OnlineIPs) {
 			}
 			s.setOVPNSessions(u.UserId, nodeID, rows, time.Now())
 		}
+		// WireGuard peer session rows ride this same report too
+		// (batch 2); same keep-latest-per-node handling.
+		if u.WgSessions != nil {
+			rows := make([]wgRichSession, 0, len(u.WgSessions))
+			for _, rs := range u.WgSessions {
+				if rs == nil || rs.PubKey == "" {
+					continue
+				}
+				row := wgRichSession{
+					InboundID: rs.InboundId, PubKey: rs.PubKey, VirtualIP: rs.VirtualIp,
+					Endpoint: rs.Endpoint, BytesIn: rs.BytesIn, BytesOut: rs.BytesOut,
+					LastSeen: time.Now(),
+				}
+				if rs.LastHandshake > 0 {
+					row.LastHandshake = time.Unix(rs.LastHandshake, 0)
+				}
+				rows = append(rows, row)
+			}
+			s.setWGSessions(u.UserId, nodeID, rows, time.Now())
+		}
 		list := s.shared.setNodeIPs(u.UserId, nodeID, ips, time.Now())
 		list = normalizedOnlineIPs(list)
 		sort.Strings(list)
