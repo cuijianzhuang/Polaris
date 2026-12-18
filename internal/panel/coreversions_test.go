@@ -54,6 +54,24 @@ func TestCoreUpgradeRollbackPanel(t *testing.T) {
 	}
 }
 
+// The install dialog's version picker is driven by coreRepos /
+// fallbackVersions / coreDefaultKeys; WireGuard must be present in
+// all three or the wireguard option renders without versions (the
+// self-built wireguard-go tags live in this repo, design
+// wireguard-mesh §8).
+func TestWireGuardCoreCatalog(t *testing.T) {
+	r, ok := coreRepos[model.CoreWireGuard]
+	if !ok || r.repo != "cuijianzhuang/Polaris" || r.tagPrefix != "wireguard-v" {
+		t.Fatalf("coreRepos[wireguard] = %+v, %v", r, ok)
+	}
+	if got := fallbackVersions[model.CoreWireGuard]; got != "0.0.20250522" {
+		t.Fatalf("fallbackVersions[wireguard] = %q", got)
+	}
+	if got := coreDefaultKeys[model.CoreWireGuard]; got != "default_wireguard" {
+		t.Fatalf("coreDefaultKeys[wireguard] = %q", got)
+	}
+}
+
 func TestVersionLess(t *testing.T) {
 	for _, c := range [][2]string{{"1.9.0", "1.10.0"}, {"26.3.27", "26.5.1"}, {"v2.6.1", "2.7"}, {"1.13.5", "1.13.10"}} {
 		if !versionLess(c[0], c[1]) || versionLess(c[1], c[0]) {

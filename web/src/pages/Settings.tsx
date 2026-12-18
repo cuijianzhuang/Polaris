@@ -72,7 +72,7 @@ export default function Settings() {
   useEffect(() => {
     if (s.data) { const next = {
       site_title: s.data.site_title ?? '', sub_update_interval: s.data.sub_update_interval ?? '1', ip_ban_minutes: s.data.ip_ban_minutes ?? '0',
-      acme_email: s.data.acme_email ?? '', acme_cf_token: '', default_xray: s.data.default_xray || 'latest', default_singbox: s.data.default_singbox || 'latest', default_strongswan: s.data.default_strongswan || '6.2.0', default_openvpn: s.data.default_openvpn || '2.6.22',
+      acme_email: s.data.acme_email ?? '', acme_cf_token: '', default_xray: s.data.default_xray || 'latest', default_singbox: s.data.default_singbox || 'latest', default_strongswan: s.data.default_strongswan || '6.2.0', default_openvpn: s.data.default_openvpn || '2.6.22', default_wireguard: s.data.default_wireguard || '0.0.20250522',
       ip_limit_trusted: s.data.ip_limit_trusted ?? '', shodan_api_key: '', usage_stats: s.data.usage_stats ?? 'true',
     }; setF(next); setGeneralBaseline(JSON.stringify(next)) }
   }, [s.data])
@@ -138,6 +138,7 @@ export default function Settings() {
             <DefaultVersion label={t('默认 sing-box 版本')} type="singbox" value={f.default_singbox ?? ''} onChange={(v) => set('default_singbox', v)} />
             <DefaultVersion label={t('默认 strongSwan 版本')} type="strongswan" value={f.default_strongswan ?? ''} onChange={(v) => set('default_strongswan', v)} />
             <DefaultVersion label={t('默认 OpenVPN 版本')} type="openvpn" value={f.default_openvpn ?? ''} onChange={(v) => set('default_openvpn', v)} />
+            <DefaultVersion label={t('默认 WireGuard 版本')} type="wireguard" value={f.default_wireguard ?? ''} onChange={(v) => set('default_wireguard', v)} />
           </div>
           <details className="settings-disclosure"><summary>{t('高级访问限制')}</summary><div className="form-grid">
             <Field label={t('IP 超限封禁（分钟）')} hint={t('0 为只告警不封禁')}><GlassFieldInput inputClassName="mono" value={f.ip_ban_minutes ?? ''} onChange={(e) => set('ip_ban_minutes', e.target.value)} /></Field>

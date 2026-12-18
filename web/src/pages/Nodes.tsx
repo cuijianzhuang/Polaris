@@ -417,6 +417,7 @@ const coreHint: Record<string, string> = {
   mihomo: t('listeners · 控制器热重载'), caddy: t('CDN 443 端口共享回源（按需自动安装）'), forwarder: t('L4 端口转发 · 中转链路'), gost: t('GOST 转发 · 隧道 / 限速 / 流量统计'),
   strongswan: t('IKEv2 / L2TP VPN · 自建二进制分发'),
   openvpn: t('OpenVPN · 自建二进制分发'),
+  wireguard: t('WireGuard 组网 VPN · 内核模块优先 · 自建二进制兜底'),
 }
 
 export function CoreForm({ node, core, onClose, onSaved }: { node: Node; core?: Core; onClose: () => void; onSaved: () => void }) {
@@ -438,7 +439,7 @@ export function CoreForm({ node, core, onClose, onSaved }: { node: Node; core?: 
       {!core && (
         <Field label={t('内核')}>
           <div className="seg">
-            {(['xray', 'singbox', 'hysteria', 'mihomo', 'caddy', 'forwarder', 'gost', 'strongswan', 'openvpn'] as CoreType[]).map((c) => (
+            {(['xray', 'singbox', 'hysteria', 'mihomo', 'caddy', 'forwarder', 'gost', 'strongswan', 'openvpn', 'wireguard'] as CoreType[]).map((c) => (
               <button key={c} type="button" className={'opt' + (type === c ? ' on' : '')}
                 onClick={() => { setType(c); setVersion(defaults[c] ?? '') }}>
                 {coreLabel[c]}<small>{coreHint[c]}</small>
@@ -455,6 +456,9 @@ export function CoreForm({ node, core, onClose, onSaved }: { node: Node; core?: 
         )}
         {type === 'openvpn' && (
           <div className="note">{t('OpenVPN 自建版本从 GitHub 下载安装；自建版本装不上时自动回退节点系统包。也可以填 system 直接使用节点系统包（Debian / Ubuntu 由 Agent 自动 apt 安装）。节点需要有 /dev/net/tun（KVM/独服没问题，OpenVZ/LXC 需宿主机放行 tun）。装好前节点不会广告 OpenVPN 能力，入站不会下发。')}</div>
+        )}
+        {type === 'wireguard' && (
+          <div className="note">{t('WireGuard 数据面优先用节点内核模块，不需要下载二进制；内核无模块时才下载自建 wireguard-go 兜底（需要 /dev/net/tun）。也可以填 system 只用系统数据面（内核模块或系统自带 wireguard-go）。自建版本装不上时自动改用系统数据面；两种数据面都不可用时节点不会广告 WireGuard 能力，组网入站不会下发。')}</div>
         )}
         <label className="chk"><input type="checkbox" checked={isDefault} onChange={(e) => setDefault(e.target.checked)} />{t('设为节点默认内核')}</label>
       </>
