@@ -184,6 +184,13 @@ with sync_playwright() as p:
                 expect(page.locator('#p-sessions-list')).to_contain_text('当前设备')
                 page.once('dialog',lambda dialog:dialog.accept())
                 page.get_by_role('button',name='退出其他设备',exact=True).click()
+                # The click handler locks (disables) the button synchronously,
+                # before the revoke request returns, so "disabled" alone does
+                # not prove the revocation committed or that the renewed
+                # cookie reached this context. renderSessions flips data-empty
+                # only after its follow-up GET /u/sessions renders the
+                # post-revoke list — wait for that end state instead.
+                expect(page.get_by_role('button',name='退出其他设备',exact=True)).to_have_attribute('data-empty','true')
                 expect(page.get_by_role('button',name='退出其他设备',exact=True)).to_be_disabled()
                 assert other_context.request.get(base+'/u/sessions').status==401
                 assert context.request.get(base+'/u/sessions').status==200
