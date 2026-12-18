@@ -184,6 +184,8 @@ func (s *Server) Router() http.Handler {
 		r.POST(portalPath+"/vpn/wg/devices/revoke", s.portalGate(decoy, s.portalWGDeviceRevoke))
 		r.POST(portalPath+"/vpn/wg/devices/subnets", s.portalGate(decoy, s.portalWGDeviceSubnets))
 		r.POST(portalPath+"/vpn/wg/register-code", s.portalGate(decoy, s.portalWGRegisterCode))
+		r.GET(portalPath+"/wg-client/authorize", s.portalGate(decoy, s.portalWGClientAuthorize))
+		r.POST(portalPath+"/wg-client/authorize/confirm", s.portalGate(decoy, s.portalWGClientAuthorizeConfirm))
 		r.GET(portalPath+"/vpn/wg-dl/:token", s.portalWGDownloadByToken)
 		r.POST(portalPath+"/vpn/totp/setup", s.portalGate(decoy, s.portalTOTPSetup))
 		r.GET(portalPath+"/vpn/totp/qr", s.portalGate(decoy, s.portalTOTPQR))
@@ -266,6 +268,8 @@ func (s *Server) Router() http.Handler {
 	// wireguard-p2p-client §5): registration codes and device
 	// tokens are the credentials here, never the admin session.
 	api.POST("/wg-client/register", s.wgClientRegister)
+	api.POST("/wg-client/auth-exchange", s.wgClientAuthExchange)
+	api.GET("/wg-client/subscription", s.wgClientSubscription)
 	api.GET("/wg-client/inbounds", s.wgClientInbounds)
 	api.POST("/wg-client/endpoints", s.wgClientReportEndpoints)
 	api.GET("/wg-client/peers", s.wgClientPeers)
