@@ -57,15 +57,15 @@ export function uptime(sec?: number): string {
 
 export const coreLabel: Record<string, string> = {
   xray: 'Xray-core', singbox: 'sing-box', mihomo: 'mihomo', hysteria: 'Hysteria2', forwarder: t('转发器 (realm)'), gost: 'GOST', caddy: t('Caddy 回源'), auto: t('自动'),
-  strongswan: 'strongSwan', openvpn: 'OpenVPN',
+  strongswan: 'strongSwan', openvpn: 'OpenVPN', wireguard: 'WireGuard',
 }
-export const coreShort: Record<string, string> = { xray: 'Xray', singbox: 'sing-box', mihomo: 'mihomo', hysteria: 'Hy2', forwarder: 'realm', gost: 'GOST', caddy: 'Caddy', auto: 'auto', strongswan: 'strongSwan', openvpn: 'OpenVPN' }
-export const coreColor: Record<string, string> = { xray: '#0E7490', singbox: '#6D28D9', mihomo: '#B45309', hysteria: '#15803D', forwarder: '#5B6470', gost: '#9333EA', strongswan: '#0F7668', openvpn: '#B45309' }
+export const coreShort: Record<string, string> = { xray: 'Xray', singbox: 'sing-box', mihomo: 'mihomo', hysteria: 'Hy2', forwarder: 'realm', gost: 'GOST', caddy: 'Caddy', auto: 'auto', strongswan: 'strongSwan', openvpn: 'OpenVPN', wireguard: 'WireGuard' }
+export const coreColor: Record<string, string> = { xray: '#0E7490', singbox: '#6D28D9', mihomo: '#B45309', hysteria: '#15803D', forwarder: '#5B6470', gost: '#9333EA', strongswan: '#0F7668', openvpn: '#B45309', wireguard: '#0E7490' }
 
 export const protoLabel: Record<Protocol, string> = {
   vless: 'VLESS', vmess: 'VMess', trojan: 'Trojan', shadowsocks: 'SS 2022', hysteria2: 'Hysteria2', tuic: 'TUIC v5',
   anytls: 'AnyTLS', snell: 'Snell', shadowtls: 'ShadowTLS', naive: 'Naive', socks: 'SOCKS', http: 'HTTP',
-  ikev2: 'IKEv2', l2tp: 'L2TP/IPsec', ipsec: 'IPsec (XAUTH)', openvpn: 'OpenVPN',
+  ikev2: 'IKEv2', l2tp: 'L2TP/IPsec', ipsec: 'IPsec (XAUTH)', openvpn: 'OpenVPN', wireguard: 'WireGuard',
 }
 export const transLabel: Record<Transport, string> = { tcp: 'TCP', ws: 'WS', grpc: 'gRPC', httpupgrade: 'HTTPUpgrade', xhttp: 'XHTTP', kcp: 'mKCP', quic: 'QUIC', udp: 'UDP' }
 export const secLabel: Record<Security, string> = { none: t('无'), tls: 'TLS', reality: 'REALITY' }

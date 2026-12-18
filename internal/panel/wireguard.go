@@ -3,15 +3,21 @@ package panel
 import (
 	"crypto/ecdh"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net"
 	"sort"
+	"strings"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+
+	"github.com/cuijianzhuang/polaris/internal/pki"
 
 	"github.com/cuijianzhuang/polaris/internal/model"
 	"github.com/cuijianzhuang/polaris/internal/store"
@@ -205,6 +211,340 @@ func (s *Server) revokeWGKeyAndRelease(userID, deviceID string) (*store.UserWGKe
 	}
 	row.RevokedAt = &now
 	return &row, nil
+}
+
+// --- Batch 1: issuance, device accounting, shared rename --------
+
+// wgKeyRow returns the device's key row in any state (nil when the
+// device never held a WireGuard key).
+func (s *Server) wgKeyRow(userID, deviceID string) (*store.UserWGKey, error) {
+	var row store.UserWGKey
+	err := s.st.DB.Where("user_id = ? AND device_id = ?", userID, deviceID).First(&row).Error
+	if err == gorm.ErrRecordNotFound {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
+// activeWGKeyForDevice returns the device's live (not revoked) key
+// row, or nil when the device holds no usable key.
+func (s *Server) activeWGKeyForDevice(userID, deviceID string) (*store.UserWGKey, error) {
+	var row store.UserWGKey
+	err := s.st.DB.Where("user_id = ? AND device_id = ? AND revoked_at IS NULL", userID, deviceID).First(&row).Error
+	if err == gorm.ErrRecordNotFound {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
+// activeWGKeys lists the user's live device keys, default device
+// first (the per-user twin of activeWGKeysByUser).
+func (s *Server) activeWGKeys(userID string) ([]store.UserWGKey, error) {
+	var rows []store.UserWGKey
+	err := s.st.DB.Where("user_id = ? AND revoked_at IS NULL", userID).
+		Order("device_id ASC").Find(&rows).Error
+	return rows, err
+}
+
+// deviceIDSet is the set of DeviceIDs currently holding at least
+// one live credential — an OpenVPN certificate or a WireGuard key.
+// Device-cap accounting (design wireguard-mesh §11 Q4) counts
+// devices, not credentials: one physical device holding both
+// credential kinds is one device.
+func (s *Server) deviceIDSet(userID string) (map[string]bool, error) {
+	set := map[string]bool{}
+	certs, err := s.activeOVPNCerts(userID)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range certs {
+		set[r.DeviceID] = true
+	}
+	keys, err := s.activeWGKeys(userID)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range keys {
+		set[r.DeviceID] = true
+	}
+	return set, nil
+}
+
+// checkDeviceCapForNew refuses when deviceID would become a NEW
+// device beyond ovpn_max_devices_per_user (the cap OpenVPN and
+// WireGuard share, <= 0 = unlimited). A device already in the live
+// set never consumes another slot, whichever credential is being
+// added to it.
+func (s *Server) checkDeviceCapForNew(userID, deviceID string) error {
+	cap := s.ovpnMaxDevicesPerUser()
+	if cap <= 0 {
+		return nil
+	}
+	set, err := s.deviceIDSet(userID)
+	if err != nil {
+		return err
+	}
+	if set[deviceID] {
+		return nil
+	}
+	if len(set) >= cap {
+		return fmt.Errorf("该用户已达设备上限 %d 台（当前 %d 台有效设备），无法再新增设备", cap, len(set))
+	}
+	return nil
+}
+
+// newWGDeviceID mints a fresh DeviceID (pki.Hex(4), the OpenVPN
+// shape) colliding with neither the user's certificate rows nor
+// their key rows, past or present: a retired DeviceID is never
+// reused on either side.
+func (s *Server) newWGDeviceID(userID string) (string, error) {
+	for i := 0; i < 16; i++ {
+		id := pki.Hex(4)
+		var n int64
+		if err := s.st.DB.Model(&store.UserOVPNCert{}).
+			Where("user_id = ? AND device_id = ?", userID, id).Count(&n).Error; err != nil {
+			return "", err
+		}
+		if n > 0 {
+			continue
+		}
+		if err := s.st.DB.Model(&store.UserWGKey{}).
+			Where("user_id = ? AND device_id = ?", userID, id).Count(&n).Error; err != nil {
+			return "", err
+		}
+		if n == 0 {
+			return id, nil
+		}
+	}
+	return "", fmt.Errorf("生成设备 ID 多次碰撞，请重试")
+}
+
+// deviceNameOf resolves a device's current display name: the WG
+// key row first, then the newest certificate row (the two are kept
+// in sync by renameDevice; this only matters for rows written
+// before the shared rename existed).
+func (s *Server) deviceNameOf(userID, deviceID string) string {
+	if row, err := s.wgKeyRow(userID, deviceID); err == nil && row != nil && row.DeviceName != "" {
+		return row.DeviceName
+	}
+	var cert store.UserOVPNCert
+	if err := s.st.DB.Where("user_id = ? AND device_id = ?", userID, deviceID).
+		Order("issued_at DESC").First(&cert).Error; err == nil {
+		return cert.DeviceName
+	}
+	return ""
+}
+
+// wgFreshMaterial generates and seals one keypair + PSK set.
+func (s *Server) wgFreshMaterial() (pub, privEnc, pskEnc string, err error) {
+	priv, pub, err := wgKeyPair()
+	if err != nil {
+		return "", "", "", err
+	}
+	psk, err := wgPresharedKey()
+	if err != nil {
+		return "", "", "", err
+	}
+	return pub, s.st.Box.Seal(priv), s.st.Box.Seal(psk), nil
+}
+
+// issueWGKey signs the user's DEFAULT-device WireGuard key.
+func (s *Server) issueWGKey(u *store.User) (*store.UserWGKey, error) {
+	return s.issueWGKeyForDevice(u, "", "")
+}
+
+// issueWGDeviceKey signs a WireGuard key for a NEW device of the
+// user: a fresh DeviceID is generated (never colliding with the
+// OpenVPN side) and the device cap is enforced.
+func (s *Server) issueWGDeviceKey(u *store.User, deviceName string) (*store.UserWGKey, error) {
+	deviceID, err := s.newWGDeviceID(u.ID)
+	if err != nil {
+		return nil, err
+	}
+	return s.issueWGKeyForDevice(u, deviceID, deviceName)
+}
+
+// issueWGKeyForDevice gives one device a fresh WireGuard keypair +
+// PSK. Issuing for a device that already holds a live key is
+// refused (revoke or reissue instead); a revoked row is revived in
+// place with the new material, keeping its DeviceID and name. The
+// device cap applies only when the device is not already in the
+// user's live device set (checkDeviceCapForNew). Unlike OpenVPN,
+// no VPN username is required: WireGuard authenticates by key.
+func (s *Server) issueWGKeyForDevice(u *store.User, deviceID, deviceName string) (*store.UserWGKey, error) {
+	if active, err := s.activeWGKeyForDevice(u.ID, deviceID); err != nil {
+		return nil, err
+	} else if active != nil {
+		return nil, fmt.Errorf("该设备已有有效 WireGuard 密钥（公钥 %s…），请先吊销或使用重签", wgShortKey(active.PubKey))
+	}
+	if err := s.checkDeviceCapForNew(u.ID, deviceID); err != nil {
+		return nil, err
+	}
+	pub, privEnc, pskEnc, err := s.wgFreshMaterial()
+	if err != nil {
+		return nil, err
+	}
+	name := strings.TrimSpace(deviceName)
+	existing, err := s.wgKeyRow(u.ID, deviceID)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	if existing != nil {
+		if name == "" {
+			name = existing.DeviceName
+		}
+		if name == "" {
+			name = s.deviceNameOf(u.ID, deviceID)
+		}
+		res := s.st.DB.Model(&store.UserWGKey{}).
+			Where("user_id = ? AND device_id = ?", u.ID, deviceID).
+			Updates(map[string]any{
+				"pub_key": pub, "priv_key_enc": privEnc, "psk_enc": pskEnc,
+				"device_name": name, "revoked_at": nil, "created_at": now,
+			})
+		if res.Error != nil {
+			return nil, res.Error
+		}
+		existing.PubKey, existing.PrivKeyEnc, existing.PskEnc = pub, privEnc, pskEnc
+		existing.DeviceName, existing.RevokedAt, existing.CreatedAt = name, nil, now
+		return existing, nil
+	}
+	if name == "" {
+		name = s.deviceNameOf(u.ID, deviceID)
+	}
+	row := &store.UserWGKey{
+		UserID: u.ID, DeviceID: deviceID, DeviceName: name,
+		PubKey: pub, PrivKeyEnc: privEnc, PskEnc: pskEnc, CreatedAt: now,
+	}
+	if err := s.st.DB.Create(row).Error; err != nil {
+		return nil, err
+	}
+	return row, nil
+}
+
+// reissueWGKeyForDevice rotates one device's key material in place
+// (design §5): a fresh keypair + PSK replace the old ones under the
+// same DeviceID, so the device's pinned tunnel addresses — keyed
+// by (user, device, inbound), not by key row — survive untouched.
+// A device known only from the OpenVPN side gains its first key
+// here (name inherited); a fully unknown device is an error.
+func (s *Server) reissueWGKeyForDevice(u *store.User, deviceID string) (*store.UserWGKey, error) {
+	row, err := s.wgKeyRow(u.ID, deviceID)
+	if err != nil {
+		return nil, err
+	}
+	if row == nil {
+		return s.issueWGKeyForDevice(u, deviceID, "")
+	}
+	pub, privEnc, pskEnc, err := s.wgFreshMaterial()
+	if err != nil {
+		return nil, err
+	}
+	name := row.DeviceName
+	if name == "" {
+		name = s.deviceNameOf(u.ID, deviceID)
+	}
+	now := time.Now()
+	res := s.st.DB.Model(&store.UserWGKey{}).
+		Where("user_id = ? AND device_id = ?", u.ID, deviceID).
+		Updates(map[string]any{
+			"pub_key": pub, "priv_key_enc": privEnc, "psk_enc": pskEnc,
+			"device_name": name, "revoked_at": nil, "created_at": now,
+		})
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	row.PubKey, row.PrivKeyEnc, row.PskEnc = pub, privEnc, pskEnc
+	row.DeviceName, row.RevokedAt, row.CreatedAt = name, nil, now
+	return row, nil
+}
+
+// renameDevice sets the display name of one device of the user,
+// across BOTH credential tables: a device is one thing whether it
+// holds an OpenVPN certificate, a WireGuard key, or both, and the
+// two sides must never show different names for it (batch 1 shared
+// rename). The name is presentation only. An unknown device (no
+// row on either side) is an error.
+func (s *Server) renameDevice(userID, deviceID, name string) error {
+	name = strings.TrimSpace(name)
+	if len([]rune(name)) > 128 {
+		return fmt.Errorf("设备名过长（最多 128 个字符）")
+	}
+	touched := false
+	res := s.st.DB.Model(&store.UserOVPNCert{}).
+		Where("user_id = ? AND device_id = ?", userID, deviceID).
+		Update("device_name", name)
+	if res.Error != nil {
+		return res.Error
+	}
+	touched = touched || res.RowsAffected > 0
+	res = s.st.DB.Model(&store.UserWGKey{}).
+		Where("user_id = ? AND device_id = ?", userID, deviceID).
+		Update("device_name", name)
+	if res.Error != nil {
+		return res.Error
+	}
+	touched = touched || res.RowsAffected > 0
+	if !touched {
+		return fmt.Errorf("该用户没有这台设备")
+	}
+	return nil
+}
+
+// wgPubFingerprint is the display fingerprint of a WireGuard
+// public key: the SHA-256 of the raw key bytes, hex-encoded —
+// stable across panel and clients, and short enough to compare by
+// eye in truncated form.
+func wgPubFingerprint(pubKey string) string {
+	raw, err := base64.StdEncoding.DecodeString(pubKey)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}
+
+// wgShortFingerprint truncates a fingerprint for inline display
+// and audit details.
+func wgShortFingerprint(pubKey string) string {
+	fp := wgPubFingerprint(pubKey)
+	if len(fp) > 16 {
+		return fp[:16]
+	}
+	return fp
+}
+
+// wgShortKey truncates a base64 public key for inline messages.
+func wgShortKey(pubKey string) string {
+	if len(pubKey) > 12 {
+		return pubKey[:12]
+	}
+	return pubKey
+}
+
+// wgKeyStatus is the roster status of one key row: keys never
+// expire, so it is only live vs revoked.
+func wgKeyStatus(row *store.UserWGKey) string {
+	if row.RevokedAt != nil {
+		return "revoked"
+	}
+	return "active"
+}
+
+func wgKeyView(row *store.UserWGKey) gin.H {
+	return gin.H{
+		"deviceId": row.DeviceID, "deviceName": row.DeviceName,
+		"pubKey": row.PubKey, "fingerprint": wgPubFingerprint(row.PubKey),
+		"issuedAt": row.CreatedAt, "revokedAt": row.RevokedAt,
+		"status": wgKeyStatus(row),
+	}
 }
 
 // hasWireGuardInbound reports whether any of the node's stored

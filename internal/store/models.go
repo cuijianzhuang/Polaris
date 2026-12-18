@@ -1279,7 +1279,7 @@ func AllModels() []any {
 		&DNSConfig{}, &RuleSet{}, &APIToken{}, &IdempotencyKey{}, &Webhook{}, &WebhookDelivery{}, &Plugin{},
 		&Order{}, &RedeemCode{}, &TrafficPack{}, &PlanNodeRate{}, &PlanNodeLimit{}, &UserNotice{},
 		&ClusterOperation{}, &ClusterDelivery{}, &OperationalStatus{}, &NotificationState{}, &RelayBusinessStatus{}, &PaymentReceipt{}, &ShopBuyerLock{}, &RefundJob{}, &USDTReservation{}, &TrafficInbox{}, &TrafficCursor{}, &TrafficBatchSeen{}, &ClusterLease{}, &ClusterSecret{}, &AgentPresence{}, &BusPayload{}, &EphemeralKV{}, &ClusterMember{}, &Coupon{}, &CouponUse{}, &Ticket{}, &TicketMessage{}, &NodeProvider{}, &ProbeTarget{}, &NodeLatency{}, &NodeRouteTrace{}, &NodeRouteLine{}, &NodeRouteSchedule{}, &NodeRouteScheduleState{}, &NodeMediaCheck{}, &NodeUnlock{}, &UnlockClient{}, &UnlockTrafficDay{}, &NodeGame{}, &GameTrafficDay{}, &GameSession{}, &UpgradeRollout{}, &NodeExternalMetric{}, &CDNIPReport{}, &NodeLineAccess{},
-		&RemotePanel{}, &HAJoinToken{}, &HAPeer{}, &VPNCa{}, &UserOVPNCert{}, &OVPNProfileToken{}, &OVPNServerCert{}, &OVPNStaticIP{}, &OVPNCertAlert{}, &OVPNEvent{}, &UserWGKey{}, &WGStaticIP{},
+		&RemotePanel{}, &HAJoinToken{}, &HAPeer{}, &VPNCa{}, &UserOVPNCert{}, &OVPNProfileToken{}, &OVPNServerCert{}, &OVPNStaticIP{}, &OVPNCertAlert{}, &OVPNEvent{}, &UserWGKey{}, &WGStaticIP{}, &WGProfileToken{},
 	}
 }
 
@@ -2007,13 +2007,38 @@ type OVPNServerCert struct {
 // at rest; neither ever leaves the server except inside the
 // device's own rendered client config (batch 1) or a node spec.
 type UserWGKey struct {
-	UserID     string     `gorm:"primaryKey;size:64" json:"userId"`
-	DeviceID   string     `gorm:"primaryKey;size:64;not null;default:''" json:"deviceId,omitempty"`
-	PubKey     string     `gorm:"size:64;index" json:"pubKey"`
-	PrivKeyEnc string     `gorm:"type:text" json:"-"`
-	PskEnc     string     `gorm:"type:text" json:"-"`
+	UserID     string `gorm:"primaryKey;size:64" json:"userId"`
+	DeviceID   string `gorm:"primaryKey;size:64;not null;default:''" json:"deviceId,omitempty"`
+	PubKey     string `gorm:"size:64;index" json:"pubKey"`
+	PrivKeyEnc string `gorm:"type:text" json:"-"`
+	PskEnc     string `gorm:"type:text" json:"-"`
+	// DeviceName is the shared device display name (batch 1): the
+	// same (UserID, DeviceID) names the user's OpenVPN device, and
+	// renames go through one panel helper that keeps both in sync.
+	DeviceName string     `gorm:"size:128" json:"deviceName,omitempty"`
 	CreatedAt  time.Time  `json:"createdAt"`
 	RevokedAt  *time.Time `json:"revokedAt,omitempty"`
+}
+
+// WGProfileToken is the WireGuard twin of OVPNProfileToken (design
+// wireguard-mesh §6): a one-time, short-lived download token for a
+// client .conf. Only the SHA-256 hash is stored; the token binds
+// (user, inbound, device) and the download serves exactly that
+// device's key material.
+type WGProfileToken struct {
+	ID        string `gorm:"primaryKey;size:32"`
+	TokenHash string `gorm:"size:64;uniqueIndex"`
+	UserID    string `gorm:"size:32;not null;index"`
+	InboundID string `gorm:"size:32;not null;index"`
+	DeviceID  string `gorm:"size:64;not null;default:''"`
+	// PubKey binds the token to the exact key material live at
+	// mint time (the twin of OVPNProfileToken's CertID binding):
+	// a reissue rotates the key, so a link minted before it dies
+	// instead of silently serving the new material.
+	PubKey    string     `gorm:"size:64"`
+	CreatedAt time.Time  `gorm:"not null;index"`
+	ExpiresAt time.Time  `gorm:"not null;index"`
+	UsedAt    *time.Time `gorm:"index"`
 }
 
 // WGStaticIP is the WireGuard twin of OVPNStaticIP (design

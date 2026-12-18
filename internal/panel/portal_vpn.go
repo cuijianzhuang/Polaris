@@ -143,7 +143,15 @@ func (s *Server) portalVPNAccess(u *store.User) (ike []portalVPNRow, ovpn []port
 }
 
 func (s *Server) portalVPNVisible(u *store.User) bool {
-	if u == nil || u.VPNUsername == "" {
+	if u == nil {
+		return false
+	}
+	// WireGuard needs no VPN username (keys authenticate), so WG
+	// access alone makes the page visible.
+	if len(s.portalWGAccess(u)) > 0 {
+		return true
+	}
+	if u.VPNUsername == "" {
 		return false
 	}
 	ike, ovpn := s.portalVPNAccess(u)
@@ -165,6 +173,8 @@ type portalVPNView struct {
 	TOTPMissingNeeded bool
 	IKE               []portalVPNRow
 	OVPN              []portalOVPNRow
+	WG                []portalWGRow
+	WGDevices         []portalWGDevice
 	Devices           []portalOVPNDevice
 	DeviceCount       int    // live devices (cap accounting)
 	DeviceCap         int    // ovpn_max_devices_per_user; <= 0 = unlimited
@@ -180,6 +190,7 @@ func (s *Server) portalVPN(c *gin.Context) {
 		return
 	}
 	ike, ovpn := s.portalVPNAccess(u)
+	wg := s.portalWGAccess(u)
 	lang := portalLang(c)
 	devices := s.portalOVPNDevices(c, u, ovpn)
 	count, _ := s.ovpnDeviceCount(u.ID)
@@ -192,6 +203,8 @@ func (s *Server) portalVPN(c *gin.Context) {
 		TOTPEnabled: u.VPNTOTPEnabled,
 		IKE:         ike,
 		OVPN:        ovpn,
+		WG:          wg,
+		WGDevices:   s.portalWGDevices(c, u, wg),
 		Devices:     devices,
 		DeviceCount: count,
 		DeviceCap:   cap,
