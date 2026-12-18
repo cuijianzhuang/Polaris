@@ -21,7 +21,7 @@ export interface ProtocolSpec {
   ovpnGroupRules?: { from: string; to: string }[]; ovpnDmzUser?: string
   ovpnLocal?: string; ovpnDomain?: string; ovpnRenegSec?: number; ovpnTunMtu?: number; ovpnMssFix?: number; ovpnDco?: boolean
   ovpnLockoutThreshold?: number; ovpnLockoutWindowMin?: number; ovpnLockoutMinutes?: number
-  wgServerPublicKey?: string; wgMtu?: number; wgClientToClient?: boolean; wgRoutes?: string[]; wgFullTunnel?: boolean
+  wgServerPublicKey?: string; wgMtu?: number; wgClientToClient?: boolean; wgRoutes?: string[]; wgFullTunnel?: boolean; wgAllowDirect?: boolean
 }
 export interface TransportSpec { type: Transport; path?: string; host?: string; serviceName?: string; mode?: string; headerType?: string; seed?: string; acceptProxyProtocol?: boolean }
 export interface SecuritySpec {

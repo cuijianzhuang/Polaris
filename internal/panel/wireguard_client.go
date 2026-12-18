@@ -1,0 +1,895 @@
+package panel
+
+import (
+	"crypto/rand"
+	"encoding/base64"
+	"fmt"
+	"math/big"
+	"net"
+	"net/http"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+
+	"github.com/cuijianzhuang/polaris/internal/model"
+	"github.com/cuijianzhuang/polaris/internal/pki"
+	"github.com/cuijianzhuang/polaris/internal/store"
+)
+
+// WireGuard self-built-client control plane (design
+// wireguard-p2p-client §5, batch C0 — panel side only; the desktop
+// daemon is C1+ in its own repo). The panel is signalling only:
+// it brokers registration codes, device tokens and endpoint
+// candidates, and never touches data-plane traffic.
+//
+//	POST /wg-client/register    registration code -> device token
+//	GET  /wg-client/inbounds    the device's entitled WG inbounds
+//	POST /wg-client/endpoints   endpoint-candidate report (heartbeat)
+//	GET  /wg-client/peers       peer sync (long-poll / versioned)
+//	POST /wg-client/reregister  rotate the device keypair in place
+//	POST /wg-client/logout      revoke this device token
+//
+// Everything except register is authenticated by the device token
+// (Bearer), which is scoped to exactly one (user, device) and is
+// NOT a panel or portal credential.
+
+// --- Endpoint store ------------------------------------------------
+
+// wgEndpointTTL is how long a reported endpoint set stays
+// distributable without a refresh (design §5: 120s; the client
+// reports every ~30s and on network changes).
+const wgEndpointTTL = 120 * time.Second
+
+// wgEndpointCandidate is one reachable-address candidate of a
+// device: a public NAT mapping observed through a reflector
+// (Kind "public") or one of the device's LAN addresses (Kind
+// "lan", for same-LAN direct tries).
+type wgEndpointCandidate struct {
+	Host string `json:"host"`
+	Port int    `json:"port"`
+	Kind string `json:"kind"`
+}
+
+// wgEndpointReport is one device's latest endpoint state on one
+// inbound, as reported by its client.
+type wgEndpointReport struct {
+	Candidates []wgEndpointCandidate
+	NATType    string // "cone" | "symmetric" | "unknown" (client-assessed, design §6)
+	UpdatedAt  time.Time
+}
+
+// wgEndpointStore is the volatile endpoint registry. Endpoints are
+// deliberately NOT database rows and NOT ledger data: they are
+// half-sensitive (they expose a user's public IP and LAN shape),
+// short-lived, and worthless after two minutes.
+//
+// The shipped implementation is per-instance memory. Consequence
+// under HA / load balancing, stated plainly: a report landing on
+// instance A is invisible to a peer sync served by instance B, so
+// the sync simply returns no endpoints and clients stay on hub
+// relay — a safe degradation (never wrong data, just no direct
+// connection), which is why the interface is shaped so a shared
+// (Redis) implementation can replace the memory one without
+// touching the handlers.
+type wgEndpointStore interface {
+	Report(inboundID, userID, deviceID string, rep wgEndpointReport)
+	Get(inboundID, userID, deviceID string) (wgEndpointReport, bool)
+	Forget(userID, deviceID string)
+	Version(inboundID string) int64
+}
+
+type memWGEndpointStore struct {
+	mu       sync.Mutex
+	byIn     map[string]map[string]*wgEndpointReport // inbound -> user\x00device -> report
+	versions map[string]int64
+}
+
+func newMemWGEndpointStore() *memWGEndpointStore {
+	return &memWGEndpointStore{
+		byIn:     map[string]map[string]*wgEndpointReport{},
+		versions: map[string]int64{},
+	}
+}
+
+func wgEndpointKey(userID, deviceID string) string { return userID + "\x00" + deviceID }
+
+func (m *memWGEndpointStore) Report(inboundID, userID, deviceID string, rep wgEndpointReport) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	byDev := m.byIn[inboundID]
+	if byDev == nil {
+		byDev = map[string]*wgEndpointReport{}
+		m.byIn[inboundID] = byDev
+	}
+	r := rep
+	byDev[wgEndpointKey(userID, deviceID)] = &r
+	m.versions[inboundID]++
+	// Opportunistic sweep so a long-quiet inbound does not pin
+	// stale reports forever.
+	now := time.Now()
+	for k, v := range byDev {
+		if now.Sub(v.UpdatedAt) > wgEndpointTTL {
+			delete(byDev, k)
+		}
+	}
+}
+
+func (m *memWGEndpointStore) Get(inboundID, userID, deviceID string) (wgEndpointReport, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	byDev := m.byIn[inboundID]
+	if byDev == nil {
+		return wgEndpointReport{}, false
+	}
+	rep, ok := byDev[wgEndpointKey(userID, deviceID)]
+	if !ok {
+		return wgEndpointReport{}, false
+	}
+	if time.Since(rep.UpdatedAt) > wgEndpointTTL {
+		delete(byDev, wgEndpointKey(userID, deviceID))
+		m.versions[inboundID]++
+		return wgEndpointReport{}, false
+	}
+	return *rep, true
+}
+
+func (m *memWGEndpointStore) Forget(userID, deviceID string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for in, byDev := range m.byIn {
+		if _, ok := byDev[wgEndpointKey(userID, deviceID)]; ok {
+			delete(byDev, wgEndpointKey(userID, deviceID))
+			m.versions[in]++
+		}
+	}
+}
+
+func (m *memWGEndpointStore) Version(inboundID string) int64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.versions[inboundID]
+}
+
+// wgEndpoints returns the server's endpoint store, creating the
+// in-memory implementation on first use.
+func (s *Server) wgEndpoints() wgEndpointStore {
+	s.wgEPMu.Lock()
+	defer s.wgEPMu.Unlock()
+	if s.wgEP == nil {
+		s.wgEP = newMemWGEndpointStore()
+	}
+	return s.wgEP
+}
+
+// --- Registration codes & device tokens ----------------------------
+
+// wgRegCodeTTL is the registration code's lifetime (design §5 D4:
+// short-lived, single-use).
+const wgRegCodeTTL = 10 * time.Minute
+
+// wgRegCodeAlphabet avoids visually ambiguous characters: the
+// code is typed by a human into the desktop client.
+const wgRegCodeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+func wgRegCodePlain() (string, error) {
+	var b strings.Builder
+	for i := 0; i < 8; i++ {
+		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(wgRegCodeAlphabet))))
+		if err != nil {
+			return "", err
+		}
+		if i == 4 {
+			b.WriteByte('-')
+		}
+		b.WriteByte(wgRegCodeAlphabet[n.Int64()])
+	}
+	return b.String(), nil
+}
+
+// normalizeWGRegCode folds a typed code to its stored form: the
+// hash is taken over the dash-free uppercase code, so users may
+// type it with or without the grouping dash.
+func normalizeWGRegCode(code string) string {
+	return strings.ReplaceAll(strings.ToUpper(strings.TrimSpace(code)), "-", "")
+}
+
+// mintWGRegCode issues a fresh registration code for the user,
+// voiding their previous unused codes (at most one live code per
+// user, the WGProfileToken discipline). The plaintext is returned
+// exactly once; only its hash is stored.
+func (s *Server) mintWGRegCode(userID string) (string, *store.WGRegCode, error) {
+	code, err := wgRegCodePlain()
+	if err != nil {
+		return "", nil, err
+	}
+	now := time.Now().UTC()
+	row := &store.WGRegCode{
+		ID: store.NewID(), CodeHash: hashToken(normalizeWGRegCode(code)),
+		UserID: userID, CreatedAt: now, ExpiresAt: now.Add(wgRegCodeTTL),
+	}
+	err = s.st.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("user_id = ? AND used_at IS NULL", userID).
+			Delete(&store.WGRegCode{}).Error; err != nil {
+			return err
+		}
+		return tx.Create(row).Error
+	})
+	if err != nil {
+		return "", nil, err
+	}
+	s.st.DB.Where("expires_at < ?", now).Delete(&store.WGRegCode{})
+	return code, row, nil
+}
+
+// issueWGRegCodeHandler is POST /users/:id/wg-key/register-code:
+// an admin mints a registration code for the user (the portal has
+// the self-service twin below).
+func (s *Server) issueWGRegCodeHandler(c *gin.Context) {
+	var u store.User
+	if err := s.st.DB.First(&u, "id = ?", c.Param("id")).Error; err != nil {
+		dbError(c, err)
+		return
+	}
+	code, row, err := s.mintWGRegCode(u.ID)
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	s.auditCtx(c, "user.wg_reg_code_issue", u.Username, "自研客户端登记码（10 分钟有效、一次作废）")
+	c.JSON(http.StatusOK, gin.H{"code": code, "expiresAt": row.ExpiresAt})
+}
+
+// portalWGRegisterCode is POST /u/vpn/wg/register-code: the signed-in
+// user mints their own registration code for the desktop client.
+func (s *Server) portalWGRegisterCode(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	u := s.portalWGDeviceUser(c)
+	if u == nil {
+		return
+	}
+	code, row, err := s.mintWGRegCode(u.ID)
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	s.audit(s.portalActorFor(c, u), "user.wg_reg_code_issue", u.Username,
+		"自研客户端登记码（10 分钟有效、一次作废）", clientIP(c.Request))
+	c.JSON(http.StatusOK, gin.H{"code": code, "expiresAt": row.ExpiresAt})
+}
+
+// validWGKeyMaterial reports whether s is a canonical WireGuard
+// key text (standard base64 of exactly 32 bytes).
+func validWGKeyMaterial(s string) bool {
+	b, err := base64.StdEncoding.DecodeString(s)
+	return err == nil && len(b) == 32 && base64.StdEncoding.EncodeToString(b) == s
+}
+
+// wgClientAuth authenticates a control-plane request by its device
+// token and writes the refusal itself when it fails. On success it
+// returns the token row, the owning user and the device's key row
+// (any state — handlers decide what a revoked key means to them).
+//
+// Refusal shapes: an unknown token is a plain 401; a token revoked
+// because its device key was revoked answers 403 device_revoked,
+// which is the revocation marker the design (§5) promises the
+// client on its next sync; a token revoked on its own (logout)
+// answers 401.
+func (s *Server) wgClientAuth(c *gin.Context) (*store.WGDeviceToken, *store.User, *store.UserWGKey) {
+	auth := c.GetHeader("Authorization")
+	plain := strings.TrimSpace(strings.TrimPrefix(auth, "Bearer "))
+	if plain == "" || plain == auth {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "device token required"})
+		return nil, nil, nil
+	}
+	var tok store.WGDeviceToken
+	if err := s.st.DB.Where("token_hash = ?", hashToken(plain)).First(&tok).Error; err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid device token"})
+		return nil, nil, nil
+	}
+	key, err := s.wgKeyRow(tok.UserID, tok.DeviceID)
+	if err != nil {
+		serverError(c, err)
+		return nil, nil, nil
+	}
+	if tok.RevokedAt != nil {
+		if key != nil && key.RevokedAt != nil {
+			c.JSON(http.StatusForbidden, gin.H{"error": "device_revoked", "code": "device_revoked"})
+		} else {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "device token revoked"})
+		}
+		return nil, nil, nil
+	}
+	if key == nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid device token"})
+		return nil, nil, nil
+	}
+	if !s.wgClientLimit.Allow("dev:" + tok.ID) {
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limited"})
+		return nil, nil, nil
+	}
+	var u store.User
+	if err := s.st.DB.First(&u, "id = ?", tok.UserID).Error; err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid device token"})
+		return nil, nil, nil
+	}
+	// Throttled last-used touch: at most one write per 5 minutes
+	// per token, so the report cadence does not hammer the table.
+	now := time.Now().UTC()
+	if tok.LastUsedAt == nil || now.Sub(*tok.LastUsedAt) > 5*time.Minute {
+		s.st.DB.Model(&store.WGDeviceToken{}).Where("id = ?", tok.ID).Update("last_used_at", now)
+	}
+	return &tok, &u, key
+}
+
+// wgClientRegister is POST /wg-client/register (public; the code
+// is the credential): exchange a registration code + the client's
+// self-generated public key and PSK for a device token. The
+// client's private key is never seen here (design §4, D3).
+func (s *Server) wgClientRegister(c *gin.Context) {
+	if !s.wgRegLimit.Allow("ip:" + clientIP(c.Request)) {
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limited"})
+		return
+	}
+	var req struct {
+		Code         string `json:"code"`
+		PublicKey    string `json:"publicKey"`
+		PresharedKey string `json:"presharedKey"`
+		DeviceName   string `json:"deviceName"`
+		Platform     string `json:"platform"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, err)
+		return
+	}
+	if !validWGKeyMaterial(req.PublicKey) || !validWGKeyMaterial(req.PresharedKey) {
+		badRequest(c, fmt.Errorf("publicKey / presharedKey 不是合法的 WireGuard 密钥（base64 编码的 32 字节）"))
+		return
+	}
+	name := strings.TrimSpace(req.DeviceName)
+	if len([]rune(name)) > 128 {
+		badRequest(c, fmt.Errorf("设备名过长（最多 128 个字符）"))
+		return
+	}
+	var codeRow store.WGRegCode
+	if err := s.st.DB.Where("code_hash = ?", hashToken(normalizeWGRegCode(req.Code))).
+		First(&codeRow).Error; err != nil {
+		badRequest(c, fmt.Errorf("登记码无效或已过期"))
+		return
+	}
+	now := time.Now().UTC()
+	if codeRow.UsedAt != nil || !now.Before(codeRow.ExpiresAt) {
+		badRequest(c, fmt.Errorf("登记码无效或已过期"))
+		return
+	}
+	var u store.User
+	if err := s.st.DB.First(&u, "id = ?", codeRow.UserID).Error; err != nil {
+		badRequest(c, fmt.Errorf("登记码无效或已过期"))
+		return
+	}
+	// A public key identifies a live device across the whole
+	// panel: a second live registration of the same key would make
+	// peer attribution ambiguous, so it is refused (a revoked
+	// row's key may be re-registered as a new device).
+	var dup int64
+	if err := s.st.DB.Model(&store.UserWGKey{}).
+		Where("pub_key = ? AND revoked_at IS NULL", req.PublicKey).Count(&dup).Error; err != nil {
+		serverError(c, err)
+		return
+	}
+	if dup > 0 {
+		badRequest(c, fmt.Errorf("该公钥已登记为其他有效设备"))
+		return
+	}
+	deviceID, err := s.newWGDeviceID(u.ID)
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	if err := s.checkDeviceCapForNew(u.ID, deviceID); err != nil {
+		badRequest(c, err)
+		return
+	}
+	// Consume the code atomically before creating anything: a code
+	// that lost the race is spent either way, and the user mints a
+	// fresh one.
+	res := s.st.DB.Model(&store.WGRegCode{}).
+		Where("id = ? AND used_at IS NULL", codeRow.ID).Update("used_at", now)
+	if res.Error != nil {
+		serverError(c, res.Error)
+		return
+	}
+	if res.RowsAffected != 1 {
+		badRequest(c, fmt.Errorf("登记码无效或已过期"))
+		return
+	}
+	keyRow := &store.UserWGKey{
+		UserID: u.ID, DeviceID: deviceID, DeviceName: name,
+		PubKey: req.PublicKey, PskEnc: s.st.Box.Seal(req.PresharedKey),
+		KeySource: wgKeySourceClient, CreatedAt: now,
+	}
+	var plain string
+	err = s.st.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(keyRow).Error; err != nil {
+			return err
+		}
+		var terr error
+		plain, _, terr = s.mintWGDeviceTokenTx(tx, u.ID, deviceID)
+		return terr
+	})
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	detail := "自研客户端登记，设备 " + deviceID + "，公钥指纹 " + wgShortFingerprint(req.PublicKey)
+	if p := strings.TrimSpace(req.Platform); p != "" {
+		detail += "，平台 " + p
+	}
+	s.audit("wg-client", "user.wg_client_register", u.Username, detail, clientIP(c.Request))
+	c.JSON(http.StatusOK, gin.H{
+		"deviceToken": plain, "userId": u.ID, "username": u.Username,
+		"deviceId": deviceID, "publicKey": req.PublicKey,
+		"fingerprint": wgPubFingerprint(req.PublicKey),
+	})
+}
+
+// mintWGDeviceTokenTx creates a device token row for (user,
+// device) inside a transaction and returns the plaintext exactly
+// once; only its hash is stored.
+func (s *Server) mintWGDeviceTokenTx(tx *gorm.DB, userID, deviceID string) (string, *store.WGDeviceToken, error) {
+	plain := "wgdt_" + pki.Token(32)
+	row := &store.WGDeviceToken{
+		ID: store.NewID(), TokenHash: hashToken(plain),
+		UserID: userID, DeviceID: deviceID, CreatedAt: time.Now().UTC(),
+	}
+	if err := tx.Create(row).Error; err != nil {
+		return "", nil, err
+	}
+	return plain, row, nil
+}
+
+// --- Control-plane data endpoints ----------------------------------
+
+// wgEntitledInbound resolves one WireGuard inbound and the user's
+// entitlement to it for the control plane: any failure (unknown,
+// non-WG, disabled, unentitled) returns nil — callers answer with
+// an empty set rather than an error, so the API leaks no map of
+// what exists (design §5, D5).
+func (s *Server) wgEntitledInbound(u *store.User, inboundID string) *store.Inbound {
+	var row store.Inbound
+	if err := s.st.DB.First(&row, "id = ?", inboundID).Error; err != nil {
+		return nil
+	}
+	if row.Core != model.CoreWireGuard || !row.Enabled {
+		return nil
+	}
+	byInbound, err := s.inboundUsers([]string{row.ID})
+	if err != nil {
+		return nil
+	}
+	for _, entitled := range byInbound[row.ID] {
+		if entitled.ID == u.ID {
+			return &row
+		}
+	}
+	return nil
+}
+
+// wgHubView is the hub (server) block of a control-plane response:
+// everything a client needs to build its hub peer entry.
+func (s *Server) wgHubView(in *store.Inbound) gin.H {
+	m := s.toModelInbound(in)
+	var node store.Node
+	_ = s.st.DB.First(&node, "id = ?", in.NodeID).Error
+	return gin.H{
+		"serverPublicKey": m.Protocol.WGServerPublicKey,
+		"host":            nodeHost(&node),
+		"port":            m.Port,
+		"pool":            m.Protocol.VPNPoolV4,
+		"mtu":             m.Protocol.EffectiveWGMTU(),
+		"dns":             m.Protocol.VPNDNS,
+		"routes":          m.Protocol.WGRoutes,
+		"fullTunnel":      m.Protocol.WGFullTunnel,
+		"clientToClient":  m.Protocol.WGClientToClient,
+		"allowDirect":     m.Protocol.WGAllowDirect,
+	}
+}
+
+// wgClientInbounds is GET /wg-client/inbounds: every WireGuard
+// inbound the device's user is entitled to, with the hub block and
+// the device's own pinned address (allocated on first sight, the
+// same read-allocates pattern as config rendering and spec
+// building).
+func (s *Server) wgClientInbounds(c *gin.Context) {
+	_, u, key := s.wgClientAuth(c)
+	if u == nil {
+		return
+	}
+	if key.RevokedAt != nil {
+		c.JSON(http.StatusOK, gin.H{"revoked": true, "inbounds": []gin.H{}})
+		return
+	}
+	var ins []store.Inbound
+	if err := s.st.DB.Where("enabled = ? AND core = ?", true, model.CoreWireGuard).
+		Order("port").Find(&ins).Error; err != nil {
+		serverError(c, err)
+		return
+	}
+	ids := make([]string, len(ins))
+	for i := range ins {
+		ids[i] = ins[i].ID
+	}
+	byInbound, err := s.inboundUsers(ids)
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	out := make([]gin.H, 0, len(ins))
+	for i := range ins {
+		in := &ins[i]
+		mine := false
+		for _, x := range byInbound[in.ID] {
+			if x.ID == u.ID {
+				mine = true
+				break
+			}
+		}
+		if !mine {
+			continue
+		}
+		addr, err := s.wgStaticIPFor(u.ID, key.DeviceID, in.ID, in.Protocol.V.VPNPoolV4)
+		if err != nil {
+			serverError(c, err)
+			return
+		}
+		var row store.WGStaticIP
+		_ = s.st.DB.First(&row, "user_id = ? AND device_id = ? AND inbound_id = ?",
+			u.ID, key.DeviceID, in.ID).Error
+		out = append(out, gin.H{
+			"inboundId": in.ID, "tag": in.Tag,
+			"hub": s.wgHubView(in),
+			"self": gin.H{
+				"address": addr, "subnets": wgSubnetList(row),
+				"publicKey": key.PubKey, "deviceName": key.DeviceName,
+			},
+		})
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"revoked": false, "userId": u.ID, "deviceId": key.DeviceID,
+		"inbounds": out,
+	})
+}
+
+// wgClientReportEndpoints is POST /wg-client/endpoints: the
+// client's periodic (~30s) endpoint report, which doubles as its
+// control-plane heartbeat. The report is stored per inbound with
+// the server clock; a report for an inbound the device cannot use
+// gets the same 404 as an unknown one.
+func (s *Server) wgClientReportEndpoints(c *gin.Context) {
+	_, u, key := s.wgClientAuth(c)
+	if u == nil {
+		return
+	}
+	if key.RevokedAt != nil {
+		c.JSON(http.StatusForbidden, gin.H{"error": "device_revoked", "code": "device_revoked"})
+		return
+	}
+	var req struct {
+		InboundID  string `json:"inboundId"`
+		NATType    string `json:"natType"`
+		Candidates []struct {
+			Host string `json:"host"`
+			Port int    `json:"port"`
+			Kind string `json:"kind"`
+		} `json:"candidates"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, err)
+		return
+	}
+	in := s.wgEntitledInbound(u, req.InboundID)
+	if in == nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "inbound not found"})
+		return
+	}
+	if len(req.Candidates) > 8 {
+		badRequest(c, fmt.Errorf("候选端点过多（最多 8 个）"))
+		return
+	}
+	cands := make([]wgEndpointCandidate, 0, len(req.Candidates))
+	for _, cand := range req.Candidates {
+		ip := net.ParseIP(strings.TrimSpace(cand.Host))
+		if ip == nil || cand.Port < 1 || cand.Port > 65535 {
+			badRequest(c, fmt.Errorf("端点候选 %q:%d 不合法", cand.Host, cand.Port))
+			return
+		}
+		kind := "public"
+		if cand.Kind == "lan" {
+			kind = "lan"
+		}
+		cands = append(cands, wgEndpointCandidate{Host: ip.String(), Port: cand.Port, Kind: kind})
+	}
+	nat := req.NATType
+	if nat != "cone" && nat != "symmetric" {
+		nat = "unknown"
+	}
+	s.wgEndpoints().Report(in.ID, u.ID, key.DeviceID, wgEndpointReport{
+		Candidates: cands, NATType: nat, UpdatedAt: time.Now(),
+	})
+	c.JSON(http.StatusOK, gin.H{"ok": true, "ttlSeconds": int(wgEndpointTTL / time.Second)})
+}
+
+// wgPairPSK returns the pairwise preshared key for the direct link
+// between two devices on one inbound, brokering (and persisting)
+// it on first use. The pair is keyed by device identity, not by
+// public key, so a client-side key rotation keeps the pair key.
+// The value is only ever handed to the two parties of the pair.
+func (s *Server) wgPairPSK(inboundID, aUID, aDev, bUID, bDev string) (string, error) {
+	loU, loD, hiU, hiD := aUID, aDev, bUID, bDev
+	if hiU < loU || (hiU == loU && hiD < loD) {
+		loU, loD, hiU, hiD = hiU, hiD, loU, loD
+	}
+	var row store.WGPeerPSK
+	err := s.st.DB.Where("inbound_id = ? AND lo_user_id = ? AND lo_device_id = ? AND hi_user_id = ? AND hi_device_id = ?",
+		inboundID, loU, loD, hiU, hiD).First(&row).Error
+	if err == nil {
+		return s.st.Box.Open(row.PskEnc)
+	}
+	if err != gorm.ErrRecordNotFound {
+		return "", err
+	}
+	psk, err := wgPresharedKey()
+	if err != nil {
+		return "", err
+	}
+	row = store.WGPeerPSK{
+		InboundID: inboundID, LoUserID: loU, LoDeviceID: loD,
+		HiUserID: hiU, HiDeviceID: hiD,
+		PskEnc: s.st.Box.Seal(psk), CreatedAt: time.Now(),
+	}
+	if err := s.st.DB.Create(&row).Error; err != nil {
+		// Lost a race: whoever won owns the pair key; re-read it.
+		if err2 := s.st.DB.Where("inbound_id = ? AND lo_user_id = ? AND lo_device_id = ? AND hi_user_id = ? AND hi_device_id = ?",
+			inboundID, loU, loD, hiU, hiD).First(&row).Error; err2 == nil {
+			return s.st.Box.Open(row.PskEnc)
+		}
+		return "", err
+	}
+	return psk, nil
+}
+
+// wgSyncSnapshot builds the full peer-sync payload for one device
+// on one inbound plus the version stamp over it. The distribution
+// scope is exactly the data-plane authorisation scope (design §5,
+// D5): the peer set is the devices the hub would let this device
+// reach — gated by the inbound's client-to-client switch — and
+// endpoint candidates plus pairwise PSKs ride along only while
+// the inbound allows direct connections (design §8). Anything
+// outside that scope is an empty set, never an error with clues.
+func (s *Server) wgSyncSnapshot(u *store.User, key *store.UserWGKey, in *store.Inbound) (gin.H, string, error) {
+	m := s.toModelInbound(in)
+	selfAddr, err := s.wgStaticIPFor(u.ID, key.DeviceID, in.ID, m.Protocol.VPNPoolV4)
+	if err != nil {
+		return nil, "", err
+	}
+	var selfRow store.WGStaticIP
+	_ = s.st.DB.First(&selfRow, "user_id = ? AND device_id = ? AND inbound_id = ?",
+		u.ID, key.DeviceID, in.ID).Error
+
+	peers := make([]gin.H, 0)
+	var versionParts []string
+	if m.Protocol.WGClientToClient {
+		byInbound, err := s.inboundUsers([]string{in.ID})
+		if err != nil {
+			return nil, "", err
+		}
+		type peerEnt struct {
+			user store.User
+			key  store.UserWGKey
+		}
+		var ents []peerEnt
+		for _, pu := range byInbound[in.ID] {
+			keys, err := s.activeWGKeys(pu.ID)
+			if err != nil {
+				return nil, "", err
+			}
+			for _, k := range keys {
+				if pu.ID == u.ID && k.DeviceID == key.DeviceID {
+					continue // never sync a device to itself
+				}
+				ents = append(ents, peerEnt{user: pu, key: k})
+			}
+		}
+		sort.Slice(ents, func(i, j int) bool { return ents[i].key.PubKey < ents[j].key.PubKey })
+		for _, e := range ents {
+			addr, err := s.wgStaticIPFor(e.user.ID, e.key.DeviceID, in.ID, m.Protocol.VPNPoolV4)
+			if err != nil {
+				return nil, "", err
+			}
+			var row store.WGStaticIP
+			_ = s.st.DB.First(&row, "user_id = ? AND device_id = ? AND inbound_id = ?",
+				e.user.ID, e.key.DeviceID, in.ID).Error
+			subnets := wgSubnetList(row)
+			pv := gin.H{
+				"userId": e.user.ID, "username": e.user.Username,
+				"deviceId": e.key.DeviceID, "deviceName": e.key.DeviceName,
+				"publicKey": e.key.PubKey, "keySource": wgKeySourceOf(&e.key),
+				"address": addr, "subnets": subnets,
+			}
+			epPart := ""
+			if m.Protocol.WGAllowDirect {
+				if rep, fresh := s.wgEndpoints().Get(in.ID, e.user.ID, e.key.DeviceID); fresh {
+					cands := make([]gin.H, 0, len(rep.Candidates))
+					for _, cand := range rep.Candidates {
+						cands = append(cands, gin.H{"host": cand.Host, "port": cand.Port, "kind": cand.Kind})
+					}
+					pv["endpoints"] = cands
+					pv["natType"] = rep.NATType
+					pv["endpointAgeSeconds"] = int(time.Since(rep.UpdatedAt) / time.Second)
+					epPart = rep.UpdatedAt.Format(time.RFC3339Nano)
+				}
+				// Pairwise PSKs exist only between two self-built
+				// clients: an official-client device has no peer
+				// entry for anyone but the hub, so there is no
+				// direct link to key.
+				if wgKeySourceOf(&e.key) == wgKeySourceClient {
+					psk, err := s.wgPairPSK(in.ID, u.ID, key.DeviceID, e.user.ID, e.key.DeviceID)
+					if err != nil {
+						return nil, "", err
+					}
+					pv["presharedKey"] = psk
+					epPart += "|psk"
+				}
+			}
+			versionParts = append(versionParts, e.key.PubKey+"@"+addr+"@"+strings.Join(subnets, ",")+"@"+epPart)
+			peers = append(peers, pv)
+		}
+	}
+	versionParts = append([]string{
+		in.ID, strconv.FormatBool(m.Protocol.WGAllowDirect),
+		strconv.FormatBool(m.Protocol.WGClientToClient), selfAddr,
+	}, versionParts...)
+	version := hashToken(strings.Join(versionParts, "|"))
+	payload := gin.H{
+		"inboundId": in.ID, "tag": in.Tag, "revoked": false,
+		"allowDirect": m.Protocol.WGAllowDirect,
+		"hub":         s.wgHubView(in),
+		"self": gin.H{
+			"address": selfAddr, "subnets": wgSubnetList(selfRow),
+			"publicKey": key.PubKey, "deviceName": key.DeviceName,
+		},
+		"peers":   peers,
+		"version": version,
+	}
+	return payload, version, nil
+}
+
+// wgClientPeers is GET /wg-client/peers?inboundId=&since=&wait=:
+// peer sync with long-poll semantics. The client passes the last
+// version it saw; when nothing changed and wait > 0 the request
+// holds (up to 25s) until the visible set changes — a revocation
+// or a fresh endpoint report both count — then answers with the
+// new snapshot, or with changed=false at the deadline.
+func (s *Server) wgClientPeers(c *gin.Context) {
+	_, u, key := s.wgClientAuth(c)
+	if u == nil {
+		return
+	}
+	inboundID := c.Query("inboundId")
+	if key.RevokedAt != nil {
+		c.JSON(http.StatusOK, gin.H{"inboundId": inboundID, "revoked": true, "peers": []gin.H{}})
+		return
+	}
+	in := s.wgEntitledInbound(u, inboundID)
+	if in == nil {
+		// Unknown / unentitled: an empty set, no clues (D5).
+		c.JSON(http.StatusOK, gin.H{"inboundId": inboundID, "revoked": false, "peers": []gin.H{}})
+		return
+	}
+	since := c.Query("since")
+	wait, _ := strconv.Atoi(c.Query("wait"))
+	if wait < 0 {
+		wait = 0
+	}
+	if wait > 25 {
+		wait = 25
+	}
+	deadline := time.Now().Add(time.Duration(wait) * time.Second)
+	for {
+		payload, version, err := s.wgSyncSnapshot(u, key, in)
+		if err != nil {
+			serverError(c, err)
+			return
+		}
+		changed := version != since
+		if !changed && wait > 0 && time.Now().Before(deadline) {
+			select {
+			case <-c.Request.Context().Done():
+				return
+			case <-time.After(time.Second):
+			}
+			continue
+		}
+		payload["changed"] = changed
+		c.JSON(http.StatusOK, payload)
+		return
+	}
+}
+
+// wgClientReregister is POST /wg-client/reregister: the self-built
+// device rotates its keypair locally and registers the new public
+// key (design §4). The row is updated in place — same DeviceID,
+// same pinned addresses; the old public key stops being valid the
+// moment this succeeds. The device token survives (it is the
+// device's identity credential, independent of the WG keypair).
+func (s *Server) wgClientReregister(c *gin.Context) {
+	_, u, key := s.wgClientAuth(c)
+	if u == nil {
+		return
+	}
+	if key.RevokedAt != nil {
+		c.JSON(http.StatusForbidden, gin.H{"error": "device_revoked", "code": "device_revoked"})
+		return
+	}
+	var req struct {
+		PublicKey    string `json:"publicKey"`
+		PresharedKey string `json:"presharedKey"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, err)
+		return
+	}
+	if !validWGKeyMaterial(req.PublicKey) || !validWGKeyMaterial(req.PresharedKey) {
+		badRequest(c, fmt.Errorf("publicKey / presharedKey 不是合法的 WireGuard 密钥（base64 编码的 32 字节）"))
+		return
+	}
+	if req.PublicKey != key.PubKey {
+		var dup int64
+		if err := s.st.DB.Model(&store.UserWGKey{}).
+			Where("pub_key = ? AND revoked_at IS NULL", req.PublicKey).Count(&dup).Error; err != nil {
+			serverError(c, err)
+			return
+		}
+		if dup > 0 {
+			badRequest(c, fmt.Errorf("该公钥已登记为其他有效设备"))
+			return
+		}
+	}
+	res := s.st.DB.Model(&store.UserWGKey{}).
+		Where("user_id = ? AND device_id = ?", u.ID, key.DeviceID).
+		Updates(map[string]any{
+			"pub_key": req.PublicKey, "psk_enc": s.st.Box.Seal(req.PresharedKey),
+			"created_at": time.Now(),
+		})
+	if res.Error != nil {
+		serverError(c, res.Error)
+		return
+	}
+	s.audit("wg-client", "user.wg_client_reregister", u.Username,
+		"自研客户端重登记，设备 "+key.DeviceID+"，新公钥指纹 "+wgShortFingerprint(req.PublicKey), clientIP(c.Request))
+	c.JSON(http.StatusOK, gin.H{"ok": true, "fingerprint": wgPubFingerprint(req.PublicKey)})
+}
+
+// wgClientLogout is POST /wg-client/logout: the client revokes its
+// own device token (design §5). The key row stays live — the
+// device can register again with a fresh code; revoking the key
+// itself is the portal / admin path and takes the tokens with it.
+func (s *Server) wgClientLogout(c *gin.Context) {
+	tok, u, _ := s.wgClientAuth(c)
+	if u == nil {
+		return
+	}
+	now := time.Now().UTC()
+	if err := s.st.DB.Model(&store.WGDeviceToken{}).
+		Where("id = ? AND revoked_at IS NULL", tok.ID).Update("revoked_at", now).Error; err != nil {
+		serverError(c, err)
+		return
+	}
+	s.audit("wg-client", "user.wg_client_logout", u.Username,
+		"自研客户端登出，设备 "+tok.DeviceID, clientIP(c.Request))
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}

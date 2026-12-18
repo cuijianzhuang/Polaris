@@ -157,6 +157,15 @@ type Server struct {
 	ticketLimit   *sharedLimiter
 	haJoinLimit   *sharedLimiter
 	statusLimit   *sharedLimiter
+	// WireGuard self-built-client control plane (design
+	// wireguard-p2p-client §5): per-device-token and per-IP
+	// (registration) limiters, plus the volatile endpoint store.
+	// wgEP is lazily created by wgEndpoints(); endpoints are
+	// per-instance memory on purpose — see wireguard_client.go.
+	wgClientLimit *sharedLimiter
+	wgRegLimit    *sharedLimiter
+	wgEPMu        sync.Mutex
+	wgEP          wgEndpointStore
 	callbacks     callbackStore
 	nodeUserSets  nodeUsersCache
 	schemes       schemeCache
@@ -294,6 +303,8 @@ func New(cfg *Config, log *slog.Logger, web http.FileSystem) (*Server, error) {
 	s.ticketLimit = &sharedLimiter{s: s.shared, name: "ticket", perMinute: 6}
 	s.haJoinLimit = &sharedLimiter{s: s.shared, name: "ha-join", perMinute: 10}
 	s.statusLimit = &sharedLimiter{s: s.shared, name: "status", perMinute: 120}
+	s.wgClientLimit = &sharedLimiter{s: s.shared, name: "wg-client", perMinute: 120}
+	s.wgRegLimit = &sharedLimiter{s: s.shared, name: "wg-register", perMinute: 10}
 	if err := s.seed(); err != nil {
 		return nil, fmt.Errorf("seed: %w", err)
 	}

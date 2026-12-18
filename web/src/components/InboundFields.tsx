@@ -359,6 +359,7 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
           </Field>
           <label className="chk full"><input type="checkbox" checked={!!p.wgClientToClient} onChange={(e) => setP({ wgClientToClient: e.target.checked })} />{t('客户端互访（设备之间及彼此宣告的子网可互通；关闭时服务端丢弃池内互访流量）')}</label>
           <label className="chk full"><input type="checkbox" checked={!!p.wgFullTunnel} onChange={(e) => setP({ wgFullTunnel: e.target.checked })} />{t('全隧道为默认下载模式（客户端 AllowedIPs = 0.0.0.0/0，全部流量走隧道；关闭时默认组网模式，下载时仍可临时切换）')}</label>
+          <label className="chk full"><input type="checkbox" checked={!!p.wgAllowDirect} onChange={(e) => setP({ wgAllowDirect: e.target.checked })} />{t('允许自研客户端直连（P2P）（开启后控制面给自研客户端下发彼此的端点，设备可点对点直连；直连流量不经节点、不计入套餐流量；关闭时不下发任何端点，自研客户端与官方客户端一样只走服务端中转）')}</label>
         </div>
       )}
 
