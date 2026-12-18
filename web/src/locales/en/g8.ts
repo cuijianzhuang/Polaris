@@ -594,5 +594,11 @@ const m: Record<string, string> = {
   "由插件或 API 令牌上报，仅供参考，不影响节点状态": "Reported by plugins or API tokens; for reference only, never affects node state",
   "指标": "Metric",
   "数值": "Value",
+  "远程桌面（并发 {n} 路）": "Remote desktop ({n} concurrent)",
+  "远程桌面": "Remote desktop",
+  "自研客户端之间的远程桌面控制（经 WireGuard 组网或 OpenVPN 隧道）。主控与被控双方的套餐都要开启才能建会话；被控设备还需在本机打开「允许被控」。中继会话的流量计入套餐流量。": "Remote desktop between self-built clients (over the WireGuard mesh or an OpenVPN tunnel). Both the controller's and the host's plans must enable it before a session can start; the host device must also switch on “allow being controlled” locally. Relayed session traffic counts toward plan traffic.",
+  "允许远程桌面": "Allow remote desktop",
+  "并发会话上限（路）": "Concurrent session cap",
+  "该用户同时进行的主控 + 被控会话总数；留空为默认 2 路": "Total sessions the user may run at once, as controller plus as host; empty = the default of 2",
 }
 export default m

@@ -493,6 +493,36 @@ func (p *ProtocolSpec) WGGroupOf(userID string) string {
 	return ""
 }
 
+// WGGroupPairReachable reports whether two users' devices may
+// reach each other under the inbound's graded group matrix,
+// mirroring the node renderer's label semantics exactly (see
+// internal/core/wireguard/nat.go): a device's label is its group,
+// or its owner when ungrouped; two devices reach each other when
+// their labels match (same group, or the same ungrouped user) or
+// an undirected allow pair joins their two groups. Callers gate on
+// WGClientToClient and WGGroupsActive first — with no groups the
+// boolean alone governs and this helper is not consulted.
+func (p *ProtocolSpec) WGGroupPairReachable(userA, userB string) bool {
+	ga, gb := p.WGGroupOf(userA), p.WGGroupOf(userB)
+	if ga == "" || gb == "" {
+		// An ungrouped label is the user themself: reachable only
+		// when both ends are that same user's devices.
+		return userA == userB
+	}
+	if ga == gb {
+		return true
+	}
+	if p.WGGroupRules == nil {
+		return false
+	}
+	for _, a := range p.WGGroupRules.Allow {
+		if (a.A == ga && a.B == gb) || (a.A == gb && a.B == ga) {
+			return true
+		}
+	}
+	return false
+}
+
 // DefaultWGMTU is the WireGuard interface MTU used when an inbound
 // does not pin one (design wireguard-mesh §9).
 const DefaultWGMTU = 1280

@@ -170,21 +170,25 @@ type Server struct {
 	wgRegLimit    *sharedLimiter
 	wgEPMu        sync.Mutex
 	wgEP          wgEndpointStore
-	callbacks     callbackStore
-	nodeUserSets  nodeUsersCache
-	schemes       schemeCache
-	ghAuth        githubAuth
-	webFS         http.FileSystem
-	bg            context.Context
-	sinks         []chan Event
-	health        healthState
-	tg            *tgBot
-	tgEvents      chan Event
-	hookEvents    chan Event
-	mailEvents    chan Event
-	seenBase      atomic.Value // string: public base URL the admin UI is reached at
-	auditChanges  atomic.Bool  // record row changes made by admins (audit_changes)
-	changes       changeLog
+	// Remote-desktop (R0): the unattended-password strike guard,
+	// lazily created by rdPw(); in-memory like the endpoint store.
+	rdPwMu       sync.Mutex
+	rdPwG        *rdPwGuard
+	callbacks    callbackStore
+	nodeUserSets nodeUsersCache
+	schemes      schemeCache
+	ghAuth       githubAuth
+	webFS        http.FileSystem
+	bg           context.Context
+	sinks        []chan Event
+	health       healthState
+	tg           *tgBot
+	tgEvents     chan Event
+	hookEvents   chan Event
+	mailEvents   chan Event
+	seenBase     atomic.Value // string: public base URL the admin UI is reached at
+	auditChanges atomic.Bool  // record row changes made by admins (audit_changes)
+	changes      changeLog
 }
 
 // New opens the database, loads or creates the CA and seeds defaults.
