@@ -318,6 +318,18 @@ type ProtocolSpec struct {
 	// (design §6); the downloader can still pick mesh mode per
 	// download. Off (the default) defaults downloads to mesh mode.
 	WGFullTunnel bool `json:"wgFullTunnel,omitempty"`
+	// WGAllowDirect opens the inbound to peer-to-peer direct
+	// connections between self-built-client devices (design
+	// wireguard-p2p-client §8): while on, the control plane hands
+	// entitled self-built clients each other's endpoint candidates
+	// and pairwise PSKs so they can punch direct tunnels instead
+	// of relaying through this inbound's node. Direct traffic
+	// never touches a node and therefore CANNOT be metered into
+	// the plan quota — that is the declared product trade-off of
+	// turning this on. Off (the default) the control plane
+	// distributes no endpoints at all and self-built clients
+	// behave exactly like official ones (hub relay only).
+	WGAllowDirect bool `json:"wgAllowDirect,omitempty"`
 
 	UDP bool `json:"udp,omitempty"` // socks
 

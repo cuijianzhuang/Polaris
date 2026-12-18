@@ -158,6 +158,12 @@ func (s *Server) wgConfigFor(u *store.User, inboundID, deviceID string, full *bo
 	if key == nil {
 		return nil, "", http.StatusNotFound, "这台设备还没有 WireGuard 密钥，请先签发", nil
 	}
+	if wgKeySourceOf(key) == wgKeySourceClient {
+		// Self-built-client devices hold their private key on the
+		// device (design wireguard-p2p-client §4): there is no
+		// config for the panel to render, in any download path.
+		return nil, "", http.StatusBadRequest, "自研客户端设备没有可下发的配置（私钥只在设备本地）", nil
+	}
 	var node store.Node
 	if err := s.st.DB.First(&node, "id = ?", in.NodeID).Error; err != nil {
 		return nil, "", 0, "", err
@@ -195,6 +201,9 @@ func (s *Server) mintWGProfileToken(userID, inboundID, deviceID string) (string,
 	}
 	if key == nil {
 		return "", nil, fmt.Errorf("这台设备还没有 WireGuard 密钥，请先签发")
+	}
+	if wgKeySourceOf(key) == wgKeySourceClient {
+		return "", nil, fmt.Errorf("自研客户端设备没有可下发的配置（私钥只在设备本地）")
 	}
 	tok := pki.Token(24)
 	now := time.Now().UTC()
