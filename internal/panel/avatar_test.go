@@ -29,7 +29,7 @@ func TestTelegramOperatorAvatarIsSelfOnly(t *testing.T) {
 	}
 	client.tok = out["token"].(string)
 	status, out = client.do("PUT", "/auth/avatar", map[string]any{"email": "alice@example.com", "id": other.ID})
-	if status != 200 || out["avatarURL"] != sub.AvatarURL("alice@example.com") {
+	if status != 200 || out["avatarURL"] != "/api/v1/auth/avatar/"+sub.EmailHash("alice@example.com") {
 		t.Fatal(status, out)
 	}
 	var saved store.TGAdmin
@@ -61,7 +61,7 @@ func TestAvatarPreferenceIsSelfOnly(t *testing.T) {
 			client, id = staffLogin(t, owner, "avatar-"+role, role, ids)
 		}
 		code, out := client.do("PUT", "/auth/avatar", map[string]any{"email": " Alice@Example.COM ", "id": "someone-else", "role": "owner"})
-		if code != 200 || out["avatarEmail"] != "alice@example.com" || out["avatarURL"] != sub.AvatarURL("alice@example.com") {
+		if code != 200 || out["avatarEmail"] != "alice@example.com" || out["avatarURL"] != "/api/v1/auth/avatar/"+sub.EmailHash("alice@example.com") {
 			t.Fatal(role, code, out)
 		}
 		var admin store.Admin
@@ -92,7 +92,7 @@ func TestUserAvatarFollowsEmail(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, response := client.do("GET", "/users/"+u.ID, nil)
-	if response["avatarURL"] != sub.AvatarURL(u.Email) {
+	if response["avatarURL"] != "/api/v1/auth/avatar/"+sub.EmailHash(u.Email) {
 		t.Fatal("missing user avatar")
 	}
 	if err := s.st.DB.Model(&store.User{}).Where("id = ?", u.ID).Update("email", "").Error; err != nil {

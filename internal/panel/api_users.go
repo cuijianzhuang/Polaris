@@ -13,7 +13,6 @@ import (
 	"github.com/cuijianzhuang/polaris/internal/license"
 	"github.com/cuijianzhuang/polaris/internal/pki"
 	"github.com/cuijianzhuang/polaris/internal/store"
-	"github.com/cuijianzhuang/polaris/internal/sub"
 )
 
 type userReq struct {
@@ -106,7 +105,7 @@ func (s *Server) withGroups(us []store.User) {
 	ids := make([]string, len(us))
 	for i, u := range us {
 		ids[i] = u.ID
-		us[i].AvatarURL = sub.AvatarURL(u.Email)
+		us[i].AvatarURL = s.avatarImageURL(u.Email)
 		us[i].HasLoginPassword = u.PasswordHash != ""
 		us[i].HasGitHub = u.GitHubID != 0
 	}

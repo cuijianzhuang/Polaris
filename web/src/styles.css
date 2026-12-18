@@ -1583,7 +1583,8 @@ html[data-style="midnight"] .bar > div { background:var(--pri); }
 .side-account-label small, .side-account-heading small { color: var(--mute); font-size: 11px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-account-chevron { display: flex; color: var(--faint); transform: rotate(-90deg); }
 .side-account-panel.menu-list { position: fixed; top: auto !important; right: auto; width: min(260px, calc(100vw - 24px)); min-width: 0; max-height: min(420px, calc(100dvh - 100px)); overflow: auto; z-index: 80; gap: 3px; border-radius: 12px; padding: 7px; }
-.side-account-heading { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 10px 13px; border-bottom: 1px solid var(--line); margin-bottom: 3px; }
+.side-account-heading { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 10px 13px; border-bottom: 1px solid var(--line); margin-bottom: 3px; }
+.side-account-heading-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .side-account-panel .side-account-action { display: flex; align-items: center; gap: 10px; padding: 10px; border: 0; background: transparent; border-radius: 7px; color: var(--ink-2); font-size: 13px; text-decoration: none; min-height: 40px; }
 .side-account-panel .side-account-action:hover { background: var(--soft); color: var(--ink); }
 .side-account-action > svg { flex: none; width: 17px; height: 17px; }
@@ -1591,6 +1592,13 @@ html[data-style="midnight"] .bar > div { background:var(--pri); }
 .side-account-action > svg:last-child:not(:first-child) { width: 13px; height: 13px; color: var(--faint); }
 .side-account-tools { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 6px 10px; min-height: 44px; color: var(--mute); font-size: 12px; }
 .side-account-tools > div { display: flex; align-items: center; gap: 4px; }
+/* The appearance capsule is sized for the settings page; inside the
+   compact account popover it dwarfed the 12px row label, so the
+   popover uses a smaller variant (28px tall, 13px icons). */
+.side-account-tools .appearance-switch { padding: 2px; gap: 1px; }
+.side-account-tools .appearance-switch button { width: 24px; height: 24px; }
+.side-account-tools .appearance-switch button svg { width: 13px; height: 13px; }
+.side-account-tools .lang-btn { font-size: 11px; }
 .side-account-panel .account-signout { border-top: 1px solid var(--line); border-radius: 0 0 7px 7px; margin-top: 4px; }
 .side-account-panel .account-signout:hover { color: var(--bad); }
 @media (min-width: 761px) {

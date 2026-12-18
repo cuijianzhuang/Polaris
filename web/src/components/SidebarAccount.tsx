@@ -83,7 +83,7 @@ export default function SidebarAccount({ name, role, avatarURL, folded, security
       <button className="side-quick-logout" type="button" title={t('退出登录')} aria-label={t('退出登录')} disabled={busy} onClick={signOut}><Icon.Logout /></button>
     </div>
     {open && createPortal(<div ref={list} id="side-account-panel" className="menu-list side-account-panel" aria-label={t('账号操作')}>
-      <div className="side-account-heading"><b title={name}>{name}</b><small>{role}</small></div>
+      <div className="side-account-heading"><Avatar src={avatarURL} name={name} size={36} /><span className="side-account-heading-text"><b title={name}>{name}</b><small>{role}</small></span></div>
       <button className="side-account-action" type="button" onClick={() => { setOpen(false); setAvatarOpen(true) }}><Icon.Users /><span>{t('账号头像')}</span></button>
       {securityURL && <Link className="side-account-action" to={securityURL} onClick={() => setOpen(false)}><Icon.Lock /><span>{t('账号安全')}</span><Icon.Chevron /></Link>}
       <div className="side-account-tools"><span>{t('外观与语言')}</span><div>{preferences}</div></div>
