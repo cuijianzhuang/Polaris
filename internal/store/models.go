@@ -392,11 +392,24 @@ type User struct {
 	// they all judge exhaustion from the same instant; recovery
 	// (renewal / reset / grant) clears it.
 	GameExhaustedAt *time.Time `json:"game_exhausted_at"`
-	GroupIDs        []string   `gorm:"-" json:"groupIds"`
-	NodeIDs         []string   `gorm:"-" json:"nodeIds"`    // direct node bindings
-	InboundIDs      []string   `gorm:"-" json:"inboundIds"` // direct inbound bindings
-	CreatedAt       time.Time  `json:"createdAt"`
-	UpdatedAt       time.Time  `json:"updatedAt"`
+	// Remote-desktop entitlement (a copy of the plan's, or a direct
+	// grant) — see RDEntitlement. The RD quota is a session count,
+	// not a traffic pool: it never touches the account's traffic or
+	// status.
+	RDEntitlement
+	// RDSource says who owns the entitlement above: "" = none,
+	// "plan" = written by a plan application, "grant" = granted
+	// directly by an admin.
+	RDSource string `gorm:"size:8" json:"rd_source"`
+	// RDExpireAt is the entitlement's own expiry: nil = it follows
+	// the account expiry; when set, the earlier of the two stops
+	// remote-desktop service (the GameExpireAt semantics).
+	RDExpireAt *time.Time `gorm:"index" json:"rd_expire_at"`
+	GroupIDs   []string   `gorm:"-" json:"groupIds"`
+	NodeIDs    []string   `gorm:"-" json:"nodeIds"`    // direct node bindings
+	InboundIDs []string   `gorm:"-" json:"inboundIds"` // direct inbound bindings
+	CreatedAt  time.Time  `json:"createdAt"`
+	UpdatedAt  time.Time  `json:"updatedAt"`
 }
 
 // Used returns total used bytes.
@@ -491,6 +504,7 @@ type Group struct {
 	ViewGroups JSON[[]string] `json:"viewGroups"`
 	ForwardEntitlement
 	GameEntitlement
+	RDEntitlement
 	NodeIDs    []string  `gorm:"-" json:"nodeIds"`
 	InboundIDs []string  `gorm:"-" json:"inboundIds"`
 	UserCount  int64     `gorm:"-" json:"userCount"`
@@ -1279,7 +1293,7 @@ func AllModels() []any {
 		&DNSConfig{}, &RuleSet{}, &APIToken{}, &IdempotencyKey{}, &Webhook{}, &WebhookDelivery{}, &Plugin{},
 		&Order{}, &RedeemCode{}, &TrafficPack{}, &PlanNodeRate{}, &PlanNodeLimit{}, &UserNotice{},
 		&ClusterOperation{}, &ClusterDelivery{}, &OperationalStatus{}, &NotificationState{}, &RelayBusinessStatus{}, &PaymentReceipt{}, &ShopBuyerLock{}, &RefundJob{}, &USDTReservation{}, &TrafficInbox{}, &TrafficCursor{}, &TrafficBatchSeen{}, &ClusterLease{}, &ClusterSecret{}, &AgentPresence{}, &BusPayload{}, &EphemeralKV{}, &ClusterMember{}, &Coupon{}, &CouponUse{}, &Ticket{}, &TicketMessage{}, &NodeProvider{}, &ProbeTarget{}, &NodeLatency{}, &NodeRouteTrace{}, &NodeRouteLine{}, &NodeRouteSchedule{}, &NodeRouteScheduleState{}, &NodeMediaCheck{}, &NodeUnlock{}, &UnlockClient{}, &UnlockTrafficDay{}, &NodeGame{}, &GameTrafficDay{}, &GameSession{}, &UpgradeRollout{}, &NodeExternalMetric{}, &CDNIPReport{}, &NodeLineAccess{},
-		&RemotePanel{}, &HAJoinToken{}, &HAPeer{}, &VPNCa{}, &UserOVPNCert{}, &OVPNProfileToken{}, &OVPNServerCert{}, &OVPNStaticIP{}, &OVPNCertAlert{}, &OVPNEvent{}, &UserWGKey{}, &WGStaticIP{}, &WGProfileToken{}, &WGRegCode{}, &WGDeviceToken{}, &WGPeerPSK{},
+		&RemotePanel{}, &HAJoinToken{}, &HAPeer{}, &VPNCa{}, &UserOVPNCert{}, &OVPNProfileToken{}, &OVPNServerCert{}, &OVPNStaticIP{}, &OVPNCertAlert{}, &OVPNEvent{}, &UserWGKey{}, &WGStaticIP{}, &WGProfileToken{}, &WGRegCode{}, &WGDeviceToken{}, &WGPeerPSK{}, &RDDevice{}, &RDSession{},
 	}
 }
 

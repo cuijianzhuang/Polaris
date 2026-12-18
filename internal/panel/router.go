@@ -271,6 +271,16 @@ func (s *Server) Router() http.Handler {
 	api.GET("/wg-client/peers", s.wgClientPeers)
 	api.POST("/wg-client/reregister", s.wgClientReregister)
 	api.POST("/wg-client/logout", s.wgClientLogout)
+	// Remote-desktop signalling (design remote-desktop §10, batch
+	// R0) rides the same control plane and device tokens.
+	api.GET("/wg-client/rd/settings", s.rdClientGetSettings)
+	api.POST("/wg-client/rd/settings", s.rdClientUpdateSettings)
+	api.GET("/wg-client/rd/hosts", s.rdClientHosts)
+	api.GET("/wg-client/rd/inbox", s.rdClientInbox)
+	api.POST("/wg-client/rd/sessions", s.rdClientCreateSession)
+	api.POST("/wg-client/rd/sessions/:id/respond", s.rdClientRespondSession)
+	api.POST("/wg-client/rd/sessions/:id/end", s.rdClientEndSession)
+	api.POST("/wg-client/rd/sessions/:id/report", s.rdClientReportSession)
 
 	p := api.Group("", s.authRequired, s.adminRoleGuard, s.scopeGuard, s.licenseManagementGuard, s.trackChanges, s.idempotency)
 	p.GET("/websites", s.listWebsites)
@@ -493,6 +503,7 @@ func (s *Server) Router() http.Handler {
 	p.POST("/openvpn/sessions/kill", s.killOVPNSessionHandler)
 	p.GET("/openvpn/traffic", s.ovpnTrafficHandler)
 	p.GET("/openvpn/events", s.listOVPNEventsHandler)
+	p.GET("/rd-sessions", s.listRDSessionsHandler)
 	p.GET("/openvpn/events.csv", s.ovpnEventsCSVHandler)
 	p.GET("/openvpn/certs/download", s.adminDownloadOVPNProfileHandler)
 	p.GET("/openvpn/summary", s.ovpnSummaryHandler)

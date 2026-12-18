@@ -118,6 +118,17 @@ func applyPlan(tx *gorm.DB, u *store.User, p *store.Group, renew bool, now time.
 		gameExp = exp
 	}
 	gameReset := gameResetOnApply(u, renew, now)
+	// A plan application owns the whole remote-desktop entitlement
+	// too (design remote-desktop §5): the source becomes the plan's,
+	// and its expiry follows the plan's validity, exactly the
+	// GameExpireAt semantics.
+	prevRDSource, prevRDEnt := u.RDSource, u.RDEntitlement
+	rdSource := ""
+	var rdExp *time.Time
+	if p.RDEnabled {
+		rdSource = "plan"
+		rdExp = exp
+	}
 	upd := map[string]any{"plan_id": p.ID, "traffic_limit": limit, "extra_traffic": extra, "expire_at": exp, "expire_after_days": 0,
 		"reset_policy": orDefault(p.ResetPolicy, "none"), "reset_day": p.ResetDay, "device_limit": p.DeviceLimit, "ip_limit": p.IPLimit,
 		"speed_up_mbps": 0, "speed_down_mbps": 0, "warned_expire": nil,
@@ -125,7 +136,9 @@ func applyPlan(tx *gorm.DB, u *store.User, p *store.Group, renew bool, now time.
 		"fwd_source": fwdSource, "fwd_expire_at": nil, "fwd_reset_day": 0,
 		"game_billing_mode": p.GameBillingMode, "game_devices": p.GameDevices, "game_services": p.GameServices,
 		"game_traffic": p.GameTraffic, "game_time_limit_sec": p.GameTimeLimitSec, "game_unlimited": p.GameUnlimited,
-		"game_source": gameSource, "game_expire_at": gameExp, "game_reset_day": 0}
+		"game_source": gameSource, "game_expire_at": gameExp, "game_reset_day": 0,
+		"rd_enabled": p.RDEnabled, "rd_max_sessions": p.RDMaxSessions,
+		"rd_source": rdSource, "rd_expire_at": rdExp}
 	if gameReset {
 		for k, v := range gameUsageCleared(now) {
 			upd[k] = v
@@ -184,6 +197,14 @@ func applyPlan(tx *gorm.DB, u *store.User, p *store.Group, renew bool, now time.
 			return "", err
 		}
 	}
+	if prevRDSource == "grant" && prevRDEnt.HasRD() {
+		// Same rule for the remote-desktop entitlement.
+		if err := tx.Create(&store.AuditLog{Admin: "system", Action: "rd.grant_overwritten_by_plan", Target: u.Username,
+			Detail: fmt.Sprintf("直授远程桌面权益被套餐「%s」覆盖（原直授：并发上限 %d 路）",
+				p.Name, prevRDEnt.RDMaxSessions)}).Error; err != nil {
+			return "", err
+		}
+	}
 	u.PlanID, u.TrafficLimit, u.ExtraTraffic, u.ExpireAt, u.ExpireAfterDays = p.ID, limit, extra, exp, 0
 	u.ResetPolicy, u.ResetDay, u.DeviceLimit, u.IPLimit = orDefault(p.ResetPolicy, "none"), p.ResetDay, p.DeviceLimit, p.IPLimit
 	u.SpeedUpMbps, u.SpeedDownMbps = 0, 0
@@ -191,6 +212,8 @@ func applyPlan(tx *gorm.DB, u *store.User, p *store.Group, renew bool, now time.
 	u.FwdSource, u.FwdExpireAt, u.FwdResetDay = fwdSource, nil, 0
 	u.GameEntitlement = p.GameEntitlement
 	u.GameSource, u.GameExpireAt, u.GameResetDay = gameSource, gameExp, 0
+	u.RDEntitlement = p.RDEntitlement
+	u.RDSource, u.RDExpireAt = rdSource, rdExp
 	if gameReset {
 		clearGameUsage(u, now)
 	} else if _, lifted := upd["game_capped"]; lifted {
@@ -288,6 +311,7 @@ type planReq struct {
 	ViewGroups *[]string `json:"viewGroups"`
 	store.ForwardEntitlement
 	store.GameEntitlement
+	store.RDEntitlement
 }
 
 func (s *Server) savePlan(c *gin.Context, g *store.Group, create bool) {
@@ -318,6 +342,10 @@ func (s *Server) savePlan(c *gin.Context, g *store.Group, create bool) {
 		return
 	}
 	if err := validGameEntitlement(&req.GameEntitlement); err != nil {
+		badRequest(c, err)
+		return
+	}
+	if err := validRDEntitlement(&req.RDEntitlement); err != nil {
 		badRequest(c, err)
 		return
 	}
@@ -428,6 +456,7 @@ func (s *Server) savePlan(c *gin.Context, g *store.Group, create bool) {
 	g.Sale, g.PriceStars = req.Sale, req.PriceStars
 	g.ForwardEntitlement = req.ForwardEntitlement
 	g.GameEntitlement = req.GameEntitlement
+	g.RDEntitlement = req.RDEntitlement
 	g.PriceCNY, g.PriceUSDT = math.Round(req.PriceCNY*100)/100, math.Round(req.PriceUSDT*100)/100
 	s.saveGroup(c, g, &req.groupReq, create)
 }

@@ -29,6 +29,7 @@ export function planSummary(p: Group) {
       mode: gameModeLabel(p.game_billing_mode),
       quota: p.game_unlimited ? t('不限量') : p.game_billing_mode === 'time' ? gameDuration(p.game_time_limit_sec) : bytes(p.game_traffic),
     }) : '',
+    p.rd_enabled ? t('远程桌面（并发 {n} 路）', { n: p.rd_max_sessions || 2 }) : '',
   ].filter(Boolean).join(' · ')
 }
 
@@ -44,10 +45,11 @@ type Edit = {
   nodeLimits: Record<string, string>
   fwdMax: string; fwdPortLo: string; fwdPortHi: string; fwdGB: string; fwdRate: string; fwdSpeed: string
   game: GameForm
+  rdEnabled: boolean; rdMaxSessions: string
   viewGroups: string[]
 }
 
-const blank: Edit = { name: '', price: '', sort: 0, level: 1, nodeIds: [], limitGB: '', days: '30', resetPolicy: 'none', resetDay: '1', deviceLimit: '0', ipLimit: '0', nodeLimit: '0', speedUp: '', speedDown: '', fallbackId: '', sale: false, priceStars: '', priceCny: '', priceUsdt: '', nodeRates: {}, nodeLimits: {}, fwdMax: '', fwdPortLo: '', fwdPortHi: '', fwdGB: '', fwdRate: '', fwdSpeed: '', game: { mode: '', devices: '0', trafficGB: '', timeHours: '', unlimited: false, services: [] }, viewGroups: [] }
+const blank: Edit = { name: '', price: '', sort: 0, level: 1, nodeIds: [], limitGB: '', days: '30', resetPolicy: 'none', resetDay: '1', deviceLimit: '0', ipLimit: '0', nodeLimit: '0', speedUp: '', speedDown: '', fallbackId: '', sale: false, priceStars: '', priceCny: '', priceUsdt: '', nodeRates: {}, nodeLimits: {}, fwdMax: '', fwdPortLo: '', fwdPortHi: '', fwdGB: '', fwdRate: '', fwdSpeed: '', game: { mode: '', devices: '0', trafficGB: '', timeHours: '', unlimited: false, services: [] }, rdEnabled: false, rdMaxSessions: '', viewGroups: [] }
 
 function toEdit(p: Group): Edit {
   return {
@@ -66,6 +68,7 @@ function toEdit(p: Group): Edit {
       timeHours: p.game_time_limit_sec ? String(+(p.game_time_limit_sec / 3600).toFixed(2)) : '',
       unlimited: !!p.game_unlimited, services: [...(p.game_services ?? [])],
     },
+    rdEnabled: !!p.rd_enabled, rdMaxSessions: p.rd_max_sessions ? String(p.rd_max_sessions) : '',
     viewGroups: [...(p.viewGroups ?? [])],
   }
 }
@@ -98,6 +101,7 @@ function planBody(e: Edit) {
     game_billing_mode: e.game.mode, game_devices: Math.round(Number(e.game.devices) || 0), game_services: e.game.services,
     game_traffic: Math.round(Number(e.game.trafficGB || 0) * GB), game_time_limit_sec: Math.round(Number(e.game.timeHours || 0) * 3600),
     game_unlimited: e.game.unlimited,
+    rd_enabled: e.rdEnabled, rd_max_sessions: Math.round(Number(e.rdMaxSessions) || 0),
     viewGroups: e.viewGroups,
   }
 }
@@ -262,6 +266,14 @@ export function PlansPanel({ onChanged }: { onChanged?: () => void }) {
         </Field>
         <Field label={t('游戏加速')} hint={t('在游戏节点上给套餐用户开一条游戏专线（Hysteria2 / TUIC / Shadowsocks，用户中心单独出配置）；游戏额度独立计量，用完只停游戏。独享线路用套餐等级 + 节点等级圈定即可，不另设分组。')}>
           <GameEntitlementFields f={edit.game} prefix="p" set={(k, v) => set('game', { ...edit.game, [k]: v })} />
+        </Field>
+        <Field label={t('远程桌面')} hint={t('自研客户端之间的远程桌面控制（经 WireGuard 组网或 OpenVPN 隧道）。主控与被控双方的套餐都要开启才能建会话；被控设备还需在本机打开「允许被控」。中继会话的流量计入套餐流量。')}>
+          <div className="form-grid">
+            <div className="toggle"><span>{t('允许远程桌面')}</span><Switch label={t('允许远程桌面')} on={edit.rdEnabled} onChange={(v) => set('rdEnabled', v)} /></div>
+            <Field label={t('并发会话上限（路）')} htmlFor="p-rd-max" hint={t('该用户同时进行的主控 + 被控会话总数；留空为默认 2 路')}>
+              <GlassFieldInput inputClassName="mono" id="p-rd-max" inputMode="numeric" disabled={!edit.rdEnabled} placeholder="2" value={edit.rdMaxSessions} onChange={(e) => set('rdMaxSessions', e.target.value)} />
+            </Field>
+          </div>
         </Field>
         <ViewGroupPicker value={edit.viewGroups} onChange={(v) => set('viewGroups', v)} />
         {edit.id && <div className="sub">{t('修改后：已开通的用户立即按新的节点和限速生效；流量、到期时间在下次开通或续费时更新。')}</div>}

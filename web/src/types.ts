@@ -151,6 +151,12 @@ export interface User {
   game_reset_day?: number // 0 = follows the account cycle
   game_expire_at?: string | null // null = follows the account expiry
   game_exhausted_at?: string | null
+  // Remote-desktop entitlement (snake_case, embedded struct shared
+  // with plans, as with game).
+  rd_enabled?: boolean
+  rd_max_sessions?: number // 0 = design default (2)
+  rd_source?: string // '' none / 'plan' / 'grant'
+  rd_expire_at?: string | null // null = follows the account expiry
 }
 export interface UserDevice { id: string; hwid: string; os: string; model: string; userAgent: string; ip: string; firstSeen: string; lastSeen: string }
 export interface Group {
@@ -162,6 +168,8 @@ export interface Group {
   // Game acceleration entitlement (snake_case, as on the user).
   game_billing_mode?: string; game_devices?: number; game_services?: string[]
   game_traffic?: number; game_time_limit_sec?: number; game_unlimited?: boolean
+  // Remote-desktop entitlement (snake_case, as on the user).
+  rd_enabled?: boolean; rd_max_sessions?: number
   price?: string; fallbackId?: string; fallbackName?: string; sort?: number
   sale?: boolean; priceStars?: number; priceCny?: number; priceUsdt?: number
   nodeRates?: Record<string, number>
