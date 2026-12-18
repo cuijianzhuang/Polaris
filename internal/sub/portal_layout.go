@@ -11,7 +11,7 @@ type PortalNavigation struct {
 	Title, Username, Email, Active, PageTitle, Lang string
 	ShopURL, TicketsURL, AIURL                      string
 	MyNodesURL, ForwardsURL, SharesURL, GameURL     string
-	VPNURL                                          string
+	VPNURL, ClientURL                               string
 	Guest, Registration                             bool
 }
 
@@ -29,7 +29,7 @@ func RenderPortalSection(nav PortalNavigation, body *template.Template, data any
 		"PortalShopURL": pageURL(nav.ShopURL), "PortalTicketsURL": pageURL(nav.TicketsURL),
 		"PortalAIURL":      pageURL(nav.AIURL),
 		"PortalMyNodesURL": pageURL(nav.MyNodesURL), "PortalForwardsURL": pageURL(nav.ForwardsURL),
-		"PortalSharesURL": pageURL(nav.SharesURL), "PortalGameURL": pageURL(nav.GameURL), "PortalVPNURL": pageURL(nav.VPNURL),
+		"PortalSharesURL": pageURL(nav.SharesURL), "PortalGameURL": pageURL(nav.GameURL), "PortalVPNURL": pageURL(nav.VPNURL), "PortalClientURL": pageURL(nav.ClientURL),
 		"PortalGuest": nav.Guest, "PortalRegistration": nav.Registration,
 		"Content": template.HTML(fragment.String()), // escaped static application template above
 	}

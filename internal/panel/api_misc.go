@@ -106,7 +106,7 @@ func (s *Server) renewCert(c *gin.Context) {
 var secretSettings = map[string]bool{"acme_cf_token": true, "cdn_cf_token": true, "tg_token": true, "github_client_secret": true,
 	"backup_passphrase": true, "backup_webdav_pass": true, "backup_s3_secret_key": true, "backup_gist_token": true,
 	"shop_epay_key": true, "shop_usdt_apikey": true, "smtp_password": true, "shodan_api_key": true,
-	"resend_api_key": true, "cf_mail_api_token": true}
+	"resend_api_key": true, "cf_mail_api_token": true, "client_dist_token": true}
 
 // sudoSettings change who can sign in, or hold credentials: saving them
 // needs a recent re-verification (secrets only when a new value is set).
@@ -153,7 +153,8 @@ var editableSettings = map[string]bool{
 	"shop_usdt_address": true, "shop_usdt_apikey": true, "shop_usdt_evm_address": true, "shop_usdt_chains": true,
 	"shop_usdt_rpc_bsc": true, "shop_usdt_rpc_polygon": true, "shop_usdt_rpc_arbitrum": true, "shop_terms": true, "shop_support": true,
 	"ddns_auto_provider": true, "ddns_auto_zone": true, "ddns_auto_family": true, "ddns_auto_address": true,
-	"usage_stats": true,
+	"usage_stats":         true,
+	"client_dist_enabled": true, "client_dist_repo": true, "client_dist_token": true,
 }
 
 // Report effective switch defaults only for absent rows. Explicit values,
@@ -162,7 +163,7 @@ var switchSettingDefaults = map[string]string{
 	"tg_enabled": "false", "tg_notify_users": "true", "tg_daily_report": "true",
 	"mail_notify_users": "true", "mail_notify_admin": "true",
 	"backup_tg": "false", "backup_s3_path_style": "true",
-	"probe_enabled": "true", "media_check_enabled": "true", "unlock_enabled": "true", "unlock_public_enabled": "false", "media_check_portal": "true", "status_page": "false", "status_show_traffic": "false", "status_show_cost": "false", "status_service_only": "false", "probe_public_carriers": "false", "game_accel_enabled": "false",
+	"probe_enabled": "true", "media_check_enabled": "true", "unlock_enabled": "true", "unlock_public_enabled": "false", "media_check_portal": "true", "status_page": "false", "status_show_traffic": "false", "status_show_cost": "false", "status_service_only": "false", "probe_public_carriers": "false", "game_accel_enabled": "false", "client_dist_enabled": "false",
 	"tickets_enabled": "false", "portal_enabled": "false", "portal_email_register": "false", "register_password": "false", "panel_member_login": "false", "sso_user_login": "false",
 	"sub_update_interval": "1", "sub_enabled": "true", "sub_routing_enabled": "false", "sub_show_bot": "true", "sub_show_rate": "true", "sub_host_strict": "1",
 	"converter_for_users": "false", "sub_apply_ops_users": "false", "allow_private_sources": "false", "sub_skip_cert": "false", "sub_force_udp": "false",

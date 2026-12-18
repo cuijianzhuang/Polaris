@@ -60,6 +60,9 @@ type userReq struct {
 	// Game is the direct-grant game entitlement group (game-acceleration
 	// D4): nil = leave the game entitlement untouched.
 	Game *userGameReq `json:"game"`
+	// RD is the direct-grant remote-desktop entitlement group
+	// (remote-desktop §5): nil = leave the RD entitlement untouched.
+	RD *userRDReq `json:"rd"`
 }
 
 // fillMethodCounts fills the passkey / SSO binding counts of the
@@ -741,6 +744,15 @@ func (s *Server) updateUser(c *gin.Context) {
 		}
 		gameAudit = detail
 	}
+	rdAudit := ""
+	if req.RD != nil {
+		detail, err := applyRDGrant(&u, req.RD)
+		if err != nil {
+			badRequest(c, err)
+			return
+		}
+		rdAudit = detail
+	}
 	vpnAudit := ""
 	if detail, err := s.applyVPNReq(&u, &req); err != nil {
 		badRequest(c, err)
@@ -829,6 +841,14 @@ func (s *Server) updateUser(c *gin.Context) {
 				return err
 			}
 		}
+		if req.RD != nil {
+			// Same rule as the grants above: only when the group was
+			// submitted does this edit own the RD columns — a plan
+			// application racing the edit owns them otherwise.
+			if err := tx.Model(&u).Select("rd_enabled", "rd_max_sessions", "rd_source", "rd_expire_at").Updates(&u).Error; err != nil {
+				return err
+			}
+		}
 		if req.VPNUsername != nil || req.VPNPassword != "" || req.VPNClear || req.OVPNModeOverride != nil {
 			if err := tx.Model(&u).Select("vpn_username", "vpn_password_enc", "ovpn_mode_override").Updates(&u).Error; err != nil {
 				return err
@@ -905,6 +925,9 @@ func (s *Server) updateUser(c *gin.Context) {
 	}
 	if gameAudit != "" {
 		s.auditCtx(c, "game.grant_update", u.Username, gameAudit)
+	}
+	if rdAudit != "" {
+		s.auditCtx(c, "rd.grant_update", u.Username, rdAudit)
 	}
 	if vpnAudit != "" {
 		s.auditCtx(c, "vpn.credentials_update", u.Username, vpnAudit)

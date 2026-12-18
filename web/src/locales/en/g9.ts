@@ -331,5 +331,23 @@ const m: Record<string, string> = {
 
   "填写客户端连接 CDN 的端口；与回源入站端口不同且未用 Caddy 时，需先配置 CDN 回源端口改写规则。": "Enter the client-facing CDN port. If it differs from the origin listener and Caddy is not used, configure the CDN origin-port rewrite first.",
 
+  '客户端分发': 'Client distribution',
+  '分发开关': 'Distribution switch',
+  '把自研客户端（polaris-client）的最新 GitHub Release 同步到面板本地：用户在用户中心「客户端下载」页从面板直接下载，客户端经设备令牌更新 feed 检查新版。同步时每个资产都按 Release 的 sha256sums.txt 校验，不符的丢弃并记审计；同步失败保留上一版。': 'Mirrors the newest GitHub release of the first-party client (polaris-client) onto this panel: users download it from the panel on the user-center Client download page, and the client checks the device-token update feed for new versions. Every asset is verified against the release sha256sums.txt during sync; mismatches are discarded and audited, and a failed sync keeps serving the previous release.',
+  '启用客户端分发': 'Enable client distribution',
+  'GitHub 仓库': 'GitHub repository',
+  '客户端 Release 所在仓库，owner/repo 形式。私有仓库必须填下面的 Token 才能拉取资产。': 'The repository hosting the client releases, as owner/repo. A private repository needs the token below before assets can be pulled.',
+  '只写不回显：留空表示不修改。建议用只读该仓库内容的细粒度 Token。': 'Write-only, never shown back: leave empty to keep the current one. Prefer a fine-grained token with read-only access to this repository.',
+  '已设置（留空不修改）': 'Set (leave empty to keep)',
+  '手动点「立即同步」或每天自动同步一次；同步只在全部资产校验通过后切换当前版本。': 'Sync from the button below or automatically once a day; the served version only switches after every asset passes verification.',
+  '同步状态加载失败，请重试': 'Could not load the sync status; please retry',
+  '发布于': 'released',
+  '个资产': 'assets',
+  '尚未同步': 'Not synced yet',
+  '上次同步': 'Last sync',
+  '上次同步失败（仍在提供上一版）': 'The last sync failed (the previous release is still being served)',
+  '客户端已同步': 'Client release synced',
+  '先开启上方开关并保存': 'Enable the switch above and save first',
+
 }
 export default m
