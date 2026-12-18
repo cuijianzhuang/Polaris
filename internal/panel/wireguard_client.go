@@ -36,6 +36,7 @@ import (
 //	POST /wg-client/reregister    rotate the device keypair in place
 //	POST /wg-client/logout        revoke this device token
 //	GET  /wg-client/subscription  the owner's sing-box subscription
+//	GET  /wg-client/me            the owner's account, plan and entitlements
 //
 // Everything except register is authenticated by the device token
 // (Bearer), which is scoped to exactly one (user, device) and is
@@ -1047,6 +1048,65 @@ func (s *Server) wgClientSubscription(c *gin.Context) {
 	q.Set("format", "singbox")
 	c.Request.URL.RawQuery = q.Encode()
 	s.serveNodes(c, nodes, info, nil, s.converterFor(nil), s.renderOptsFor(nil), "/sub/"+u.SubToken, u)
+}
+
+// wgClientMe is GET /wg-client/me: the account summary the client
+// renders for its signed-in user — identity, account expiry, the
+// current plan (traffic used / limit / expiry / speed note) and
+// the entitlements the client gates features on. The plan block is
+// assembled exactly like the portal dashboard's (the same sub.Info
+// fields through pageExtras), so the client and the user center
+// never disagree about what a plan says. A user with no plan gets
+// the zero block: the client reads "no plan" from name == "".
+func (s *Server) wgClientMe(c *gin.Context) {
+	_, u, key := s.wgClientAuth(c)
+	if u == nil {
+		return
+	}
+	if key.RevokedAt != nil {
+		c.JSON(http.StatusForbidden, gin.H{"error": "device_revoked", "code": "device_revoked"})
+		return
+	}
+	now := time.Now().UTC()
+	unixOr0 := func(t *time.Time) int64 {
+		if t == nil {
+			return 0
+		}
+		return t.Unix()
+	}
+	info := sub.Info{Username: u.Username, Upload: u.UsedUp, Download: u.UsedDown,
+		Total: u.TrafficLimit, Expire: u.ExpireAt, URL: s.subURL(u.SubToken)}
+	s.pageExtras(&info, u, nil)
+	plan := gin.H{
+		"name": "", "next": "", "status": "", "speedNote": "",
+		"uploadBytes": int64(0), "downloadBytes": int64(0),
+		"totalBytes": int64(0), "expiresAt": int64(0),
+	}
+	if info.PlanName != "" {
+		plan["name"] = info.PlanName
+		plan["next"] = info.PlanNext
+		plan["status"] = info.Status
+		plan["uploadBytes"] = info.Upload
+		plan["downloadBytes"] = info.Download
+		plan["totalBytes"] = info.Total
+		plan["expiresAt"] = unixOr0(info.Expire)
+		plan["speedNote"] = info.SpeedNote
+	}
+	rdAllowed := userRDAllowed(u, now)
+	maxSessions := 0
+	if rdAllowed {
+		maxSessions = rdMaxSessions(u)
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"userId": u.ID, "username": u.Username,
+		"accountExpiresAt": unixOr0(u.ExpireAt),
+		"plan":             plan,
+		"entitlements": gin.H{
+			"remoteDesktop":            rdAllowed,
+			"remoteDesktopMaxSessions": maxSessions,
+		},
+		"serverTime": now.Unix(),
+	})
 }
 
 // wgClientLogout is POST /wg-client/logout: the client revokes its

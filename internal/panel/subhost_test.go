@@ -69,7 +69,7 @@ func TestSubHostServesWGClientControlPlane(t *testing.T) {
 
 	// The client control plane is reachable on the subscription host:
 	// without a device token the handlers answer 401, not the decoy.
-	for _, p := range []string{api + "/wg-client/inbounds", api + "/wg-client/rd/hosts", api + "/wg-client/client-update"} {
+	for _, p := range []string{api + "/wg-client/inbounds", api + "/wg-client/me", api + "/wg-client/rd/hosts", api + "/wg-client/client-update"} {
 		if code, body := get("sub.example.com", p); code != http.StatusUnauthorized || (code == decoyCode && body == decoyBody) {
 			t.Errorf("sub host %s: %d %q, want the wg-client handler's 401", p, code, body[:min(len(body), 80)])
 		}

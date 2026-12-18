@@ -400,6 +400,94 @@ func TestWGClientRevocationAndLogout(t *testing.T) {
 	}
 }
 
+// TestWGClientMe pins the /wg-client/me contract the desktop
+// client consumes: identity + account expiry, the plan block in
+// the portal dashboard's own assembly (zero block when the user
+// has no plan), the remote-desktop entitlement pair, and the
+// control plane's usual refusals (no token → 401, revoked device
+// → 403 device_revoked).
+func TestWGClientMe(t *testing.T) {
+	s, _, c, aliceID, bobID, _ := wgClientFixture(t)
+	aliceTok, aliceDev, _ := wgRegisterDevice(t, c, aliceID, "alice-pc")
+	bobTok, _, _ := wgRegisterDevice(t, c, bobID, "bob-pc")
+
+	if code, out := wgDevDo(t, c.base, "", "GET", "/wg-client/me", nil); code != http.StatusUnauthorized {
+		t.Fatalf("me without token: %d %v", code, out)
+	}
+	if code, out := wgDevDo(t, c.base, "not-a-token", "GET", "/wg-client/me", nil); code != http.StatusUnauthorized {
+		t.Fatalf("me with bad token: %d %v", code, out)
+	}
+
+	// No plan, no RD grant: identity only, zero plan block.
+	code, out := wgDevDo(t, c.base, aliceTok, "GET", "/wg-client/me", nil)
+	if code != http.StatusOK {
+		t.Fatalf("me: %d %v", code, out)
+	}
+	if out["userId"] != aliceID || out["username"] != "alice" {
+		t.Fatalf("identity: %v", out)
+	}
+	if out["accountExpiresAt"] != float64(0) || out["serverTime"] == float64(0) {
+		t.Fatalf("expiry/serverTime: %v", out)
+	}
+	plan := out["plan"].(map[string]any)
+	if plan["name"] != "" || plan["status"] != "" || plan["totalBytes"] != float64(0) {
+		t.Fatalf("no-plan block should be zero: %v", plan)
+	}
+	ent := out["entitlements"].(map[string]any)
+	if ent["remoteDesktop"] != false || ent["remoteDesktopMaxSessions"] != float64(0) {
+		t.Fatalf("entitlements without grant: %v", ent)
+	}
+
+	// Direct RD grant (the admin user drawer's path): the pair
+	// flips to the granted cap.
+	if code, out := c.do("PUT", "/users/"+aliceID, map[string]any{"username": "alice",
+		"rd": map[string]any{"enabled": true, "maxSessions": 4}}); code != http.StatusOK {
+		t.Fatalf("rd grant: %d %v", code, out)
+	}
+	_, out = wgDevDo(t, c.base, aliceTok, "GET", "/wg-client/me", nil)
+	ent = out["entitlements"].(map[string]any)
+	if ent["remoteDesktop"] != true || ent["remoteDesktopMaxSessions"] != float64(4) {
+		t.Fatalf("entitlements after grant: %v", ent)
+	}
+	// Bob never got a grant.
+	_, out = wgDevDo(t, c.base, bobTok, "GET", "/wg-client/me", nil)
+	if ent := out["entitlements"].(map[string]any); ent["remoteDesktop"] != false ||
+		ent["remoteDesktopMaxSessions"] != float64(0) {
+		t.Fatalf("bob entitlements: %v", ent)
+	}
+
+	// A plan on the user row (as applyPlan materialises it): the
+	// block mirrors the portal dashboard's numbers.
+	s.st.DB.Create(&store.Group{ID: "p1", Name: "专业版月付", Plan: true})
+	exp := time.Now().Add(30 * 24 * time.Hour).UTC().Truncate(time.Second)
+	if err := s.st.DB.Model(&store.User{}).Where("id = ?", aliceID).Updates(map[string]any{
+		"plan_id": "p1", "traffic_limit": int64(100) << 30,
+		"used_up": int64(1) << 30, "used_down": int64(2) << 30, "expire_at": exp,
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	_, out = wgDevDo(t, c.base, aliceTok, "GET", "/wg-client/me", nil)
+	plan = out["plan"].(map[string]any)
+	if plan["name"] != "专业版月付" || plan["status"] != "active" ||
+		plan["uploadBytes"] != float64(int64(1)<<30) || plan["downloadBytes"] != float64(int64(2)<<30) ||
+		plan["totalBytes"] != float64(int64(100)<<30) || plan["expiresAt"] != float64(exp.Unix()) {
+		t.Fatalf("plan block: %v", plan)
+	}
+	if out["accountExpiresAt"] != float64(exp.Unix()) {
+		t.Fatalf("accountExpiresAt: %v", out["accountExpiresAt"])
+	}
+
+	// Revoking the device turns /me away like every other
+	// control-plane read.
+	if code, out := c.do("DELETE", "/users/"+aliceID+"/wg-key", map[string]any{"deviceId": aliceDev}); code != http.StatusOK {
+		t.Fatalf("revoke: %d %v", code, out)
+	}
+	if code, out := wgDevDo(t, c.base, aliceTok, "GET", "/wg-client/me", nil); code != http.StatusForbidden ||
+		out["code"] != "device_revoked" {
+		t.Fatalf("me after revoke: %d %v", code, out)
+	}
+}
+
 func TestWGClientReregister(t *testing.T) {
 	s, _, c, aliceID, _, _ := wgClientFixture(t)
 	tok, deviceID, oldPub := wgRegisterDevice(t, c, aliceID, "alice-pc")

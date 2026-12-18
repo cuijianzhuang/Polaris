@@ -273,6 +273,7 @@ func (s *Server) Router() http.Handler {
 	api.POST("/wg-client/auth-exchange", s.wgClientAuthExchange)
 	api.GET("/wg-client/subscription", s.wgClientSubscription)
 	api.GET("/wg-client/client-update", s.wgClientUpdateFeed)
+	api.GET("/wg-client/me", s.wgClientMe)
 	api.GET("/wg-client/inbounds", s.wgClientInbounds)
 	api.POST("/wg-client/endpoints", s.wgClientReportEndpoints)
 	api.GET("/wg-client/peers", s.wgClientPeers)
