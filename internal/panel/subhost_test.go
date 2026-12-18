@@ -51,6 +51,46 @@ func TestSubHostOnlyServesSubscriptions(t *testing.T) {
 	}
 }
 
+func TestSubHostServesWGClientControlPlane(t *testing.T) {
+	s := newTestServer(t)
+	s.cfg.PublicURL = "https://panel.example.com"
+	s.st.SetSetting("sub_base_url", "https://sub.example.com")
+	resetSubHostCache()
+	h := s.Router()
+	get := func(host, path string) (int, string) {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		r.Host = host
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code, w.Body.String()
+	}
+	decoyCode, decoyBody := get("panel.example.com", "/no-such-page")
+	api := s.cfg.APIBase()
+
+	// The client control plane is reachable on the subscription host:
+	// without a device token the handlers answer 401, not the decoy.
+	for _, p := range []string{api + "/wg-client/inbounds", api + "/wg-client/rd/hosts", api + "/wg-client/client-update"} {
+		if code, body := get("sub.example.com", p); code != http.StatusUnauthorized || (code == decoyCode && body == decoyBody) {
+			t.Errorf("sub host %s: %d %q, want the wg-client handler's 401", p, code, body[:min(len(body), 80)])
+		}
+	}
+	// The client download route also passes the gate (the handler 404s
+	// while distribution is off — still not the decoy).
+	if code, body := get("sub.example.com", "/client-download/polaris-client.zip"); code == decoyCode && body == decoyBody {
+		t.Errorf("sub host /client-download/... answered with the decoy")
+	}
+	// The rest of the API stays hidden on the subscription host.
+	for _, p := range []string{api + "/auth/me", api + "/users"} {
+		if code, body := get("sub.example.com", p); code != decoyCode || body != decoyBody {
+			t.Errorf("sub host %s: %d %q, want the decoy", p, code, body[:min(len(body), 80)])
+		}
+	}
+	// The panel host still serves the control plane the same way.
+	if code, _ := get("panel.example.com", api+"/wg-client/inbounds"); code != http.StatusUnauthorized {
+		t.Errorf("panel host wg-client inbounds: %d, want 401", code)
+	}
+}
+
 func TestSubHostGuardsAdminLockout(t *testing.T) {
 	s := newTestServer(t)
 	s.cfg.PublicURL = ""
