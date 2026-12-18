@@ -576,6 +576,7 @@ func (s *Server) startJobs() func() {
 	add("0 7 */6 * * *", "preferred-ips", s.refreshAllPreferredIPs)
 	add("0 37 */6 * * *", "cdn-dns", s.autoSyncCDNDNS)
 	add("0 23 5 * * *", "cdn-shodan", s.autoRefreshCDNShodan)
+	add("0 41 5 * * *", "client-dist", s.autoSyncClientDist) // daily client-release mirror; no-op while distribution is off
 	add("0 13 * * * *", "preferred-ips-stale", s.checkCDNReportsStale)
 	add("30 */30 * * * *", "preferred-ips-nodes", s.checkCDNIPsFromNodes)
 	add("25 * * * * *", "cdn-address-checks", s.checkScheduledCDNAddresses)
