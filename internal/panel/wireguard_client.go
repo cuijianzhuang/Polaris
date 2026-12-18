@@ -19,6 +19,7 @@ import (
 	"github.com/cuijianzhuang/polaris/internal/model"
 	"github.com/cuijianzhuang/polaris/internal/pki"
 	"github.com/cuijianzhuang/polaris/internal/store"
+	"github.com/cuijianzhuang/polaris/internal/sub"
 )
 
 // WireGuard self-built-client control plane (design
@@ -27,12 +28,14 @@ import (
 // it brokers registration codes, device tokens and endpoint
 // candidates, and never touches data-plane traffic.
 //
-//	POST /wg-client/register    registration code -> device token
-//	GET  /wg-client/inbounds    the device's entitled WG inbounds
-//	POST /wg-client/endpoints   endpoint-candidate report (heartbeat)
-//	GET  /wg-client/peers       peer sync (long-poll / versioned)
-//	POST /wg-client/reregister  rotate the device keypair in place
-//	POST /wg-client/logout      revoke this device token
+//	POST /wg-client/register      registration code -> device token
+//	POST /wg-client/auth-exchange authorization code -> device token
+//	GET  /wg-client/inbounds      the device's entitled WG inbounds
+//	POST /wg-client/endpoints     endpoint-candidate report (heartbeat)
+//	GET  /wg-client/peers         peer sync (long-poll / versioned)
+//	POST /wg-client/reregister    rotate the device keypair in place
+//	POST /wg-client/logout        revoke this device token
+//	GET  /wg-client/subscription  the owner's sing-box subscription
 //
 // Everything except register is authenticated by the device token
 // (Bearer), which is scoped to exactly one (user, device) and is
@@ -198,11 +201,39 @@ func normalizeWGRegCode(code string) string {
 	return strings.ReplaceAll(strings.ToUpper(strings.TrimSpace(code)), "-", "")
 }
 
-// mintWGRegCode issues a fresh registration code for the user,
-// voiding their previous unused codes (at most one live code per
-// user, the WGProfileToken discipline). The plaintext is returned
-// exactly once; only its hash is stored.
+// One-time code kinds sharing the WGRegCode table: registration
+// codes (the fallback path, design wireguard-p2p-client §5) and
+// authorization codes (the browser authorization flow, design
+// remote-desktop §4). The same strings are recorded on the device
+// token's IssuedVia — the two paths share one table and one set of
+// semantics; the kind is provenance, nothing more.
+const (
+	wgCodeKindReg  = "reg_code"
+	wgCodeKindAuth = "auth_code"
+)
+
+// wgCodeKindOf resolves a code row's effective kind; rows minted
+// before the column existed are registration codes.
+func wgCodeKindOf(row *store.WGRegCode) string {
+	if row.Kind == wgCodeKindAuth {
+		return wgCodeKindAuth
+	}
+	return wgCodeKindReg
+}
+
+// mintWGRegCode issues a fresh registration code for the user.
 func (s *Server) mintWGRegCode(userID string) (string, *store.WGRegCode, error) {
+	return s.mintWGCode(userID, wgCodeKindReg, "")
+}
+
+// mintWGCode issues a fresh one-time code of the given kind for
+// the user, voiding their previous unused codes OF THE SAME KIND
+// (at most one live code per user per kind, the WGProfileToken
+// discipline). bindPubHash pins an authorization code to the
+// public key the user approved; it stays empty for registration
+// codes. The plaintext is returned exactly once; only its hash is
+// stored.
+func (s *Server) mintWGCode(userID, kind, bindPubHash string) (string, *store.WGRegCode, error) {
 	code, err := wgRegCodePlain()
 	if err != nil {
 		return "", nil, err
@@ -210,11 +241,17 @@ func (s *Server) mintWGRegCode(userID string) (string, *store.WGRegCode, error) 
 	now := time.Now().UTC()
 	row := &store.WGRegCode{
 		ID: store.NewID(), CodeHash: hashToken(normalizeWGRegCode(code)),
-		UserID: userID, CreatedAt: now, ExpiresAt: now.Add(wgRegCodeTTL),
+		UserID: userID, Kind: kind, BindPubHash: bindPubHash,
+		CreatedAt: now, ExpiresAt: now.Add(wgRegCodeTTL),
 	}
 	err = s.st.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("user_id = ? AND used_at IS NULL", userID).
-			Delete(&store.WGRegCode{}).Error; err != nil {
+		q := tx.Where("user_id = ? AND used_at IS NULL", userID)
+		if kind == wgCodeKindAuth {
+			q = q.Where("kind = ?", wgCodeKindAuth)
+		} else {
+			q = q.Where("kind IN ?", []string{"", wgCodeKindReg})
+		}
+		if err := q.Delete(&store.WGRegCode{}).Error; err != nil {
 			return err
 		}
 		return tx.Create(row).Error
@@ -326,51 +363,94 @@ func (s *Server) wgClientAuth(c *gin.Context) (*store.WGDeviceToken, *store.User
 	return &tok, &u, key
 }
 
-// wgClientRegister is POST /wg-client/register (public; the code
-// is the credential): exchange a registration code + the client's
-// self-generated public key and PSK for a device token. The
-// client's private key is never seen here (design §4, D3).
-func (s *Server) wgClientRegister(c *gin.Context) {
-	if !s.wgRegLimit.Allow("ip:" + clientIP(c.Request)) {
-		c.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limited"})
-		return
-	}
-	var req struct {
-		Code         string `json:"code"`
-		PublicKey    string `json:"publicKey"`
-		PresharedKey string `json:"presharedKey"`
-		DeviceName   string `json:"deviceName"`
-		Platform     string `json:"platform"`
-	}
+// wgClientEnrollReq is the exchange payload shared by the
+// registration-code and authorization-code endpoints: the client's
+// self-generated key material plus display metadata. The client's
+// private key is never seen here (design §4, D3).
+type wgClientEnrollReq struct {
+	Code         string `json:"code"`
+	PublicKey    string `json:"publicKey"`
+	PresharedKey string `json:"presharedKey"`
+	DeviceName   string `json:"deviceName"`
+	Platform     string `json:"platform"`
+}
+
+// bindWGClientEnrollReq parses and validates the shared exchange
+// payload, writing the refusal itself on failure.
+func (s *Server) bindWGClientEnrollReq(c *gin.Context) *wgClientEnrollReq {
+	var req wgClientEnrollReq
 	if err := c.ShouldBindJSON(&req); err != nil {
 		badRequest(c, err)
-		return
+		return nil
 	}
 	if !validWGKeyMaterial(req.PublicKey) || !validWGKeyMaterial(req.PresharedKey) {
 		badRequest(c, fmt.Errorf("publicKey / presharedKey 不是合法的 WireGuard 密钥（base64 编码的 32 字节）"))
-		return
+		return nil
 	}
-	name := strings.TrimSpace(req.DeviceName)
-	if len([]rune(name)) > 128 {
+	req.DeviceName = strings.TrimSpace(req.DeviceName)
+	if len([]rune(req.DeviceName)) > 128 {
 		badRequest(c, fmt.Errorf("设备名过长（最多 128 个字符）"))
-		return
+		return nil
+	}
+	req.Platform = strings.TrimSpace(req.Platform)
+	if len([]rune(req.Platform)) > 64 {
+		badRequest(c, fmt.Errorf("平台标识过长（最多 64 个字符）"))
+		return nil
+	}
+	return &req
+}
+
+// wgClientCodeUser resolves a one-time code of the expected kind
+// to its owning user. Every failure mode — unknown, spent,
+// expired, wrong kind, bound-key mismatch, gone user — gets the
+// single generic refusal, so the exchange endpoints are not an
+// oracle for which codes exist.
+func (s *Server) wgClientCodeUser(c *gin.Context, req *wgClientEnrollReq, kind, label string) (*store.WGRegCode, *store.User) {
+	invalid := func() (*store.WGRegCode, *store.User) {
+		badRequest(c, fmt.Errorf("%s无效或已过期", label))
+		return nil, nil
 	}
 	var codeRow store.WGRegCode
 	if err := s.st.DB.Where("code_hash = ?", hashToken(normalizeWGRegCode(req.Code))).
 		First(&codeRow).Error; err != nil {
-		badRequest(c, fmt.Errorf("登记码无效或已过期"))
-		return
+		return invalid()
 	}
-	now := time.Now().UTC()
-	if codeRow.UsedAt != nil || !now.Before(codeRow.ExpiresAt) {
-		badRequest(c, fmt.Errorf("登记码无效或已过期"))
-		return
+	if wgCodeKindOf(&codeRow) != kind || codeRow.UsedAt != nil ||
+		!time.Now().UTC().Before(codeRow.ExpiresAt) {
+		return invalid()
+	}
+	// An authorization code is pinned to the public key the user
+	// approved on the authorization page: presenting a different
+	// key is indistinguishable from a stolen code, and fails the
+	// same generic way (the code itself is NOT spent by the try).
+	if codeRow.BindPubHash != "" && hashToken(req.PublicKey) != codeRow.BindPubHash {
+		return invalid()
 	}
 	var u store.User
 	if err := s.st.DB.First(&u, "id = ?", codeRow.UserID).Error; err != nil {
-		badRequest(c, fmt.Errorf("登记码无效或已过期"))
-		return
+		return invalid()
 	}
+	return &codeRow, &u
+}
+
+// spendWGCode atomically marks a one-time code used; false means
+// the spend was lost (already spent, or a storage error) and the
+// enrolment must abort — a code that lost the race is spent
+// either way, and the user mints a fresh one.
+func (s *Server) spendWGCode(codeRow *store.WGRegCode) bool {
+	res := s.st.DB.Model(&store.WGRegCode{}).
+		Where("id = ? AND used_at IS NULL", codeRow.ID).Update("used_at", time.Now().UTC())
+	return res.Error == nil && res.RowsAffected == 1
+}
+
+// enrollWGClientDevice is the shared tail of both code exchanges:
+// duplicate-key refusal, device-id allocation, the device cap, the
+// atomic code spend (spend runs at exactly the point the code is
+// consumed — before anything is created), the key row + device
+// token creation, audit and the response. Registration codes and
+// authorization codes land in the same rows with the same
+// semantics; via only records the path on the token row.
+func (s *Server) enrollWGClientDevice(c *gin.Context, u *store.User, req *wgClientEnrollReq, via, invalidMsg, detailPrefix string, spend func() bool) {
 	// A public key identifies a live device across the whole
 	// panel: a second live registration of the same key would make
 	// peer attribution ambiguous, so it is refused (a revoked
@@ -394,21 +474,13 @@ func (s *Server) wgClientRegister(c *gin.Context) {
 		badRequest(c, err)
 		return
 	}
-	// Consume the code atomically before creating anything: a code
-	// that lost the race is spent either way, and the user mints a
-	// fresh one.
-	res := s.st.DB.Model(&store.WGRegCode{}).
-		Where("id = ? AND used_at IS NULL", codeRow.ID).Update("used_at", now)
-	if res.Error != nil {
-		serverError(c, res.Error)
+	if !spend() {
+		badRequest(c, fmt.Errorf("%s", invalidMsg))
 		return
 	}
-	if res.RowsAffected != 1 {
-		badRequest(c, fmt.Errorf("登记码无效或已过期"))
-		return
-	}
+	now := time.Now().UTC()
 	keyRow := &store.UserWGKey{
-		UserID: u.ID, DeviceID: deviceID, DeviceName: name,
+		UserID: u.ID, DeviceID: deviceID, DeviceName: req.DeviceName,
 		PubKey: req.PublicKey, PskEnc: s.st.Box.Seal(req.PresharedKey),
 		KeySource: wgKeySourceClient, CreatedAt: now,
 	}
@@ -418,16 +490,16 @@ func (s *Server) wgClientRegister(c *gin.Context) {
 			return err
 		}
 		var terr error
-		plain, _, terr = s.mintWGDeviceTokenTx(tx, u.ID, deviceID)
+		plain, _, terr = s.mintWGDeviceTokenTx(tx, u.ID, deviceID, via)
 		return terr
 	})
 	if err != nil {
 		serverError(c, err)
 		return
 	}
-	detail := "自研客户端登记，设备 " + deviceID + "，公钥指纹 " + wgShortFingerprint(req.PublicKey)
-	if p := strings.TrimSpace(req.Platform); p != "" {
-		detail += "，平台 " + p
+	detail := detailPrefix + "，设备 " + deviceID + "，公钥指纹 " + wgShortFingerprint(req.PublicKey)
+	if req.Platform != "" {
+		detail += "，平台 " + req.Platform
 	}
 	s.audit("wg-client", "user.wg_client_register", u.Username, detail, clientIP(c.Request))
 	c.JSON(http.StatusOK, gin.H{
@@ -437,14 +509,60 @@ func (s *Server) wgClientRegister(c *gin.Context) {
 	})
 }
 
+// wgClientRegister is POST /wg-client/register (public; the code
+// is the credential): exchange a registration code + the client's
+// self-generated public key and PSK for a device token.
+func (s *Server) wgClientRegister(c *gin.Context) {
+	if !s.wgRegLimit.Allow("ip:" + clientIP(c.Request)) {
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limited"})
+		return
+	}
+	req := s.bindWGClientEnrollReq(c)
+	if req == nil {
+		return
+	}
+	codeRow, u := s.wgClientCodeUser(c, req, wgCodeKindReg, "登记码")
+	if u == nil {
+		return
+	}
+	s.enrollWGClientDevice(c, u, req, wgCodeKindReg, "登记码无效或已过期", "自研客户端登记",
+		func() bool { return s.spendWGCode(codeRow) })
+}
+
+// wgClientAuthExchange is POST /wg-client/auth-exchange (public;
+// the code is the credential): the browser authorization flow's
+// exchange (design remote-desktop §4). The authorization code was
+// issued to the signed-in user on the authorization page, so the
+// device lands on that user's account; everything else — response
+// shape, key row, token, cap, audit — is the registration
+// pipeline, with the token row recording the auth_code path.
+func (s *Server) wgClientAuthExchange(c *gin.Context) {
+	if !s.wgRegLimit.Allow("ip:" + clientIP(c.Request)) {
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limited"})
+		return
+	}
+	req := s.bindWGClientEnrollReq(c)
+	if req == nil {
+		return
+	}
+	codeRow, u := s.wgClientCodeUser(c, req, wgCodeKindAuth, "授权码")
+	if u == nil {
+		return
+	}
+	s.enrollWGClientDevice(c, u, req, wgCodeKindAuth, "授权码无效或已过期", "自研客户端登记（浏览器授权流）",
+		func() bool { return s.spendWGCode(codeRow) })
+}
+
 // mintWGDeviceTokenTx creates a device token row for (user,
 // device) inside a transaction and returns the plaintext exactly
-// once; only its hash is stored.
-func (s *Server) mintWGDeviceTokenTx(tx *gorm.DB, userID, deviceID string) (string, *store.WGDeviceToken, error) {
+// once; only its hash is stored. via is the issuance path
+// (wgCodeKindReg / wgCodeKindAuth), kept as audit metadata.
+func (s *Server) mintWGDeviceTokenTx(tx *gorm.DB, userID, deviceID, via string) (string, *store.WGDeviceToken, error) {
 	plain := "wgdt_" + pki.Token(32)
 	row := &store.WGDeviceToken{
 		ID: store.NewID(), TokenHash: hashToken(plain),
-		UserID: userID, DeviceID: deviceID, CreatedAt: time.Now().UTC(),
+		UserID: userID, DeviceID: deviceID, IssuedVia: via,
+		CreatedAt: time.Now().UTC(),
 	}
 	if err := tx.Create(row).Error; err != nil {
 		return "", nil, err
@@ -872,6 +990,63 @@ func (s *Server) wgClientReregister(c *gin.Context) {
 	s.audit("wg-client", "user.wg_client_reregister", u.Username,
 		"自研客户端重登记，设备 "+key.DeviceID+"，新公钥指纹 "+wgShortFingerprint(req.PublicKey), clientIP(c.Request))
 	c.JSON(http.StatusOK, gin.H{"ok": true, "fingerprint": wgPubFingerprint(req.PublicKey)})
+}
+
+// wgClientSubscription is GET /wg-client/subscription: the proxy
+// module's configuration pull over the device token (design
+// polaris-client-plan §5). It renders the device owner's own
+// subscription through the panel's existing sing-box exit
+// (serveNodes with the format pinned), so the subscription-userinfo
+// header and the node pipeline are exactly the /sub ones — what
+// changes is only the credential: a revoked device loses proxy
+// access with the same token that loses the mesh, instead of a
+// bearer URL that would outlive it. The /sub link path stays for
+// external clients. No entitlement is a machine-readable refusal,
+// not the link path's placeholder node: the client must be able
+// to tell "no subscription" apart from a configuration.
+func (s *Server) wgClientSubscription(c *gin.Context) {
+	_, u, key := s.wgClientAuth(c)
+	if u == nil {
+		return
+	}
+	if key.RevokedAt != nil {
+		c.JSON(http.StatusForbidden, gin.H{"error": "device_revoked", "code": "device_revoked"})
+		return
+	}
+	if !s.servedUser(u) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "no active subscription", "code": "no_subscription"})
+		return
+	}
+	nodes, err := s.subNodesFor(u, s.subCarrier(c.Request, u), s.subRegion(c.Request, u))
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	// The same post-processing as serveUserSubscription: the
+	// optional operator chain, then plan view groups.
+	if s.st.GetSetting("sub_apply_ops_users", "false") == "true" {
+		if out, err := sub.ApplyChain(nodes, s.globalOperators()); err == nil {
+			nodes = out
+		}
+	}
+	if out, err := s.applyPlanViewGroups(u, nodes); err == nil {
+		nodes = out
+	} else {
+		s.log.Warn("view group pipeline failed, serving unprocessed nodes", "err", err)
+	}
+	if len(nodes) == 0 {
+		c.JSON(http.StatusForbidden, gin.H{"error": "no nodes available", "code": "no_nodes"})
+		return
+	}
+	info := sub.Info{Title: s.st.GetSetting("site_title", "Polaris"), Username: u.Username,
+		Upload: u.UsedUp, Download: u.UsedDown, Total: u.TrafficLimit,
+		Expire: u.ExpireAt, URL: s.subURL(u.SubToken)}
+	// The device-token exit is sing-box only: pin the format the
+	// renderer would otherwise sniff from the query / UA.
+	q := c.Request.URL.Query()
+	q.Set("format", "singbox")
+	c.Request.URL.RawQuery = q.Encode()
+	s.serveNodes(c, nodes, info, nil, s.converterFor(nil), s.renderOptsFor(nil), "/sub/"+u.SubToken, u)
 }
 
 // wgClientLogout is POST /wg-client/logout: the client revokes its

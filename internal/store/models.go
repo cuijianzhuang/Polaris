@@ -2073,21 +2073,30 @@ type WGStaticIP struct {
 	CreatedAt time.Time
 }
 
-// WGRegCode is a one-time registration code for the self-built
-// WireGuard client (design wireguard-p2p-client §5, D4): the user
-// (or an admin, for the user) mints it in the portal / admin UI and
-// types it into the desktop client, which exchanges it — together
-// with its self-generated public key and PSK — for a device token.
+// WGRegCode is a one-time code for the self-built WireGuard
+// client. Two kinds share the table (design wireguard-p2p-client
+// §5 D4 and remote-desktop §4): a registration code (Kind
+// "reg_code", rows minted before the column existed carry "") is
+// minted in the portal / admin UI and typed into the desktop
+// client; an authorization code (Kind "auth_code") is issued on
+// the browser authorization page after the signed-in user approves
+// the device. Either kind is exchanged — together with the
+// client's self-generated public key and PSK — for a device token.
 // Only the SHA-256 hash is stored; a code lives 10 minutes, is
 // single-use, and minting a fresh one voids the user's previous
-// unused codes.
+// unused codes of the same kind. BindPubHash pins an authorization
+// code to the public key the user approved (SHA-256 of the key
+// text); the exchange must present the same key. It is empty for
+// registration codes and for keyless approvals.
 type WGRegCode struct {
-	ID        string     `gorm:"primaryKey;size:32"`
-	CodeHash  string     `gorm:"size:64;uniqueIndex"`
-	UserID    string     `gorm:"size:32;not null;index"`
-	CreatedAt time.Time  `gorm:"not null;index"`
-	ExpiresAt time.Time  `gorm:"not null;index"`
-	UsedAt    *time.Time `gorm:"index"`
+	ID          string     `gorm:"primaryKey;size:32"`
+	CodeHash    string     `gorm:"size:64;uniqueIndex"`
+	UserID      string     `gorm:"size:32;not null;index"`
+	Kind        string     `gorm:"size:16;not null;default:''"`
+	BindPubHash string     `gorm:"size:64;not null;default:''"`
+	CreatedAt   time.Time  `gorm:"not null;index"`
+	ExpiresAt   time.Time  `gorm:"not null;index"`
+	UsedAt      *time.Time `gorm:"index"`
 }
 
 // WGDeviceToken is a self-built client's long-lived credential for
@@ -2095,12 +2104,16 @@ type WGRegCode struct {
 // SHA-256 hash is stored. The token authenticates exactly one
 // device (UserID, DeviceID); it cannot sign in to the portal or
 // call the admin API. Revoking the device's key revokes its tokens
-// with it; a client logout revokes only the token.
+// with it; a client logout revokes only the token. IssuedVia
+// records which one-time code kind minted the token (registration
+// code or browser authorization code); it is audit metadata only —
+// both paths share this table and its revocation semantics.
 type WGDeviceToken struct {
 	ID         string     `gorm:"primaryKey;size:32"`
 	TokenHash  string     `gorm:"size:64;uniqueIndex"`
 	UserID     string     `gorm:"size:64;not null;index"`
 	DeviceID   string     `gorm:"size:64;not null;default:''"`
+	IssuedVia  string     `gorm:"size:16;not null;default:''" json:"-"` // "reg_code" | "auth_code"; "" for rows minted before the column existed
 	CreatedAt  time.Time  `gorm:"not null"`
 	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
 	RevokedAt  *time.Time `json:"revokedAt,omitempty"`
