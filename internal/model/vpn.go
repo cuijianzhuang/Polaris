@@ -17,4 +17,11 @@ const (
 	// fails closed (never dispatches a DCO inbound) when the flag is
 	// absent — openvpn would otherwise die on the missing module.
 	VPNOpenVPNDCOFeature = "vpn-openvpn-dco-v1"
+	// VPNWireGuardFeature gates WireGuard mesh inbounds (design
+	// wireguard-mesh §8): the agent advertises it only when the node
+	// can actually serve a wg interface — the kernel WireGuard
+	// module is loaded, or a wireguard-go binary is present together
+	// with a tun device — and the panel fails closed (never
+	// dispatches the inbound) when the flag is absent.
+	VPNWireGuardFeature = "vpn-wireguard-v1"
 )

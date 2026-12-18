@@ -135,6 +135,51 @@ func vpnOpenVPNDCOSupported() bool {
 	return runtime.GOOS == "linux" && dcoModuleLoaded()
 }
 
+// wgModuleLoaded reports whether the kernel WireGuard module is
+// loaded on this node, using the same two witnesses as
+// dcoModuleLoaded (a /sys/module directory, or a line in
+// /proc/modules). A variable so tests can substitute a fake.
+var wgModuleLoaded = func() bool {
+	if st, err := os.Stat("/sys/module/wireguard"); err == nil && st.IsDir() {
+		return true
+	}
+	data, err := os.ReadFile("/proc/modules")
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if f := strings.Fields(line); len(f) > 0 && f[0] == "wireguard" {
+			return true
+		}
+	}
+	return false
+}
+
+// vpnWireGuardSupported gates the vpn-wireguard-v1 advertisement
+// (design wireguard-mesh §3): advertised only when a data plane
+// actually exists on this Linux node — the kernel WireGuard
+// module, or the wireguard-go userspace fallback (a binary in the
+// managed cores tree or on PATH, plus the /dev/net/tun device it
+// binds to). Advertising without a data plane would repeat the
+// #652 failure shape: inbounds dispatched to a node that can never
+// serve them.
+func vpnWireGuardSupported(coresDir string) bool {
+	if runtime.GOOS != "linux" {
+		return false
+	}
+	if wgModuleLoaded() {
+		return true
+	}
+	if !statTun() {
+		return false
+	}
+	if _, err := os.Stat(filepath.Join(coresDir, "wireguard", "current", "wireguard-go")); err == nil {
+		return true
+	}
+	_, err := exec.LookPath("wireguard-go")
+	return err == nil
+}
+
 // vpnL2TPSupported gates the vpn-l2tp-v1 advertisement: on top of the
 // IKEv2 requirements, the L2TP data plane needs xl2tpd and pppd,
 // which remain system packages (design vpn-binary-distribution §8).

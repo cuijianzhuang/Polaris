@@ -34,9 +34,22 @@ type User struct {
 	// ProtocolSpec.EffectiveOVPNMode for the resolution and the
 	// TOTP rule). Populated for OpenVPN inbounds.
 	OVPNModeOverride string `json:"ovpnModeOverride,omitempty"`
-	// VPNStaticIP pins the client's tunnel address on OpenVPN inbounds
-	// with static allocation enabled (allocated by the panel).
+	// VPNStaticIP pins the client's tunnel address on VPN inbounds
+	// with static allocation enabled (allocated by the panel): an
+	// OpenVPN device entry carries its OVPNStaticIP address, a
+	// WireGuard device entry its WGStaticIP address.
 	VPNStaticIP string `json:"vpnStaticIp,omitempty"`
+	// WireGuard device identity (design wireguard-mesh §3/§4),
+	// populated only on WireGuard inbounds: one spec entry per live
+	// device key of the user. WGPubKey is the peer's identity key;
+	// WGPresharedKey is the decrypted per-device PSK the adapter
+	// configures on the peer (it never appears outside a spec);
+	// WGSubnets are the LAN subnets the device announces into the
+	// mesh, rendered into the peer's AllowedIPs next to its pinned
+	// /32 (VPNStaticIP).
+	WGPubKey       string   `json:"wgPubKey,omitempty"`
+	WGPresharedKey string   `json:"wgPsk,omitempty"`
+	WGSubnets      []string `json:"wgSubnets,omitempty"`
 	// OVPNSubnets are the LAN subnets behind this user's client that
 	// the user announces into the tunnel (ccd iroute + server route).
 	// OVPNPushRoutes / OVPNPushDNS are per-user push options rendered

@@ -89,8 +89,9 @@ func (s *Server) inboundView(in store.Inbound, nodes map[string]string, users ma
 	v.Security.V.RealityPublicKey = m.Security.RealityPublicKey
 	v.Security.V.RealityPrivateKey = ""
 	v.Protocol.V.ServerKey, v.Protocol.V.Decryption = "", ""
-	v.Protocol.V.VPNPSK = ""           // write-only, like the other inbound secrets
-	v.Protocol.V.OVPNTLSServerKey = "" // panel-generated, never leaves the server
+	v.Protocol.V.VPNPSK = ""             // write-only, like the other inbound secrets
+	v.Protocol.V.OVPNTLSServerKey = ""   // panel-generated, never leaves the server
+	v.Protocol.V.WGServerPrivateKey = "" // panel-generated; the public half stays visible
 	v.Security.V.RealityMldsa65Seed = ""
 	s.st.DB.Model(&store.GroupInbound{}).Where("inbound_id = ?", in.ID).Pluck("group_id", &v.GroupIDs)
 	if v.GroupIDs == nil {

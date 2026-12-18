@@ -22,6 +22,7 @@ import (
 //	"cert"            IKEv2 inbound without certificate material
 //	"psk"             L2TP / XAUTH inbound without a pre-shared key
 //	"tlskey"          OpenVPN inbound without a tls-crypt server key
+//	"wgkey"           WireGuard inbound without a server keypair
 //	"protocol"        the inbound's protocol does not belong to its
 //	                  VPN core (defensive; the API rejects these)
 //
@@ -77,6 +78,16 @@ func vpnDispatchBlock(features []string, m *model.Inbound) string {
 		if m.Protocol.OVPNDCO && !slices.Contains(features, model.VPNOpenVPNDCOFeature) {
 			return "feature:" + model.VPNOpenVPNDCOFeature
 		}
+	case model.CoreWireGuard:
+		if m.Protocol.Type != model.ProtoWireGuard {
+			return "protocol"
+		}
+		if !slices.Contains(features, model.VPNWireGuardFeature) {
+			return "feature:" + model.VPNWireGuardFeature
+		}
+		if m.Protocol.WGServerPrivateKey == "" {
+			return "wgkey"
+		}
 	}
 	return ""
 }
@@ -88,7 +99,7 @@ func vpnDispatchBlock(features []string, m *model.Inbound) string {
 func (s *Server) recordDispatchBlocks(nodeID string, blocks map[string]string) {
 	var rows []store.Inbound
 	if err := s.st.DB.Select("id", "dispatch_block").
-		Where("node_id = ? AND core IN ?", nodeID, []model.CoreType{model.CoreStrongswan, model.CoreOpenVPN}).
+		Where("node_id = ? AND core IN ?", nodeID, []model.CoreType{model.CoreStrongswan, model.CoreOpenVPN, model.CoreWireGuard}).
 		Find(&rows).Error; err != nil {
 		s.log.Error("record dispatch blocks", "node", nodeID, "err", err)
 		return

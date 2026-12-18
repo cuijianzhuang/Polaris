@@ -404,7 +404,7 @@ func (s *stallReader) Read(b []byte) (int, error) {
 func (i *Installer) BinPath(t model.CoreType, ver string) string {
 	name := map[model.CoreType]string{model.CoreXray: "xray", model.CoreSingbox: "sing-box", model.CoreHysteria: "hysteria",
 		model.CoreForwarder: "realm", model.CoreMihomo: "mihomo", model.CoreCaddy: "caddy", model.CoreGost: "gost", model.CoreCloudflared: "cloudflared",
-		model.CoreStrongswan: "charon", model.CoreOpenVPN: "openvpn"}[t]
+		model.CoreStrongswan: "charon", model.CoreOpenVPN: "openvpn", model.CoreWireGuard: "wireguard-go"}[t]
 	return filepath.Join(i.Dir, string(t), versionDir(ver), name)
 }
 
