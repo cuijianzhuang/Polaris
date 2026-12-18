@@ -660,6 +660,9 @@ export function OVPNCertSection({ userId }: { userId: string }) {
 type WGKeyRow = {
   deviceId?: string; deviceName?: string
   pubKey: string; fingerprint: string
+  // keySource: 'panel' (panel-generated, .conf downloadable) or
+  // 'client' (self-built client, private key never left the device).
+  keySource?: string
   issuedAt: string; revokedAt?: string | null
   status: 'active' | 'revoked'
 }
@@ -681,6 +684,7 @@ export function WGKeySection({ userId }: { userId: string }) {
   const [editKey, setEditKey] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
   const [link, setLink] = useState('')
+  const [regCode, setRegCode] = useState('')
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true); setErr('')
     try { await fn(); data.reload() } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
@@ -698,9 +702,10 @@ export function WGKeySection({ userId }: { userId: string }) {
         {rows.map((r) => (
           <div key={r.deviceId ?? ''} className="row" style={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="small" style={{ fontWeight: 500 }}>{label(r)}{r.deviceId && <span className="mute mono"> · ~{r.deviceId}</span>}</div>
+              <div className="small" style={{ fontWeight: 500 }}>{label(r)}{r.deviceId && <span className="mute mono"> · ~{r.deviceId}</span>}{r.keySource === 'client' && <span className="tag" style={{ marginLeft: 6 }}>{t('自研客户端')}</span>}</div>
               <div className="hint">{statusText(r)} · {t('指纹')} <span className="mono">{r.fingerprint.slice(0, 16)}…</span> · {t('签发')} {r.issuedAt ? date(r.issuedAt) : ''}</div>
-              {r.status === 'active' && ins.length > 0 && (
+              {r.keySource === 'client' && <div className="hint">{t('自研客户端设备：私钥在设备本地，无 .conf 可下载；换密钥由客户端重新登记完成，面板只可改名 / 吊销')}</div>}
+              {r.status === 'active' && r.keySource !== 'client' && ins.length > 0 && (
                 <div className="hint" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   {ins.map((i) => (
                     <span key={i.id}>
@@ -721,16 +726,24 @@ export function WGKeySection({ userId }: { userId: string }) {
             </> : (
               <GlassButton size="sm" disabled={busy} onClick={() => { setEditKey(r.deviceId ?? ''); setEditName(r.deviceName ?? '') }}>{t('改名')}</GlassButton>
             )}
-            {r.status === 'active' && <>
+            {r.status === 'active' && r.keySource !== 'client' && <>
               <GlassButton size="sm" disabled={busy} onClick={() => act(() => post(`/users/${userId}/wg-key/reissue`, { deviceId: r.deviceId ?? '' }))}>{t('重签')}</GlassButton>
               <GlassButton size="sm" danger disabled={busy} onClick={() => act(() => del(`/users/${userId}/wg-key`, { deviceId: r.deviceId ?? '' }))}>{t('吊销')}</GlassButton>
             </>}
-            {r.status === 'revoked' && <>
+            {r.status === 'active' && r.keySource === 'client' && <>
+              <GlassButton size="sm" danger disabled={busy} onClick={() => act(() => del(`/users/${userId}/wg-key`, { deviceId: r.deviceId ?? '' }))}>{t('吊销')}</GlassButton>
+            </>}
+            {r.status === 'revoked' && r.keySource !== 'client' && <>
               <GlassButton size="sm" disabled={busy} onClick={() => act(() => post(`/users/${userId}/wg-key/reissue`, { deviceId: r.deviceId ?? '' }))}>{t('重新签发')}</GlassButton>
             </>}
           </div>
         ))}
         {link && <div className="sub" style={{ wordBreak: 'break-all' }}>{t('一次性链接（5 分钟内有效、只能下载一次）：')}<span className="mono">{link}</span> <Copy text={link} /></div>}
+        <div className="row">
+          <GlassButton size="sm" disabled={busy} onClick={() => act(async () => { const out = await post<{ code: string }>(`/users/${userId}/wg-key/register-code`, {}); setRegCode(out.code) })}>{t('生成自研客户端登记码')}</GlassButton>
+          {regCode && <span className="sub mono" style={{ letterSpacing: 1 }}>{regCode}</span>}
+        </div>
+        {regCode && <div className="sub">{t('登记码 10 分钟内有效、只能用一次，生成新码会作废旧码；让用户在自研客户端里填面板地址与此码完成登记。登记的设备私钥只在设备本地，面板只登记公钥')}</div>}
         {rows.length > 0 && <div className="row">
           <GlassFieldInput value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t('新设备名，如 我的 iPhone')} />
           <GlassButton size="sm" material="tinted" disabled={busy} onClick={() => act(async () => { await post(`/users/${userId}/wg-key`, { deviceName: newName }); setNewName('') })}>{t('新增设备')}</GlassButton>

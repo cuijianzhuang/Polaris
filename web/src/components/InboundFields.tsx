@@ -484,6 +484,7 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
           <Field full label={t('互访分组（分级）')} hint={t('需开启上面的客户端互访才生效。定义分组后：同组设备互通、勾选放行的组对双向互通、未分组用户仅自己的设备互通，设备宣告的子网跟随其所属分组；不定义任何分组则全部设备互通。一个用户只能在一个分组里，加入新组会自动移出原组。成员必须是已存在的用户，保存时会校验')}>
             <WGGroupRulesEditor value={p.wgGroupRules} onChange={(v) => setP({ wgGroupRules: v })} />
           </Field>
+          <label className="chk full"><input type="checkbox" checked={!!p.wgAllowDirect} onChange={(e) => setP({ wgAllowDirect: e.target.checked })} />{t('允许自研客户端直连（P2P）（开启后控制面给自研客户端下发彼此的端点，设备可点对点直连；直连流量不经节点、不计入套餐流量；关闭时不下发任何端点，自研客户端与官方客户端一样只走服务端中转）')}</label>
         </div>
       )}
 

@@ -37,18 +37,22 @@
 <p class="mute" id="ovpn-dev-err" role="alert" style="color:var(--bad)"></p>
 </section>
 {{if .WG}}<section class="card"><h2>{{t .Lang "wgTitle"}}</h2>
-{{range .WG}}<article class="p-forward-row"><div><b>{{.NodeName}}</b><p class="mute">{{.Host}}:{{.Port}} · {{t $.Lang "wgPool"}} <code>{{.Pool}}</code> · {{if .FullTunnel}}{{t $.Lang "wgModeFull"}}{{else}}{{t $.Lang "wgModeMesh"}}{{end}}（{{t $.Lang "wgModeDefault"}}）</p><p><button type="button" class="btn alt wg-qr-btn" data-qr="{{.QRURL}}">{{t $.Lang "ovpnQRCode"}}</button></p><div class="wg-qr-box" hidden><img alt="WireGuard 配置二维码" style="max-width:280px;height:auto"><p class="mute">{{t $.Lang "wgQRHint"}}</p></div></div><a class="btn pri" href="{{.DownloadURL}}">{{t $.Lang "wgDownloadConf"}}</a></article>{{end}}
+{{range .WG}}<article class="p-forward-row"><div><b>{{.NodeName}}</b><p class="mute">{{.Host}}:{{.Port}} · {{t $.Lang "wgPool"}} <code>{{.Pool}}</code> · {{if .FullTunnel}}{{t $.Lang "wgModeFull"}}{{else}}{{t $.Lang "wgModeMesh"}}{{end}}（{{t $.Lang "wgModeDefault"}}）</p>{{if .AllowDirect}}<p class="mute">{{t $.Lang "wgDirectNote"}}</p>{{end}}<p><button type="button" class="btn alt wg-qr-btn" data-qr="{{.QRURL}}">{{t $.Lang "ovpnQRCode"}}</button></p><div class="wg-qr-box" hidden><img alt="WireGuard 配置二维码" style="max-width:280px;height:auto"><p class="mute">{{t $.Lang "wgQRHint"}}</p></div></div><a class="btn pri" href="{{.DownloadURL}}">{{t $.Lang "wgDownloadConf"}}</a></article>{{end}}
 <p class="mute">{{t .Lang "wgInboundHint"}}</p>
 </section>
 <section class="card"><h2>{{t .Lang "wgDevices"}}{{if .CapText}} <span class="mute" style="font-size:13px">{{t .Lang "ovpnCapLabel"}} {{.CapText}}</span>{{end}}</h2>
 <p class="mute">{{t .Lang "wgDevicesHint"}}</p>
-{{range $d := .WGDevices}}<article class="p-forward-row"><div><b>{{.Name}}</b><p class="mute">{{if .Fingerprint}}{{t $.Lang "wgFingerprint"}} {{.Fingerprint}} · {{t $.Lang "ovpnIssued"}} {{.Issued}} · {{end}}{{.StatusLabel}}</p>
+{{range $d := .WGDevices}}<article class="p-forward-row"><div><b>{{.Name}}</b><p class="mute">{{if .Fingerprint}}{{t $.Lang "wgFingerprint"}} {{.Fingerprint}} · {{t $.Lang "ovpnIssued"}} {{.Issued}} · {{end}}{{.StatusLabel}}{{if .KeySource}} · {{if .IsClient}}{{t $.Lang "wgSourceClient"}}{{else}}{{t $.Lang "wgSourcePanel"}}{{end}}{{end}}</p>
+{{if .IsClient}}<p class="mute">{{t $.Lang "wgClientNoConf"}}</p>{{end}}
 {{range .Downloads}}<p><a class="btn alt" href="{{.URL}}">{{t $.Lang "wgDownloadConf"}}（{{.Label}}）</a> <a href="{{.MeshURL}}">{{t $.Lang "wgModeMesh"}}</a> · <a href="{{.FullURL}}">{{t $.Lang "wgModeFull"}}</a> <button type="button" class="btn alt wg-qr-btn" data-qr="{{.QRURL}}">{{t $.Lang "ovpnQRCode"}}</button></p><div class="wg-qr-box" hidden><img alt="WireGuard 配置二维码" style="max-width:280px;height:auto"><p class="mute">{{t $.Lang "wgQRHint"}}</p></div>{{end}}
 </div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn alt wg-dev-rename" data-device-id="{{.DeviceID}}" data-name="{{.Name}}">{{t $.Lang "ovpnRename"}}</button>{{if eq .Status "active"}}<button type="button" class="btn alt wg-dev-revoke" data-device-id="{{.DeviceID}}">{{t $.Lang "ovpnRevokeDevice"}}</button>{{end}}</div>
 {{range .Nets}}<div class="wg-net" style="flex-basis:100%;margin-top:4px"><p class="mute" style="margin:2px 0">{{.Label}} · {{t $.Lang "wgGroupLabel"}}：{{if .Grouped}}{{if .GroupName}}{{.GroupName}}{{else}}{{t $.Lang "wgUngrouped"}}{{end}}{{else}}{{t $.Lang "wgGroupOff"}}{{end}} · {{t $.Lang "wgSubnets"}}：{{if .SubnetsLabel}}<code>{{.SubnetsLabel}}</code>{{else}}{{t $.Lang "wgSubnetsNone"}}{{end}} <button type="button" class="btn alt wg-net-edit" data-device-id="{{$d.DeviceID}}" data-inbound-id="{{.InboundID}}">{{t $.Lang "wgSubnetsEdit"}}</button></p><div class="wg-net-editor" hidden><p class="mute" style="margin:2px 0">{{t $.Lang "wgSubnetsHint"}}</p><textarea rows="3" style="width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit" placeholder="192.168.1.0/24">{{.SubnetsText}}</textarea><p style="display:flex;gap:8px;margin:6px 0 0"><button type="button" class="btn pri wg-net-save">{{t $.Lang "ovpnSave"}}</button><button type="button" class="btn alt wg-net-cancel">{{t $.Lang "ovpnCancel"}}</button></p><p class="mute wg-net-err" role="alert" style="color:var(--bad)"></p></div></div>{{end}}
 </article>{{else}}<p class="mute p-empty">{{t .Lang "wgNoDevices"}}</p>{{end}}
 <p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="wg-dev-name" type="text" maxlength="128" placeholder="{{t .Lang "ovpnDeviceNamePh"}}" aria-label="{{t .Lang "ovpnDeviceName"}}" style="flex:1;min-width:180px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit"><button type="button" class="btn pri" id="wg-dev-add">{{t .Lang "ovpnAddDevice"}}</button></p>
 <p class="mute" id="wg-dev-err" role="alert" style="color:var(--bad)"></p>
+<h3 style="margin-top:18px">{{t .Lang "wgClientTitle"}}</h3>
+<p class="mute">{{t .Lang "wgClientHint"}}</p>
+<p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn alt" id="wg-reg-code">{{t .Lang "wgGenRegCode"}}</button><code id="wg-reg-code-out" style="font-size:16px;letter-spacing:1px"></code></p>
 <dialog id="wg-revoke-dialog" aria-labelledby="wg-revoke-title"><div class="p-card-title"><h2 id="wg-revoke-title">{{t .Lang "wgRevokeTitle"}}</h2><button class="p-close" type="button" id="wg-revoke-x" aria-label="关闭">×</button></div><p class="mute">{{t .Lang "wgRevokeConfirm"}}</p><p style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn alt" id="wg-revoke-cancel">{{t .Lang "ovpnCancel"}}</button><button type="button" class="btn pri" id="wg-revoke-ok">{{t .Lang "wgConfirmRevoke"}}</button></p></dialog>
 </section>{{end}}
 </section>
@@ -178,6 +182,14 @@ document.querySelectorAll('.ovpn-qr-btn').forEach(function(b){
     return fetch(path,{method:'POST',headers:{'X-Polaris-Portal':'1','Content-Type':'application/json'},body:JSON.stringify(body),credentials:'same-origin'}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(j.error||'{{t .Lang "ovpnOpFailed"}}');return j})});
   }
   function fail(e){if(err)err.textContent=e.message||'{{t .Lang "ovpnOpFailed"}}'}
+  var regBtn=document.getElementById('wg-reg-code');
+  if(regBtn)regBtn.addEventListener('click',function(){
+    regBtn.disabled=true;if(err)err.textContent='';
+    post('/u/vpn/wg/register-code',{}).then(function(j){
+      regBtn.disabled=false;
+      document.getElementById('wg-reg-code-out').textContent=j.code||'';
+    }).catch(function(e){regBtn.disabled=false;fail(e)});
+  });
   var add=document.getElementById('wg-dev-add');
   if(add)add.addEventListener('click',function(){
     var input=document.getElementById('wg-dev-name');

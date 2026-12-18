@@ -27,6 +27,7 @@ type portalWGRow struct {
 	Port           int
 	Pool           string
 	FullTunnel     bool // inbound default download mode
+	AllowDirect    bool // inbound allows self-built-client direct connections
 	DownloadURL    string
 	QRURL          string
 	// Graded inter-client groups (batch 3), resolved for the
@@ -52,8 +53,14 @@ type portalWGDevice struct {
 	Issued      string
 	Status      string // active / revoked / none (no key yet)
 	StatusLabel string
-	Downloads   []portalWGDeviceDL
-	Nets        []portalWGDeviceNet
+	// KeySource is the credential provenance of the device's key
+	// (design wireguard-p2p-client §4): "client" devices are
+	// self-built-client registrations whose private key never
+	// left the device — they get no downloads here.
+	KeySource string
+	IsClient  bool
+	Downloads []portalWGDeviceDL
+	Nets      []portalWGDeviceNet
 }
 
 // portalWGDeviceNet is one device's networking state on one
@@ -112,6 +119,7 @@ func (s *Server) portalWGAccess(u *store.User) []portalWGRow {
 			Port:        m.Port,
 			Pool:        m.Protocol.VPNPoolV4,
 			FullTunnel:  m.Protocol.WGFullTunnel,
+			AllowDirect: m.Protocol.WGAllowDirect,
 			DownloadURL: fmt.Sprintf("%s/vpn/wg/%s", portalPath, ins[i].ID),
 			QRURL:       fmt.Sprintf("%s/vpn/wg/%s/qr", portalPath, ins[i].ID),
 			Grouped:     m.Protocol.WGGroupsActive(),
@@ -177,6 +185,10 @@ func (s *Server) portalWGDevices(c *gin.Context, u *store.User, wg []portalWGRow
 		default:
 			d.Name = sub.PortalText(lang, "ovpnUnnamedDevice")
 		}
+		if key != nil {
+			d.KeySource = wgKeySourceOf(key)
+			d.IsClient = d.KeySource == wgKeySourceClient
+		}
 		switch {
 		case key == nil:
 			d.Status = "none"
@@ -207,7 +219,9 @@ func (s *Server) portalWGDevices(c *gin.Context, u *store.User, wg []portalWGRow
 		// no key yet (the download issues the first key). A revoked
 		// key is NOT silently revived by a download click — the
 		// admin reissues it, or the user adds a new device.
-		if d.Status != "revoked" {
+		// Self-built-client devices never get downloads: their
+		// private key exists only on the device itself.
+		if d.Status != "revoked" && !d.IsClient {
 			for _, in := range wg {
 				d.Downloads = append(d.Downloads, portalWGDeviceDL{
 					Label:   in.NodeName,

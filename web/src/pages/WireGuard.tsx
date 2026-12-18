@@ -20,6 +20,9 @@ type PeerRow = {
   userId: string; username: string; email: string
   deviceId?: string; deviceName?: string
   pubKey: string; fingerprint: string
+  // keySource: 'panel' | 'client' (self-built client: no .conf
+  // exists panel-side, reissue happens on the device).
+  keySource?: string
   status: 'active' | 'revoked'
   issuedAt: string; revokedAt?: string | null
   addresses: { inboundId: string; inboundTag: string; ip: string }[]
@@ -163,7 +166,7 @@ export default function WireGuard() {
                   <td className="rt-head" style={{ fontWeight: 500 }}>{r.username}
                     {r.email && <span className="small mute"> {r.email}</span>}
                   </td>
-                  <td data-label={t('设备')}>{label(r)}{r.deviceId && <span className="small mute mono"> · ~{r.deviceId}</span>}</td>
+                  <td data-label={t('设备')}>{label(r)}{r.deviceId && <span className="small mute mono"> · ~{r.deviceId}</span>}{r.keySource === 'client' && <span className="tag" style={{ marginLeft: 6 }}>{t('自研客户端')}</span>}</td>
                   <td data-label={t('公钥指纹')} className="mono" title={r.fingerprint}>{r.fingerprint.slice(0, 16)}…</td>
                   <td data-label={t('隧道地址')} className="mono">{r.addresses.length === 0 ? '—' : r.addresses.map((a) => `${a.ip}（${a.inboundTag}）`).join('、')}</td>
                   <td data-label={t('状态')}>{r.status === 'active' ? <span className="tag">{statusLabel[r.status]}</span> : <span className="tag off">{statusLabel[r.status]}</span>}</td>
@@ -171,12 +174,14 @@ export default function WireGuard() {
                   <td data-label={t('可用入站')} className="mono">{r.inboundCount}</td>
                   <td className="rt-actions" style={{ textAlign: 'right' }}>
                     {r.status === 'active' && <>
-                      <button className="link" type="button" disabled={busy} onClick={() => { setDlRow(r); setDlInbound(inbounds.data?.[0]?.id ?? ''); setDlMode('') }}>{t('下载 .conf')}</button>
-                      <button className="link" type="button" style={{ marginLeft: 12 }} disabled={busy} onClick={() => { setLinkRow(r); setLinkInbound(inbounds.data?.[0]?.id ?? ''); setLinkURL('') }}>{t('生成一次性链接')}</button>
-                      <button className="link" type="button" style={{ marginLeft: 12 }} disabled={busy} onClick={async () => {
-                        if (await confirm(t('给 {name} 的设备「{device}」重签 WireGuard 密钥？旧密钥立即失效，用户需重新下载 .conf；钉住的隧道地址不变。', { name: r.username, device: label(r) })))
-                          run(async () => { await post(`/users/${r.userId}/wg-key/reissue`, { deviceId: r.deviceId ?? '' }); afterMutation() }, t('密钥已重签'))
-                      }}>{t('重签')}</button>
+                      {r.keySource !== 'client' && <>
+                        <button className="link" type="button" disabled={busy} onClick={() => { setDlRow(r); setDlInbound(inbounds.data?.[0]?.id ?? ''); setDlMode('') }}>{t('下载 .conf')}</button>
+                        <button className="link" type="button" style={{ marginLeft: 12 }} disabled={busy} onClick={() => { setLinkRow(r); setLinkInbound(inbounds.data?.[0]?.id ?? ''); setLinkURL('') }}>{t('生成一次性链接')}</button>
+                        <button className="link" type="button" style={{ marginLeft: 12 }} disabled={busy} onClick={async () => {
+                          if (await confirm(t('给 {name} 的设备「{device}」重签 WireGuard 密钥？旧密钥立即失效，用户需重新下载 .conf；钉住的隧道地址不变。', { name: r.username, device: label(r) })))
+                            run(async () => { await post(`/users/${r.userId}/wg-key/reissue`, { deviceId: r.deviceId ?? '' }); afterMutation() }, t('密钥已重签'))
+                        }}>{t('重签')}</button>
+                      </>}
                       <button className="link" type="button" style={{ color: 'var(--bad)', marginLeft: 12 }} disabled={busy} onClick={async () => {
                         if (await confirm(t('吊销 {name} 的设备「{device}」的 WireGuard 密钥？该设备将立即无法连接，钉住的隧道地址会释放。', { name: r.username, device: label(r) }), { danger: true }))
                           run(async () => { await del(`/users/${r.userId}/wg-key`, { deviceId: r.deviceId ?? '' }); afterMutation() }, t('密钥已吊销'))
