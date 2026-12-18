@@ -15,6 +15,7 @@ type progressTracker struct {
 	mu    sync.Mutex
 	depth int
 	cur   *polarisv1.Progress
+	done  *polarisv1.Progress // terminal state of the last activity, kept for reconnect resend
 	last  time.Time
 	send  func(*polarisv1.Progress)
 }
@@ -28,6 +29,7 @@ func (p *progressTracker) begin(rev int64, stage string) func(error) {
 	p.depth++
 	if p.depth == 1 {
 		p.cur = &polarisv1.Progress{Active: true, Rev: rev, StartedAt: time.Now().Unix()}
+		p.done = nil
 	}
 	p.mu.Unlock()
 	p.step(stage, 0, 0)
@@ -50,6 +52,7 @@ func (p *progressTracker) end(err error) {
 		m.Error = err.Error()
 	}
 	p.cur = nil
+	p.done = m
 	p.mu.Unlock()
 	p.emit(m)
 }
@@ -74,12 +77,19 @@ func (p *progressTracker) step(stage string, done, total int64) {
 	p.emit(m)
 }
 
-// snapshot is the running activity (nil when idle), resent on reconnect.
+// snapshot is the running activity, or the terminal state of the last
+// one when idle (nil when nothing ever ran), resent on reconnect. The
+// terminal state matters most: its single emit races the agent's own
+// restart (an upgrade ends by restarting), and without a resend the
+// panel keeps showing the last mid-activity progress forever.
 func (p *progressTracker) snapshot() *polarisv1.Progress {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.cur == nil {
-		return nil
+		if p.done == nil {
+			return nil
+		}
+		return cloneProgress(p.done)
 	}
 	return cloneProgress(p.cur)
 }
