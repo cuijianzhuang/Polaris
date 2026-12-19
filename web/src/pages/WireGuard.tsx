@@ -329,6 +329,12 @@ export default function WireGuard() {
                           run(async () => { await del(`/users/${r.userId}/wg-key`, { deviceId: r.deviceId ?? '' }); afterMutation() }, t('密钥已吊销'))
                       }}>{t('吊销')}</button>
                     </>}
+                    {r.status !== 'active' && (
+                      <button className="link" type="button" style={{ color: 'var(--bad)' }} disabled={busy} onClick={async () => {
+                        if (await confirm(t('删除 {name} 的设备「{device}」的密钥记录？其设备令牌、直连 PSK 与残留的隧道地址会一并清除，不可恢复。', { name: r.username, device: label(r) }), { danger: true }))
+                          run(async () => { await post(`/users/${r.userId}/wg-key/delete`, { deviceId: r.deviceId ?? '' }); afterMutation() }, t('密钥记录已删除'))
+                      }}>{t('删除')}</button>
+                    )}
                   </td>
                 </tr>
               ))}

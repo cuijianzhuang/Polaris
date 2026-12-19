@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/cuijianzhuang/polaris/internal/model"
 	"github.com/cuijianzhuang/polaris/internal/store"
@@ -148,6 +149,53 @@ func TestWGIssueLifecycleAndConfig(t *testing.T) {
 	if code, out := c.do("POST", "/users/"+aliceID+"/wg-key/reissue", map[string]any{}); code != 200 ||
 		out["wgKey"].(map[string]any)["status"] != "active" {
 		t.Fatalf("revive: %d %v", code, out)
+	}
+}
+
+func TestWGKeyPurge(t *testing.T) {
+	s, _, c, aliceID, _ := wgBatch1Fixture(t)
+	if code, out := c.do("POST", "/users/"+aliceID+"/wg-key", map[string]any{}); code != 200 {
+		t.Fatalf("issue: %d %v", code, out)
+	}
+	// An active key cannot be purged — revoke first.
+	if code, out := c.do("POST", "/users/"+aliceID+"/wg-key/delete", map[string]any{}); code != 400 {
+		t.Fatalf("purge active: %d %v, want 400", code, out)
+	}
+	if code, out := c.do("DELETE", "/users/"+aliceID+"/wg-key", map[string]any{}); code != 200 {
+		t.Fatalf("revoke: %d %v", code, out)
+	}
+	// Leftovers a client-driven revocation can leave behind: a
+	// device token row and a still-pinned tunnel address.
+	if err := s.st.DB.Create(&store.WGDeviceToken{
+		ID: "tokpurge1", TokenHash: "hashpurge1", UserID: aliceID, DeviceID: "",
+		CreatedAt: time.Now(),
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := s.st.DB.Create(&store.WGStaticIP{
+		UserID: aliceID, DeviceID: "", InboundID: "w1", IP: "10.13.0.9",
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if code, out := c.do("POST", "/users/"+aliceID+"/wg-key/delete", map[string]any{}); code != 200 || out["deleted"] != true {
+		t.Fatalf("purge: %d %v", code, out)
+	}
+	var n int64
+	s.st.DB.Model(&store.UserWGKey{}).Where("user_id = ?", aliceID).Count(&n)
+	if n != 0 {
+		t.Fatalf("key row survived purge: %d", n)
+	}
+	s.st.DB.Model(&store.WGDeviceToken{}).Where("user_id = ?", aliceID).Count(&n)
+	if n != 0 {
+		t.Fatalf("token rows survived purge: %d", n)
+	}
+	s.st.DB.Model(&store.WGStaticIP{}).Where("user_id = ?", aliceID).Count(&n)
+	if n != 0 {
+		t.Fatalf("static IPs survived purge: %d", n)
+	}
+	// Purging a device with no key record is a clean refusal.
+	if code, out := c.do("POST", "/users/"+aliceID+"/wg-key/delete", map[string]any{}); code != 400 {
+		t.Fatalf("purge missing: %d %v, want 400", code, out)
 	}
 }
 

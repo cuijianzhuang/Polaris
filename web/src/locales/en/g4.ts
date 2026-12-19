@@ -711,6 +711,8 @@ const m: Record<string, string> = {
   "密钥已重签": "Key reissued",
   "吊销 {name} 的设备「{device}」的 WireGuard 密钥？该设备将立即无法连接，钉住的隧道地址会释放。": "Revoke the WireGuard key of {name}'s device “{device}”? The device loses connectivity immediately and its pinned tunnel addresses are released.",
   "密钥已吊销": "Key revoked",
+  "删除 {name} 的设备「{device}」的密钥记录？其设备令牌、直连 PSK 与残留的隧道地址会一并清除，不可恢复。": "Delete the key record of {name}'s device \"{device}\"? Its device tokens, direct-connect PSKs and any pinned tunnel addresses will be removed too. This cannot be undone.",
+  "密钥记录已删除": "Key record deleted",
   "最近握手": "Last handshake",
   "真实端点": "Real endpoint",
   "每 15 秒自动刷新；隧道地址、真实端点与本次累计来自节点内核的对等表，在线按最近握手在 180 秒内判定。": "Refreshes every 15 seconds; tunnel addresses, real endpoints and per-connection totals come from the node's kernel peer table, and a peer counts as online while its latest handshake is within 180 seconds.",
