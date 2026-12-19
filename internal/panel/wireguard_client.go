@@ -1005,6 +1005,21 @@ func (s *Server) wgClientReregister(c *gin.Context) {
 // external clients. No entitlement is a machine-readable refusal,
 // not the link path's placeholder node: the client must be able
 // to tell "no subscription" apart from a configuration.
+// dropSnellForClient removes snell nodes for the wg-client
+// subscription exit (see wgClientSubscription).
+func dropSnellForClient(nodes []sub.Node) ([]sub.Node, int) {
+	kept := nodes[:0]
+	dropped := 0
+	for _, n := range nodes {
+		if string(n.Protocol) == "snell" {
+			dropped++
+			continue
+		}
+		kept = append(kept, n)
+	}
+	return kept, dropped
+}
+
 func (s *Server) wgClientSubscription(c *gin.Context) {
 	_, u, key := s.wgClientAuth(c)
 	if u == nil {
@@ -1034,6 +1049,16 @@ func (s *Server) wgClientSubscription(c *gin.Context) {
 		nodes = out
 	} else {
 		s.log.Warn("view group pipeline failed, serving unprocessed nodes", "err", err)
+	}
+	// The unified client runs stock sing-box, which has no Snell
+	// outbound: a single snell node in the rendered config makes
+	// sing-box refuse to start, taking every other node down with
+	// it. Drop snell nodes on this exit only — the generic /sub
+	// sing-box rendering keeps them for clients that support it.
+	var dropped int
+	nodes, dropped = dropSnellForClient(nodes)
+	if dropped > 0 {
+		s.log.Info("wg-client subscription: dropped snell nodes (unsupported by stock sing-box)", "user", u.Username, "dropped", dropped)
 	}
 	if len(nodes) == 0 {
 		c.JSON(http.StatusForbidden, gin.H{"error": "no nodes available", "code": "no_nodes"})
