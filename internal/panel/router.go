@@ -538,6 +538,7 @@ func (s *Server) Router() http.Handler {
 	p.POST("/users/:id/wg-key", s.issueWGKeyHandler)
 	p.POST("/users/:id/wg-key/reissue", s.reissueWGKeyHandler)
 	p.DELETE("/users/:id/wg-key", s.revokeWGKeyHandler)
+	p.POST("/users/:id/wg-key/delete", s.deleteWGKeyHandler)
 	p.PUT("/users/:id/wg-key/device-name", s.renameWGDeviceHandler)
 	p.POST("/users/:id/wg-key/register-code", s.issueWGRegCodeHandler)
 	p.GET("/users/:id/ovpn-client-net", s.getOVPNClientNetHandler)

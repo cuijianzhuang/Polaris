@@ -169,6 +169,30 @@ func (s *Server) revokeWGKeyHandler(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"wgKey": wgKeyView(row)})
 }
 
+func (s *Server) deleteWGKeyHandler(c *gin.Context) {
+	var u store.User
+	if err := s.st.DB.First(&u, "id = ?", c.Param("id")).Error; err != nil {
+		dbError(c, err)
+		return
+	}
+	t, ok := parseOVPNCertTarget(c)
+	if !ok {
+		return
+	}
+	deviceID, err := wgTargetDeviceID(t)
+	if err != nil {
+		badRequest(c, err)
+		return
+	}
+	row, err := s.purgeWGKey(u.ID, deviceID)
+	if err != nil {
+		badRequest(c, err)
+		return
+	}
+	s.auditCtx(c, "user.wg_key_delete", u.Username, wgAuditDetail(row))
+	c.JSON(http.StatusOK, gin.H{"deleted": true})
+}
+
 // renameWGDeviceHandler is PUT /users/:id/wg-key/device-name
 // {deviceId, deviceName}: the same shared rename as the OpenVPN
 // side (renameDevice), audited under its own action.

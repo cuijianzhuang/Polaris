@@ -242,6 +242,45 @@ func (s *Server) revokeWGKeyAndRelease(userID, deviceID string) (*store.UserWGKe
 	return &row, nil
 }
 
+// purgeWGKey permanently deletes a REVOKED device key row and
+// everything WireGuard-side that hangs off the device: its client
+// tokens, any static tunnel addresses still pinned (client-driven
+// revocations do not release them), and its pairwise direct-connect
+// PSKs. Active keys cannot be purged — revoke first, so a live
+// device is never deleted by one misclick. The OpenVPN certificate
+// of the same device is a separate credential and is NOT touched.
+func (s *Server) purgeWGKey(userID, deviceID string) (*store.UserWGKey, error) {
+	row, err := s.wgKeyRow(userID, deviceID)
+	if err != nil {
+		return nil, err
+	}
+	if row == nil {
+		return nil, fmt.Errorf("该设备没有密钥记录")
+	}
+	if row.RevokedAt == nil {
+		return nil, fmt.Errorf("只有已吊销的密钥可以删除，请先吊销")
+	}
+	err = s.st.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("(lo_user_id = ? AND lo_device_id = ?) OR (hi_user_id = ? AND hi_device_id = ?)",
+			userID, deviceID, userID, deviceID).Delete(&store.WGPeerPSK{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ? AND device_id = ?", userID, deviceID).
+			Delete(&store.WGDeviceToken{}).Error; err != nil {
+			return err
+		}
+		if err := releaseWGStaticIPs(tx, userID, deviceID); err != nil {
+			return err
+		}
+		return tx.Delete(row).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.wgEndpoints().Forget(userID, deviceID)
+	return row, nil
+}
+
 // --- Batch 1: issuance, device accounting, shared rename --------
 
 // wgKeyRow returns the device's key row in any state (nil when the
