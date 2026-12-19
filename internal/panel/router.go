@@ -276,6 +276,8 @@ func (s *Server) Router() http.Handler {
 	api.GET("/wg-client/client-update", s.wgClientUpdateFeed)
 	api.GET("/wg-client/me", s.wgClientMe)
 	api.GET("/wg-client/inbounds", s.wgClientInbounds)
+	api.GET("/wg-client/ovpn-inbounds", s.wgClientOVPNInbounds)
+	api.POST("/wg-client/ovpn-profile", s.wgClientOVPNProfile)
 	api.POST("/wg-client/endpoints", s.wgClientReportEndpoints)
 	api.GET("/wg-client/peers", s.wgClientPeers)
 	api.POST("/wg-client/reregister", s.wgClientReregister)
