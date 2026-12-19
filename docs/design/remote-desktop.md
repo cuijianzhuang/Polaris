@@ -276,3 +276,7 @@ host 侧三档，按设备设置：
 | `transfer_not_found` | 404 | 传输应答 / 回报 / 读取：非当事人（或不存在） |
 | `transfer_not_accepted` | 409 | 完成回报：传输尚在 proposed |
 | `transfer_closed` | 409 | 应答 / 完成回报：传输已终态（或应答时已非 proposed） |
+
+## §17 补记（2026-12-19）：hosts 在线状态
+
+`GET /wg-client/rd/hosts` 每条新增 `online`：以该设备令牌的最近使用时间判定（客户端 daemon 持续轮询 peers 同步与 RD 收件箱，`wgClientAuth` 至多每 5 分钟触碰一次 `last_used_at`，故窗口取 10 分钟）。此前服务端从未下发该字段，而客户端 `RDHost` 契约一直带 `online`，缺省解码为 false——所有设备在客户端里恒显离线、连接按钮恒禁用（2026-12-19 真机实证后修复）。会话建立本身不依赖该标记（同意超时等真实校验在创建路径上）。
