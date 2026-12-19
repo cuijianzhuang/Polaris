@@ -72,7 +72,7 @@ export default function Settings() {
   useEffect(() => {
     if (s.data) { const next = {
       site_title: s.data.site_title ?? '', sub_update_interval: s.data.sub_update_interval ?? '1', ip_ban_minutes: s.data.ip_ban_minutes ?? '0',
-      acme_email: s.data.acme_email ?? '', acme_cf_token: '', default_xray: s.data.default_xray || 'latest', default_singbox: s.data.default_singbox || 'latest', default_strongswan: s.data.default_strongswan || '6.2.0', default_openvpn: s.data.default_openvpn || '2.6.22', default_wireguard: s.data.default_wireguard || '0.0.20250522',
+      acme_email: s.data.acme_email ?? '', acme_cf_token: '', default_xray: s.data.default_xray || 'latest', default_singbox: s.data.default_singbox || 'latest', default_strongswan: s.data.default_strongswan || '6.2.0', default_openvpn: s.data.default_openvpn || '2.7.10', default_wireguard: s.data.default_wireguard || '0.0.20250522',
       ip_limit_trusted: s.data.ip_limit_trusted ?? '', shodan_api_key: '', usage_stats: s.data.usage_stats ?? 'true',
     }; setF(next); setGeneralBaseline(JSON.stringify(next)) }
   }, [s.data])

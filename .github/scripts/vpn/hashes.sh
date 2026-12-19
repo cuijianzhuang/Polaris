@@ -34,6 +34,7 @@ pinned_sha256() {
     openssl:3.5.4) echo "967311f84955316969bdb1d8d4b983718ef42338639c621ec4c34fddef355e99" ;;
     strongswan:6.2.0) echo "d67e527b9d5c4293e5f018e58736e2617f51a2c1761665ca1b6ff34cf3a0421c" ;;
     openvpn:2.6.22) echo "f46df740f05f86020137a41cfc8814352391cf861ed57f57b4e815cb97c1d2cf" ;;
+    openvpn:2.7.10) echo "0584613ade97a5ab67bf3e7b99feaaf6a70d50f8a2600a66cc32ed2458d64d63" ;;
     *) echo "" ;;
   esac
 }
