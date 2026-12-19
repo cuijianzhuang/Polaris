@@ -11,6 +11,7 @@ import (
 
 	"github.com/cuijianzhuang/polaris/internal/model"
 	"github.com/cuijianzhuang/polaris/internal/store"
+	"github.com/cuijianzhuang/polaris/internal/sub"
 )
 
 // WireGuard self-built-client control plane (design
@@ -605,5 +606,27 @@ func TestWGPortalRegisterCode(t *testing.T) {
 	code, page := pc.req("GET", "/u/vpn", nil, false)
 	if code != http.StatusOK || !strings.Contains(page, "wg-reg-code") {
 		t.Fatalf("vpn page lacks register-code UI: %d", code)
+	}
+}
+
+func TestDropSnellForClient(t *testing.T) {
+	nodes := []sub.Node{
+		{Name: "snell-1", Protocol: "snell"},
+		{Name: "vless-1", Protocol: "vless"},
+		{Name: "snell-2", Protocol: "snell"},
+		{Name: "hy2-1", Protocol: "hysteria2"},
+	}
+	kept, dropped := dropSnellForClient(nodes)
+	if dropped != 2 || len(kept) != 2 {
+		t.Fatalf("dropped=%d kept=%d, want 2/2", dropped, len(kept))
+	}
+	for _, n := range kept {
+		if string(n.Protocol) == "snell" {
+			t.Fatalf("snell node survived: %v", n.Name)
+		}
+	}
+	kept, dropped = dropSnellForClient(nil)
+	if dropped != 0 || len(kept) != 0 {
+		t.Fatalf("empty input: dropped=%d kept=%d", dropped, len(kept))
 	}
 }
