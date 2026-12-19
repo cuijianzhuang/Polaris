@@ -27,6 +27,7 @@ import (
 //	POST /wg-client/rd/settings    declare allow-host / consent grade / credentials
 //	GET  /wg-client/rd/hosts       hosts this device may ask to control
 //	POST /wg-client/rd/sessions    initiate (controller)
+//	POST /wg-client/rd/connect     initiate by device ID alone (owner resolved)
 //	POST /wg-client/rd/sessions/:id/respond   host accept / reject
 //	POST /wg-client/rd/sessions/:id/end       either party closes
 //	POST /wg-client/rd/sessions/:id/report    report the media path taken
@@ -773,6 +774,19 @@ func (s *Server) rdLoadSessionFor(c *gin.Context, u *store.User, deviceID string
 // written into the ledger as a rejected row (design §10: refusals
 // are audited too); only a target that does not exist at all
 // answers without a row.
+// rdCreateReq is the session-initiation body, shared by the
+// hosts-list flow (host user named) and connect-by-ID (the panel
+// resolves the owner from the device ID alone).
+type rdCreateReq struct {
+	HostUserID        string `json:"hostUserId"`
+	HostDeviceID      string `json:"hostDeviceId"`
+	InboundID         string `json:"inboundId"`
+	AccessPassword    string `json:"accessPassword"`
+	TempCode          string `json:"tempCode"`
+	SelectedDisplayID string `json:"selectedDisplayId"`
+	AudioEnabled      bool   `json:"audioEnabled"`
+}
+
 func (s *Server) rdClientCreateSession(c *gin.Context) {
 	_, cu, ckey := s.wgClientAuth(c)
 	if cu == nil {
@@ -782,25 +796,24 @@ func (s *Server) rdClientCreateSession(c *gin.Context) {
 		rdFail(c, http.StatusForbidden, "device_revoked", "设备已被吊销")
 		return
 	}
-	var req struct {
-		HostUserID        string `json:"hostUserId"`
-		HostDeviceID      string `json:"hostDeviceId"`
-		InboundID         string `json:"inboundId"`
-		AccessPassword    string `json:"accessPassword"`
-		TempCode          string `json:"tempCode"`
-		SelectedDisplayID string `json:"selectedDisplayId"`
-		AudioEnabled      bool   `json:"audioEnabled"`
-	}
+	var req rdCreateReq
 	if err := c.ShouldBindJSON(&req); err != nil {
 		badRequest(c, err)
 		return
 	}
-	now := time.Now().UTC()
 	var hu store.User
 	if req.HostDeviceID == "" || s.st.DB.First(&hu, "id = ?", req.HostUserID).Error != nil {
 		rdFail(c, http.StatusNotFound, "host_not_found", "目标设备不存在")
 		return
 	}
+	s.rdCreateSessionWith(c, cu, ckey, hu, req)
+}
+
+// rdCreateSessionWith runs every initiation gate for a located
+// host (account, entitlement, concurrency, reachability,
+// allow-host, consent) and creates the pending session.
+func (s *Server) rdCreateSessionWith(c *gin.Context, cu *store.User, ckey *store.UserWGKey, hu store.User, req rdCreateReq) {
+	now := time.Now().UTC()
 	if hu.ID == cu.ID && req.HostDeviceID == ckey.DeviceID {
 		rdFail(c, http.StatusBadRequest, "invalid_target", "不能远程控制本机")
 		return
@@ -1092,6 +1105,98 @@ func (s *Server) rdClientReportSession(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, s.rdSessionView(sess))
+}
+
+// --- Connect by device ID ----------------------------------------------
+
+// rdResolveDeviceOwner finds every account that owns a device
+// with this ID, across the three device-identity sources. Device
+// IDs are minted unique per user (see newWGDeviceID), so more
+// than one owner means the bare ID is ambiguous.
+func (s *Server) rdResolveDeviceOwner(deviceID string) ([]string, error) {
+	seen := map[string]bool{}
+	var owners []string
+	add := func(uid string) {
+		if uid != "" && !seen[uid] {
+			seen[uid] = true
+			owners = append(owners, uid)
+		}
+	}
+	var keys []store.UserWGKey
+	if err := s.st.DB.Where("device_id = ?", deviceID).Find(&keys).Error; err != nil {
+		return nil, err
+	}
+	for _, k := range keys {
+		add(k.UserID)
+	}
+	var devs []store.RDDevice
+	if err := s.st.DB.Where("device_id = ?", deviceID).Find(&devs).Error; err != nil {
+		return nil, err
+	}
+	for _, d := range devs {
+		add(d.UserID)
+	}
+	var certs []store.UserOVPNCert
+	if err := s.st.DB.Where("device_id = ?", deviceID).Find(&certs).Error; err != nil {
+		return nil, err
+	}
+	for _, ct := range certs {
+		add(ct.UserID)
+	}
+	return owners, nil
+}
+
+// rdClientConnectByID is POST /wg-client/rd/connect: initiate a
+// session naming only the host's device ID (the ToDesk shape).
+// The panel resolves the owner, then every gate of the named
+// flow applies unchanged.
+func (s *Server) rdClientConnectByID(c *gin.Context) {
+	_, cu, ckey := s.wgClientAuth(c)
+	if cu == nil {
+		return
+	}
+	if ckey.RevokedAt != nil {
+		rdFail(c, http.StatusForbidden, "device_revoked", "设备已被吊销")
+		return
+	}
+	var req struct {
+		DeviceID          string `json:"deviceId"`
+		AccessPassword    string `json:"accessPassword"`
+		TempCode          string `json:"tempCode"`
+		SelectedDisplayID string `json:"selectedDisplayId"`
+		AudioEnabled      bool   `json:"audioEnabled"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, err)
+		return
+	}
+	if req.DeviceID == "" {
+		rdFail(c, http.StatusNotFound, "host_not_found", "目标设备不存在")
+		return
+	}
+	owners, err := s.rdResolveDeviceOwner(req.DeviceID)
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	if len(owners) == 0 {
+		rdFail(c, http.StatusNotFound, "host_not_found", "目标设备不存在")
+		return
+	}
+	if len(owners) > 1 {
+		rdFail(c, http.StatusConflict, "ambiguous_device", "该设备 ID 对应多台设备，请从设备列表中选择")
+		return
+	}
+	var hu store.User
+	if err := s.st.DB.First(&hu, "id = ?", owners[0]).Error; err != nil {
+		rdFail(c, http.StatusNotFound, "host_not_found", "目标设备不存在")
+		return
+	}
+	s.rdCreateSessionWith(c, cu, ckey, hu, rdCreateReq{
+		HostUserID: hu.ID, HostDeviceID: req.DeviceID,
+		AccessPassword: req.AccessPassword, TempCode: req.TempCode,
+		SelectedDisplayID: req.SelectedDisplayID, AudioEnabled: req.AudioEnabled,
+	})
 }
 
 // --- Host discovery ----------------------------------------------------
