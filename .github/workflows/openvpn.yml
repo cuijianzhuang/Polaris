@@ -13,7 +13,7 @@ on:
       version:
         description: 'OpenVPN version to build'
         required: false
-        default: '2.6.22'
+        default: '2.7.10'
       openssl_version:
         description: 'OpenSSL version to statically link'
         required: false
@@ -52,7 +52,7 @@ jobs:
           FORCE: ${{ inputs.force }}
         run: |
           set -euo pipefail
-          v="${INPUT_VERSION:-2.6.22}"; v="${v#v}"
+          v="${INPUT_VERSION:-2.7.10}"; v="${v#v}"
           o="${INPUT_OSSL:-3.5.4}"
           build=true
           if [ "$FORCE" != "true" ] && gh release view "openvpn-v$v" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then

@@ -515,7 +515,7 @@ const m: Record<string, string> = {
   "服务端与下发的客户端配置同时写入；0 表示不写、用 OpenVPN 默认 1500；范围 576–9000": "Written to both server.conf and every served client profile; 0 writes nothing and keeps the OpenVPN default of 1500; range 576–9000",
   "UDP mssfix": "UDP mssfix",
   "仅 UDP 入站：覆盖内置默认值 1400；0 表示用默认值；范围 100–9000": "UDP inbounds only: overrides the built-in default of 1400; 0 keeps the default; range 100–9000",
-  "DCO 内核加速（ovpn-dco，数据通道走内核模块；仅下发到已加载 ovpn_dco_v2 模块的节点，未上报该能力的节点会显示未下发原因；且附加指令不得协商非 AEAD 加密）": "DCO kernel acceleration (ovpn-dco: the data channel runs in the kernel module; dispatched only to nodes with the ovpn_dco_v2 module loaded — other nodes show a not-dispatched reason; custom directives must not negotiate a non-AEAD cipher)",
+  "DCO 内核加速（数据通道走内核模块：主线 ovpn 配 OpenVPN 2.7+，或 ovpn_dco_v2 配 2.6；仅下发到已加载对应模块的节点，未上报该能力的节点会显示未下发原因；且附加指令不得协商非 AEAD 加密）": "DCO kernel acceleration (the data channel runs in the kernel module: mainline ovpn with OpenVPN 2.7+, or ovpn_dco_v2 with 2.6; dispatched only to nodes with the matching module loaded — other nodes show a not-dispatched reason; custom directives must not negotiate a non-AEAD cipher)",
   "服务端附加指令（高级）": "Custom server directives (advanced)",
   "管理员逃生口：每行一条 OpenVPN 指令，原样追加到 server.conf 末尾。与声明式渲染冲突的指令后果自负，写错可能导致内核起不来；端口、证书、密钥、management、脚本类等指令会被保存校验拒绝。": "Administrator escape hatch: one OpenVPN directive per line, appended verbatim to the end of server.conf. You own the consequences of directives that fight the declarative rendering, and a bad line can keep the core from starting; directives such as port, certificate/key material, management and script hooks are rejected at save time.",
   "客户端追加段（高级）": "Custom client append block (advanced)",

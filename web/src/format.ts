@@ -86,7 +86,7 @@ export function dispatchBlockText(block: string): string {
       case 'vpn-openvpn-v1':
         return t('节点未上报 {feature} 能力（需要可用的 OpenVPN ≥ 2.5 与 /dev/net/tun）', { feature })
       case 'vpn-openvpn-dco-v1':
-        return t('节点未上报 {feature} 能力（需要节点内核已加载 ovpn_dco_v2 模块，DCO 入站不会下发到无此模块的节点）', { feature })
+        return t('节点未上报 {feature} 能力（需要节点内核已加载 DCO 模块（主线 ovpn 配 OpenVPN 2.7+，或 ovpn_dco_v2 配 2.6），DCO 入站不会下发到无此模块的节点）', { feature })
       case 'vpn-ikev2-v1':
         return t('节点未上报 {feature} 能力（需要可用的 strongSwan：自建版或系统 charon + swanctl）', { feature })
       case 'vpn-l2tp-v1':

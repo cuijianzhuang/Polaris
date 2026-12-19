@@ -130,7 +130,7 @@ const m: Record<string, string> = {
   '入站 {tag} 未下发：{reason}': 'Inbound {tag} is not dispatched: {reason}',
   '节点未上报 {feature} 能力': 'The node does not advertise the {feature} capability',
   '节点未上报 {feature} 能力（需要可用的 OpenVPN ≥ 2.5 与 /dev/net/tun）': 'The node does not advertise the {feature} capability (requires a usable OpenVPN ≥ 2.5 and /dev/net/tun)',
-  '节点未上报 {feature} 能力（需要节点内核已加载 ovpn_dco_v2 模块，DCO 入站不会下发到无此模块的节点）': 'The node does not advertise the {feature} capability (requires the ovpn_dco_v2 kernel module loaded on the node; DCO inbounds are never dispatched to nodes without it)',
+  '节点未上报 {feature} 能力（需要节点内核已加载 DCO 模块（主线 ovpn 配 OpenVPN 2.7+，或 ovpn_dco_v2 配 2.6），DCO 入站不会下发到无此模块的节点）': 'The node does not advertise the {feature} capability (requires a DCO kernel module loaded on the node — mainline ovpn with OpenVPN 2.7+, or ovpn_dco_v2 with 2.6; DCO inbounds are never dispatched to nodes without it)',
   '节点未上报 {feature} 能力（需要可用的 strongSwan：自建版或系统 charon + swanctl）': 'The node does not advertise the {feature} capability (requires a usable strongSwan: self-built, or system charon + swanctl)',
   '节点未上报 {feature} 能力（需要 strongSwan 以及 xl2tpd、pppd 系统包）': 'The node does not advertise the {feature} capability (requires strongSwan plus the xl2tpd and pppd system packages)',
   '入站未绑定证书或证书材料缺失': 'The inbound has no certificate bound, or its certificate material is missing',

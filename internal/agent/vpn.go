@@ -100,17 +100,23 @@ func selfBuiltOpenVPNBinary(coresDir string) (string, bool) {
 	return "", false
 }
 
-// dcoModuleLoaded reports whether the OpenVPN DCO kernel module
-// (ovpn-dco-v2, module name ovpn_dco_v2) is loaded on this node.
+// dcoModuleLoaded reports whether an OpenVPN DCO kernel module
+// is loaded on this node: the mainline "ovpn" module (Linux
+// 6.16+, paired with OpenVPN 2.7+) or the out-of-tree
+// ovpn-dco-v2 (module ovpn_dco_v2, paired with OpenVPN 2.6).
+// Either witness advertises the capability; the pairing matters
+// — a 2.7 binary cannot use ovpn_dco_v2 and a 2.6 binary cannot
+// use ovpn — so the node's default OpenVPN version must match
+// its module (docs/user-guide/vpn.md).
 // Probe choice, fail-closed: a loaded module appears both as a
 // /sys/module/<name> directory and as a line in /proc/modules;
 // either witness is accepted. modinfo is deliberately NOT used —
 // it answers "the module file exists on disk", and a module that
 // is merely installable cannot serve DCO until it is actually
-// loaded (an admin can `modprobe ovpn-dco-v2` to make the node
+// loaded (an admin can `modprobe ovpn` to make the node
 // eligible). A variable so tests can substitute a fake.
 var dcoModuleLoaded = func() bool {
-	for _, name := range []string{"ovpn_dco_v2", "ovpn_dco"} {
+	for _, name := range []string{"ovpn", "ovpn_dco_v2", "ovpn_dco"} {
 		if st, err := os.Stat(filepath.Join("/sys/module", name)); err == nil && st.IsDir() {
 			return true
 		}
@@ -120,7 +126,7 @@ var dcoModuleLoaded = func() bool {
 		return false
 	}
 	for _, line := range strings.Split(string(data), "\n") {
-		if f := strings.Fields(line); len(f) > 0 && (f[0] == "ovpn_dco_v2" || f[0] == "ovpn_dco") {
+		if f := strings.Fields(line); len(f) > 0 && (f[0] == "ovpn" || f[0] == "ovpn_dco_v2" || f[0] == "ovpn_dco") {
 			return true
 		}
 	}

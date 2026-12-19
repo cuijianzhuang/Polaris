@@ -415,7 +415,7 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
           <Field label={t('UDP mssfix')} htmlFor="f-ovpn-mssfix" hint={t('仅 UDP 入站：覆盖内置默认值 1400；0 表示用默认值；范围 100–9000')}>
             <GlassFieldInput inputClassName="mono" id="f-ovpn-mssfix" type="number" min={0} value={p.ovpnMssFix ?? 0} onChange={(e) => setP({ ovpnMssFix: Number(e.target.value) || 0 })} />
           </Field>
-          <label className="chk full"><input type="checkbox" checked={!!p.ovpnDco} onChange={(e) => setP({ ovpnDco: e.target.checked })} />{t('DCO 内核加速（ovpn-dco，数据通道走内核模块；仅下发到已加载 ovpn_dco_v2 模块的节点，未上报该能力的节点会显示未下发原因；且附加指令不得协商非 AEAD 加密）')}</label>
+          <label className="chk full"><input type="checkbox" checked={!!p.ovpnDco} onChange={(e) => setP({ ovpnDco: e.target.checked })} />{t('DCO 内核加速（数据通道走内核模块：主线 ovpn 配 OpenVPN 2.7+，或 ovpn_dco_v2 配 2.6；仅下发到已加载对应模块的节点，未上报该能力的节点会显示未下发原因；且附加指令不得协商非 AEAD 加密）')}</label>
           <label className="chk full"><input type="checkbox" checked={!!p.ovpnRedirectGw} onChange={(e) => setP({ ovpnRedirectGw: e.target.checked })} />{t('全局转发（redirect-gateway，客户端全部流量走隧道）')}</label>
           <label className="chk full"><input type="checkbox" checked={!!p.ovpnStaticIp} onChange={(e) => setP({ ovpnStaticIp: e.target.checked })} />{t('静态 IP（每位用户固定隧道地址，面板按地址池顺序分配）')}</label>
           <label className="chk full"><input type="checkbox" checked={!!p.ovpnClientToClient} onChange={(e) => setP({ ovpnClientToClient: e.target.checked })} />{t('客户端互访（client-to-client，客户端之间及彼此宣告的子网可互通）')}</label>
