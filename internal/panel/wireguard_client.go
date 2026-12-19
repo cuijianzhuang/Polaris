@@ -1077,20 +1077,16 @@ func (s *Server) wgClientMe(c *gin.Context) {
 	info := sub.Info{Username: u.Username, Upload: u.UsedUp, Download: u.UsedDown,
 		Total: u.TrafficLimit, Expire: u.ExpireAt, URL: s.subURL(u.SubToken)}
 	s.pageExtras(&info, u, nil)
+	// The user's own counters ride along even without a plan group:
+	// an account whose limits were granted directly (or whose plan
+	// comes from a bound subscription) still has usage, a traffic
+	// limit and an expiry, and the portal info page shows them — the
+	// client must not zero them just because PlanName is empty.
 	plan := gin.H{
-		"name": "", "next": "", "status": "", "speedNote": "",
-		"uploadBytes": int64(0), "downloadBytes": int64(0),
-		"totalBytes": int64(0), "expiresAt": int64(0),
-	}
-	if info.PlanName != "" {
-		plan["name"] = info.PlanName
-		plan["next"] = info.PlanNext
-		plan["status"] = info.Status
-		plan["uploadBytes"] = info.Upload
-		plan["downloadBytes"] = info.Download
-		plan["totalBytes"] = info.Total
-		plan["expiresAt"] = unixOr0(info.Expire)
-		plan["speedNote"] = info.SpeedNote
+		"name": info.PlanName, "next": info.PlanNext, "status": info.Status,
+		"speedNote":   info.SpeedNote,
+		"uploadBytes": info.Upload, "downloadBytes": info.Download,
+		"totalBytes": info.Total, "expiresAt": unixOr0(info.Expire),
 	}
 	rdAllowed := userRDAllowed(u, now)
 	maxSessions := 0
