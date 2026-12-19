@@ -16,7 +16,6 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/cuijianzhuang/polaris/internal/store"
-	"github.com/cuijianzhuang/polaris/internal/sub"
 )
 
 const (
@@ -304,12 +303,12 @@ func (s *Server) me(c *gin.Context) {
 		}
 		sort.Strings(ids)
 		c.JSON(http.StatusOK, gin.H{"username": memberDisplayName(u), "email": u.Email, "role": memberRole, "scoped": true,
-			"nodeIds": ids, "avatarURL": sub.AvatarURL(u.Email)})
+			"nodeIds": ids, "avatarURL": s.avatarImageURL(u.Email)})
 		return
 	}
 	if v, ok := c.Get("tgAdmin"); ok {
 		a := v.(*store.TGAdmin)
-		out := gin.H{"username": "tg:" + a.Name, "telegram": true, "role": a.Role, "avatarEmail": a.AvatarEmail, "avatarURL": sub.AvatarURL(a.AvatarEmail)}
+		out := gin.H{"username": "tg:" + a.Name, "telegram": true, "role": a.Role, "avatarEmail": a.AvatarEmail, "avatarURL": s.avatarImageURL(a.AvatarEmail)}
 		if a.Role != "owner" {
 			out["nodeIds"] = a.NodeIDs.V
 		}
@@ -322,7 +321,7 @@ func (s *Server) me(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"id": a.ID, "username": a.Username, "role": normalizedAdminRole(a.Role), "totpEnabled": a.TOTPEnabled, "githubLogin": a.GitHubLogin,
-		"avatarEmail": a.AvatarEmail, "avatarURL": sub.AvatarURL(a.AvatarEmail),
+		"avatarEmail": a.AvatarEmail, "avatarURL": s.avatarImageURL(a.AvatarEmail),
 		"lastLoginAt": a.LastLoginAt, "createdAt": a.CreatedAt, "recoveryCodesLeft": len(a.RecoveryCodes.V), "sudo": s.sudoOK(c), "assignedNodeIds": a.NodeIDs.V})
 }
 

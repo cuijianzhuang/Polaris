@@ -235,6 +235,7 @@ func (s *Server) Router() http.Handler {
 		r.POST(shopWebPath+"/order/:id/cancel", s.portalGate(decoy, s.webShopCancel))
 	}
 	api := r.Group(s.cfg.APIBase())
+	api.GET("/auth/avatar/:hash", s.serveAvatarImage)
 	api.POST("/auth/login", s.loginGuard, s.login)
 	api.POST("/auth/passkeys/login/begin", s.loginGuard, s.beginPasskeyLogin)
 	api.POST("/auth/passkeys/login/finish", s.loginGuard, s.finishPasskeyLogin)
