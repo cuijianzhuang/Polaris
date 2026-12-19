@@ -430,8 +430,11 @@ func TestWGClientMe(t *testing.T) {
 		t.Fatalf("expiry/serverTime: %v", out)
 	}
 	plan := out["plan"].(map[string]any)
-	if plan["name"] != "" || plan["status"] != "" || plan["totalBytes"] != float64(0) {
+	if plan["name"] != "" || plan["totalBytes"] != float64(0) {
 		t.Fatalf("no-plan block should be zero: %v", plan)
+	}
+	if plan["status"] == "" {
+		t.Fatalf("account status rides along without a plan: %v", plan)
 	}
 	ent := out["entitlements"].(map[string]any)
 	if ent["remoteDesktop"] != false || ent["remoteDesktopMaxSessions"] != float64(0) {
@@ -454,6 +457,24 @@ func TestWGClientMe(t *testing.T) {
 	if ent := out["entitlements"].(map[string]any); ent["remoteDesktop"] != false ||
 		ent["remoteDesktopMaxSessions"] != float64(0) {
 		t.Fatalf("bob entitlements: %v", ent)
+	}
+
+	// Direct counters without a plan group (limits granted on the
+	// user row itself): usage, limit and expiry still surface —
+	// only the plan name stays empty.
+	exp0 := time.Now().Add(10 * 24 * time.Hour).UTC().Truncate(time.Second)
+	if err := s.st.DB.Model(&store.User{}).Where("id = ?", aliceID).Updates(map[string]any{
+		"traffic_limit": int64(50) << 30,
+		"used_up":       int64(3) << 30, "used_down": int64(4) << 30, "expire_at": exp0,
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	_, out = wgDevDo(t, c.base, aliceTok, "GET", "/wg-client/me", nil)
+	plan = out["plan"].(map[string]any)
+	if plan["name"] != "" || plan["totalBytes"] != float64(int64(50)<<30) ||
+		plan["uploadBytes"] != float64(int64(3)<<30) || plan["downloadBytes"] != float64(int64(4)<<30) ||
+		plan["expiresAt"] != float64(exp0.Unix()) {
+		t.Fatalf("direct counters without plan: %v", plan)
 	}
 
 	// A plan on the user row (as applyPlan materialises it): the
