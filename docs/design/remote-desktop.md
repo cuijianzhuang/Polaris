@@ -238,6 +238,7 @@ host 侧三档，按设备设置：
 
 ### 多屏（R2）
 
+- **按设备 ID 发起**：`POST /wg-client/rd/connect` 只带 `deviceId`（及可选的密码/验证码/选屏/声音字段），面板在三类设备身份（WG 密钥、RD 声明、OpenVPN 证书）中解析设备所属账号后走与具名发起完全相同的门控链；无匹配回 404 `host_not_found`，设备 ID 跨账号重复（ID 只保证单用户内唯一）回 409 `ambiguous_device` 请改走设备列表。
 - **发起选屏**：`POST /wg-client/rd/sessions` 可带 `selectedDisplayId`（与 `audioEnabled`，见声音节）。`selectedDisplayId` 必须在被控上报的 `displays` 内，否则 **400 `invalid_display`** 并落预检拒绝行；未带时默认主显示器（无主屏标记取第一块；v1 被控为 `""`）。协商结果落 `rd_sessions.display_id`。
 - **会话中切换**：`POST /wg-client/rd/sessions/:id/display`，请求体 `{"displayId": "d2"}`。主控专属（被控调用按会话不存在处理，与 respond 端点的角色口径一致）；会话须 `accepted`，否则 **409 `session_not_active`**；`displayId` 非法（含空）**400 `invalid_display`**。切换落库 `display_id` 并累加 `display_switches`，被控经 inbox 的 `session_update` 感知新值——**会话视图本身即切换信令**，不另设消息通道；切到当前显示器是 no-op、不计数。
 - **审计**：`rd_sessions.display_id`（当前显示器）+ `display_switches`（切换次数）随会话视图与管理端台账一并可见。

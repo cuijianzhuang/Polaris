@@ -442,3 +442,29 @@ func TestRDHostsList(t *testing.T) {
 		t.Fatalf("host entry wrong: %v", h)
 	}
 }
+
+func TestRDConnectByID(t *testing.T) {
+	s, base, _, alice, bob := rdFixture(t)
+	rdGrant(t, s, alice.userID, 0)
+	rdGrant(t, s, bob.userID, 0)
+	if code, out := rdSetHost(t, base, bob, map[string]any{"allowHost": true}); code != 200 {
+		t.Fatalf("host declare: %d %v", code, out)
+	}
+	// Happy path: alice names only bob's device ID.
+	code, out := wgDevDo(t, base, alice.token, "POST", "/wg-client/rd/connect", map[string]any{"deviceId": bob.deviceID})
+	if code != 200 || out["status"] != "pending" {
+		t.Fatalf("connect by id: %d %v", code, out)
+	}
+	sid := out["id"].(string)
+	if ev := rdEvent(rdInbox(t, base, bob), sid, "session_request"); ev == nil {
+		t.Fatal("host inbox missing session_request for by-id session")
+	}
+	// Unknown ID: indistinguishable from a nonexistent device.
+	if code, _ := wgDevDo(t, base, alice.token, "POST", "/wg-client/rd/connect", map[string]any{"deviceId": "deadbeef"}); code != 404 {
+		t.Fatalf("unknown id: got %d, want 404", code)
+	}
+	// Own device ID: resolves to herself, then the self-check bites.
+	if code, out := wgDevDo(t, base, alice.token, "POST", "/wg-client/rd/connect", map[string]any{"deviceId": alice.deviceID}); code != 400 {
+		t.Fatalf("own id: got %d %v, want 400", code, out)
+	}
+}

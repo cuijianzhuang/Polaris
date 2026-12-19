@@ -287,6 +287,7 @@ func (s *Server) Router() http.Handler {
 	api.GET("/wg-client/rd/hosts", s.rdClientHosts)
 	api.GET("/wg-client/rd/inbox", s.rdClientInbox)
 	api.POST("/wg-client/rd/sessions", s.rdClientCreateSession)
+	api.POST("/wg-client/rd/connect", s.rdClientConnectByID)
 	api.POST("/wg-client/rd/sessions/:id/respond", s.rdClientRespondSession)
 	api.POST("/wg-client/rd/sessions/:id/end", s.rdClientEndSession)
 	api.POST("/wg-client/rd/sessions/:id/report", s.rdClientReportSession)
