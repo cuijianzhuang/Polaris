@@ -441,6 +441,22 @@ func TestRDHostsList(t *testing.T) {
 	if h["deviceId"] != bob.deviceID || h["transport"] != "wg" || h["username"] != "bob" {
 		t.Fatalf("host entry wrong: %v", h)
 	}
+	// Presence: the host's token activity drives "online". Bob's
+	// declare call just touched his token, so he reads online; age
+	// the stamp past the window and he reads offline.
+	if h["online"] != true {
+		t.Fatalf("host should read online after recent activity: %v", h)
+	}
+	stale := time.Now().UTC().Add(-30 * time.Minute)
+	if err := s.st.DB.Model(&store.WGDeviceToken{}).
+		Where("user_id = ? AND device_id = ?", bob.userID, bob.deviceID).
+		Update("last_used_at", stale).Error; err != nil {
+		t.Fatal(err)
+	}
+	_, out = wgDevDo(t, base, alice.token, "GET", "/wg-client/rd/hosts", nil)
+	if got := out["hosts"].([]any)[0].(map[string]any)["online"]; got != false {
+		t.Fatalf("stale host should read offline, got %v", got)
+	}
 }
 
 func TestRDConnectByID(t *testing.T) {

@@ -1217,6 +1217,20 @@ func (s *Server) rdClientHosts(c *gin.Context) {
 	}
 	now := time.Now().UTC()
 	out := make([]gin.H, 0)
+	// Presence: a host counts as online when its device token was
+	// used recently. Client daemons poll the panel continuously
+	// (peer sync + RD inbox), and wgClientAuth touches last_used_at
+	// at most once per 5 minutes, so a 10-minute window reads as
+	// "alive" without flapping. The client's RDHost contract has
+	// always carried this field; the panel simply never sent it,
+	// so every host decoded as offline.
+	active := map[string]bool{}
+	var toks []store.WGDeviceToken
+	_ = s.st.DB.Where("revoked_at IS NULL AND last_used_at IS NOT NULL AND last_used_at > ?",
+		now.Add(-10*time.Minute)).Find(&toks).Error
+	for _, t := range toks {
+		active[t.UserID+"|"+t.DeviceID] = true
+	}
 	if rdAccountOK(u) && userRDAllowed(u, now) {
 		var devs []store.RDDevice
 		s.st.DB.Where("allow_host = ?", true).Order("user_id, device_id").Limit(500).Find(&devs)
@@ -1244,6 +1258,7 @@ func (s *Server) rdClientHosts(c *gin.Context) {
 				"deviceId": d.DeviceID, "deviceName": s.rdDeviceName(hu.ID, d.DeviceID),
 				"inboundId": tr.inbound.ID, "inboundTag": tr.inbound.Tag,
 				"transport": tr.kind, "consentMode": rdConsentMode(&d),
+				"online":       active[hu.ID+"|"+d.DeviceID],
 				"capabilities": rdCapsView(&d),
 			})
 		}
