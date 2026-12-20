@@ -857,6 +857,16 @@ func (s *Server) rdCreateSessionWith(c *gin.Context, cu *store.User, ckey *store
 		record(http.StatusForbidden, "host_not_entitled", "对方套餐未开通远程桌面", "", nil)
 		return
 	}
+	// A fresh attempt at the same host device supersedes the
+	// pair's accepted session: a controller that crashed or was
+	// closed without ending leaves an accepted row behind, and
+	// with no heartbeat it would hold a concurrency slot forever
+	// (the retry then 429s against its own zombie). Pending
+	// requests still count — consent may genuinely be in flight.
+	s.st.DB.Model(&store.RDSession{}).
+		Where("status = ? AND controller_user_id = ? AND controller_device_id = ? AND host_user_id = ? AND host_device_id = ?",
+			rdStatusAccepted, cu.ID, ckey.DeviceID, hu.ID, req.HostDeviceID).
+		Updates(map[string]any{"status": rdStatusEnded, "reason": "superseded", "ended_at": now, "updated_at": now})
 	if s.rdLiveCount(cu.ID, now) >= int64(rdMaxSessions(cu)) {
 		record(http.StatusTooManyRequests, "concurrency_limit", "你的并发会话已达上限", "", nil)
 		return
