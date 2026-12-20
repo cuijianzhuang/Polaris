@@ -71,7 +71,7 @@ export default function Settings() {
   const { busy, run } = useAction()
   useEffect(() => {
     if (s.data) { const next = {
-      site_title: s.data.site_title ?? '', sub_update_interval: s.data.sub_update_interval ?? '1', ip_ban_minutes: s.data.ip_ban_minutes ?? '0',
+      site_title: s.data.site_title ?? '', sub_update_interval: s.data.sub_update_interval ?? '1', ovpn_max_devices_per_user: s.data.ovpn_max_devices_per_user ?? '5', ip_ban_minutes: s.data.ip_ban_minutes ?? '0',
       acme_email: s.data.acme_email ?? '', acme_cf_token: '', default_xray: s.data.default_xray || 'latest', default_singbox: s.data.default_singbox || 'latest', default_strongswan: s.data.default_strongswan || '6.2.0', default_openvpn: s.data.default_openvpn || '2.7.10', default_wireguard: s.data.default_wireguard || '0.0.20250522',
       ip_limit_trusted: s.data.ip_limit_trusted ?? '', shodan_api_key: '', usage_stats: s.data.usage_stats ?? 'true',
     }; setF(next); setGeneralBaseline(JSON.stringify(next)) }
@@ -134,6 +134,7 @@ export default function Settings() {
           <div className="form-grid">
             <Field label={t('站点标题')} full><GlassFieldInput value={f.site_title ?? ''} onChange={(e) => set('site_title', e.target.value)} /></Field>
             <Field label={t('订阅更新间隔（小时）')}><GlassFieldInput inputClassName="mono" value={f.sub_update_interval ?? ''} onChange={(e) => set('sub_update_interval', e.target.value)} /></Field>
+            <Field label={t('每用户设备上限')} hint={t('WireGuard 与 OpenVPN 共用，含默认设备；0 或负数为不限。已登出的客户端设备不占名额')}><GlassFieldInput inputClassName="mono" value={f.ovpn_max_devices_per_user ?? ''} onChange={(e) => set('ovpn_max_devices_per_user', e.target.value)} /></Field>
             <DefaultVersion label={t('默认 Xray 版本')} type="xray" value={f.default_xray ?? ''} onChange={(v) => set('default_xray', v)} />
             <DefaultVersion label={t('默认 sing-box 版本')} type="singbox" value={f.default_singbox ?? ''} onChange={(v) => set('default_singbox', v)} />
             <DefaultVersion label={t('默认 strongSwan 版本')} type="strongswan" value={f.default_strongswan ?? ''} onChange={(v) => set('default_strongswan', v)} />

@@ -150,6 +150,8 @@ const m: Record<string, string> = {
   '设置分区': 'Settings sections',
   '站点标题': 'Site title',
   '订阅更新间隔（小时）': 'Subscription update interval (hours)',
+  '每用户设备上限': 'Device limit per user',
+  'WireGuard 与 OpenVPN 共用，含默认设备；0 或负数为不限。已登出的客户端设备不占名额': 'Shared by WireGuard and OpenVPN, including the default device; 0 or negative means unlimited. Logged-out client devices do not take a slot',
   'IP 超限封禁（分钟）': 'Ban on IP limit exceeded (minutes)',
   '0 为只告警不封禁': '0 = alert only, no ban',
   'IP 限制受信任地址': 'IP limit trusted addresses',
