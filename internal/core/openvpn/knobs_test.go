@@ -48,6 +48,7 @@ management /tmp/ovpn-dir/mgmt.sock unix
 script-security 2
 client-disconnect /tmp/ovpn-dir/disconnect.sh
 data-ciphers AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305
+disable-dco
 tls-version-min 1.2
 auth SHA256
 keepalive 10 120
@@ -55,7 +56,7 @@ explicit-exit-notify 1
 verb 3
 `
 	if got := renderServerConf(in, knobsGoldenDir, knobsIPNet(t)); got != want {
-		t.Fatalf("default rendering drifted from the pre-knob bytes:\n%s\nwant:\n%s", got, want)
+		t.Fatalf("default rendering drifted:\n%s\nwant:\n%s", got, want)
 	}
 }
 
@@ -74,11 +75,14 @@ func TestRenderKnobsAllSet(t *testing.T) {
 		"push \"dhcp-option DOMAIN corp.example.com\"\n",
 		"reneg-sec 1800\n",
 		"tun-mtu 1400\n",
-		"ovpn-dco\n",
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("conf missing %q:\n%s", want, got)
 		}
+	}
+	// DCO on renders no option (opt-out in OpenVPN itself).
+	if strings.Contains(got, "disable-dco") {
+		t.Fatalf("DCO-on conf must not disable DCO:\n%s", got)
 	}
 	// The DOMAIN push rides along with the DNS pushes, after them.
 	if strings.Index(got, "dhcp-option DOMAIN") < strings.Index(got, "dhcp-option DNS") {
@@ -87,7 +91,7 @@ func TestRenderKnobsAllSet(t *testing.T) {
 	// The knob lines sit between data-ciphers and the tail block.
 	i := strings.Index(got, "data-ciphers")
 	j := strings.Index(got, "tls-version-min")
-	for _, line := range []string{"reneg-sec 1800", "tun-mtu 1400", "ovpn-dco"} {
+	for _, line := range []string{"reneg-sec 1800", "tun-mtu 1400"} {
 		if k := strings.Index(got, line); k < i || k > j {
 			t.Fatalf("%q must render between data-ciphers and tls-version-min:\n%s", line, got)
 		}

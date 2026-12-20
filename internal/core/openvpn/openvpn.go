@@ -307,11 +307,14 @@ func renderServerConf(in model.Inbound, dir string, ipnet *net.IPNet) string {
 		fmt.Fprintf(&b, "auth-user-pass-verify %s via-file\n", filepath.Join(dir, "auth.sh"))
 	}
 	b.WriteString("data-ciphers AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305\n")
-	// Batch-2 render knobs, all opt-in: each renders only when set,
-	// so the defaults keep the output byte-identical. reneg-sec and
-	// tun-mtu are mirrored into every client profile (see the panel
-	// profile assembly) — the two ends must agree. ovpn-dco is
-	// server-only here; the panel dispatches a DCO inbound solely
+	// Batch-2 render knobs: reneg-sec and tun-mtu are mirrored
+	// into every client profile (see the panel profile assembly) —
+	// the two ends must agree. DCO is opt-out in OpenVPN itself:
+	// with the kernel module loaded it engages on its own, and
+	// there is no enabling option (rendering one — the old
+	// "ovpn-dco" line — is an Options error at startup, verified
+	// on 2.7.10). So the toggle renders disable-dco when off and
+	// nothing when on; the panel dispatches a DCO inbound solely
 	// to nodes advertising vpn-openvpn-dco-v1 (fail-closed).
 	if in.Protocol.OVPNRenegSec > 0 {
 		fmt.Fprintf(&b, "reneg-sec %d\n", in.Protocol.OVPNRenegSec)
@@ -319,8 +322,8 @@ func renderServerConf(in model.Inbound, dir string, ipnet *net.IPNet) string {
 	if in.Protocol.OVPNTunMTU > 0 {
 		fmt.Fprintf(&b, "tun-mtu %d\n", in.Protocol.OVPNTunMTU)
 	}
-	if in.Protocol.OVPNDCO {
-		b.WriteString("ovpn-dco\n")
+	if !in.Protocol.OVPNDCO {
+		b.WriteString("disable-dco\n")
 	}
 	if tcp {
 		b.WriteString("tls-version-min 1.2\nauth SHA256\nkeepalive 10 120\nverb 3\n")
