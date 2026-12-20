@@ -117,3 +117,19 @@ go test -race ./internal/panel \
 - 常用工具：`panel_overview`、`list_users`/`get_user`/`create_user`/`delete_user`、`set_user_state`（开关）、`renew_user`（续期）、`add_traffic`、`reset_traffic`、`apply_plan`（套餐开通/续费）、`list_nodes`/`get_node`、`list_inbounds`、`traffic_stats`、`list_plans`、`get_settings`。
 - 全功能：`list_api_endpoints` 查端点，`api_call` 调任意面板 API（新建入站 `POST /inbounds`、改节点、改设置 `PUT /settings` 等全部操作）。
 - 权限仍按令牌 scope：普通令牌只能用其 scope 覆盖的工具/端点；要让智能体操作全部功能，给令牌勾 `mcp:full`（等同管理员，慎发）。所有操作记审计日志，操作人 `token:名称`。
+
+## polarisctl（CLI + stdio MCP）
+
+Release 附带 `polarisctl`（linux/macOS/Windows，amd64/arm64），与 MCP 共用 API 令牌权限与审计：
+
+```bash
+polarisctl login --url https://panel.example.com --token plt_…   # 多面板用 --profile
+polarisctl user list --q 张三
+polarisctl user renew USER_ID --days 30
+polarisctl user disable USER_ID
+polarisctl settings set site_title=新标题
+polarisctl api POST /inbounds -d @inbound.json    # 任意端点透传
+polarisctl mcp                                     # stdio MCP 桥接
+```
+
+只支持 stdio 的智能体配置：`{"mcpServers": {"polaris": {"command": "polarisctl", "args": ["mcp"]}}}`（先 `login`，或给进程设 `POLARIS_URL`/`POLARIS_TOKEN`）。`--json` 输出给脚本；删除类命令需 `--yes`。

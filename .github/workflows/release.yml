@@ -270,6 +270,14 @@ jobs:
             build pro
             scripts/pro.sh clean
           fi
+          # polarisctl: thin API CLI + stdio MCP bridge for agents/scripts.
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            os=${target%/*}; arch=${target#*/}; ext=""
+            if [ "$os" = windows ]; then ext=".exe"; fi
+            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath \
+              -ldflags "$LDFLAGS -X main.Version=${VERSION}" \
+              -o "dist/polarisctl-${VERSION}-${os}-${arch}${ext}" ./cmd/polarisctl
+          done
           cp scripts/install-panel.sh dist/
           # Sort in the C locale: the shell's glob order follows the runner
           # locale, which would otherwise reorder this file between machines.
@@ -280,6 +288,7 @@ jobs:
         run: |
           set -euo pipefail
           ./dist/polaris-agent-linux-amd64 --version | tee /dev/stderr | grep -F "$VERSION"
+          ./dist/polarisctl-${VERSION}-linux-amd64 --version | tee /dev/stderr | grep -F "$VERSION"
           mkdir -p /tmp/c /tmp/p
           tar -xzf dist/polaris-panel-${VERSION}-linux-amd64.tar.gz -C /tmp/c polaris
           /tmp/c/polaris --version | tee /dev/stderr | grep -qx "polaris ${VERSION} community"
