@@ -120,6 +120,7 @@ func (s *Server) Router() http.Handler {
 	if admin != portalPath { // user center (off by default: the decoy answers)
 		r.GET(portalPath, s.portalGate(decoy, s.portalPage))
 		r.GET(portalPath+"/login", s.portalGate(decoy, s.portalPage))
+		r.GET(portalPath+"/oauth-session", s.portalGate(decoy, s.portalOAuthSession))
 		r.GET(portalPath+"/register", s.portalGate(decoy, s.portalPage))
 		r.POST(portalPath+"/login", s.portalGate(decoy, s.portalLoginStart))
 		r.POST(portalPath+"/login/cancel", s.portalGate(decoy, s.portalLoginCancel))

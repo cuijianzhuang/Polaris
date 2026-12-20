@@ -203,9 +203,8 @@ func (s *Server) githubUserLoginCallback(c *gin.Context, st oauthState, gu *gith
 			s.userGitHubFail(c, st, "登录失败，请稍后重试")
 			return
 		}
-		s.setPortalCookie(c, tok, int(portalSessionTTL.Seconds()))
 		s.audit("gh:"+u.Username, "user.portal_login", u.Username, "github", ip)
-		c.Redirect(http.StatusFound, portalPath)
+		s.portalOAuthLanding(c, tok)
 	default: // panel
 		if !s.memberLoginEnabled() {
 			s.userGitHubFail(c, st, "注册用户登录面板未开启")

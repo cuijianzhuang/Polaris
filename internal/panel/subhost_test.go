@@ -178,3 +178,54 @@ func TestSubHostNoRedirectWithoutSubDomain(t *testing.T) {
 		t.Errorf("no sub domain configured: %d %q, want no redirect", w.Code, w.Header().Get("Location"))
 	}
 }
+
+// The OAuth callback lands on the panel host, but the user center
+// lives on the subscription domain: the session must be handed over
+// with a single-use ticket so the cookie is set on the sub host,
+// not lost across the /u redirect.
+func TestPortalOAuthLandingCrossHost(t *testing.T) {
+	s := newTestServer(t)
+	s.cfg.PublicURL = "https://panel.example.com"
+	s.st.SetSetting("sub_base_url", "https://sub.example.com")
+	s.st.SetSetting("portal_enabled", "true")
+	resetSubHostCache()
+	defer resetSubHostCache()
+	h := s.Router()
+
+	// Callback side: landing from the panel host redirects to the
+	// sub domain with a ticket, and sets no cookie here.
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest(http.MethodGet, "/api/v1/auth/github/callback", nil)
+	c.Request.Host = "panel.example.com"
+	s.portalOAuthLanding(c, "session-token")
+	loc := w.Header().Get("Location")
+	if !strings.HasPrefix(loc, "https://sub.example.com/u/oauth-session?t=") {
+		t.Fatalf("landing redirect = %q, want sub oauth-session", loc)
+	}
+	if ck := w.Header().Get("Set-Cookie"); ck != "" {
+		t.Fatalf("panel host set a cookie: %q", ck)
+	}
+
+	// Redemption on the sub host sets the cookie and lands on /u.
+	path := strings.TrimPrefix(loc, "https://sub.example.com")
+	r := httptest.NewRequest(http.MethodGet, path, nil)
+	r.Host = "sub.example.com"
+	w2 := httptest.NewRecorder()
+	h.ServeHTTP(w2, r)
+	if w2.Code != http.StatusFound || w2.Header().Get("Location") != "/u" {
+		t.Fatalf("redeem: %d %q", w2.Code, w2.Header().Get("Location"))
+	}
+	if ck := w2.Header().Get("Set-Cookie"); !strings.Contains(ck, "polaris_u=session-token") {
+		t.Fatalf("redeem cookie = %q", ck)
+	}
+
+	// Single use: replaying the ticket fails to the login page.
+	w3 := httptest.NewRecorder()
+	r3 := httptest.NewRequest(http.MethodGet, path, nil)
+	r3.Host = "sub.example.com"
+	h.ServeHTTP(w3, r3)
+	if loc := w3.Header().Get("Location"); !strings.HasPrefix(loc, "/u/login") {
+		t.Fatalf("replay redirect = %q, want login", loc)
+	}
+}
