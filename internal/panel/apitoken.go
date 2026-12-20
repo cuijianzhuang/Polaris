@@ -48,9 +48,14 @@ const (
 	// behalf of a multi-panel hub: node sync/upgrade-agent, user renew /
 	// reset-traffic / add-traffic. Nothing else.
 	ScopePanelActions = "panel:actions"
+	// ScopeMCPFull lets an MCP agent operate every panel function
+	// through the MCP api_call tool (dispatch carries
+	// X-Polaris-MCP). Equivalent to an admin for business APIs;
+	// token/admin/password management stays refused.
+	ScopeMCPFull = "mcp:full"
 )
 
-var allScopes = []string{ScopeUsersRead, ScopeUsersWrite, ScopeNodesRead, ScopeTrafficRead, ScopeSettingsRead, ScopeUsersRenew, ScopeTrafficAdd, ScopeSubsRead, ScopeUsersPlan, ScopeNodesMetrics, ScopeCDNIPs, ScopeMetricsRead, ScopeRedeemWrite, ScopePanelRead, ScopePanelActions}
+var allScopes = []string{ScopeUsersRead, ScopeUsersWrite, ScopeNodesRead, ScopeTrafficRead, ScopeSettingsRead, ScopeUsersRenew, ScopeTrafficAdd, ScopeSubsRead, ScopeUsersPlan, ScopeNodesMetrics, ScopeCDNIPs, ScopeMetricsRead, ScopeRedeemWrite, ScopePanelRead, ScopePanelActions, ScopeMCPFull}
 
 // tokenRoutes maps "METHOD /route" (gin's full path below the API base) to
 // the scope it needs. "" means any valid token.
@@ -65,6 +70,7 @@ var tokenRoutes = map[string]string{
 	"DELETE /redeem-codes": ScopeRedeemWrite,
 	"GET /plugin/config":   "", // a plugin's own token only; checked in the handler
 	"GET /openapi.json":    "",
+	"POST /mcp":            "", // MCP: per-tool dispatch re-checks scopes
 
 	"GET /users":                          ScopeUsersRead,
 	"GET /users/export":                   ScopeUsersRead,
@@ -148,6 +154,10 @@ func (s *Server) authToken(c *gin.Context, tok string) {
 	}
 	route := c.Request.Method + " " + strings.TrimPrefix(c.FullPath(), s.cfg.APIBase())
 	need, ok := tokenRoutes[route]
+	if !ok && c.GetHeader("X-Polaris-MCP") == "1" &&
+		slices.Contains(t.Scopes.V, ScopeMCPFull) && !mcpFullDenied(route) {
+		ok, need = true, ScopeMCPFull
+	}
 	if t.CDNUserID != "" {
 		var u store.User
 		if s.st.DB.First(&u, "id = ? AND is_service = ?", t.CDNUserID, false).Error != nil || !s.servedUser(&u) {
@@ -279,15 +289,26 @@ func (s *Server) tokenSelf(c *gin.Context) {
 
 // tokenAllows is shared by authentication and the filtered OpenAPI view.
 // Existing broad scopes remain compatible; new tokens can request less.
+// mcpFullDenied: even an mcp:full agent never manages credentials.
+func mcpFullDenied(route string) bool {
+	for _, p := range []string{"/tokens", "/admins", "/auth/password", "/auth/2fa", "/auth/totp"} {
+		if strings.Contains(route, " "+p) {
+			return true
+		}
+	}
+	return false
+}
+
 func tokenAllows(t *store.APIToken, route string) bool {
 	if t.CDNUserID != "" && route != "POST /cdn-profiles/:id/preferred-ips" && route != "GET /cdn-profiles/:id/ip-candidates" {
 		return false
 	}
 	need, ok := tokenRoutes[route]
 	if !ok {
-		return false
+		return slices.Contains(t.Scopes.V, ScopeMCPFull) && !mcpFullDenied(route)
 	}
-	if need == "" || slices.Contains(t.Scopes.V, need) {
+	if need == "" || slices.Contains(t.Scopes.V, need) ||
+		(slices.Contains(t.Scopes.V, ScopeMCPFull) && !mcpFullDenied(route)) {
 		return true
 	}
 	if (need == ScopeUsersRenew || need == ScopeTrafficAdd) && slices.Contains(t.Scopes.V, ScopeUsersWrite) {

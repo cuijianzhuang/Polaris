@@ -20,6 +20,7 @@
 | `nodes:metrics:write` | 仅 `POST /nodes/:id/metrics`，上报节点外部指标 |
 | `cdn:ips:write` | 仅 `POST /cdn-profiles/:id/preferred-ips`（测速点上报 CDN 优选 IP）和 `GET /cdn-profiles/:id/ip-candidates`（读取面板提供的额外候选 IP，例如 Shodan 找到的第三方反代）；不能读取或修改配置档 |
 | `redeem:write` | `GET` / `POST /redeem-codes`（查询、生成兑换码），`DELETE /redeem-codes` 只能按兑换码作废未使用的；并可读取 `GET /plans`、`GET /traffic-packs`。供 Kaku 等发卡系统使用，不能读取或修改用户 |
+| `mcp:full` | MCP 智能体全功能：经 MCP `api_call` 工具操作面板全部业务功能（新建入站、用户开关/续费/续期、各类设置等），等同管理员；令牌、管理员、密码/2FA 管理仍拒绝 |
 | `metrics:read` | 仅 `GET /metrics`，Prometheus 格式的监控指标；不含任何用户名、订阅令牌等个人数据 |
 
 以上范围当前为面板全局范围，不提供按客户或节点隔离的租户权限。只需处理订单的服务，优先申请 `users:renew` 和 / 或 `users:traffic:add`，不授予 `users:write` 或 `users:read`。业务服务应自行保存用户 ID 对应关系。
@@ -102,3 +103,17 @@ go test -race ./internal/panel \
 ```
 
 设置 `POLARIS_TEST_POSTGRES_DSN` 后，同一专项测试也会运行 PostgreSQL 用例。应连接专用测试数据库，测试用户需要创建 schema 的权限；每个场景创建并清理独立随机 schema。未配置时，PostgreSQL 用例会明确跳过。
+
+## MCP（智能体接入）
+
+面板内置 MCP 服务（streamable HTTP，无状态）：`POST $PANEL/api/v1/mcp`，`Authorization: Bearer plt_…`。Claude Code / Cursor 等智能体配置示例：
+
+```json
+{"mcpServers": {"polaris": {"type": "http", "url": "https://panel.example.com/api/v1/mcp", "headers": {"Authorization": "Bearer plt_…"}}}}
+```
+
+（`$PANEL` 含后台路径时 URL 为 `https://panel.example.com/<后台路径>/api/v1/mcp`。）
+
+- 常用工具：`panel_overview`、`list_users`/`get_user`/`create_user`/`delete_user`、`set_user_state`（开关）、`renew_user`（续期）、`add_traffic`、`reset_traffic`、`apply_plan`（套餐开通/续费）、`list_nodes`/`get_node`、`list_inbounds`、`traffic_stats`、`list_plans`、`get_settings`。
+- 全功能：`list_api_endpoints` 查端点，`api_call` 调任意面板 API（新建入站 `POST /inbounds`、改节点、改设置 `PUT /settings` 等全部操作）。
+- 权限仍按令牌 scope：普通令牌只能用其 scope 覆盖的工具/端点；要让智能体操作全部功能，给令牌勾 `mcp:full`（等同管理员，慎发）。所有操作记审计日志，操作人 `token:名称`。

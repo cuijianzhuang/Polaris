@@ -145,6 +145,7 @@ const m: Record<string, string> = {
   "优选 IP 上报": "Preferred IP reports",
   "上报 CDN 优选 IP（测速点使用，不能修改配置档）": "Report preferred CDN IPs (for speed-test points; cannot edit profiles)",
   "生成和作废兑换码，读取套餐和流量包（发卡系统使用）": "Generate and void redeem codes, read plans and traffic packs (for card shops)",
+  "MCP 智能体全功能（等同管理员操作面板全部业务功能，不含令牌/管理员/密码管理）": "MCP agent full access (operate all panel business functions like an admin; token/admin/password management excluded)",
   "测速点多久没上报就告警（小时）": "Alert when speed-test points are silent for (hours)",
   "节点检测：每 30 分钟由在线节点连接各优选 IP，所有节点都连不上的不放进订阅": "Node check: every 30 minutes online nodes connect to each preferred IP; IPs no node can reach are left out of subscriptions",
   "节点检测": "Node check",

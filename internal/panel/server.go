@@ -50,6 +50,8 @@ var Version = "dev"
 
 // Server is the panel.
 type Server struct {
+	mcpRouterOnce       sync.Once
+	mcpRouter           http.Handler
 	renderCache         renderCache // plugin subscription output (plugin_sub.go)
 	jobs                jobRegistry // scheduled job state on this instance (jobs.go)
 	unlockFoMu          sync.Mutex
