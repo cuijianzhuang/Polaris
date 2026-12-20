@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -18,6 +20,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/cuijianzhuang/polaris/internal/license"
+	"github.com/cuijianzhuang/polaris/internal/pki"
 	"github.com/cuijianzhuang/polaris/internal/store"
 	"github.com/cuijianzhuang/polaris/internal/sub"
 	"github.com/cuijianzhuang/polaris/internal/uitheme"
@@ -331,6 +334,46 @@ func (s *Server) portalUser(c *gin.Context) *store.User {
 		return nil
 	}
 	return &u
+}
+
+func hostnameOf(host string) string {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		return h
+	}
+	return host
+}
+
+// portalOAuthLanding finishes an OAuth user-center sign-in. The
+// provider callback always lands on the panel host (the single
+// registered redirect URI), but the user center lives on the
+// subscription domain: a cookie set on the panel host is host-only
+// and never reaches sub, so the /u redirect bounced through
+// subHostGate to sub and arrived signed out. When the callback host
+// is not the subscription host, park the issued session behind a
+// single-use ticket and redeem it on the subscription domain,
+// where the cookie is set on the right host.
+func (s *Server) portalOAuthLanding(c *gin.Context, tok string) {
+	if h := s.subHost(); h != "" && !strings.EqualFold(hostnameOf(c.Request.Host), h) {
+		key := pki.Token(24)
+		if err := s.eph.put("portal-oauth:"+key, tok, 2*time.Minute); err == nil {
+			c.Redirect(http.StatusFound, s.subBase()+portalPath+"/oauth-session?t="+key)
+			return
+		}
+	}
+	s.setPortalCookie(c, tok, int(portalSessionTTL.Seconds()))
+	c.Redirect(http.StatusFound, portalPath)
+}
+
+// portalOAuthSession redeems the cross-host ticket from
+// portalOAuthLanding: GET /u/oauth-session?t=... (single use).
+func (s *Server) portalOAuthSession(c *gin.Context) {
+	var tok string
+	if !s.eph.take("portal-oauth:"+c.Query("t"), &tok) || tok == "" {
+		c.Redirect(http.StatusFound, portalPath+"/login?gh_error="+url.QueryEscape("登录请求已过期，请重试"))
+		return
+	}
+	s.setPortalCookie(c, tok, int(portalSessionTTL.Seconds()))
+	c.Redirect(http.StatusFound, portalPath)
 }
 
 func (s *Server) setPortalCookie(c *gin.Context, value string, maxAge int) {
