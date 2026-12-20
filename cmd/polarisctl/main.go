@@ -46,6 +46,7 @@ const usage = `polarisctl — Polaris 面板 CLI（API 令牌鉴权）
   polarisctl settings get | settings set KEY=VALUE...
   polarisctl api METHOD /path [-d JSON|@file] [--idempotency-key KEY]
   polarisctl mcp            stdio MCP 桥接（转发到面板 /mcp）
+  polarisctl skill install  一键安装智能体 skill（claude/codex/agents）
 
 全局: --profile NAME（或 POLARIS_PROFILE）、--json
 环境: POLARIS_URL / POLARIS_TOKEN 可覆盖配置文件
@@ -270,6 +271,9 @@ func run(args []string) int {
 	if args[0] == "--version" || args[0] == "version" {
 		fmt.Println("polarisctl", Version)
 		return 0
+	}
+	if args[0] == "skill" {
+		return cmdSkill(args[1:])
 	}
 	if args[0] == "login" {
 		return cmdLogin(args[1:], profileName)

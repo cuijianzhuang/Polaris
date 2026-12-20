@@ -133,3 +133,14 @@ polarisctl mcp                                     # stdio MCP 桥接
 ```
 
 只支持 stdio 的智能体配置：`{"mcpServers": {"polaris": {"command": "polarisctl", "args": ["mcp"]}}}`（先 `login`，或给进程设 `POLARIS_URL`/`POLARIS_TOKEN`）。`--json` 输出给脚本；删除类命令需 `--yes`。
+
+### 智能体 skill 一键安装
+
+仓库 `skills/polaris-panel/SKILL.md` 是给智能体的操作 skill（何时用、令牌 scope 怎么选、工具清单、续期/开关/套餐/新建入站/改设置的操作实例、安全规则）。一键安装到本机智能体：
+
+```bash
+polarisctl skill install            # claude + codex + agents 三处都装
+polarisctl skill install --target claude
+```
+
+装好后智能体遇到「把某用户续期/停用、新建入站」类请求会自动按 skill 走 MCP（或 CLI 兜底）。
