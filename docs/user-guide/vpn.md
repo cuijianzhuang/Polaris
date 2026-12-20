@@ -253,7 +253,7 @@ OpenVPN 入站默认只做「客户端 → 服务端方向」的远程接入。�
 - **下发域后缀（DOMAIN）**：填合法域名（如 `corp.example.com`，须含至少一个点）后，连上时与「下发 DNS」并列多推一条 `push "dhcp-option DOMAIN …"`，客户端把该后缀用作连接专属 DNS 后缀；留空不推。
 - **密钥重协商间隔（reneg-sec，秒）**：非 0 时 `server.conf` 与下发的 `.ovpn` **两端同时**写入 `reneg-sec`（两端不一致这个参数没有意义）；0 表示不写、用 OpenVPN 默认 3600。负数保存报错。改后已下载的 .ovpn 需重新下载才带上新值。
 - **隧道 MTU（tun-mtu）**：与 reneg-sec 同理两端同时写入，范围 576–9000，0 表示不写、用默认 1500。**UDP mssfix** 单独一项只作用于服务端 UDP 入站：非 0 时覆盖内置默认值 1400，范围 100–9000；TCP 入站本就不渲染 mssfix。默认值（0）下渲染与此前一致（UDP 仍是 `mssfix 1400`）。
-- **DCO 内核加速（ovpn-dco）**：勾选后 `server.conf` 写入 `ovpn-dco`，数据通道走内核模块 `ovpn-dco-v2` 而非用户态进程。两条前提，缺一不可：
+- **DCO 内核加速**：OpenVPN 的 DCO 是默认开启、只能显式关闭的（没有启用选项）；勾选后 `server.conf` 不写禁用行，模块已加载时数据通道自动走内核而非用户态进程，不勾选则写入 `disable-dco` 明确关闭。两条前提，缺一不可：
   - **节点能力 fail-closed**：Agent 只在节点内核**已加载** DCO 模块时才上报 `vpn-openvpn-dco-v1` 能力（探测 `/sys/module/` 与 `/proc/modules`；模块只是装在磁盘上、没有加载不算数）。模块与 OpenVPN 版本必须配对：Linux 6.16+ 主线模块 `ovpn` 配 OpenVPN 2.7+（`modprobe ovpn`，默认版本已升 2.7.10），树外模块 `ovpn_dco_v2` 配 OpenVPN 2.6（`modprobe ovpn-dco-v2`）；配错（2.7 二进制 + 旧模块，或反之）DCO 起不来。开启 DCO 的入站**只会下发到上报该能力的节点**；节点不具备时入站不下发，并在入站列表与节点内核卡上按「未下发」展示原因（与其它能力门同一套机制），不会把配置硬发过去让守护进程启动失败。
   - **加密口径**：DCO 只支持 AEAD 数据加密。本面板渲染的 `data-ciphers` 本就是 AES-GCM / ChaCha20-Poly1305 全 AEAD 列表，天然兼容；但若服务端附加指令或客户端追加段里写了 `cipher` / `data-ciphers` 把协商引向非 AEAD 加密（如 BF-CBC、AES-256-CBC），保存开启 DCO 的入站时会被校验拦下并注明是哪一行与 DCO 冲突。
 
