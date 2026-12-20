@@ -1633,4 +1633,11 @@ html[data-style="midnight"] .bar > div { background:var(--pri); }
 .appearance-switch button:disabled:not(.on) { opacity: .5; }
 html[data-mode="dark"] .appearance-switch button.on { background: var(--ink-2); color: var(--bg); box-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
 .side-account-tools > div { flex-wrap: wrap; justify-content: flex-end; }
+/* The popover is a .menu-list, whose generic button rule (padding
+   8px 12px, min-height 36/44px) squeezed the capsule buttons to
+   zero content width: icons vanished and the active chip stretched
+   into a tall ellipse. Pin the capsule geometry. */
+.side-account-panel .side-account-tools .appearance-switch button { width: 24px; height: 24px; min-height: 0; padding: 0; flex: none; }
+.side-account-panel .side-account-tools .appearance-switch button svg { flex: none; }
+.side-account-panel .side-account-tools .lang-btn { min-height: 0; }
 
