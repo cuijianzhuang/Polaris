@@ -309,6 +309,7 @@ func (s *Server) Router() http.Handler {
 	p.GET("/ws", func(c *gin.Context) {
 		s.handleWS(c.Writer, c.Request, s.sessionCheck(c), nodeScope(c))
 	})
+	p.POST("/mcp", s.mcpHandler)
 	p.GET("/openapi.json", func(c *gin.Context) { c.JSON(http.StatusOK, s.openAPIFor(r, apiTokenOf(c))) })
 	p.GET("/auth/me", s.me)
 	p.GET("/ai/settings", s.aiSettings)
