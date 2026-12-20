@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 )
@@ -75,5 +76,31 @@ func TestMCPBridge(t *testing.T) {
 	}
 	if gotAuth != "Bearer plt_test" {
 		t.Fatalf("auth header %q", gotAuth)
+	}
+}
+
+func TestSkillInstall(t *testing.T) {
+	dir := t.TempDir()
+	dst, err := installSkill(dir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(dst)
+	if err != nil || !strings.Contains(string(b), "name: polaris-panel") {
+		t.Fatalf("installed skill: %v", err)
+	}
+	if _, err := installSkill(dir, false); err == nil {
+		t.Fatal("second install without --force should refuse")
+	}
+	if _, err := installSkill(dir, true); err != nil {
+		t.Fatal(err)
+	}
+	// Embedded copy must match the repo-level skill.
+	repo, err := os.ReadFile("../../skills/polaris-panel/SKILL.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(repo) != skillMD {
+		t.Fatal("cmd/polarisctl/skill.md drifted from skills/polaris-panel/SKILL.md")
 	}
 }
