@@ -1130,20 +1130,24 @@ func (s *Server) wgClientMe(c *gin.Context) {
 	})
 }
 
-// wgClientLogout is POST /wg-client/logout: the client revokes its
-// own device token (design §5). The key row stays live — the
-// device can register again with a fresh code; revoking the key
-// itself is the portal / admin path and takes the tokens with it.
+// wgClientLogout is POST /wg-client/logout: logging out retires
+// the device — its key is revoked (tokens and pinned addresses go
+// with it) so it stops occupying a device-cap slot. Keeping the
+// key live meant every login/logout cycle minted a new device
+// that counted forever, until the cap blocked fresh logins.
 func (s *Server) wgClientLogout(c *gin.Context) {
 	tok, u, _ := s.wgClientAuth(c)
 	if u == nil {
 		return
 	}
-	now := time.Now().UTC()
-	if err := s.st.DB.Model(&store.WGDeviceToken{}).
-		Where("id = ? AND revoked_at IS NULL", tok.ID).Update("revoked_at", now).Error; err != nil {
-		serverError(c, err)
-		return
+	if _, err := s.revokeWGKeyAndRelease(u.ID, tok.DeviceID); err != nil {
+		// No live key (already retired): still revoke the token.
+		now := time.Now().UTC()
+		if err := s.st.DB.Model(&store.WGDeviceToken{}).
+			Where("id = ? AND revoked_at IS NULL", tok.ID).Update("revoked_at", now).Error; err != nil {
+			serverError(c, err)
+			return
+		}
 	}
 	s.audit("wg-client", "user.wg_client_logout", u.Username,
 		"自研客户端登出，设备 "+tok.DeviceID, clientIP(c.Request))

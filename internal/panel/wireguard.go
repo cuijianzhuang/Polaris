@@ -338,7 +338,23 @@ func (s *Server) deviceIDSet(userID string) (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A self-built-client device whose tokens are all revoked has
+	// logged out: it holds no usable credential and must not keep
+	// occupying a cap slot (rows from before logout revoked the
+	// key itself would otherwise block the cap forever). Panel
+	// keys (.conf devices) have no token concept and always count.
+	var liveTokens []store.WGDeviceToken
+	if err := s.st.DB.Where("user_id = ? AND revoked_at IS NULL", userID).Find(&liveTokens).Error; err != nil {
+		return nil, err
+	}
+	tokenDevices := map[string]bool{}
+	for _, t := range liveTokens {
+		tokenDevices[t.DeviceID] = true
+	}
 	for _, r := range keys {
+		if r.KeySource == "client" && !tokenDevices[r.DeviceID] {
+			continue
+		}
 		set[r.DeviceID] = true
 	}
 	return set, nil
