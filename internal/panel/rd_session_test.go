@@ -301,6 +301,30 @@ func TestRDConcurrencyLimit(t *testing.T) {
 	}
 }
 
+// An accepted session whose controller vanished without ending it
+// must not hold the slot against a retry at the same host device.
+func TestRDSupersedeZombieAccepted(t *testing.T) {
+	s, base, _, alice, bob := rdFixture(t)
+	rdGrant(t, s, alice.userID, 1)
+	rdGrant(t, s, bob.userID, 0)
+	rdSetHost(t, base, bob, map[string]any{"allowHost": true})
+	code, out := rdInitiate(t, base, alice, bob.userID, bob.deviceID, nil)
+	if code != 200 {
+		t.Fatalf("first initiate: %d %v", code, out)
+	}
+	sid := out["id"].(string)
+	if code, out := wgDevDo(t, base, bob.token, "POST", "/wg-client/rd/sessions/"+sid+"/respond", map[string]any{"accept": true}); code != 200 {
+		t.Fatalf("accept: %d %v", code, out)
+	}
+	// Retry at the same host: supersedes the zombie, no 429.
+	if code, out := rdInitiate(t, base, alice, bob.userID, bob.deviceID, nil); code != 200 {
+		t.Fatalf("retry initiate: %d %v", code, out)
+	}
+	if row := rdSessionRow(t, s, sid); row.Status != "ended" || row.Reason != "superseded" {
+		t.Fatalf("zombie row wrong: %+v", row)
+	}
+}
+
 func TestRDHostRemoteOffAndUnreachable(t *testing.T) {
 	s, base, c, alice, bob := rdFixture(t)
 	rdGrant(t, s, alice.userID, 0)
