@@ -384,20 +384,24 @@ func TestWGClientRevocationAndLogout(t *testing.T) {
 		t.Fatalf("bob sync after alice revoke: %d %v", code, out)
 	}
 
-	// Bob logs out: only his token dies (401 afterwards), the key
-	// row stays live.
+	// Bob logs out: the device retires — token and key both die,
+	// and it stops occupying a device-cap slot.
 	if code, out := wgDevDo(t, c.base, bobTok, "POST", "/wg-client/logout", nil); code != 200 {
 		t.Fatalf("logout: %d %v", code, out)
 	}
-	if code, _ := wgDevDo(t, c.base, bobTok, "GET", "/wg-client/inbounds", nil); code != 401 {
-		t.Fatalf("inbounds after logout: %d, want 401", code)
+	if code, out := wgDevDo(t, c.base, bobTok, "GET", "/wg-client/inbounds", nil); code != 403 ||
+		out["code"] != "device_revoked" {
+		t.Fatalf("inbounds after logout: %d %v, want 403 device_revoked", code, out)
 	}
 	var bobKey store.UserWGKey
 	if err := s.st.DB.First(&bobKey, "user_id = ? AND device_id = ?", bobID, bobDev).Error; err != nil {
 		t.Fatal(err)
 	}
-	if bobKey.RevokedAt != nil {
-		t.Fatal("logout must not revoke the key")
+	if bobKey.RevokedAt == nil {
+		t.Fatal("logout must revoke the key so the device frees its cap slot")
+	}
+	if set, err := s.deviceIDSet(bobID); err != nil || set[bobDev] {
+		t.Fatalf("logged-out device still counted: %v %v", set, err)
 	}
 }
 
