@@ -33,7 +33,7 @@ const m: Record<string, string> = {
   '松绿': 'Pine',
   '橙': 'Orange',
   '正常': 'Active',
-  '海蓝': 'Blue',
+  '系统蓝': 'System blue',
   '玫红': 'Rose',
   '石墨': 'Graphite',
   '紫罗兰': 'Violet',

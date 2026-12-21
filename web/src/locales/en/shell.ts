@@ -7,6 +7,9 @@
 const m: Record<string, string> = {
   // from core.ts
   '6 位数字': '6 digits',
+  '概览': 'Overview',
+  '组网与远控': 'Mesh & remote',
+  '多机与高可用': 'Panels & HA',
   'Telegram 机器人': 'Telegram bot',
   'Telegram 登录': 'Telegram sign-in',
   '{label}完成（{n} 项）': '{label}: done ({n} items)',

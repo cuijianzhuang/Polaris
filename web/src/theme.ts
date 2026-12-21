@@ -10,7 +10,7 @@ export type ThemeStyle = 'default' | 'warm' | 'midnight' | 'blackgold'
 export interface Theme { mode: ThemeMode; accent: string; style: ThemeStyle }
 
 export const styles: { id: ThemeStyle; label: string; description: string; accent: string; premium: boolean }[] = [
-  { id: 'default', label: t('雾白石墨'), description: t('中性灰阶 · 清晰克制'), accent: 'teal', premium: false },
+  { id: 'default', label: t('Apple'), description: t('系统蓝 · SF 字体'), accent: 'blue', premium: false },
   { id: 'warm', label: t('暖灰琥珀'), description: t('暖白表面 · 石色层次'), accent: 'amber', premium: false },
   { id: 'midnight', label: t('午夜冰青'), description: t('蓝灰表面 · 冰青强调'), accent: 'ice', premium: false },
   { id: 'blackgold', label: t('黑金'), description: t('深色表面 · 香槟金'), accent: 'slate', premium: true },
@@ -21,7 +21,7 @@ export const accents: { id: string; label: string; color: string }[] = [
   { id: 'ice', label: t('冰青'), color: '#197C78' },
   { id: 'amber', label: t('琥珀'), color: '#995B16' },
   { id: 'teal', label: t('青碧'), color: '#0E7490' },
-  { id: 'blue', label: t('海蓝'), color: '#0066CC' },
+  { id: 'blue', label: t('系统蓝'), color: '#0071E3' },
   { id: 'violet', label: t('紫罗兰'), color: '#7C3AED' },
   { id: 'green', label: t('松绿'), color: '#15803D' },
   { id: 'rose', label: t('玫红'), color: '#E11D48' },

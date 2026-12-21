@@ -665,3 +665,123 @@ html:not([data-style="blackgold"]):not([data-mode="dark"]) .login-visual .login-
 .app .side .nav.active { background: var(--soft-2); color: var(--ink); box-shadow: inset 3px 0 0 var(--pri); }
 .app .side .nav.active svg { color: var(--pri); }
 .side-account-bar { border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px; background: var(--soft-2); }
+
+/* === Apple UI batch 1: design tokens + shell + shared component skin ===
+   Default style only (no data-style); warm/midnight/blackgold keep their
+   palettes. Accent choices still recolour --pri, but the default accent is
+   now system blue. Shapes (capsule buttons, iOS switch, segmented control,
+   18px cards) apply to every style. */
+html:not([data-style])[data-mode="light"] {
+  --bg: #F5F5F7; --card: #FFFFFF; --soft: rgba(118,118,128,.12); --soft-2: #FAFAFC;
+  --ink: #1D1D1F; --ink-2: #3A3A3C; --mute: #6E6E73; --faint: #86868B;
+  --line: rgba(0,0,0,.08); --line-2: rgba(0,0,0,.05); --input: rgba(118,118,128,.24); --input-strong: rgba(118,118,128,.4);
+  --side: rgba(250,250,252,.72); --side-ink: #3A3A3C; --side-hover: rgba(118,118,128,.10); --side-line: rgba(0,0,0,.08);
+  --ok: #34C759; --ok-ink: #248A3D; --ok-bg: rgba(52,199,89,.13); --ok-line: rgba(52,199,89,.3);
+  --warn: #FF9500; --warn-ink: #B25000; --warn-bg: rgba(255,149,0,.14); --warn-line: rgba(255,149,0,.32);
+  --bad: #FF3B30; --bad-ink: #D70015; --bad-bg: rgba(255,59,48,.11); --bad-line: rgba(255,59,48,.28);
+  --icon-hole: #FFFFFF;
+}
+html:not([data-style])[data-mode="dark"] {
+  --bg: #000000; --card: #1C1C1E; --soft: rgba(118,118,128,.24); --soft-2: #2C2C2E;
+  --ink: #F5F5F7; --ink-2: #D1D1D6; --mute: #AEAEB2; --faint: #8E8E93;
+  --line: rgba(255,255,255,.12); --line-2: rgba(255,255,255,.07); --input: rgba(118,118,128,.36); --input-strong: rgba(118,118,128,.55);
+  --side: rgba(28,28,30,.72); --side-ink: #D1D1D6; --side-hover: rgba(118,118,128,.22); --side-line: rgba(255,255,255,.10);
+  --ok: #30D158; --ok-ink: #30D158; --ok-bg: rgba(48,209,88,.16); --ok-line: rgba(48,209,88,.34);
+  --warn: #FF9F0A; --warn-ink: #FF9F0A; --warn-bg: rgba(255,159,10,.16); --warn-line: rgba(255,159,10,.36);
+  --bad: #FF453A; --bad-ink: #FF6961; --bad-bg: rgba(255,69,58,.16); --bad-line: rgba(255,69,58,.36);
+  --icon-hole: #1C1C1E;
+}
+/* System blue is the default accent (Apple); other accents keep their hue. */
+html[data-accent="blue"]:not([data-style="blackgold"]) {
+  --pri: #0071E3; --pri-ink: #0066CC; --pri-soft: rgba(0,113,227,.11); --pri-line: rgba(0,113,227,.28); --pri-bright: #2997FF;
+}
+html[data-mode="dark"][data-accent="blue"]:not([data-style="blackgold"]) {
+  --pri: #2997FF; --on-pri: #FFFFFF; --pri-ink: #2997FF; --pri-soft: rgba(41,151,255,.18); --pri-line: rgba(41,151,255,.4); --pri-bright: #64B5FF;
+}
+:root { --r-sm: 8px; --r: 10px; --r-lg: 18px; }
+body { letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+h1 { font-size: 29px; font-weight: 700; letter-spacing: -.021em; }
+a { color: var(--pri-ink); }
+
+/* Frosted sidebar + top bar */
+html:not([data-style="blackgold"]) .app .side {
+  background: var(--side);
+  backdrop-filter: saturate(1.8) blur(20px);
+  -webkit-backdrop-filter: saturate(1.8) blur(20px);
+  border-right: 1px solid var(--side-line);
+  box-shadow: none;
+}
+.workspace-bar {
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  backdrop-filter: saturate(1.8) blur(20px);
+  -webkit-backdrop-filter: saturate(1.8) blur(20px);
+  border-bottom: 1px solid var(--line);
+}
+.workspace-search { background: var(--soft); border-color: transparent; border-radius: 10px; box-shadow: none; color: var(--mute); }
+.workspace-search kbd { background: color-mix(in srgb, var(--card) 70%, transparent); border: 0; border-radius: 5px; color: var(--faint); }
+
+/* Navigation: capsule selection, sub-item icons always shown, count badges */
+.app .side .nav { border-radius: 10px; min-height: 37px; padding: 8px 10px; font-size: 13.5px; }
+.app .side .nav svg { width: 19px; height: 19px; color: var(--faint); }
+.app .side .nav:hover { background: var(--side-hover); color: var(--ink); }
+.app .side .nav.active { background: var(--pri-soft); color: var(--pri-ink); box-shadow: none; font-weight: 600; }
+.app .side .nav.active svg { color: var(--pri); }
+.app .side .navgroup.current > .nav { color: var(--ink); font-weight: 600; }
+.app .side .navgroup.current > .nav svg { color: var(--pri); }
+.nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-badge { flex: none; font-size: 11px; font-weight: 600; color: var(--faint); font-variant-numeric: tabular-nums; }
+.app .navsub { margin: 2px 0 6px 19px; padding-left: 9px; border-left: 1px solid var(--line); gap: 2px; }
+.app .side .navsub .nav { min-height: 33px; padding: 6px 10px; font-size: 13px; }
+.app .side .navsub .nav svg { width: 17px; height: 17px; }
+.side-license { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--side-line); }
+
+/* Folded rail: hover/focus flyout preview instead of unfolding the rail */
+@media (min-width: 761px) {
+  .app.folded .side, .app.folded .side-menu { overflow: visible; }
+  .app.folded .navgroup { position: relative; }
+  .app.folded .navgroup .navsub {
+    display: none; position: absolute; left: calc(100% + 10px); top: -4px; z-index: 70;
+    min-width: 208px; margin: 0; padding: 6px; border: 0; border-radius: 14px;
+    background: color-mix(in srgb, var(--card) 88%, transparent);
+    backdrop-filter: saturate(1.8) blur(20px); -webkit-backdrop-filter: saturate(1.8) blur(20px);
+    box-shadow: 0 12px 40px -8px rgba(0,0,0,.22), 0 2px 8px rgba(0,0,0,.08);
+  }
+  .app.folded .navgroup:hover .navsub, .app.folded .navgroup:focus-within .navsub { display: flex; }
+  .app.folded .navsub .nav { justify-content: flex-start; gap: 9px; font-size: 13px; padding: 7px 10px; }
+  .app.folded .navsub .nav svg { width: 17px; height: 17px; }
+  .app.folded .nav-label, .app.folded .nav-badge { display: none; }
+  .app.folded .navsub .nav-label, .app.folded .navsub .nav-badge { display: block; }
+}
+
+/* Shared component skin */
+.card { border-radius: 18px; border-color: var(--line-2); box-shadow: 0 1px 3px rgba(0,0,0,.04), 0 12px 32px -16px rgba(0,0,0,.10); }
+.btn { border-radius: 999px; border-color: transparent; background: var(--soft); box-shadow: none; font-weight: 550; padding: 0 16px; }
+.btn:hover { background: color-mix(in srgb, var(--soft) 72%, var(--ink) 8%); border-color: transparent; }
+.btn.pri { background: var(--pri); border-color: transparent; color: var(--on-pri); box-shadow: 0 4px 14px -6px color-mix(in srgb, var(--pri) 65%, transparent); }
+.btn.pri:hover { background: var(--pri-ink); border-color: transparent; }
+.btn.sm { border-radius: 999px; }
+.icon-btn { border-radius: 999px; }
+.input, select.input, textarea.input { border-radius: 10px; border-color: transparent; background: var(--soft); box-shadow: none; }
+.input:hover:not(:focus) { border-color: transparent; }
+.input:focus { background: var(--card); border-color: transparent; box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--pri) 32%, transparent); }
+.switch { width: 46px; height: 28px; border-radius: 999px; background: color-mix(in srgb, var(--faint) 42%, transparent); }
+.switch::after { left: 2px; top: 2px; width: 24px; height: 24px; box-shadow: 0 2px 6px rgba(0,0,0,.22), 0 0 1px rgba(0,0,0,.18); }
+.switch:active::after { width: 28px; }
+.switch.on { background: var(--ok); }
+.switch.on::after { transform: translateX(18px); }
+.switch.on:active::after { transform: translateX(14px); }
+.chip { border-color: transparent; background: var(--soft); }
+.chip.on { background: var(--ink); color: var(--bg); border-color: transparent; box-shadow: none; }
+html[data-mode="dark"] .chip.on { background: var(--ink); color: var(--bg); }
+.seg-mini { border: 0; border-radius: 9px; background: var(--soft); padding: 2px; }
+.seg-mini button { border-radius: 7px; padding: 4px 12px; }
+.seg-mini button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.appearance .seg { border: 0; border-radius: 10px; }
+.tag { border-radius: 999px; background: var(--soft); }
+th { background: transparent; color: var(--faint); font-size: 12px; }
+.bar { height: 5px; background: var(--soft); }
+.bar > div { background: var(--pri); }
+.menu-list { border-radius: 14px; border-color: var(--line-2); box-shadow: 0 12px 40px -8px rgba(0,0,0,.20), 0 2px 8px rgba(0,0,0,.07); }
+@media (min-width: 761px) {
+  .app.folded .side { position: sticky; z-index: 80; }
+}

@@ -295,7 +295,6 @@ const m: Record<string, string> = {
   '今日流量': 'Today\'s traffic',
   '配置版本': 'Config version',
   '添加节点': 'Add node',
-  '概览': 'Overview',
   '在线节点': 'Online nodes',
   '{n} 个离线': '{n} offline',
   '全部在线': 'All online',
