@@ -189,6 +189,17 @@ tr.group td { background: var(--soft); font-weight: 600; font-size: 12px; color:
 .dot.live::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: currentColor; animation: ping 2s var(--ease-out) infinite; }
 .bar { height: 6px; border-radius: 999px; background: var(--line-2); overflow: hidden; }
 .bar > div { height: 100%; background: linear-gradient(90deg, var(--pri), var(--pri-bright)); border-radius: 3px; transition: width .6s var(--ease-out); }
+/* User list: status dot + label beside the switch on one line (the
+   pill used to wrap under the toggle and duplicate its meaning), and
+   an unlimited-traffic bar that fades out instead of sitting empty. */
+.user-status-row { flex-wrap: nowrap; gap: 8px; }
+.st.user-st { background: none; box-shadow: none; padding: 0; font-size: 12px; }
+.st-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.st-dot.pulse { animation: st-pulse 2s ease-in-out infinite; }
+@keyframes st-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 35%, transparent); } 50% { box-shadow: 0 0 0 4px transparent; } }
+.traffic-pct { margin-left: 8px; color: var(--mute); font-size: 11px; }
+.bar.unlimited { background: transparent; }
+.bar.unlimited > div { width: 100%; background: linear-gradient(90deg, var(--pri), transparent); opacity: .45; }
 
 /* forms */
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }

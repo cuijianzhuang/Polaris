@@ -40,12 +40,12 @@ function subURL(u: User) { return `${subBase}/sub/${u.subToken}` }
 
 function statusBadge(u: User) {
   const d = daysLeft(u.expireAt)
-  if (u.status === 'active' && hasOnlineConnections(u)) return <span className="st ok">● {t('在线')}</span>
-  if (u.status === 'active' && isOnline(u.onlineAt)) return <span className="st warn">{t('近期活跃')}</span>
-  if (u.status === 'active' && d !== null && d <= 7) return <span className="st warn">{t('即将到期')}</span>
-  if (u.bannedUntil && new Date(u.bannedUntil) > new Date()) return <span className="st bad">{t('IP 超限封禁')}</span>
+  if (u.status === 'active' && hasOnlineConnections(u)) return <span className="st ok user-st"><i className="st-dot pulse" />{t('在线')}</span>
+  if (u.status === 'active' && isOnline(u.onlineAt)) return <span className="st warn user-st"><i className="st-dot" />{t('近期活跃')}</span>
+  if (u.status === 'active' && d !== null && d <= 7) return <span className="st warn user-st"><i className="st-dot" />{t('即将到期')}</span>
+  if (u.bannedUntil && new Date(u.bannedUntil) > new Date()) return <span className="st bad user-st"><i className="st-dot" />{t('IP 超限封禁')}</span>
   const s = userStatus[u.status] ?? { label: u.status, cls: 'off' }
-  return <span className={'st ' + s.cls}>{s.label}</span>
+  return <span className={'st user-st ' + s.cls}><i className="st-dot" />{s.label}</span>
 }
 
 function UserStateSwitch({ user, onSaved }: { user: User; onSaved: () => void }) {
@@ -203,7 +203,7 @@ export default function Users() {
                   <tr key={u.id} className="clickable" data-user-id={u.id} onClick={() => setSelected(u)}>
                     <td className="rt-check" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={t('选择 {name}', { name: u.username })} checked={checked.includes(u.id)} onChange={(e) => setChecked((x) => e.target.checked ? [...x, u.id] : x.filter((y) => y !== u.id))} /></td>
                     <td className="rt-head"><div className="user-cell"><Avatar name={u.username} src={u.avatarURL} size={28} style={{ background: avatarColor(u.username) }} /><div><div style={{ fontWeight: 550 }}>{u.username}</div><div className="mono small mute">{u.uuid.slice(0, 4)}…{u.uuid.slice(-4)}</div></div></div></td>
-                    <td data-label={t('状态')} onClick={(e) => e.stopPropagation()}><div className="row" title={t('开关控制手动启用；到期和流量限制仍然生效')}><UserStateSwitch user={u} onSaved={list.reload} />{statusBadge(u)}</div></td>
+                    <td data-label={t('状态')} className="user-status-cell" onClick={(e) => e.stopPropagation()}><div className="row user-status-row" title={t('开关控制手动启用；到期和流量限制仍然生效')}><UserStateSwitch user={u} onSaved={list.reload} />{statusBadge(u)}</div></td>
                     <td data-label={t('授权')}><div className="user-grants">
                       {(u.nodeIds ?? []).map((n) => <span key={n} className="tag xray" title={t('整台节点')}>{nname(n)}</span>)}
                       {u.planId && <span className="tag info-tag" title={t('套餐')}>{gname(u.planId)}</span>}
@@ -215,12 +215,16 @@ export default function Users() {
                       {u.groupIds.map((g) => <span key={g} className="tag">{gname(g)}</span>)}
                       {(u.inboundIds ?? []).length > 0 && <span className="tag" title={t('单独授权的入站')}>{t('+{n} 入站', { n: u.inboundIds.length })}</span>}
                       {(u.ownNodes ?? 0) > 0 && <Link className="tag info-tag" to={'/nodes?owner=' + u.id} onClick={(e) => e.stopPropagation()} title={t('查看并审批该用户的自有节点')}>{t('自有节点 {n}', { n: u.ownNodes })}{(u.ownPendingNodes ?? 0) > 0 && t(' · 待审批 {n}', { n: u.ownPendingNodes })}</Link>}
-                      {!u.planId && !u.groupIds.length && !(u.nodeIds ?? []).length && !(u.inboundIds ?? []).length && !(u.ownNodes ?? 0) && !(u.fwdMax ?? 0) && !u.game_billing_mode && <span className="st warn">{t('未授权')}</span>}
+                      {!u.planId && !u.groupIds.length && !(u.nodeIds ?? []).length && !(u.inboundIds ?? []).length && !(u.ownNodes ?? 0) && !(u.fwdMax ?? 0) && !u.game_billing_mode && <span className="st warn user-st"><i className="st-dot" />{t('未授权')}</span>}
                     </div></td>
                     <td data-label={t('流量')} className="rt-wrap" style={{ minWidth: 180 }}>
-                      <span className="mono">{bytes(used)} / {u.trafficLimit ? bytes(u.trafficLimit) : t('不限')}</span>
+                      {u.trafficLimit
+                        ? <span className="mono">{bytes(used)} <span className="mute">/ {bytes(u.trafficLimit)}</span><span className="traffic-pct">{Math.round(pct)}%</span></span>
+                        : <span className="mono"><b>{bytes(used)}</b><span className="tag info-tag" style={{ marginLeft: 6 }}>∞ {t('不限')}</span></span>}
                       {(u.speedUpMbps || u.speedDownMbps) ? <span className="tag info-tag" style={{ marginLeft: 6 }} title={t('单独限速 (Mbps)')}>↑{u.speedUpMbps || '∞'} ↓{u.speedDownMbps || '∞'}</span> : null}
-                      <div className="bar" style={{ marginTop: 6 }}><div style={{ width: pct + '%', background: pct >= 100 ? 'var(--bad)' : 'var(--pri)' }} /></div>
+                      {u.trafficLimit
+                        ? <div className="bar" style={{ marginTop: 6 }}><div style={{ width: pct + '%', background: pct >= 100 ? 'var(--bad)' : pct >= 80 ? 'var(--warn)' : undefined }} /></div>
+                        : <div className="bar unlimited" style={{ marginTop: 6 }}><div /></div>}
                     </td>
                     <td data-label={t('到期')} className="mono" style={d !== null && d <= 7 && d >= 0 ? { color: 'var(--warn-ink)' } : undefined}>{u.expireAt ? (d !== null && d >= 0 && d <= 7 ? t('{n} 天后', { n: d }) : date(u.expireAt)) : t('永不')}</td>
                     <td data-label={t('最近在线')} className="small"><UserActivity user={u} /></td>
