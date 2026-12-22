@@ -442,6 +442,19 @@ func (s *Server) statusService(c *gin.Context) {
 	c.Data(http.StatusOK, "application/json; charset=utf-8", body)
 }
 
+// statusFlagSVG: GET /status/flags/HK.svg — bundled flag artwork so
+// Windows (no flag emoji) shows a flag instead of two letters.
+func (s *Server) statusFlagSVG(c *gin.Context) {
+	code := strings.TrimSuffix(strings.ToUpper(c.Param("code")), ".SVG")
+	b, ok := flags.SVG(code)
+	if !ok {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	c.Header("Cache-Control", "public, max-age=31536000, immutable")
+	c.Data(http.StatusOK, "image/svg+xml", b)
+}
+
 // statusPageHTML: GET /status.
 func (s *Server) statusPageHTML(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")

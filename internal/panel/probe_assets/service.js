@@ -7,11 +7,13 @@
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const taiwanFlag = $('taiwan-flag').innerHTML;
-  const flagText = (text) => esc(text).replaceAll('🇹🇼', taiwanFlag);
+  const flagBase = location.pathname.replace(/\/service$/, '') + '/flags/';
+  const flagImg = (cc) => cc === 'TW' ? taiwanFlag : '<img class="pv-flag-img" src="' + flagBase + cc + '.svg" alt="' + cc + '" draggable="false" onerror="this.replaceWith(document.createTextNode(\'' + cc + '\'))">';
+  const flagText = (text) => esc(text).replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, (m) => flagImg(String.fromCodePoint(m.codePointAt(0) - 0x1F1A5) + String.fromCodePoint(m.codePointAt(2) - 0x1F1A5)));
   const flag = (cc) => {
     cc = String(cc || '').trim().toUpperCase();
     if (/^[\u{1F1E6}-\u{1F1FF}]{2}$/u.test(cc)) return flagText(cc);
-    return cc === 'TW' ? taiwanFlag : /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...cc.split('').map((v) => 127397 + v.charCodeAt(0))) : '◎';
+    return /^[A-Z]{2}$/.test(cc) ? flagImg(cc) : '◎';
   };
   // Latency figures stay in the ink colour (the number itself carries the
   // magnitude); only the failure rate keeps the shared severity colours,

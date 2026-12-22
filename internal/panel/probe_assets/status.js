@@ -45,11 +45,13 @@
   const fresh = (n) => n.online && n.telemetryFresh !== false && Number.isFinite(Date.parse(n.lastSeen)) && now() - Date.parse(n.lastSeen) <= 90000 && Date.parse(n.lastSeen) - now() <= 60000;
   const liveLatency = (l) => l && Number.isFinite(Date.parse(l.at)) && now() - Date.parse(l.at) <= 180000 && Date.parse(l.at) - now() <= 60000;
   const taiwanFlag = $('taiwan-flag').innerHTML;
-  const flagText = (text) => esc(text).replaceAll('🇹🇼', taiwanFlag);
+  const flagBase = location.pathname.replace(/\/service$/, '') + '/flags/';
+  const flagImg = (cc) => cc === 'TW' ? taiwanFlag : '<img class="pv-flag-img" src="' + flagBase + cc + '.svg" alt="' + cc + '" draggable="false" onerror="this.replaceWith(document.createTextNode(\'' + cc + '\'))">';
+  const flagText = (text) => esc(text).replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, (m) => flagImg(String.fromCodePoint(m.codePointAt(0) - 0x1F1A5) + String.fromCodePoint(m.codePointAt(2) - 0x1F1A5)));
   const flag = (cc) => {
     cc = String(cc || '').trim().toUpperCase();
     if (/^[\u{1F1E6}-\u{1F1FF}]{2}$/u.test(cc)) return flagText(cc);
-    return cc === 'TW' ? taiwanFlag : /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...cc.split('').map((v) => 127397 + v.charCodeAt(0))) : '◎';
+    return /^[A-Z]{2}$/.test(cc) ? flagImg(cc) : '◎';
   };
   const format = (value, units, base) => { let n = Number(value) || 0, i = 0; while (n >= base && i < units.length - 1) { n /= base; i++; } return n.toFixed(i ? 1 : 0) + ' ' + units[i]; };
   const bytes = (v) => format(v, ['B', 'KB', 'MB', 'GB', 'TB', 'PB'], 1024);
