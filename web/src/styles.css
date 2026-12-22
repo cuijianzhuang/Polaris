@@ -492,6 +492,13 @@ details.more[open] > div { animation: fade-up .25s var(--ease-out) both; }
    only ~510px wide — a full table there overflows with no hint, while the
    card form stays readable. The phone layout (drawer sidebar, bottom tabs)
    still switches at 760px; only the table form switches earlier. */
+/* Mobile: page never scrolls sideways or rescales itself. Wide
+   content scrolls inside its own .scroll/table container. */
+html, body { overflow-x: clip; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { touch-action: manipulation; }
+@media (max-width: 760px) {
+  input, select, textarea { font-size: 16px !important; }
+}
 @media (max-width: 900px) {
   table.rtable thead { display: none; }
   table.rtable, .rtable tbody, .rtable tr, .rtable td { display: block; width: 100%; }
