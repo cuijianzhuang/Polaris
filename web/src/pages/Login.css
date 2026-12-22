@@ -1,0 +1,86 @@
+/* Apple UI batch 2d — sign-in states refinement.
+   Scoped to .login (unified login, register, e-mail code, password,
+   reset, GitHub/SSO username confirmation, passkey, Telegram wait,
+   TOTP and account recovery all share this shell), so no other page
+   is restyled. Approved language: #f5f5f7 ground, white 18px card,
+   system-blue capsule primary, grey filled inputs, grey capsule
+   third-party buttons, segmented register switch. Colours ride the
+   theme tokens, so dark mode and saved accents keep working. */
+
+.login { background:var(--bg); font-family:var(--ui-font); }
+.login-bg .b1 { background:radial-gradient(closest-side,color-mix(in srgb,var(--pri) 16%,transparent),transparent); }
+.login-bg .b2,.login-bg .b3,.login-bg .dots { display:none; }
+.login.login-home::before { display:none; }
+.login-visual { border-right:0; }
+.login-visual-kicker { color:var(--pri-ink); font-weight:600; }
+.login-visual-copy h1 { letter-spacing:-.04em; font-weight:700; }
+.login-features li { border:0; border-radius:999px; background:color-mix(in srgb,var(--ink) 6%,transparent); padding:8px 14px; }
+
+/* corner tools: appearance segmented control + language */
+.login-tools { position:fixed; top:18px; right:20px; z-index:5; display:flex; align-items:center; gap:10px; }
+.login-tools .appearance-switch { padding:3px; border:0; background:color-mix(in srgb,var(--ink) 8%,transparent); }
+.login-tools .appearance-switch button { width:34px; height:30px; }
+.login-tools .lang-btn { height:36px; min-width:44px; padding:0 12px; border:0; border-radius:999px; background:color-mix(in srgb,var(--ink) 8%,transparent); color:var(--ink); font-size:12px; font-weight:600; cursor:pointer; }
+.login-tools .lang-btn:hover { background:color-mix(in srgb,var(--ink) 12%,transparent); }
+
+/* card + form */
+.login .card,.login.login-home .login-card,.login-mini-card { border:1px solid color-mix(in srgb,var(--line) 70%,transparent); border-radius:18px; background:var(--card); box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 4%,transparent),0 18px 48px color-mix(in srgb,var(--ink) 8%,transparent); backdrop-filter:none; -webkit-backdrop-filter:none; }
+.login-form { gap:16px; }
+.login.login-home .login-form { gap:18px; }
+.login-form-copy h2 { font-size:27px; font-weight:700; letter-spacing:-.03em; }
+.login-form-copy p { font-size:14px; }
+.login .lbl { font-size:13px; font-weight:600; color:var(--ink); }
+.login .hint { color:var(--mute); font-size:13px; line-height:1.6; }
+.login .note { border:0; border-radius:14px; background:color-mix(in srgb,var(--pri) 9%,var(--card)); color:var(--ink); padding:13px 16px; line-height:1.65; }
+.login .note.bad { background:color-mix(in srgb,var(--bad) 10%,var(--card)); color:var(--bad-ink,var(--bad)); }
+.login .note.warn { background:color-mix(in srgb,var(--warn) 12%,var(--card)); color:var(--warn-ink,var(--warn)); }
+.login-acct { border:0; border-radius:12px; background:color-mix(in srgb,var(--ink) 6%,transparent); padding:10px 14px; }
+
+/* inputs: grey fill, blue focus ring */
+.login :is(input.input,select.input,textarea.input),.login.login-home .login-card .input { min-height:48px; border:1px solid transparent; border-radius:12px; background:color-mix(in srgb,var(--ink) 6%,transparent); color:var(--ink); padding:11px 14px; font-size:15px; transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease; }
+.login :is(input.input,select.input,textarea.input):focus { outline:none; border-color:var(--pri); background:var(--card); box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 18%,transparent); }
+.login input:-webkit-autofill,.login input:-webkit-autofill:hover,.login input:-webkit-autofill:focus { -webkit-text-fill-color:var(--ink); caret-color:var(--ink); -webkit-box-shadow:0 0 0 1000px var(--card) inset; box-shadow:0 0 0 1000px var(--card) inset; transition:background-color 99999s ease-in-out 0s; }
+
+/* buttons: capsules; primary system blue; third-party grey */
+.login .btn { border-radius:999px; border-color:transparent; background:color-mix(in srgb,var(--ink) 7%,transparent); color:var(--ink); font-weight:550; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; transition:background-color .16s ease,transform .16s ease,filter .16s ease; }
+.login .btn:not(:disabled):hover { background:color-mix(in srgb,var(--ink) 11%,transparent); }
+.login .btn:not(:disabled):active { transform:scale(.985); }
+.login .btn.pri,.login.login-home .login-card .btn.pri { background:var(--pri); border-color:var(--pri); color:var(--on-pri); box-shadow:0 6px 18px color-mix(in srgb,var(--pri) 32%,transparent); }
+.login .btn.pri:not(:disabled):hover { background:var(--pri); filter:brightness(1.07); transform:none; }
+.login .btn svg { width:19px; height:19px; flex:none; }
+.login .btn .spinner { flex:none; }
+.login .link { color:var(--pri); font-weight:550; }
+.login .or { color:var(--mute); font-size:12px; }
+.login .or::before,.login .or::after { background:var(--line); }
+
+/* register switch: iOS segmented control */
+.login .seg { display:flex; gap:2px; padding:3px; border:0; border-radius:999px; background:color-mix(in srgb,var(--ink) 8%,transparent); }
+.login .seg .opt { flex:1; min-height:38px; border:0; border-radius:999px; background:transparent; color:var(--mute); font:inherit; font-weight:550; cursor:pointer; transition:background-color .16s ease,color .16s ease,box-shadow .16s ease; }
+.login .seg .opt.on { background:var(--card); color:var(--ink); box-shadow:0 1px 4px color-mix(in srgb,var(--ink) 18%,transparent); }
+
+/* Telegram wait */
+.login .tgwait-code { color:var(--pri); font-variant-numeric:tabular-nums; }
+.login .btn.telegram { background:var(--pri); color:var(--on-pri); }
+.login .tag.ok { border-radius:999px; }
+
+@media (max-width:900px) {
+  .login-tools { top:14px; right:16px; }
+  .login-visual { padding-top:64px; }
+}
+@media (max-width:560px) {
+  .login { padding:64px 14px 24px; }
+  .login.login-home { padding:0; }
+  .login-stage { padding:64px 14px 28px; }
+  .login-visual { padding:60px 20px 0; }
+  .login .card { padding:24px 20px; }
+  .login :is(input.input,select.input,textarea.input) { font-size:16px; }
+  .login .btn { min-height:48px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .login .btn,.login :is(input.input,select.input,textarea.input),.login .seg .opt { transition:none; }
+}
+
+/* e-mail code row: field and send button stay on one line */
+.login-form .row:has(> input.input) { flex-wrap:nowrap; }
+.login-form .row:has(> input.input) > input.input { flex:1; min-width:0; width:auto; }
+.login-form .row:has(> input.input) > .btn { flex:none; }

@@ -29,6 +29,9 @@ var portalShellCSS string
 //go:embed assets/portal-services.css
 var portalServicesCSS string
 
+//go:embed assets/portal-apple.css
+var portalAppleCSS string
+
 //go:embed assets/portal.js
 var portalShellJS string
 
@@ -57,7 +60,7 @@ var pageTpl = template.Must(template.New("page").Funcs(template.FuncMap{
 	// look the same whether the user centre is enabled or not.
 	"uiTokens": func() template.CSS { return template.CSS(uitheme.CSS) },
 	"portalStyle": func() template.CSS {
-		return template.CSS(portalShellCSS + "\n" + portalServicesCSS)
+		return template.CSS(portalShellCSS + "\n" + portalServicesCSS + "\n" + portalAppleCSS)
 	},
 	"portalShellScript":   func() template.JS { return template.JS(portalShellJS) },
 	"portalThemeScript":   func() template.JS { return template.JS(portalThemeJS) },

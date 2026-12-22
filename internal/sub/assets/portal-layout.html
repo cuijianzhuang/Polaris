@@ -1,24 +1,27 @@
 {{define "portal-start"}}
 <svg class="p-symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
-<symbol id="pi-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></symbol>
+<symbol id="pi-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5"/></symbol>
 <symbol id="pi-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></symbol>
-<symbol id="pi-link" viewBox="0 0 24 24"><path d="m10 13 4-4M8 16l-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 1 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0"/></symbol>
-<symbol id="pi-nodes" viewBox="0 0 24 24"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="m10 8-4 8m8-8 4 8M8 19h8"/></symbol>
-<symbol id="pi-server" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 15a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM7.5 7h.01M7.5 17h.01"/></symbol>
-<symbol id="pi-forward" viewBox="0 0 24 24"><path d="M4 7h11.5M13 4l3.5 3L13 10M20 17H8.5M11 14l-3.5 3L11 20"/></symbol>
-<symbol id="pi-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="m8.6 10.6 6.8-3.2M8.6 13.4l6.8 3.2"/></symbol>
-<symbol id="pi-vpn" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6l7-3Z"/><path d="M9.5 12l2 2 3.5-4"/></symbol>
-<symbol id="pi-download" viewBox="0 0 24 24"><path d="M12 3v11m0 0 4-4m-4 4-4-4M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
-<symbol id="pi-game" viewBox="0 0 24 24"><path d="M7 8h10a5 5 0 0 1 5 5.2c0 2.8-2.9 4.4-5.2 2.7L15 14.5H9l-1.8 1.4C4.9 17.6 2 16 2 13.2A5 5 0 0 1 7 8Z"/><path d="M8 10.5v4M6 12.5h4"/><circle cx="16.2" cy="11.2" r=".4"/><circle cx="18.2" cy="13.8" r=".4"/></symbol>
-<symbol id="pi-cart" viewBox="0 0 24 24"><path d="M2 3h3l3 13h11l3-10H6"/><circle cx="9" cy="21" r="1"/><circle cx="19" cy="21" r="1"/></symbol>
-<symbol id="pi-file" viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></symbol>
+<symbol id="pi-link" viewBox="0 0 24 24"><path d="M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 1 0-6-6l-1.2 1.2M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 1 0 6 6l1.2-1.2"/></symbol>
+<symbol id="pi-nodes" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6.5" rx="2"/><rect x="3" y="13.5" width="18" height="6.5" rx="2"/><path d="M6.5 7.2h.01M6.5 16.8h.01"/></symbol>
+<symbol id="pi-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6.5" rx="2"/><rect x="3" y="13.5" width="18" height="6.5" rx="2"/><path d="M6.5 7.2h.01M6.5 16.8h.01"/></symbol>
+<symbol id="pi-forward" viewBox="0 0 24 24"><path d="M4 7h11M11 3.5L14.5 7 11 10.5M20 17H9M13 13.5L9.5 17l3.5 3.5"/></symbol>
+<symbol id="pi-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="5.5" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4M8.2 13.2l7.6 4"/></symbol>
+<symbol id="pi-vpn" viewBox="0 0 24 24"><path d="M12 3l7 2.8V11c0 4.6-3 7.7-7 9.2C8 18.7 5 15.6 5 11V5.8z"/></symbol>
+<symbol id="pi-download" viewBox="0 0 24 24"><path d="M12 3.5V15M7 10.5l5 5 5-5M4.5 19.5h15"/></symbol>
+<symbol id="pi-game" viewBox="0 0 24 24"><path d="M7 8h10a5 5 0 0 1 5 5c0 2.2-1.8 4-4 4-1.2 0-2.3-.6-3-1.5H9C8.3 16.4 7.2 17 6 17a4 4 0 0 1-4-4 5 5 0 0 1 5-5z"/><path d="M7.5 11v4M5.5 13h4M16.5 11.5h.01M18.5 14h.01"/></symbol>
+<symbol id="pi-cart" viewBox="0 0 24 24"><path d="M3 4h2.5l2.2 11a1.8 1.8 0 0 0 1.8 1.4h8.4a1.8 1.8 0 0 0 1.8-1.4L21 8H6"/><circle cx="10" cy="20.5" r="1.3"/><circle cx="17.5" cy="20.5" r="1.3"/></symbol>
+<symbol id="pi-file" viewBox="0 0 24 24"><path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6M9 12h6"/></symbol>
 <symbol id="pi-help" viewBox="0 0 24 24"><path d="M4 18H2v-7a10 10 0 0 1 20 0v7h-4v-7h4M2 11h4v7H2m18 0v3h-6"/></symbol>
-<symbol id="pi-user" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M3 22v-3a9 9 0 0 1 18 0v3"/></symbol>
-<symbol id="pi-book" viewBox="0 0 24 24"><path d="M12 4v17M12 4C8 1 3 2 2 3v16c3-2 7-1 10 2 3-3 7-4 10-2V3c-1-1-6-2-10 1Z"/></symbol>
-<symbol id="pi-logout" viewBox="0 0 24 24"><path d="M9 4H4v16h5M12 12h9m-4-4 4 4-4 4"/></symbol>
-<symbol id="pi-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></symbol>
-<symbol id="pi-moon" viewBox="0 0 24 24"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></symbol>
+<symbol id="pi-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-3.8 3.8-5.7 7.5-5.7s6.7 1.9 7.5 5.7"/></symbol>
+<symbol id="pi-book" viewBox="0 0 24 24"><path d="M6 3h8.5L19 7.5V21H6z"/><path d="M14.5 3v4.5H19M9 12h6M9 15.5h6"/></symbol>
+<symbol id="pi-logout" viewBox="0 0 24 24"><path d="M9 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H9M15.5 8l4 4-4 4M19.5 12H9.5"/></symbol>
+<symbol id="pi-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2L19 19M19 5l-1.8 1.8M6.8 17.2L5 19"/></symbol>
+<symbol id="pi-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></symbol>
 <symbol id="pi-language" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+<symbol id="pi-ticket" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></symbol>
+<symbol id="pi-ai" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 15.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></symbol>
+<symbol id="pi-monitor" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/></symbol>
 </defs></svg>
 <div class="p-app">
 <aside class="p-sidebar" aria-label="{{t .Lang "navLabel"}}">
@@ -42,15 +45,15 @@
 {{if .PortalClientURL}}<a href="{{.PortalClientURL}}"{{if eq .PortalActive "client"}} aria-current="page"{{end}}><svg><use href="#pi-download"/></svg>{{t .Lang "client"}}</a>{{end}}
 {{if .PortalShopURL}}<a href="{{.PortalShopURL}}"{{if eq .PortalActive "shop"}} aria-current="page"{{end}}><svg><use href="#pi-cart"/></svg>{{t .Lang "shop"}}</a>{{end}}
 <a href="/u#orders" data-view-link="orders"{{if eq .PortalActive "orders"}} aria-current="page"{{end}}><svg><use href="#pi-file"/></svg>{{t .Lang "orders"}}</a>
-{{if .PortalTicketsURL}}<a href="{{.PortalTicketsURL}}"{{if eq .PortalActive "tickets"}} aria-current="page"{{end}}><svg><use href="#pi-help"/></svg>{{t .Lang "tickets"}}</a>{{end}}
-{{if .PortalAIURL}}<a href="{{.PortalAIURL}}"{{if eq .PortalActive "assistant"}} aria-current="page"{{end}}><svg><use href="#pi-help"/></svg>{{t .Lang "assistant"}}</a>{{end}}
+{{if .PortalTicketsURL}}<a href="{{.PortalTicketsURL}}"{{if eq .PortalActive "tickets"}} aria-current="page"{{end}}><svg><use href="#pi-ticket"/></svg>{{t .Lang "tickets"}}</a>{{end}}
+{{if .PortalAIURL}}<a href="{{.PortalAIURL}}"{{if eq .PortalActive "assistant"}} aria-current="page"{{end}}><svg><use href="#pi-ai"/></svg>{{t .Lang "assistant"}}</a>{{end}}
 <a href="/u#help" data-view-link="help"><svg><use href="#pi-book"/></svg>{{t .Lang "help"}}</a>
 {{end}}
 </nav>
 <div class="p-side-bottom">{{if .PortalGuest}}<a href="/u/login"><svg><use href="#pi-user"/></svg>{{t .Lang "loginRegister"}}</a><span class="mute">{{t .Lang "loginRenewHint"}}</span>{{else}}<a class="p-account-card" href="/u#account" data-view-link="account" aria-label="{{t .Lang "account"}}"{{if eq .PortalActive "account"}} aria-current="page"{{end}}><span class="p-account-icon"><svg><use href="#pi-user"/></svg>{{if avatarURL .Email}}<img data-avatar src="{{avatarURL .Email}}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">{{end}}</span><span class="p-account-label"><b>{{t .Lang "account"}}</b><small title="{{if .Email}}{{.Email}}{{else}}{{.Username}}{{end}}">{{if .Email}}{{.Email}}{{else}}{{.Username}}{{end}}</small></span></a><button class="p-sidebar-logout" data-portal-logout type="button"><svg><use href="#pi-logout"/></svg>{{t .Lang "logout"}}</button>{{end}}</div>
 </aside>
 <div class="p-workspace">
-<header class="p-header"><a class="p-mobile-brand" href="{{if .PortalGuest}}/u/shop{{else}}/u{{end}}"><img src="/favicon.ico" alt="">{{.Title}}</a><span class="p-breadcrumb">{{if .PortalGuest}}{{t .Lang "service"}}{{else}}{{t .Lang "userCenter"}}{{end}} <span>/</span> <b id="p-current-title">{{.PortalPageTitle}}</b></span><div class="p-header-tools"><label class="p-language" for="p-language"><svg aria-hidden="true"><use href="#pi-language"/></svg><span class="sr-only">{{t .Lang "language"}}</span><select id="p-language" aria-label="{{t .Lang "language"}}"><option value="zh-CN"{{if eq .Lang "zh-CN"}} selected{{end}}>中文</option><option value="en"{{if eq .Lang "en"}} selected{{end}}>EN</option></select></label><button class="p-theme-toggle" type="button" data-theme-toggle aria-label="{{t .Lang "theme"}}"><svg aria-hidden="true"><use href="#pi-moon"/></svg><span class="sr-only" data-theme-label>{{t .Lang "dark"}}</span></button></div>{{if .PortalGuest}}<a class="p-avatar" href="/u/login" aria-label="{{t .Lang "login"}}"><svg><use href="#pi-user"/></svg></a>{{else}}<details class="p-user-menu"><summary class="p-avatar" role="button" aria-label="{{t .Lang "accountMenu"}}" title="{{t .Lang "accountMenu"}}"><svg><use href="#pi-user"/></svg>{{if avatarURL .Email}}<img data-avatar src="{{avatarURL .Email}}" alt="" referrerpolicy="no-referrer" decoding="async">{{end}}</summary><div class="p-user-menu-panel" aria-label="{{t .Lang "accountActions"}}"><div class="p-user-menu-identity"><b title="{{.Username}}">{{.Username}}</b>{{if .Email}}<small title="{{.Email}}">{{.Email}}</small>{{end}}</div><a href="/u#account"><svg><use href="#pi-user"/></svg>{{t .Lang "account"}}</a><a href="/u#orders"><svg><use href="#pi-file"/></svg>{{t .Lang "orders"}}</a>{{if .PortalTicketsURL}}<a href="{{.PortalTicketsURL}}"><svg><use href="#pi-help"/></svg>{{t .Lang "tickets"}}</a>{{end}}<button type="button" data-portal-logout><svg><use href="#pi-logout"/></svg>{{t .Lang "logout"}}</button></div></details>{{end}}</header>
+<header class="p-header"><a class="p-mobile-brand" href="{{if .PortalGuest}}/u/shop{{else}}/u{{end}}"><img src="/favicon.ico" alt="">{{.Title}}</a><span class="p-breadcrumb">{{if .PortalGuest}}{{t .Lang "service"}}{{else}}{{t .Lang "userCenter"}}{{end}} <span>/</span> <b id="p-current-title">{{.PortalPageTitle}}</b></span><div class="p-header-tools"><label class="p-language" for="p-language"><svg aria-hidden="true"><use href="#pi-language"/></svg><span class="sr-only">{{t .Lang "language"}}</span><select id="p-language" aria-label="{{t .Lang "language"}}"><option value="zh-CN"{{if eq .Lang "zh-CN"}} selected{{end}}>中文</option><option value="en"{{if eq .Lang "en"}} selected{{end}}>EN</option></select></label><div class="p-appearance" role="group" aria-label="{{t .Lang "appearance"}}" data-theme-switch><button type="button" data-theme-mode="light" aria-pressed="false" title="{{t .Lang "lightMode"}}"><svg aria-hidden="true"><use href="#pi-sun"/></svg><span class="sr-only">{{t .Lang "lightMode"}}</span></button><button type="button" data-theme-mode="dark" aria-pressed="false" title="{{t .Lang "darkMode"}}"><svg aria-hidden="true"><use href="#pi-moon"/></svg><span class="sr-only">{{t .Lang "darkMode"}}</span></button><button type="button" data-theme-mode="system" aria-pressed="true" title="{{t .Lang "systemMode"}}"><svg aria-hidden="true"><use href="#pi-monitor"/></svg><span class="sr-only">{{t .Lang "systemMode"}}</span></button></div></div>{{if .PortalGuest}}<a class="p-avatar" href="/u/login" aria-label="{{t .Lang "login"}}"><svg><use href="#pi-user"/></svg></a>{{else}}<details class="p-user-menu"><summary class="p-avatar" role="button" aria-label="{{t .Lang "accountMenu"}}" title="{{t .Lang "accountMenu"}}"><svg><use href="#pi-user"/></svg>{{if avatarURL .Email}}<img data-avatar src="{{avatarURL .Email}}" alt="" referrerpolicy="no-referrer" decoding="async">{{end}}</summary><div class="p-user-menu-panel" aria-label="{{t .Lang "accountActions"}}"><div class="p-user-menu-identity"><b title="{{.Username}}">{{.Username}}</b>{{if .Email}}<small title="{{.Email}}">{{.Email}}</small>{{end}}</div><a href="/u#account"><svg><use href="#pi-user"/></svg>{{t .Lang "account"}}</a><a href="/u#orders"><svg><use href="#pi-file"/></svg>{{t .Lang "orders"}}</a>{{if .PortalTicketsURL}}<a href="{{.PortalTicketsURL}}"><svg><use href="#pi-ticket"/></svg>{{t .Lang "tickets"}}</a>{{end}}<button type="button" data-portal-logout><svg><use href="#pi-logout"/></svg>{{t .Lang "logout"}}</button></div></details>{{end}}</header>
 <main class="p-main" id="p-main" tabindex="-1">
 {{end}}
 
@@ -74,8 +77,8 @@
 {{if .PortalClientURL}}<a href="{{.PortalClientURL}}"><svg><use href="#pi-download"/></svg>{{t .Lang "client"}}</a>{{end}}
 {{if .PortalShopURL}}<a href="{{.PortalShopURL}}"><svg><use href="#pi-cart"/></svg>{{t .Lang "shop"}}</a>{{end}}
 <a href="/u#orders" data-view-link="orders"><svg><use href="#pi-file"/></svg>{{t .Lang "orders"}}</a>
-{{if .PortalTicketsURL}}<a href="{{.PortalTicketsURL}}"><svg><use href="#pi-help"/></svg>{{t .Lang "tickets"}}</a>{{end}}
-{{if .PortalAIURL}}<a href="{{.PortalAIURL}}"><svg><use href="#pi-help"/></svg>{{t .Lang "assistant"}}</a>{{end}}
+{{if .PortalTicketsURL}}<a href="{{.PortalTicketsURL}}"><svg><use href="#pi-ticket"/></svg>{{t .Lang "tickets"}}</a>{{end}}
+{{if .PortalAIURL}}<a href="{{.PortalAIURL}}"><svg><use href="#pi-ai"/></svg>{{t .Lang "assistant"}}</a>{{end}}
 <a href="/u#help" data-view-link="help"><svg><use href="#pi-book"/></svg>{{t .Lang "help"}}</a>
 <a href="/u#account" data-view-link="account"><svg><use href="#pi-user"/></svg>{{t .Lang "account"}}</a>
 </nav>

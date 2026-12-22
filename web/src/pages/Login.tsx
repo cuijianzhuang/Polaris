@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, LOGIN_INFO, get, post, setToken, takeOAuthResult } from '../api'
 import { Icon } from '../components/Icons'
 import LangToggle from '../components/LangToggle'
+import AppearanceSwitch from '../components/AppearanceSwitch'
+import './Login.css'
 import { GlassButton, GlassCard, GlassTabs, GlassFieldInput } from '../components/glass'
 import { t } from '../i18n'
 import { useBrand } from '../brand'
@@ -15,6 +17,18 @@ export function LoginBg() {
   return (
     <div className="login-bg" aria-hidden="true">
       <i className="b1" /><i className="b2" /><i className="b3" /><i className="dots" />
+    </div>
+  )
+}
+
+// Appearance (light / dark / follow-system) and language, pinned to the
+// corner of every sign-in state so the choice is reachable before login
+// and shared with the panel and user center (polaris.theme).
+export function LoginTools() {
+  return (
+    <div className="login-tools">
+      <AppearanceSwitch themesOK />
+      <LangToggle />
     </div>
   )
 }
@@ -264,7 +278,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
     : step === 'mail' ? 'mail' : step === 'reset' ? 'reset' : step === 'password' ? 'password' : null
   const submitBusy = pending !== null && pending === submitKey
 
-  if (accountRecovery) return <div className="login"><LoginBg /><GlassCard className="login-mini-card p-8"><form className="login-form" onSubmit={async(e)=>{
+  if (accountRecovery) return <><LoginTools /><div className="login"><LoginBg /><GlassCard className="login-mini-card p-8"><form className="login-form" onSubmit={async(e)=>{
     e.preventDefault();setPending('recovery');setErr('')
     try {await post('/auth/account-recovery',{username,code:accountCode,password:newPassword});setRecovered(true);setAccountCode('');setPassword('');setNewPassword('');setNewPasswordAgain('');setAccountRecovery(false)} catch(e){setErr(e instanceof Error?e.message:String(e))} finally {setPending(null)}
   }}>
@@ -278,7 +292,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
     {err&&<div className="note bad">{err}</div>}
     <GlassButton material="tinted" size="lg" className="w-full" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || newPassword.length<8 || newPassword!==newPasswordAgain || !username || !accountCode} type="submit">{pending === 'recovery' && <span className="spinner" />}{t('重置并撤销旧登录凭据')}</GlassButton>
     <GlassButton size="lg" className="w-full" disabled={busy} type="button" onClick={()=>{setAccountRecovery(false);setErr('');setAccountCode('');setNewPassword('');setNewPasswordAgain('')}}>{t('返回登录')}</GlassButton>
-  </form></GlassCard></div>
+  </form></GlassCard></div></>
 
   if (tg) {
     return <TelegramWait req={tg} onDone={(user, error) => { setTg(null); if (user) onLogin(user); else if (error) setErr(error) }} />
@@ -286,6 +300,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
 
   if (regPending) {
     return (
+      <><LoginTools />
       <div className="login">
         <LoginBg />
         <GlassCard className="login-mini-card p-8">
@@ -300,12 +315,13 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
           <GlassButton material="tinted" size="lg" className="w-full" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" disabled={busy || !confirmName.trim()}>{pending === 'confirm' ? <><span className="spinner" />{t('登录中…')}</> : t('确认并完成注册')}</GlassButton>
         </form>
         </GlassCard>
-      </div>
+      </div></>
     )
   }
 
   if (ticket) {
     return (
+      <><LoginTools />
       <div className="login">
         <LoginBg />
         <GlassCard className="login-mini-card p-8">
@@ -321,7 +337,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
           <GlassButton material="tinted" size="lg" className="w-full" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} type="submit" disabled={busy || totp.length < 6}>{pending === 'ticket' ? <><span className="spinner" />{t('登录中…')}</> : t('登录')}</GlassButton>
         </form>
         </GlassCard>
-      </div>
+      </div></>
     )
   }
 
@@ -342,6 +358,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
   )
 
   return (
+    <><LoginTools />
     <div className="login login-home">
       <aside className="login-visual">
         <div className="login-visual-brand">
@@ -365,7 +382,6 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
         <GlassCard className="login-card p-[clamp(24px,3.2vw,38px)]">
         <form className="login-form" onSubmit={onSubmit}>
  {recovered && <div className="note">{t('账号已恢复，请用新密码登录，并重新设置通行密钥和二次验证。')}</div>}
-          <div className="row login-card-brand"><LangToggle /></div>
           {view === 'register' ? (
             <>
               <div className="login-form-copy"><h2>{t('创建账号')}</h2><p>{t('注册用户只能管理自己的节点。')}</p></div>
@@ -412,8 +428,8 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
               {step === 'account' && (
                 <>
                   {anyGithub && <GlassButton size="lg" className="w-full" type="button" disabled={busy} onClick={githubAnyLogin} icon={pending === 'github' ? <span className="spinner" /> : <Icon.GitHub />} iconPosition="start">{t('使用 GitHub 登录')}</GlassButton>}
-                  {sso.map((p) => <GlassButton key={p.id} size="lg" className="w-full" type="button" disabled={busy} onClick={() => ssoAnyLogin(p.id)} icon={pending === 'sso:' + p.id ? <span className="spinner" /> : <Icon.Lock />} iconPosition="start">{t('使用 {name} 登录', { name: p.name })}</GlassButton>)}
-                  {anyPasskey && passkeysSupported() && <GlassButton size="lg" className="w-full" type="button" disabled={busy} onClick={passkeyAnyLogin} icon={pending === 'passkey' ? <span className="spinner" /> : <Icon.Lock />} iconPosition="start">{t('使用通行密钥登录')}</GlassButton>}
+                  {sso.map((p) => <GlassButton key={p.id} size="lg" className="w-full" type="button" disabled={busy} onClick={() => ssoAnyLogin(p.id)} icon={pending === 'sso:' + p.id ? <span className="spinner" /> : <Icon.LoginSso />} iconPosition="start">{t('使用 {name} 登录', { name: p.name })}</GlassButton>)}
+                  {anyPasskey && passkeysSupported() && <GlassButton size="lg" className="w-full" type="button" disabled={busy} onClick={passkeyAnyLogin} icon={pending === 'passkey' ? <span className="spinner" /> : <Icon.LoginPasskey />} iconPosition="start">{t('使用通行密钥登录')}</GlassButton>}
                   {passkey && <button className="link small" type="button" disabled={busy} onClick={() => { setAccountRecovery(true); setErr('') }}>{t('无法使用通行密钥？恢复账号')}</button>}
                   {telegram && <GlassButton size="lg" className="w-full" type="button" disabled={busy} onClick={telegramLogin} icon={pending === 'telegram' ? <span className="spinner" /> : <Icon.Telegram />} iconPosition="start">{t('使用 Telegram 登录')}</GlassButton>}
                   {anyThirdParty && <div className="or"><span>{t('或')}</span></div>}
@@ -482,7 +498,7 @@ export default function Login({ onLogin }: { onLogin: (user: string) => void }) 
         </form>
         </GlassCard>
       </section>
-    </div>
+    </div></>
   )
 }
 
@@ -517,6 +533,7 @@ function TelegramWait({ req, onDone }: { req: TGRequest; onDone: (user?: string,
     return () => { stop = true; clearInterval(tick) }
   }, [req])
   return (
+    <><LoginTools />
     <div className="login">
       <LoginBg />
       <GlassCard className="login-mini-card tgwait p-8">
@@ -534,6 +551,6 @@ function TelegramWait({ req, onDone }: { req: TGRequest; onDone: (user?: string,
         </div>
         <div className="note">{t('仅已绑定的 Telegram 管理员可用；节点管理员登录后只能看到分配给自己的节点。')}</div>
       </GlassCard>
-    </div>
+    </div></>
   )
 }

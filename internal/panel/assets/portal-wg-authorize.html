@@ -30,6 +30,18 @@ dl{margin:0 0 20px;display:grid;gap:10px}.row{display:flex;justify-content:space
 #wg-result{text-align:center}[hidden]{display:none!important}
 @media(max-width:480px){header{height:64px;padding:0 20px}.card{padding:26px 22px;border-radius:16px}main{margin:28px auto}}
 body{font-family:var(--ui-font)}.card{border-radius:var(--ui-radius-card)}button{border-radius:var(--ui-radius-control)}
+
+/* Apple UI batch 2d: same card/capsule language as the login states. */
+body{background:radial-gradient(720px 420px at 50% -12%,color-mix(in srgb,var(--pri) 10%,transparent),transparent 70%),var(--bg)}
+header{border-bottom:0;background:transparent}
+.card{border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:18px;box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 4%,transparent),0 18px 48px color-mix(in srgb,var(--ink) 8%,transparent)}
+h1{font-size:28px;font-weight:700;letter-spacing:-.03em}
+.btn{border-radius:999px;box-shadow:0 6px 18px color-mix(in srgb,var(--pri) 32%,transparent)}
+.btn:not(:disabled):active{transform:scale(.985)}
+.btn:disabled::before{content:"";width:14px;height:14px;flex:none;border-radius:50%;border:2px solid color-mix(in srgb,currentColor 35%,transparent);border-top-color:currentColor;animation:btn-spin .7s linear infinite}
+@keyframes btn-spin{to{transform:rotate(360deg)}}
+.notice{border-radius:14px;background:color-mix(in srgb,var(--pri) 9%,var(--card))}
+@media(max-width:480px){.card{border-radius:18px;padding:24px 20px}main{margin:14px auto}}
 </style></head><body>
 <header><a class="brand" href="/u"><img src="/favicon.ico" alt=""><span>{{.Title}}</span></a></header>
 <main><div class="card">
