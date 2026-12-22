@@ -1,0 +1,177 @@
+/* === Apple UI batch 2c: settings page polish ===
+   Everything is scoped under .settings (the settings page root) so this
+   file never fights console.css / styles.css (batch 2a) or the inbound
+   drawer skin (batch 2b). Colours come from the batch-1 tokens only, so
+   dark mode and the non-default styles adapt automatically. Skin only:
+   no field, default, save logic or route changes. */
+
+/* ---- Section nav: iOS inset grouped list with icon tiles ---- */
+.settings { gap: 32px; grid-template-columns: 220px minmax(0, 1fr); }
+.settings .snav {
+  gap: 2px; padding: 6px;
+  background: var(--card); border: 1px solid var(--line-2); border-radius: 18px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.04), 0 12px 32px -16px rgba(0,0,0,.10);
+}
+.settings .snav-item {
+  position: relative; gap: 11px; padding: 8px 10px; border: 0; border-radius: 12px;
+  color: var(--ink); min-height: 48px;
+}
+.settings .snav-item svg {
+  width: 17px; height: 17px; padding: 5px; box-sizing: content-box;
+  border-radius: 7px; color: #fff; background: var(--faint);
+}
+/* iOS Settings-style tile colours, cycled per section. */
+.settings .snav-item:nth-child(6n+1) svg { background: #8E8E93; }
+.settings .snav-item:nth-child(6n+2) svg { background: #34C759; }
+.settings .snav-item:nth-child(6n+3) svg { background: #007AFF; }
+.settings .snav-item:nth-child(6n+4) svg { background: #FF9500; }
+.settings .snav-item:nth-child(6n+5) svg { background: #AF52DE; }
+.settings .snav-item:nth-child(6n+6) svg { background: #FF2D55; }
+.settings .snav-item b { font-size: 13.5px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings .snav-item small {
+  display: block; font-size: 11px; color: var(--mute); margin-top: 1px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.settings .snav-item::after {
+  content: '›'; margin-left: auto; flex: none;
+  color: var(--faint); font-size: 16px; line-height: 1;
+}
+.settings .snav-item:hover { background: var(--soft); border-color: transparent; }
+.settings .snav-item.on { background: var(--pri-soft); color: var(--pri-ink); }
+.settings .snav-item.on small { color: color-mix(in srgb, var(--pri-ink) 72%, transparent); }
+
+/* ---- Cards: grouped sections, clear title / hint hierarchy ---- */
+.settings .spane { gap: 20px; }
+.settings .spane .card { padding: 22px 24px; border-radius: 18px; }
+.settings .spane .card h2 { font-size: 17px; font-weight: 650; letter-spacing: -.014em; }
+.settings .spane .card h3 { font-size: 14px; font-weight: 600; }
+.settings .sub { color: var(--mute); font-size: 13px; line-height: 1.55; }
+.settings .hint { font-size: 12px; line-height: 1.55; color: var(--mute); }
+.settings .note { border: 0; border-radius: 12px; padding: 11px 14px; }
+.settings .kv { gap: 0; font-size: 13px; }
+.settings .kv dt, .settings .kv dd { padding: 9px 0; border-bottom: 1px solid var(--line-2); }
+.settings .kv dt:last-of-type, .settings .kv dd:last-of-type { border-bottom: 0; }
+
+/* ---- Fields: grey-filled, borderless inputs ---- */
+.settings .field { gap: 7px; }
+.settings .lbl { font-size: 13px; font-weight: 600; color: var(--ink); }
+.settings .form-grid { gap: 16px 18px; }
+.settings .input, .settings select.input, .settings textarea.input {
+  border: 0; border-radius: 12px; background: var(--soft);
+  min-height: 42px; padding: 0 13px; font-size: 13.5px; box-shadow: none;
+}
+.settings textarea.input { padding: 11px 13px; }
+.settings .input:hover:not(:focus) { border: 0; background: color-mix(in srgb, var(--soft) 82%, var(--ink) 5%); }
+.settings .input:focus {
+  border: 0; background: var(--card);
+  box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--pri) 32%, transparent);
+}
+.settings .gselect { border-radius: 12px; background: var(--soft); box-shadow: none; }
+
+/* ---- Toggle / checkbox rows: inset grouped rows with hairlines ---- */
+.settings .toggle {
+  min-height: 50px; padding: 7px 2px; font-size: 13.5px; color: var(--ink);
+  border-bottom: 1px solid var(--line-2);
+}
+.settings .toggle > span, .settings .toggle > div { min-width: 0; line-height: 1.5; }
+.settings .chk { min-height: 44px; font-size: 13.5px; color: var(--ink); }
+.settings .chk input { width: 20px; height: 20px; border-radius: 6px; flex: none; }
+
+/* iOS switch: never regress the 46x44 touch target (batch-1 passkeys
+   lesson). Desktop keeps the 46x28 visual track; coarse pointers get a
+   46x44 transparent button with the 46x28 track on ::before. Restated
+   here, scoped, so a future global tweak cannot shrink settings rows. */
+.settings .switch { width: 46px; height: 28px; border-radius: 999px; }
+@media (max-width: 760px), (pointer: coarse) {
+  .settings .switch, .settings .switch.on { width: 46px; height: 44px; background: transparent; }
+  .settings .switch::before {
+    content: ''; position: absolute; left: 0; right: 0; top: 8px; height: 28px;
+    border-radius: 999px; background: color-mix(in srgb, var(--faint) 42%, transparent);
+    transition: background-color .2s var(--ease);
+  }
+  .settings .switch.on::before { background: var(--ok); }
+  .settings .switch::after { top: 10px; }
+}
+
+/* ---- Segmented controls: iOS grey track, white thumb ---- */
+.settings .spane .seg {
+  gap: 2px; padding: 2px; border: 0; border-radius: 10px; background: var(--soft);
+}
+/* The appearance mode seg carries a legacy "fixed" marker class, which
+   Tailwind's utilities (glass.css) turn into position:fixed, pulling the
+   control over its label. Keep it in flow. */
+.settings .spane .seg.fixed { position: static; }
+.settings .spane .seg .opt {
+  min-height: 34px; padding: 5px 12px; border: 0; border-radius: 8px;
+  background: transparent; box-shadow: none; text-align: center;
+  font-size: 13px; font-weight: 500; color: var(--ink-2);
+}
+.settings .spane .seg .opt:hover:not(:disabled):not(.on) { background: transparent; border: 0; color: var(--ink); }
+.settings .spane .seg .opt.on {
+  background: var(--card); color: var(--ink); font-weight: 600;
+  box-shadow: 0 2px 6px rgba(0,0,0,.10), 0 0 1px rgba(0,0,0,.10);
+}
+.settings .spane .seg .opt:disabled { background: transparent; border: 0; color: var(--faint); }
+.settings .spane .seg-mini { border: 0; border-radius: 9px; background: var(--soft); padding: 2px; }
+.settings .spane .seg-mini button { border-radius: 7px; padding: 4px 12px; }
+.settings .spane .seg-mini button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+
+/* ---- Disclosures: grouped rows with a chevron ---- */
+.settings .settings-disclosure { border-top: 1px solid var(--line-2); }
+.settings .settings-disclosure > summary {
+  display: flex; align-items: center; gap: 8px; list-style: none;
+  padding: 13px 2px; font-size: 13.5px; font-weight: 550; color: var(--ink);
+  min-height: 44px; box-sizing: border-box;
+}
+.settings .settings-disclosure > summary::-webkit-details-marker { display: none; }
+.settings .settings-disclosure > summary::after {
+  content: '›'; margin-left: auto; color: var(--faint); font-size: 16px; line-height: 1;
+  transition: transform .2s var(--ease);
+}
+.settings .settings-disclosure[open] > summary::after { transform: rotate(90deg); }
+.settings details.card.settings-disclosure { border-top: 1px solid var(--line-2); }
+.settings details.card.settings-disclosure > summary { padding: 2px; font-size: 15px; font-weight: 600; }
+
+/* ---- Save bar: frosted capsule bar pinned to the card bottom ---- */
+.settings .settings-savebar {
+  border-top: 0; padding: 12px 14px; margin: 4px -14px -8px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--card) 90%, transparent);
+  backdrop-filter: saturate(1.8) blur(18px);
+  -webkit-backdrop-filter: saturate(1.8) blur(18px);
+  box-shadow: 0 -1px 0 var(--line-2), 0 10px 28px -14px rgba(0,0,0,.22);
+}
+.settings .settings-savebar .hint { font-size: 12.5px; }
+.settings .settings-savebar .btn { min-height: 38px; padding: 0 20px; font-weight: 600; }
+
+/* ---- Danger actions: restrained red, no filled blocks by default ---- */
+.settings .btn.danger:not(.solid) { color: var(--bad-ink); background: var(--bad-bg); }
+.settings .btn.danger:not(.solid):hover { background: color-mix(in srgb, var(--bad-bg) 70%, var(--bad) 14%); border-color: transparent; }
+.settings .btn.danger.solid { background: var(--bad); border-color: transparent; }
+
+/* ---- Appearance sub-card bits ---- */
+.settings .appearance-local {
+  border: 0; border-radius: 999px; padding: 4px 10px; background: var(--soft);
+}
+.settings .appearance .style-card { border-radius: 14px; border-color: var(--line-2); }
+.settings .appearance .style-card.on { border-color: var(--pri); background: var(--pri-soft); }
+.settings .appearance .accent-swatch { border-radius: 12px; border-color: var(--line-2); min-height: 42px; }
+.settings .appearance .accent-swatch.on { border-color: var(--pri); background: var(--pri-soft); color: var(--ink); }
+
+/* ---- Mobile: nav becomes a capsule strip, rows keep 44px targets ---- */
+@media (max-width: 760px) {
+  .settings { gap: 14px; grid-template-columns: minmax(0, 1fr); }
+  .settings .snav {
+    flex-direction: row; margin: 0; padding: 4px; border-radius: 999px;
+    background: var(--soft); border: 0; box-shadow: none;
+  }
+  .settings .snav-item { min-height: 44px; padding: 6px 14px; border-radius: 999px; gap: 8px; }
+  .settings .snav-item svg { width: 15px; height: 15px; padding: 4px; border-radius: 6px; }
+  .settings .snav-item small, .settings .snav-item::after { display: none; }
+  .app .settings .snav-item.on { background: var(--card); color: var(--ink); box-shadow: 0 2px 6px rgba(0,0,0,.10); }
+  .settings .spane .card { padding: 18px 16px; }
+  .settings .settings-savebar { margin: 4px -6px -4px; padding: 10px 12px; }
+  .settings .settings-savebar .btn { min-height: 44px; }
+  .settings .spane .seg .opt { min-height: 40px; }
+  .settings .input, .settings select.input { min-height: 44px; font-size: 16px; }
+}

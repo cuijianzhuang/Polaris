@@ -25,6 +25,7 @@ import { Cluster, OperationalHealth } from './settings/Cluster'
 import { MailSettings } from './settings/MailSettings'
 import { DefaultVersion, Updates } from './settings/Updates'
 import AISettings from './settings/AISettings'
+import './settings/Settings.css'
 
 const settingTabs = [
   { id: 'general', label: t('常规'), hint: t('访问地址、标题、默认内核'), icon: <Icon.Gear /> },
