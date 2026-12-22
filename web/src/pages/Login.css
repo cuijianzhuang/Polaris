@@ -57,6 +57,11 @@
 .login .seg { display:flex; gap:2px; padding:3px; border:0; border-radius:999px; background:color-mix(in srgb,var(--ink) 8%,transparent); }
 .login .seg .opt { flex:1; min-height:38px; border:0; border-radius:999px; background:transparent; color:var(--mute); font:inherit; font-weight:550; cursor:pointer; transition:background-color .16s ease,color .16s ease,box-shadow .16s ease; }
 .login .seg .opt.on { background:var(--card); color:var(--ink); box-shadow:0 1px 4px color-mix(in srgb,var(--ink) 18%,transparent); }
+/* Dark: raised #636366 segmented thumb; focused/autofilled fields keep an
+   Apple fill surface instead of the card colour (or pure black). */
+html[data-mode="dark"] .login .seg .opt.on { background:#636366; color:#FFFFFF; box-shadow:0 1px 4px rgba(0,0,0,.35); }
+html[data-mode="dark"] .login :is(input.input,select.input,textarea.input):focus { background:var(--soft); }
+html[data-mode="dark"] .login input:-webkit-autofill,html[data-mode="dark"] .login input:-webkit-autofill:hover,html[data-mode="dark"] .login input:-webkit-autofill:focus { -webkit-box-shadow:0 0 0 1000px var(--soft-2) inset; box-shadow:0 0 0 1000px var(--soft-2) inset; }
 
 /* Telegram wait */
 .login .tgwait-code { color:var(--pri); font-variant-numeric:tabular-nums; }

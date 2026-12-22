@@ -115,6 +115,14 @@
 .settings .spane .seg-mini { border: 0; border-radius: 9px; background: var(--soft); padding: 2px; }
 .settings .spane .seg-mini button { border-radius: 7px; padding: 4px 12px; }
 .settings .spane .seg-mini button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+/* Dark segmented thumb is the raised #636366 grey (iOS dark), not the
+   #1C1C1E card colour sunken into the fill track; focused fields keep
+   the fill instead of blending into the card. */
+html[data-mode="dark"] .settings .spane .seg .opt.on,
+html[data-mode="dark"] .settings .spane .seg-mini button.on {
+  background: #636366; color: #FFFFFF; box-shadow: 0 1px 4px rgba(0,0,0,.35);
+}
+html[data-mode="dark"] .settings .input:focus { background: var(--soft); }
 
 /* ---- Disclosures: grouped rows with a chevron ---- */
 .settings .settings-disclosure { border-top: 1px solid var(--line-2); }

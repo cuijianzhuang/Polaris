@@ -1650,6 +1650,7 @@ html[data-style="midnight"] .bar > div { background:var(--pri); }
 .appearance-switch button:disabled { cursor: default; }
 .appearance-switch button:disabled:not(.on) { opacity: .5; }
 html[data-mode="dark"] .appearance-switch button.on { background: var(--ink-2); color: var(--bg); box-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
+html[data-mode="dark"] .appearance .seg .opt.on { background: #636366; color: #FFFFFF; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
 .side-account-tools > div { flex-wrap: wrap; justify-content: flex-end; }
 /* The popover is a .menu-list, whose generic button rule (padding
    8px 12px, min-height 36/44px) squeezed the capsule buttons to

@@ -168,6 +168,14 @@ html[data-mode="dark"] .tpl-cats .chip.on { background: var(--pri); color: var(-
 }
 .tpl-drawer .chk input { accent-color: var(--pri); }
 
+/* Dark segmented thumbs: raised #636366 grey, matching seg-mini, instead
+   of the card colour sunken into the fill track. */
+html[data-mode="dark"] :is(.ib-drawer, .tpl-drawer) .seg-core .opt.on,
+html[data-mode="dark"] .tpl-steps .step.cur,
+html[data-mode="dark"] .tpl-drawer .tab.on {
+  background: #636366; color: #FFFFFF; box-shadow: 0 1px 4px rgba(0,0,0,.35);
+}
+
 @media (max-width: 760px) {
   :is(.ib-drawer, .tpl-drawer) .fsec-b { padding: 14px 14px 16px; }
   .ib-drawer .fsec > summary { padding: 14px; }

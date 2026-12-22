@@ -71,6 +71,11 @@ input:focus{outline:none;border-color:var(--pri);background:var(--card);box-shad
 .code-row{border:1px solid transparent;border-radius:12px;background:color-mix(in srgb,var(--ink) 6%,transparent);backdrop-filter:none;-webkit-backdrop-filter:none}
 .code-row input{background:transparent}
 .code-row:focus-within{border-color:var(--pri);background:var(--card);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 18%,transparent)}
+/* Dark: raised #636366 segmented thumbs; focused/autofilled fields keep
+   the Apple fill instead of the card colour. */
+:root[data-mode="dark"] .tabs a[aria-current=page],:root[data-mode="dark"] .theme-switch button[aria-pressed="true"]{background:#636366;color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+:root[data-mode="dark"] input:focus,:root[data-mode="dark"] .code-row:focus-within{background:var(--soft)}
+:root[data-mode="dark"] input:-webkit-autofill,:root[data-mode="dark"] input:-webkit-autofill:hover,:root[data-mode="dark"] input:-webkit-autofill:focus{-webkit-box-shadow:0 0 0 1000px var(--ui-dark-card-2) inset;box-shadow:0 0 0 1000px var(--ui-dark-card-2) inset}
 .code-row button{font-weight:600}
 .btn{border-radius:999px;border-color:var(--pri);box-shadow:0 6px 18px color-mix(in srgb,var(--pri) 32%,transparent);font-weight:600}
 .btn:not(:disabled):hover{filter:brightness(1.07);transform:none}

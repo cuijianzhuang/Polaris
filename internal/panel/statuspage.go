@@ -474,6 +474,7 @@ main.pv-monitor{padding:34px 24px 48px}
 .pv-viewtabs{display:inline-flex;gap:2px;margin:16px 0 4px;background:var(--pv-card-2);border-radius:10px;padding:2px}
 .pv-viewtabs button{border:0;background:none;color:var(--pv-mute);border-radius:8px;padding:7px 16px;font-size:13px;min-height:36px}
 .pv-viewtabs button.on{background:var(--pv-card);color:var(--pv-ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12),0 1px 1px rgba(0,0,0,.06)}
+body.public-status[data-theme="dark"] .pv-viewtabs button.on{background:#636366;color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .svc-banner{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid var(--pv-line);border-radius:18px;box-shadow:var(--pv-glow);padding:16px 18px;margin:14px 0 18px;background:var(--pv-card)}
 .svc-banner strong{font-size:17px}
 .svc-banner span{color:var(--pv-mute);font-size:13px;white-space:nowrap}
@@ -507,7 +508,7 @@ main.pv-monitor{padding:34px 24px 48px}
 @media(max-width:1020px){.svc-row{grid-template-columns:1fr auto;grid-template-areas:"id up" "nets nets"}}
 @media(max-width:640px){.svc-row{grid-template-columns:1fr;grid-template-areas:"id" "nets" "up"}.svc-up{white-space:normal}}
 ` + statusCSS + `
-@media(prefers-color-scheme:dark){body.public-status:not([data-theme="light"]){background:#000;color-scheme:dark;background-image:none}.public-status:not([data-theme="light"]) .pv{--pv-card:#1c1c1e;--pv-card-2:#2c2c2e;--pv-line:rgba(255,255,255,.12);--pv-ink:#f5f5f7;--pv-mute:#aeaeb2;--pv-track:rgba(118,118,128,.32);--pv-green:#30d158;--pv-blue:#7aa7d9;--pv-yellow:#ff9f0a;--pv-orange:#ff7a1a;--pv-red:#ff453a;--pv-accent:#2997ff;--pv-purple:#a5a3e8;--pv-glow:0 1px 2px rgba(0,0,0,.4),0 12px 32px -16px rgba(0,0,0,.6)}}
+@media(prefers-color-scheme:dark){body.public-status:not([data-theme="light"]){background:#000;color-scheme:dark;background-image:none}.public-status:not([data-theme="light"]) .pv{--pv-card:#1c1c1e;--pv-card-2:#2c2c2e;--pv-line:rgba(255,255,255,.12);--pv-ink:#f5f5f7;--pv-mute:#aeaeb2;--pv-track:rgba(118,118,128,.32);--pv-green:#30d158;--pv-blue:#7aa7d9;--pv-yellow:#ff9f0a;--pv-orange:#ff7a1a;--pv-red:#ff453a;--pv-accent:#2997ff;--pv-purple:#a5a3e8;--pv-glow:0 1px 2px rgba(0,0,0,.4),0 12px 32px -16px rgba(0,0,0,.6)}.public-status:not([data-theme="light"]) .pv-viewtabs button.on,.public-status:not([data-theme="light"]) .pv-seg button.on{background:#636366;color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}}
 </style></head><body class="public-status"><template id="taiwan-flag">{{taiwanFlag}}</template><main class="pv pv-monitor">
 <header class="pv-dashboard-head"><div><div class="pv-eyebrow">POLARIS / STATUS</div><h1>{{.Title}}</h1></div><div class="pv-head-actions"><button class="pv-theme" type="button" id="theme" aria-pressed="false">切换深色</button></div></header>
 {{if not .ServiceOnly}}<nav class="pv-viewtabs" aria-label="视图切换"><button type="button" id="tab-service" class="on" aria-pressed="true">服务状态</button><button type="button" id="tab-monitor" aria-pressed="false">详细监控</button></nav>{{end}}
