@@ -226,7 +226,7 @@ export default function InboundFields({ draft, onChange, caps, allCaps, coreChoi
     <>
       {coreChoices && (
         <Field label={t('内核')}>
-          <div className="seg">
+          <div className="seg seg-core">
             {coreChoices.map((c) => (
               <button key={c.core} type="button" className={'opt' + (draft.core === c.core ? ' on' : '')} aria-pressed={draft.core === c.core}
                 onClick={() => onChange({ ...draft, core: c.core })}>

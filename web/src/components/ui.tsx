@@ -303,7 +303,7 @@ export function useEscape(onClose: () => void, enabled = true) {
 // or changed a field in it, dismissing it (backdrop, Esc, ✕) asks first, so a
 // stray tap does not throw the form away. Saving closes through onClose and
 // is never asked about.
-export function Drawer({ title, onClose, children, footer, wide }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+export function Drawer({ title, onClose, children, footer, wide, className }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; className?: string }) {
   const [closing, close] = useClosing(onClose)
   const confirm = useConfirm()
   const edited = useRef(false)
@@ -322,7 +322,7 @@ export function Drawer({ title, onClose, children, footer, wide }: { title: Reac
   const markEdited = (e: React.SyntheticEvent) => { if ((e.target as HTMLElement).closest?.('input:not([type=search]), textarea, select, [contenteditable]')) edited.current = true }
   return (
     <div className={'overlay' + (closing ? ' closing' : '')} onMouseDown={(e) => { if (e.target === e.currentTarget) void dismiss() }}>
-      <aside className={'drawer' + (wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} onInput={markEdited} onChange={markEdited}>
+      <aside className={'drawer' + (wide ? ' wide' : '') + (className ? ' ' + className : '')} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} onInput={markEdited} onChange={markEdited}>
         <div className="dhead"><h2>{title}</h2><GlassButton size="sm" className="dclose w-8 !px-0" aria-label={t('关闭')} onClick={() => { void dismiss() }} icon={<Icon.Close />} iconPosition="start" /></div>
         {children}
         {footer && <div className="dfoot">{footer}</div>}
@@ -407,8 +407,8 @@ export function PageHeader({ kicker, title, sub, children }: { kicker?: ReactNod
 // filters on the left, view/bulk actions on the right. When rows are
 // selected the page swaps the children for the bulk actions in place
 // instead of opening another bar.
-export function Toolbar({ label, children }: { label?: string; children: ReactNode }) {
-  return <div className="row list-toolbar toolbar" role="group" aria-label={label}>{children}</div>
+export function Toolbar({ label, children, className }: { label?: string; children: ReactNode; className?: string }) {
+  return <div className={'row list-toolbar toolbar' + (className ? ' ' + className : '')} role="group" aria-label={label}>{children}</div>
 }
 
 export function Field({ label, hint, children, full, htmlFor }: { label: ReactNode; hint?: ReactNode; children: ReactNode; full?: boolean; htmlFor?: string }) {

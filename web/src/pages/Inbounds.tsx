@@ -1,3 +1,4 @@
+import './Inbound.css'
 import SnellSetup from '../components/SnellSetup'
 import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glass'
 import { AIInbound } from '../components/AIAssistant'
@@ -540,7 +541,7 @@ function InboundDrawer({ nodes, editing, snellNode, onClose, onSaved, onDelete }
   }, editing ? t('已保存并下发') : t('入站已创建，正在下发'))
 
   return (
-    <Drawer title={editing ? t('编辑入站 · {tag}', { tag: editing.tag }) : t('新建入站')} onClose={onClose} footer={<>
+    <Drawer className="ib-drawer" title={editing ? t('编辑入站 · {tag}', { tag: editing.tag }) : t('新建入站')} onClose={onClose} footer={<>
       {editing && <GlassButton size="md" danger style={{ marginRight: 'auto' }} onClick={() => onDelete(editing)}>{t('删除')}</GlassButton>}
       {editing && <GlassButton size="md" disabled={busy} title={t('从面板连接这个入站（TCP，TLS / REALITY 再握手）')} onClick={() => run(async () => {
         const h = await post<InboundHealth>(`/inbounds/${editing.id}/probe`)
@@ -750,7 +751,7 @@ function MuxGroupsPanel({ nodes, inbounds, groups, presetNode, onChanged }: { no
   const fbLabel = (g: MuxGroup) => g.fallbackKind === 'external' || g.fallbackKind === 'local' ? g.fallbackTarget
     : g.fallbackKind === 'member' ? (inbounds.find((i) => i.id === g.fallbackInboundId)?.tag ?? '—') : t('不回落')
   return (
-    <div className="card" style={{ marginTop: 14 }}>
+    <div className="card ib-mux" style={{ marginTop: 14 }}>
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <b>{t('SNI 复用组（端口复用）')}</b>
@@ -889,7 +890,7 @@ export default function Inbounds() {
           <GlassButton size="md" disabled={!nodes.length} onClick={() => setSnellSetup(true)}>{t('Snell 入站')}</GlassButton>
           <GlassButton size="md" material="tinted" disabled={!nodes.length} onClick={() => {setSnellNode(undefined);setDrawer('new')}}>{t('+ 新建入站')}</GlassButton>
       </PageHeader>
-      <Toolbar label={t('筛选')}>
+      <Toolbar className="ib-toolbar" label={t('筛选')}>
         {sel.size > 0 ? (
           <>
             <b>{t('已选 {n} 个', { n: sel.size })}</b><span className="spacer" />
@@ -910,7 +911,7 @@ export default function Inbounds() {
           </>
         )}
       </Toolbar>
-      <div className="card flush scroll">
+      <div className="card flush scroll ib-list">
         {rows.length === 0 ? <Empty>{list.loading ? t('加载中…') : t('还没有入站')}</Empty> : (
           <table className="rtable">
             <thead><tr><th style={{ width: 32 }} onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={t('全选')} checked={rows.length > 0 && rows.every((i) => sel.has(i.id))}
