@@ -1,0 +1,135 @@
+/* Apple UI batch 2d — user center refinement layer.
+   Loaded after portal.css + portal-services.css and scoped to the
+   server-rendered portal (.p-app), so the public subscription page and
+   the admin SPA keep their own skins. It replaces the liquid-glass
+   material with the approved Apple language: #f5f5f7 ground, white
+   18px cards, system-blue capsule actions, grey filled inputs, pill
+   badges and a light-blue selected sidebar capsule. Dark mode rides
+   the same --bg/--card/--ink tokens portal.css already resolves. */
+
+/* ---- ground & shell ---- */
+body::before { background:radial-gradient(720px 420px at 50% -12%,color-mix(in srgb,var(--pri) 10%,transparent),transparent 70%); }
+.p-sidebar { background:color-mix(in srgb,var(--bg) 88%,var(--card)); backdrop-filter:blur(20px) saturate(1.4); -webkit-backdrop-filter:blur(20px) saturate(1.4); padding:22px 14px 16px; }
+.p-brand { font-size:19px; font-weight:650; letter-spacing:-.02em; padding:2px 10px; }
+.p-brand img,.p-mobile-brand img { border-radius:9px; }
+.p-sidebar nav { gap:2px; margin-top:24px; }
+.p-sidebar nav a,.p-side-bottom>a { min-height:40px; padding:9px 12px; border-radius:10px; font-size:14px; color:var(--ink); opacity:.78; }
+.p-sidebar nav a:hover,.p-side-bottom>a:hover { background:color-mix(in srgb,var(--ink) 5%,transparent); color:var(--ink); opacity:1; }
+.p-sidebar a[aria-current="page"] { background:color-mix(in srgb,var(--pri) 13%,transparent); color:var(--pri); font-weight:600; opacity:1; }
+.p-sidebar svg,.p-header svg,.p-bottom svg,.p-more svg { stroke-width:1.8; }
+.p-sidebar nav a svg,.p-side-bottom>a svg { width:19px; height:19px; }
+.p-side-bottom .p-account-card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 12px; opacity:1; }
+.p-account-icon { border-radius:50%; background:color-mix(in srgb,var(--pri) 14%,transparent); color:var(--pri); }
+.p-sidebar-logout { border-radius:10px; padding:9px 12px; }
+.p-header { background:color-mix(in srgb,var(--bg) 82%,transparent); backdrop-filter:blur(18px) saturate(1.4); -webkit-backdrop-filter:blur(18px) saturate(1.4); }
+.p-breadcrumb b { color:var(--ink); font-weight:600; }
+.p-main { padding:34px 36px 44px; }
+.p-heading { margin-bottom:24px; }
+.p-heading h1 { font-size:30px; font-weight:700; letter-spacing:-.03em; }
+.p-heading p { font-size:14px; }
+
+/* ---- appearance segmented control (light / dark / system) ---- */
+.p-appearance { display:inline-flex; align-items:center; gap:2px; padding:3px; border-radius:999px; background:color-mix(in srgb,var(--ink) 8%,transparent); }
+.p-appearance button { width:34px; height:30px; padding:0; border:0; border-radius:999px; background:transparent; color:var(--mute); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; transition:background-color .16s ease,color .16s ease,box-shadow .16s ease; }
+.p-appearance button svg { width:16px; height:16px; }
+.p-appearance button:hover { color:var(--ink); }
+.p-appearance button[aria-pressed="true"] { background:var(--card); color:var(--ink); box-shadow:0 1px 4px color-mix(in srgb,var(--ink) 18%,transparent); }
+.p-language { border:0; border-radius:999px; background:color-mix(in srgb,var(--ink) 8%,transparent); height:36px; }
+.p-avatar { border:0; background:color-mix(in srgb,var(--pri) 14%,transparent); color:var(--pri); }
+.p-user-menu-panel { border-radius:16px; padding:8px; box-shadow:0 16px 44px color-mix(in srgb,var(--ink) 16%,transparent); }
+.p-user-menu-panel>a,.p-user-menu-panel>button { border-radius:10px; }
+
+/* ---- cards, buttons, inputs ---- */
+.card,dialog,.p-main .card { background:var(--card); backdrop-filter:none; -webkit-backdrop-filter:none; border:1px solid color-mix(in srgb,var(--line) 70%,transparent); border-radius:18px; box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 4%,transparent),0 10px 30px color-mix(in srgb,var(--ink) 4%,transparent); }
+.card h2 { font-size:17px; letter-spacing:-.015em; }
+.p-app .btn,.p-app a.btn,.p-app button.btn { border-radius:999px; border-color:transparent; background:color-mix(in srgb,var(--ink) 7%,transparent); backdrop-filter:none; -webkit-backdrop-filter:none; box-shadow:none; font-weight:550; padding:10px 18px; transition:background-color .16s ease,transform .16s ease,filter .16s ease; }
+.btn:not(:disabled):hover { background:color-mix(in srgb,var(--ink) 11%,transparent); }
+.btn:not(:disabled):active { transform:scale(.985); }
+.btn.pri,.p-main .btn.pri { background:var(--pri); border-color:var(--pri); color:#fff; box-shadow:0 6px 18px color-mix(in srgb,var(--pri) 32%,transparent); }
+:root[data-mode="dark"] .p-main .btn.pri { color:#fff; }
+.btn.pri:not(:disabled):hover { background:var(--pri); filter:brightness(1.07); }
+.btn.alt { background:color-mix(in srgb,var(--ink) 7%,transparent); border-color:transparent; }
+.btn.sm { border-radius:999px; padding:7px 14px; }
+.p-input,select.p-input,textarea.p-input { border:1px solid transparent; border-radius:12px; background:color-mix(in srgb,var(--ink) 6%,transparent); backdrop-filter:none; -webkit-backdrop-filter:none; padding:11px 14px; transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease; }
+.p-input:focus { outline:none; border-color:var(--pri); background:var(--card); box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 18%,transparent); }
+.p-input::placeholder { color:var(--mute); opacity:.75; }
+.p-main input[type="checkbox"] { accent-color:var(--pri); width:18px; height:18px; }
+.chk { display:inline-flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; }
+.p-notice { border:0; border-radius:16px; background:color-mix(in srgb,var(--warn) 12%,var(--card)); }
+.p-disclosure { border-radius:18px; }
+.p-disclosure:hover { border-color:color-mix(in srgb,var(--pri) 35%,var(--line)); }
+
+/* ---- badges & progress ---- */
+.p-badge,.p-media { border-radius:999px; padding:3px 10px; font-weight:600; }
+.p-badge.verified,.p-media.full { color:var(--ok); background:color-mix(in srgb,var(--ok) 13%,transparent); }
+.p-badge.unavailable,.p-media.partial,.p-media.error { color:var(--warn); background:color-mix(in srgb,var(--warn) 14%,transparent); }
+.p-media.blocked { color:var(--bad); background:color-mix(in srgb,var(--bad) 12%,transparent); }
+.p-badge.unknown { color:var(--mute); background:color-mix(in srgb,var(--ink) 7%,transparent); }
+.p-badge.reachable { color:var(--pri); background:color-mix(in srgb,var(--pri) 12%,transparent); }
+.bar { height:6px; border-radius:999px; background:color-mix(in srgb,var(--ink) 9%,transparent); }
+.bar>div { border-radius:999px; background:var(--pri); }
+.bar>div.warn { background:var(--warn); }
+.bar>div.bad { background:var(--bad); }
+
+/* ---- overview ---- */
+.p-subscription { background:var(--card); border-color:color-mix(in srgb,var(--line) 70%,transparent); }
+.p-metrics { gap:14px; }
+.p-metrics>div { border:0; border-radius:16px; background:var(--bg); padding:18px; }
+.p-metrics span { font-size:13px; font-weight:550; }
+.p-metrics b { font-size:27px; margin-top:8px; font-variant-numeric:tabular-nums; }
+.p-metrics .p-primary-value { color:var(--ink); font-size:34px; }
+.p-metrics .p-expiry { font-size:17px; margin-top:16px; }
+.p-hero-actions { border-top:0; padding-top:6px; }
+.p-home-grid,.p-stack { gap:18px; }
+.p-link-row input { border-radius:12px; }
+.p-client-summary { border:0; border-radius:12px; background:color-mix(in srgb,var(--ink) 6%,transparent); padding:12px 16px; }
+.p-definition>div { padding:14px 2px; }
+.p-account-links a { padding:14px 10px; border-radius:12px; }
+.p-account-links a:hover { background:var(--bg); color:var(--ink); }
+
+/* ---- lists: nodes / orders / tickets / forwards / sessions ---- */
+.p-filters { border-radius:18px; }
+.p-node-summary { padding:18px 22px; }
+.p-node-list { padding:0 22px; }
+.p-node-row { padding:20px 2px; }
+.p-node-name b { font-size:15px; }
+button.p-node-state { border:0; border-radius:999px; background:color-mix(in srgb,var(--ink) 7%,transparent); padding:5px 12px; font-weight:600; }
+.p-order-row,.p-service-order,.p-ticket-row,.p-forward-row { padding:18px 10px; margin:0 -10px; border-radius:14px; transition:background-color .16s ease; }
+a.p-order-row:hover,a.p-service-order:hover,a.p-ticket-row:hover { background:var(--bg); }
+.p-session-row { padding:16px 2px; }
+.p-empty { color:var(--mute); }
+.p-plan { border-radius:18px; }
+.p-plan-price { color:var(--ink); }
+.p-plan .btn.pri { margin-top:auto; }
+.p-order-steps li:before { border:0; background:color-mix(in srgb,var(--ink) 8%,transparent); font-weight:600; }
+.p-order-steps li.done { color:var(--ok); }
+.p-order-steps li.done:before { background:color-mix(in srgb,var(--ok) 15%,transparent); border-color:transparent; color:var(--ok); }
+.p-checkout-context,.p-payment-address,.p-order-credentials>div,#p-binding-preview,.p-entry-check { border:0; border-radius:14px; background:var(--bg); }
+.p-message { border:0; border-radius:18px; background:var(--bg); }
+.p-message.me { background:color-mix(in srgb,var(--pri) 12%,var(--card)); }
+.p-ai-message { border:0; border-radius:18px; background:var(--bg); }
+.p-guide ol { gap:26px; }
+dialog { border-radius:20px; }
+.p-close,.p-more-close { border-radius:50%; }
+.qr { border-radius:14px; }
+
+/* ---- mobile ---- */
+@media(max-width:1100px) { .p-main { padding:28px 24px 40px; } }
+@media(max-width:760px) {
+  .p-header { background:color-mix(in srgb,var(--bg) 86%,transparent); }
+  .p-main { padding:24px 16px 28px; }
+  .p-heading h1 { font-size:26px; }
+  .p-main .card { padding:20px; border-radius:18px; }
+  .p-metrics { gap:12px; }
+  .p-metrics>div { padding:16px; }
+  .p-appearance button { width:32px; height:32px; }
+  .p-bottom { background:color-mix(in srgb,var(--card) 88%,transparent); backdrop-filter:blur(18px) saturate(1.4); -webkit-backdrop-filter:blur(18px) saturate(1.4); }
+  .p-bottom>a[aria-current="page"],.p-bottom>button[aria-expanded="true"] { color:var(--pri); }
+  .p-more { border-radius:24px 24px 0 0; }
+  .p-more-links>a { border-radius:12px; }
+  .p-more-links>a[aria-current="page"] { background:color-mix(in srgb,var(--pri) 13%,transparent); color:var(--pri); }
+  .btn,.p-input,.btn.sm { min-height:44px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .btn,.p-input,.p-appearance button { transition:none; }
+}
