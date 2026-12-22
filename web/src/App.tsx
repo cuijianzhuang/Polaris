@@ -141,54 +141,64 @@ function NodesProvider({ children }: { children: ReactNode }) {
   return <NodesCtx.Provider value={{ nodes, refresh }}>{children}</NodesCtx.Provider>
 }
 
-type NavItem = { to: string; label: string; icon: ReactNode; end?: boolean; element?: ComponentType; children?: { to: string; label: string; icon: ReactNode; element?: ComponentType }[] }
+type NavLeaf = { to: string; label: string; icon: (filled: boolean) => ReactNode; end?: boolean; element?: ComponentType; badge?: string }
+type NavItem = NavLeaf & { children?: NavLeaf[]; foot?: boolean }
 
 // Sidebar + routes share this one table: related pages form one collapsible
 // group, and every leaf carries the lazy component it renders, so the <Routes>
-// below never drifts from the menu.
+// below never drifts from the menu. Twelve top-level entries (Apple UI batch):
+// 统计 folds into 概览, OpenVPN/WireGuard/远程桌面 share 组网与远控, 多机 and
+// 高可用 share one group, and 许可证 sits at the sidebar foot (foot: true).
+// Routes are unchanged — only the grouping moved.
 const nav: NavItem[] = [
-  { to: '/', label: t('仪表盘'), icon: <Icon.Dashboard />, end: true, element: Dashboard },
-  { to: '/stats', label: t('统计'), icon: <Icon.Chart />, element: Stats },
-  { to: '/nodes', label: t('节点'), icon: <Icon.Nodes />, children: [
-    { to: '/nodes', label: t('节点列表'), icon: <Icon.Server />, element: Nodes },
-    { to: '/map', label: t('节点地图'), icon: <Icon.Map />, element: NodeMap },
-    { to: '/probe', label: t('探针'), icon: <Icon.Pulse />, element: Probe },
-    { to: '/cores', label: t('内核'), icon: <Icon.Cpu />, element: Cores },
-    { to: '/costs', label: t('服务器成本'), icon: <Icon.Wallet />, element: Costs },
+  { to: '/', label: t('概览'), icon: (f) => <Icon.Dashboard filled={f} />, children: [
+    { to: '/', label: t('仪表盘'), icon: (f) => <Icon.Dashboard filled={f} />, end: true, element: Dashboard },
+    { to: '/stats', label: t('统计'), icon: (f) => <Icon.Stats filled={f} />, element: Stats },
   ] },
-  { to: '/inbounds', label: t('入站与转发'), icon: <Icon.Inbound />, children: [
-    { to: '/inbounds', label: t('入站'), icon: <Icon.Inbound />, element: Inbounds },
-    { to: '/templates', label: t('入站模板'), icon: <Icon.Template />, element: Templates },
-    { to: '/forwards', label: t('端口转发'), icon: <Icon.Forward />, element: Forwards },
+  { to: '/nodes', label: t('节点'), icon: (f) => <Icon.Nodes filled={f} />, children: [
+    { to: '/nodes', label: t('节点列表'), icon: (f) => <Icon.NodeList filled={f} />, element: Nodes },
+    { to: '/map', label: t('节点地图'), icon: (f) => <Icon.NodeMap filled={f} />, element: NodeMap },
+    { to: '/probe', label: t('探针'), icon: (f) => <Icon.Probe filled={f} />, element: Probe },
+    { to: '/cores', label: t('内核'), icon: (f) => <Icon.Cores filled={f} />, element: Cores },
+    { to: '/costs', label: t('服务器成本'), icon: (f) => <Icon.Costs filled={f} />, element: Costs },
   ] },
-  { to: '/openvpn', label: 'OpenVPN', icon: <Icon.Shield />, element: OpenVPN },
-  { to: '/wireguard', label: 'WireGuard', icon: <Icon.Shield />, element: WireGuard },
-  { to: '/remote-desktop', label: t('远程桌面'), icon: <Icon.Monitor />, element: RemoteDesktop },
-  { to: '/chains', label: t('链路与路由'), icon: <Icon.Chain />, element: Chains },
-  { to: '/panels', label: t('多机'), icon: <Icon.Monitor />, element: Panels },
-  { to: '/ha', label: t('高可用'), icon: <Icon.Panels />, element: HA },
-  { to: '/users', label: t('用户'), icon: <Icon.Users />, children: [
-    { to: '/users', label: t('用户'), icon: <Icon.Users />, element: Users },
-    { to: '/plans', label: t('套餐'), icon: <Icon.Package />, element: Plans },
-    { to: '/shop', label: t('售卖'), icon: <Icon.Wallet />, element: Shop },
-    { to: '/tickets', label: t('工单'), icon: <Icon.Mail />, element: Tickets },
+  { to: '/inbounds', label: t('入站与转发'), icon: (f) => <Icon.Inbound filled={f} />, children: [
+    { to: '/inbounds', label: t('入站'), icon: (f) => <Icon.Inbounds filled={f} />, element: Inbounds },
+    { to: '/templates', label: t('入站模板'), icon: (f) => <Icon.Templates filled={f} />, element: Templates },
+    { to: '/forwards', label: t('端口转发'), icon: (f) => <Icon.Forwards filled={f} />, element: Forwards },
   ] },
-  { to: '/sub-templates', label: t('订阅'), icon: <Icon.Sub />, children: [
-    { to: '/sub-templates', label: t('订阅设置'), icon: <Icon.Sub />, element: SubTemplates },
-    { to: '/convert', label: t('订阅转换'), icon: <Icon.Convert />, element: Convert },
+  { to: '/openvpn', label: t('组网与远控'), icon: (f) => <Icon.Mesh filled={f} />, children: [
+    { to: '/openvpn', label: 'OpenVPN', icon: (f) => <Icon.Openvpn filled={f} />, element: OpenVPN },
+    { to: '/wireguard', label: 'WireGuard', icon: (f) => <Icon.Wireguard filled={f} />, element: WireGuard },
+    { to: '/remote-desktop', label: t('远程桌面'), icon: (f) => <Icon.Remote filled={f} />, element: RemoteDesktop },
   ] },
-  { to: '/domains', label: t('域名与证书'), icon: <Icon.Globe />, children: [
-    { to: '/domains', label: t('域名与 DDNS'), icon: <Icon.Globe />, element: Domains },
-    { to: '/certificates', label: t('证书'), icon: <Icon.Lock />, element: Certificates },
-    { to: '/websites', label: t('网站与 443 入口'), icon: <Icon.Globe />, element: Websites },
+  { to: '/chains', label: t('链路与路由'), icon: (f) => <Icon.Route filled={f} />, element: Chains },
+  { to: '/panels', label: t('多机与高可用'), icon: (f) => <Icon.Panels filled={f} />, children: [
+    { to: '/panels', label: t('多机'), icon: (f) => <Icon.Multi filled={f} />, element: Panels },
+    { to: '/ha', label: t('高可用'), icon: (f) => <Icon.Ha filled={f} />, element: HA },
   ] },
-  { to: '/extensions', label: t('扩展'), icon: <Icon.Extension />, element: Extensions },
-  { to: '/settings', label: t('系统'), icon: <Icon.Gear />, children: [
-    { to: '/settings', label: t('设置'), icon: <Icon.Gear />, element: Settings },
-    { to: '/telegram', label: t('Telegram 机器人'), icon: <Icon.Bot />, element: Telegram },
-    { to: '/audit', label: t('审计日志'), icon: <Icon.Log />, element: Audit },
+  { to: '/users', label: t('用户'), icon: (f) => <Icon.Users filled={f} />, children: [
+    { to: '/users', label: t('用户'), icon: (f) => <Icon.Users filled={f} />, element: Users },
+    { to: '/plans', label: t('套餐'), icon: (f) => <Icon.Plans filled={f} />, element: Plans },
+    { to: '/shop', label: t('售卖'), icon: (f) => <Icon.Shop filled={f} />, element: Shop },
+    { to: '/tickets', label: t('工单'), icon: (f) => <Icon.Tickets filled={f} />, element: Tickets },
   ] },
-  { to: '/license', label: t('许可证'), icon: <Icon.Lock />, element: LicensePage },
+  { to: '/sub-templates', label: t('订阅'), icon: (f) => <Icon.Subscription filled={f} />, children: [
+    { to: '/sub-templates', label: t('订阅设置'), icon: (f) => <Icon.SubSettings filled={f} />, element: SubTemplates },
+    { to: '/convert', label: t('订阅转换'), icon: (f) => <Icon.Convert filled={f} />, element: Convert },
+  ] },
+  { to: '/domains', label: t('域名与证书'), icon: (f) => <Icon.Domains filled={f} />, children: [
+    { to: '/domains', label: t('域名与 DDNS'), icon: (f) => <Icon.Ddns filled={f} />, element: Domains },
+    { to: '/certificates', label: t('证书'), icon: (f) => <Icon.Certificates filled={f} />, element: Certificates },
+    { to: '/websites', label: t('网站与 443 入口'), icon: (f) => <Icon.Websites filled={f} />, element: Websites },
+  ] },
+  { to: '/extensions', label: t('扩展'), icon: (f) => <Icon.Extensions filled={f} />, element: Extensions },
+  { to: '/settings', label: t('系统'), icon: (f) => <Icon.System filled={f} />, children: [
+    { to: '/settings', label: t('设置'), icon: (f) => <Icon.Settings filled={f} />, element: Settings },
+    { to: '/telegram', label: t('Telegram 机器人'), icon: (f) => <Icon.TelegramBot filled={f} />, element: Telegram },
+    { to: '/audit', label: t('审计日志'), icon: (f) => <Icon.Audit filled={f} />, element: Audit },
+  ] },
+  { to: '/license', label: t('许可证'), icon: (f) => <Icon.License filled={f} />, element: LicensePage, foot: true },
 ]
 
 // Route leaves derived from the nav table (groups expand to their children).
@@ -211,7 +221,8 @@ function TopProgress() {
 }
 
 // NavGroup is a collapsible sidebar entry; it opens itself while one of its
-// pages is shown.
+// pages is shown. Sub-item icons are always shown; the filled glyph marks
+// the selected entry (and its parent group) only.
 function NavGroup({ item, folded, onUnfold }: { item: NavItem; folded: boolean; onUnfold: () => void }) {
   const loc = useLocation()
   const here = item.children!.some((c) => loc.pathname === c.to || loc.pathname.startsWith(c.to + '/'))
@@ -221,12 +232,27 @@ function NavGroup({ item, folded, onUnfold }: { item: NavItem; folded: boolean; 
   return (
     <div className={'navgroup' + (open ? ' open' : '') + (here ? ' current' : '')}>
       <button type="button" className={'nav' + (here && !open ? ' active' : '')} aria-expanded={open} aria-controls={groupID} title={folded ? item.label : undefined} onClick={() => { if (folded) { setOpen(true); onUnfold() } else setOpen(!open) }}>
-        {item.icon}{item.label}<span className="chev" aria-hidden="true"><Icon.Chevron /></span>
+        {item.icon(here)}<span className="nav-label">{item.label}</span>
+        {item.badge && <span className="nav-badge">{item.badge}</span>}
+        <span className="chev" aria-hidden="true"><Icon.Chevron /></span>
       </button>
       <div className="navsub" id={groupID}>
-        {item.children!.map((c) => <NavLink key={c.to} to={c.to} className="nav" title={folded ? c.label : undefined}>{c.label}</NavLink>)}
+        {item.children!.map((c) => (
+          <NavLink key={c.to} to={c.to} end={c.end} className="nav" title={folded ? c.label : undefined}>
+            {({ isActive }) => <>{c.icon(isActive)}<span className="nav-label">{c.label}</span>{c.badge && <span className="nav-badge">{c.badge}</span>}</>}
+          </NavLink>
+        ))}
       </div>
     </div>
+  )
+}
+
+// NavLeafLink is a top-level entry without children (链路与路由, 扩展, 许可证).
+function NavLeafLink({ item, folded }: { item: NavItem; folded: boolean }) {
+  return (
+    <NavLink to={item.to} end={item.end} className="nav" title={folded ? item.label : undefined}>
+      {({ isActive }) => <>{item.icon(isActive)}<span className="nav-label">{item.label}</span>{item.badge && <span className="nav-badge">{item.badge}</span>}</>}
+    </NavLink>
   )
 }
 
@@ -378,12 +404,13 @@ function Layout({ user, avatarURL, onLogout, children }: { user: string; avatarU
   // Installed plugins add their admin pages under 扩展.
   const plugins = usePlugins(!scoped)
   const items = nav.map((n) => {
-    const pg = (plugins?.plugins ?? []).filter((p) => p.enabled).flatMap((p) => (p.manifest.pages ?? []).map((x) => ({ to: `/plugins/${p.id}/${x.id}`, label: x.title, icon: <Icon.Extension /> })))
-    return n.to === '/extensions' && pg.length > 0 ? { ...n, children: [{ to: '/extensions', label: t('扩展管理'), icon: <Icon.Extension /> }, ...pg] } : n
+    const pg = (plugins?.plugins ?? []).filter((p) => p.enabled).flatMap((p) => (p.manifest.pages ?? []).map((x) => ({ to: `/plugins/${p.id}/${x.id}`, label: x.title, icon: (f: boolean) => <Icon.Plugin filled={f} /> })))
+    const ext = n.to === '/extensions' && pg.length > 0 ? { ...n, children: [{ to: '/extensions', label: t('扩展管理'), icon: (f: boolean) => <Icon.ExtManage filled={f} /> }, ...pg] } : n
+    return n.to === '/nodes' && nodes.length > 0 ? { ...ext, badge: `${nodes.filter((x) => x.connected).length}/${nodes.length}` } : ext
   })
   const pages: PaletteItem[] = scoped
     ? [{ id: 'p/nodes', label: t('我的节点'), icon: <Icon.Server />, to: '/nodes', group: t('页面') }]
-    : items.flatMap((n) => n.children ?? [n]).map((n) => ({ id: 'p' + n.to, label: n.label, icon: n.icon, to: n.to, group: t('页面') }))
+    : items.flatMap((n) => n.children ?? [n]).map((n) => ({ id: 'p' + n.to, label: n.label, icon: n.icon(false), to: n.to, group: t('页面') }))
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
   const inTabs = tabs.some((tb) => (tb.end ? loc.pathname === tb.to : loc.pathname.startsWith(tb.to)))
   const currentPage = pages.find((p) => p.to === '/' ? loc.pathname === '/' : loc.pathname === p.to || loc.pathname.startsWith(p.to + '/'))
@@ -412,10 +439,11 @@ function Layout({ user, avatarURL, onLogout, children }: { user: string; avatarU
             </>
           ) : (
             <>
-              {items.map((n) => n.children ? <NavGroup key={n.label} item={n} folded={folded} onUnfold={() => fold(false)} /> : <NavLink key={n.to} to={n.to} end={n.end} className="nav" title={folded ? n.label : undefined}>{n.icon}{n.label}</NavLink>)}
+              {items.filter((n) => !n.foot).map((n) => n.children ? <NavGroup key={n.label} item={n} folded={folded} onUnfold={() => fold(false)} /> : <NavLeafLink key={n.to} item={n} folded={folded} />)}
             </>
           )}
         </div>
+        {!scoped && items.filter((n) => n.foot).map((n) => <div key={n.to} className="side-license"><NavLeafLink item={n} folded={folded} /></div>)}
         <PanelSwitcher inSidebar />
         <SidebarAccount name={accountName} role={accountRole} avatarURL={avatarURL} folded={folded}
           securityURL={scoped ? user.startsWith('tg:') ? undefined : '/account' : '/settings#security'}
