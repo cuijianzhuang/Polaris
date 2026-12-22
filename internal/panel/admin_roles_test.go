@@ -79,8 +79,20 @@ func TestAdminRolesRejectPrivilegeEscalationAndProjectData(t *testing.T) {
 			if code, _ := c.do("GET", "/auth/me", nil); code != 200 {
 				t.Fatal("no own account access", code)
 			}
-			if code, body := staffRaw(t, c, "/auth/sessions"); code != 200 || strings.Contains(body, "root") {
-				t.Fatal("staff can see owner sessions", code, body)
+			// Match the username field exactly, not the raw body: session IDs
+			// are random (store.NewID) and can contain "root" as a substring
+			// (e.g. "wi5rootic5vbp2wk"), which is not the owner leaking.
+			code, body := staffRaw(t, c, "/auth/sessions")
+			var sessions []struct {
+				Username string `json:"username"`
+			}
+			if code != 200 || json.Unmarshal([]byte(body), &sessions) != nil || len(sessions) == 0 {
+				t.Fatal("staff sessions unavailable", code, body)
+			}
+			for _, sess := range sessions {
+				if sess.Username != "staff-"+role {
+					t.Fatal("staff can see owner sessions", code, body)
+				}
 			}
 			switch role {
 			case "operator":
