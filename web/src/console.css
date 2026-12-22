@@ -779,8 +779,9 @@ html:not([data-style])[data-mode="dark"] .menu-list { border-color: var(--line);
 .switch.on::after { transform: translateX(18px); }
 .switch.on:active::after { transform: translateX(14px); }
 .chip { border-color: transparent; background: var(--soft); }
-.chip.on { background: var(--ink); color: var(--bg); border-color: transparent; box-shadow: none; }
-html[data-mode="dark"] .chip.on { background: var(--ink); color: var(--bg); }
+.chip.on { background: var(--pri); color: var(--on-pri, #fff); border-color: transparent; box-shadow: none; }
+.chip.on .chip-n { background: rgba(255,255,255,.22); color: inherit; }
+html[data-mode="dark"] .chip.on { background: var(--pri); color: var(--on-pri, #fff); }
 .seg-mini { border: 0; border-radius: 9px; background: var(--soft); padding: 2px; }
 .seg-mini button { border-radius: 7px; padding: 4px 12px; }
 .seg-mini button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
