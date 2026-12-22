@@ -6,6 +6,7 @@ import { get } from '../api'
 import { errMsg } from '../format'
 import { getLang, t } from '../i18n'
 import { usePlugins } from '../plugins'
+import './Extensions.css'
 
 // PluginPage embeds an admin page served by a plugin. The address carries a
 // short-lived signed identity the plugin verifies; the frame is sandboxed.
@@ -27,8 +28,12 @@ export default function PluginPage() {
                 {target && <a className="btn" href={target.url} target="_blank" rel="noreferrer">{t('在新窗口打开')}</a>}
       </PageHeader>
       {err && <div className="note bad">{err}</div>}
-      {target && <iframe key={target.url} className="plugin-frame" src={target.url} title={target.title} referrerPolicy="no-referrer"
-        sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-downloads" />}
+      {!err && <div className="plugin-frame-wrap">
+        {target
+          ? <iframe key={target.url} className="plugin-frame" src={target.url} title={target.title} referrerPolicy="no-referrer"
+              sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-downloads" />
+          : <div className="plugin-frame-empty">{t('正在加载插件页面…')}</div>}
+      </div>}
       {target && <div className="hint" style={{ marginTop: 8 }}>{t('页面由插件提供。如果这里显示空白，可能是插件禁止被嵌入，请用「在新窗口打开」。')}</div>}
     </>
   )

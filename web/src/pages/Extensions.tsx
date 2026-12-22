@@ -5,6 +5,7 @@ import PluginMarket from '../components/PluginMarket'
 import { APITokens } from '../components/SecurityCards'
 import Webhooks from '../components/Webhooks'
 import { t } from '../i18n'
+import './Extensions.css'
 
 const tabs = () => [
   { id: 'plugins', label: t('插件') },
@@ -21,7 +22,7 @@ export default function Extensions() {
   return (
     <>
       <PageHeader title={t('扩展')} sub={t('安装插件，管理 API 令牌和 Webhook，连接外部工具与服务')} />
-      <div className="tabs" role="tablist" style={{ marginBottom: 14 }}>
+      <div className="tabs ext-tabs" role="tablist">
         {all.map((x) => <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} className={'tab' + (tab === x.id ? ' on' : '')} onClick={() => setQ({ tab: x.id }, { replace: true })}>{x.label}</button>)}
       </div>
       {tab === 'plugins' && <PluginManager />}

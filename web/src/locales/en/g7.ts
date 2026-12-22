@@ -307,6 +307,7 @@ const m: Record<string, string> = {
   '插件服务的网址，面板会读取它的 /polaris-plugin.json。和面板在同一台服务器上时可以填 http://127.0.0.1:端口': 'The address of the plugin service; the panel reads its /polaris-plugin.json. On the same server as the panel you can use http://127.0.0.1:port',
   '插件要求时填写，会随安装请求发给插件': 'Fill in if the plugin asks for one; it is sent with the install request',
   '插件页面': 'Plugin page',
+  '正在加载插件页面…': 'Loading the plugin page…',
   '新版本需要更多权限：{list}。允许并更新？': 'The new version needs more permissions: {list}. Allow and update?',
   '无法访问': 'Unreachable',
   '无（不调用面板接口）': 'None (does not call the panel API)',

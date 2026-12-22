@@ -147,3 +147,26 @@
     inset 0 1px 0 color-mix(in srgb, #fff 30%, transparent),
     0 12px 34px color-mix(in srgb, var(--ink) 10%, transparent);
 }
+
+/* Dark mode: the white rim that reads as a specular edge on light
+   surfaces glows on black, so the material keeps a quieter edge and
+   leans on the separator colour instead. */
+html[data-mode="dark"] .btn.gbtn,
+html[data-mode="dark"] .card.gcard,
+html[data-mode="dark"] .seg.gseg,
+html[data-mode="dark"] .seg-mini.gseg,
+html[data-mode="dark"] .input.ginput,
+html[data-mode="dark"] .gselect,
+html[data-mode="dark"] [data-glass-host].mtabs {
+  border-color: color-mix(in srgb, #fff 12%, var(--line));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, #fff 8%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #fff 12%, transparent),
+    0 8px 24px rgba(0, 0, 0, .35);
+}
+html[data-mode="dark"] .seg.gseg .opt.on,
+html[data-mode="dark"] .seg-mini.gseg button.on {
+  background: #636366;
+  color: #FFFFFF;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent), 0 2px 8px rgba(0, 0, 0, .35);
+}

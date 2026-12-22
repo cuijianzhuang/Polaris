@@ -47,48 +47,49 @@ export default function PluginMarket() {
   const install = (p: Entry) => setParams({ tab: 'plugins', install: p.deploy?.port ? `http://127.0.0.1:${p.deploy.port}` : 'https://' }, { replace: true })
 
   return (
-    <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <section className="card plugin-section">
       <div className="ctitle">
-        <span>{t('插件市场')} {r && <span className="tag" style={{ marginLeft: 6 }}>{r.plugins.length}</span>}</span>
+        <span>{t('插件市场')} {r && <span className="tag plugin-count">{r.plugins.length}</span>}</span>
         <span className="row" style={{ gap: 6 }}>
           <GlassButton size="sm" disabled={reg.loading} onClick={() => setRefresh((n) => n + 1)}>{t('刷新')}</GlassButton>
           <GlassButton size="sm" onClick={() => setSource(true)}>{t('目录地址')}</GlassButton>
         </span>
       </div>
-      <div className="sub" style={{ margin: 0 }}>
+      <div className="sub plugin-intro">
         {t('来自在线插件目录。插件是独立部署的服务：先按「部署」里的说明在服务器上运行它，再点「安装」填入地址。面板不会下载或运行目录里的任何程序；安装时以插件自己声明的权限为准，需要你再次确认。')}{' '}
         <a href={PLUGIN_DOCS + '/tree/main/registry'} target="_blank" rel="noreferrer">{t('提交你的插件')}</a>
       </div>
       {r?.custom && <div className="note warn small">{t('正在使用自定义目录：{url}。目录里的插件不会标记为「官方」。', { url: r.url })}</div>}
       {r?.error && <div className="note warn small" style={{ wordBreak: 'break-all' }}>{r.error}{r.plugins.length > 0 ? ' ' + t('（下面是上次读取的结果）') : ''}</div>}
       {reg.error && <div className="note warn small">{reg.error}</div>}
-      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <input className="input" style={{ flex: '1 1 180px', minWidth: 0 }} value={q} placeholder={t('搜索名称、作者、说明')} aria-label={t('搜索插件')} onChange={(e) => setQ(e.target.value)} />
-        <select className="input" style={{ flex: '0 0 auto', width: 'auto' }} value={cat} aria-label={t('分类')} onChange={(e) => setCat(e.target.value)}>
+      <div className="plugin-search">
+        <input className="input" value={q} placeholder={t('搜索名称、作者、说明')} aria-label={t('搜索插件')} onChange={(e) => setQ(e.target.value)} />
+        <select className="input" value={cat} aria-label={t('分类')} onChange={(e) => setCat(e.target.value)}>
           <option value="">{t('全部分类')}</option>
           {Object.entries(cats).filter(([k]) => present.has(k)).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </div>
       {reg.loading && !r && <div className="hint">{t('正在读取插件目录…')}</div>}
       {r && shown.length === 0 && <div className="hint">{r.plugins.length ? t('没有符合条件的插件。') : t('目录里还没有插件。')}</div>}
-      <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}>
+      <div className="plugin-grid">
         {shown.map((p) => (
-          <div key={p.id} className="card" style={{ background: 'var(--soft)', display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              <b style={{ overflowWrap: 'anywhere' }}>{p.name}</b>
+          <div key={p.id} className="plugin-card">
+            <div className="plugin-head">
+              <span className="plugin-ico sm" aria-hidden="true">{p.name.trim().charAt(0).toUpperCase()}</span>
+              <span className="plugin-name">{p.name}</span>
               {kindTag(p.kind)}
               <span className="tag">{p.type === 'tool' ? t('独立程序') : t('插件')}</span>
               {p.installed && <span className="tag ok"><span className="dot" />{t('已安装')}</span>}
             </div>
-            <div className="small mute">{[p.author, p.language, cats[p.category]].filter(Boolean).join(' · ')}</div>
-            {p.description && <div className="small" style={{ overflowWrap: 'anywhere' }}>{p.description}</div>}
-            <div className="hint" style={{ overflowWrap: 'anywhere' }}>
+            <div className="plugin-author">{[p.author, p.language, cats[p.category]].filter(Boolean).join(' · ')}</div>
+            {p.description && <div className="plugin-desc">{p.description}</div>}
+            <div className="plugin-meta">
               <b>{p.type === 'tool' ? t('需要的令牌权限') : t('申请的权限')}</b>：{p.scopes.length ? p.scopes.map((s) => labels[s] ?? s).join('、') : t('无')}
               {p.events.length > 0 && ' · ' + t('订阅 {n} 类事件', { n: p.events.length })}
             </div>
-            {(p.unknownScopes ?? []).length > 0 && <div className="hint" style={{ color: 'var(--warn)' }}>{t('本面板不认识的权限：{list}', { list: p.unknownScopes!.join('、') })}</div>}
-            {!p.compatible && <div className="hint" style={{ color: 'var(--bad)' }}>{t('需要面板 {need} 或更高版本（当前 {have}）', { need: p.minPanel ?? '', have: r!.version })}</div>}
-            <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 'auto' }}>
+            {(p.unknownScopes ?? []).length > 0 && <div className="plugin-warn">{t('本面板不认识的权限：{list}', { list: p.unknownScopes!.join('、') })}</div>}
+            {!p.compatible && <div className="plugin-bad">{t('需要面板 {need} 或更高版本（当前 {have}）', { need: p.minPanel ?? '', have: r!.version })}</div>}
+            <div className="plugin-actions">
               <a className="btn sm" href={p.repo} target="_blank" rel="noreferrer">{t('源码')}</a>
               {p.homepage && <a className="btn sm" href={p.homepage} target="_blank" rel="noreferrer">{t('主页')}</a>}
               {p.deploy && <GlassButton size="sm" onClick={() => setDeploy(p)}>{t('部署')}</GlassButton>}
@@ -100,7 +101,7 @@ export default function PluginMarket() {
           </div>
         ))}
       </div>
-      {r && <div className="hint" style={{ wordBreak: 'break-all' }}>{t('目录：{url}', { url: r.url })} · {t('读取于 {when}', { when: ago(r.fetchedAt) })}{r.skipped > 0 && ' · ' + t('{n} 项格式不对，已忽略', { n: r.skipped })}</div>}
+      {r && <div className="plugin-foot">{t('目录：{url}', { url: r.url })} · {t('读取于 {when}', { when: ago(r.fetchedAt) })}{r.skipped > 0 && ' · ' + t('{n} 项格式不对，已忽略', { n: r.skipped })}</div>}
       {deploy && <DeployModal p={deploy} onClose={() => setDeploy(null)} onInstall={() => { setDeploy(null); if (deploy.type === 'tool') setParams({ tab: 'tokens' }, { replace: true }); else install(deploy) }} />}
       {source && r && <SourceModal r={r} onClose={() => setSource(false)} onSaved={() => { setSource(false); setRefresh((n) => n + 1) }} />}
     </section>
@@ -119,7 +120,7 @@ function DeployModal({ p, onClose, onInstall }: { p: Entry; onClose: () => void;
       <div style={{ display: 'grid', gap: 12 }}>
         <div className="note small">{t('这些命令来自插件目录，运行前请先看一遍源码和命令内容。<…> 是需要你替换的部分。')}</div>
         {d.command && <Field label={t('部署命令')}>
-          <pre className="mono small" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', margin: 0, padding: 10, background: 'var(--soft)', borderRadius: 8 }}>{d.command}</pre>
+          <pre className="plugin-code">{d.command}</pre>
           <div><GlassButton size="sm" onClick={() => copy(d.command!)}>{t('复制命令')}</GlassButton></div>
         </Field>}
         {d.docker && <Field label={t('Docker 镜像')}>
