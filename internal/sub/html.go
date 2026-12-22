@@ -72,7 +72,7 @@ var pageTpl = template.Must(template.New("page").Funcs(template.FuncMap{
 	// check results) live in JavaScript and used to be Chinese only.
 	"portalI18nScript": func(lang string) template.JS { return template.JS(portalJSStrings(lang)) },
 }).Parse(`<!doctype html>
-<html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/png" href="/favicon.ico?v=600cad3535ba"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=600cad3535ba">
+<html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" type="image/png" href="/favicon.ico?v=600cad3535ba"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=600cad3535ba">
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><script>{{portalI18nScript .Lang}}</script><script>{{portalThemeScript}}</script>
 <title>{{.Title}} · 订阅</title>
 <style>

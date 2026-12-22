@@ -6,6 +6,9 @@ selectors re-declared, and !important was only used to win that fight.
    [hidden] (beats inline display), .p-danger (beats a later .btn rule)
    and the prefers-reduced-motion reset. */
 * { box-sizing:border-box; }
+html,body { overflow-x:clip; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+body { touch-action:manipulation; }
+@media (max-width:760px){ input,select,textarea { font-size:16px !important; } }
 body { margin:0; line-height:1.55; color:var(--ink); font-family:var(--ui-font); font-size:14px; background:var(--bg); -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; text-rendering:optimizeLegibility; }
 h1,h2,h3 { margin:0; }
 h1 { font-size:26px; }

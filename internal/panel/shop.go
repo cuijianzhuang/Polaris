@@ -76,7 +76,7 @@ func (s *Server) payReturn(c *gin.Context) {
 		c.Redirect(http.StatusFound, "https://t.me/"+bot)
 		return
 	}
-	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">`+
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">`+
 		`<title>支付完成</title><p style="font:16px sans-serif;text-align:center;margin-top:30vh">支付完成，请回到 Telegram 查看开通结果。</p>`))
 }
 
