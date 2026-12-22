@@ -1,0 +1,177 @@
+/* Apple UI batch 2b: inbound drawer, preset bar, inbound templates.
+   Kept in its own file (imported by Inbounds.tsx / Templates.tsx) so it
+   does not contend with the probe batch in console.css / styles.css.
+   Everything is scoped under page-specific classes
+   (ib-/tpl- prefixed) or the drawer classes, and uses the batch-1 tokens only. */
+
+/* ---- drawer shell: grouped form on the page background ---- */
+.drawer.ib-drawer, .drawer.tpl-drawer { background: var(--bg); gap: 14px; }
+:is(.ib-drawer, .tpl-drawer) > .dhead,
+:is(.ib-drawer, .tpl-drawer) > .dfoot {
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: saturate(1.8) blur(20px);
+  -webkit-backdrop-filter: saturate(1.8) blur(20px);
+}
+:is(.ib-drawer, .tpl-drawer) > .dhead { border-bottom: 1px solid var(--line-2); }
+:is(.ib-drawer, .tpl-drawer) > .dfoot { border-top: 1px solid var(--line-2); align-items: center; }
+:is(.ib-drawer, .tpl-drawer) .dhead h2 { font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+
+/* ---- grouped sections: white 18px cards, blue step number ---- */
+.ib-drawer .fsec {
+  border: 0; border-radius: 18px; background: var(--card);
+  box-shadow: 0 1px 3px rgba(0,0,0,.04), 0 12px 32px -16px rgba(0,0,0,.10);
+}
+.ib-drawer .fsec > summary { padding: 15px 18px; }
+.ib-drawer .fsec > summary:hover { background: transparent; }
+.ib-drawer .fsec-n { width: 23px; height: 23px; background: var(--pri); color: var(--on-pri); font-size: 12.5px; }
+.ib-drawer .fsec-t { font-size: 15px; letter-spacing: -.01em; }
+.ib-drawer .fsec[open] > summary { border-bottom: 1px solid var(--line-2); margin-bottom: 0; }
+.ib-drawer .fsec-b { padding: 16px 18px 18px; gap: 16px; }
+.ib-drawer .card { border: 0; }
+.ib-drawer .card.ops-stack { border-radius: 18px; padding: 18px; }
+.ib-drawer .card.ops-stack > h3 { font-size: 15px; letter-spacing: -.01em; }
+
+/* ---- form density & label hierarchy ---- */
+:is(.ib-drawer, .tpl-drawer) .field { gap: 7px; }
+:is(.ib-drawer, .tpl-drawer) .lbl { font-size: 13px; font-weight: 600; color: var(--ink); }
+:is(.ib-drawer, .tpl-drawer) .hint { line-height: 1.55; }
+:is(.ib-drawer, .tpl-drawer) .form-grid { gap: 14px 16px; }
+:is(.ib-drawer, .tpl-drawer) .toggle { font-size: 14px; padding: 2px 0; }
+:is(.ib-drawer, .tpl-drawer) .note { border: 0; border-radius: 14px; padding: 12px 15px; }
+:is(.ib-drawer, .tpl-drawer) .chip { min-height: 34px; padding: 0 15px; }
+:is(.ib-drawer, .tpl-drawer) .chip.on { background: var(--pri); color: var(--on-pri); }
+html[data-mode="dark"] :is(.ib-drawer, .tpl-drawer) .chip.on { background: var(--pri); color: var(--on-pri); }
+.ib-drawer .joined .input { border-radius: 10px 0 0 10px; }
+.ib-drawer .joined .btn { border-radius: 0 999px 999px 0; }
+
+/* ---- protocol / transport / security pickers: soft tiles, blue check ---- */
+:is(.ib-drawer, .tpl-drawer) .seg { gap: 8px; }
+:is(.ib-drawer, .tpl-drawer) .opt {
+  position: relative; border: 0; border-radius: 12px; background: var(--soft);
+  min-height: 46px; padding: 10px 32px 10px 13px; font-weight: 550;
+  overflow-wrap: anywhere;
+}
+:is(.ib-drawer, .tpl-drawer) .opt:hover:not(:disabled):not(.on) {
+  background: color-mix(in srgb, var(--soft) 70%, var(--ink) 7%); border-color: transparent;
+}
+:is(.ib-drawer, .tpl-drawer) .opt.on {
+  background: var(--pri-soft); color: var(--pri-ink);
+  box-shadow: inset 0 0 0 1.5px var(--pri);
+}
+:is(.ib-drawer, .tpl-drawer) .opt.on::after {
+  content: '✓'; position: absolute; right: 10px; top: 50%; translate: 0 -50%;
+  width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--pri); color: var(--on-pri); font-size: 11px; font-weight: 700;
+}
+:is(.ib-drawer, .tpl-drawer) .opt:disabled {
+  background: transparent; border: 1px dashed var(--line); color: var(--faint);
+}
+:is(.ib-drawer, .tpl-drawer) .opt small { font-weight: 400; line-height: 1.45; }
+
+/* Core picker is a true segmented control (few options, one row). */
+:is(.ib-drawer, .tpl-drawer) .seg-core {
+  background: var(--soft); border-radius: 13px; padding: 3px; gap: 3px;
+}
+:is(.ib-drawer, .tpl-drawer) .seg-core .opt {
+  background: transparent; text-align: center; padding: 8px 12px; min-height: 40px;
+}
+:is(.ib-drawer, .tpl-drawer) .seg-core .opt:hover:not(:disabled):not(.on) { background: transparent; }
+:is(.ib-drawer, .tpl-drawer) .seg-core .opt.on {
+  background: var(--card); color: var(--ink);
+  box-shadow: 0 1px 4px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.04);
+}
+:is(.ib-drawer, .tpl-drawer) .seg-core .opt.on::after { display: none; }
+
+/* ---- 常用模板 preset bar (drawer-local one-click fills) ---- */
+.preset-grid {
+  display: grid; gap: 9px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 198px), 1fr));
+}
+.preset-tile {
+  text-align: left; border: 0; border-radius: 14px; cursor: pointer;
+  padding: 12px 14px; min-height: 44px;
+  background: color-mix(in srgb, var(--pri-soft) 62%, var(--card));
+  transition: background-color var(--dur) var(--ease), transform var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
+}
+.preset-tile:hover:not(:disabled) {
+  background: var(--pri-soft); transform: translateY(-1px);
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--pri) 45%, transparent);
+}
+.preset-tile:active:not(:disabled) { transform: scale(.985); }
+.preset-tile:disabled { opacity: .55; cursor: wait; }
+.preset-name {
+  display: block; font-size: 13.5px; font-weight: 650; color: var(--ink);
+  letter-spacing: -.01em; overflow-wrap: anywhere;
+}
+.preset-desc {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; margin-top: 3px;
+  font-size: 12px; line-height: 1.5; color: var(--mute);
+}
+
+/* ---- inbound list: skin only ---- */
+.ib-list, .ib-mux { border: 0; }
+.ib-list .rt-head { font-size: 14px; letter-spacing: -.01em; }
+.ib-list td { padding-top: 14px; padding-bottom: 14px; }
+.ib-list .tag { margin-bottom: 0; }
+.ib-toolbar .search { border-radius: 999px; padding-left: 16px; }
+
+/* ---- templates page: category chips + template cards ---- */
+.tpl-steps {
+  background: var(--soft); border-radius: 999px; padding: 3px; gap: 2px;
+}
+.tpl-steps .step {
+  border-radius: 999px; padding: 5px 14px 5px 6px; min-height: 36px;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.tpl-steps .step .num { width: 22px; height: 22px; border: 0; background: transparent; color: var(--faint); }
+.tpl-steps .step.cur { background: var(--card); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.tpl-steps .step.cur .num { background: var(--pri); color: var(--on-pri); }
+.tpl-steps .step.done { color: var(--ink-2); }
+.tpl-steps .step.done .num { background: var(--ok); color: #fff; }
+.tpl-steps .step-sep { display: none; }
+.tpl-cats .chip { min-height: 34px; padding: 0 15px; }
+.tpl-cats .chip.on { background: var(--pri); color: var(--on-pri); }
+html[data-mode="dark"] .tpl-cats .chip.on { background: var(--pri); color: var(--on-pri); }
+.tpl-search .input { border-radius: 999px; padding-left: 16px; max-width: 420px; }
+
+.tpl-card {
+  border: 0; cursor: pointer; display: flex; flex-direction: column;
+  transition: box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.tpl-card:hover { transform: translateY(-1px); }
+.tpl-card.sel { outline: 2px solid var(--pri); outline-offset: -2px; }
+.tpl-card h2 { font-size: 17px; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.tpl-card .tpl-meta { line-height: 1.6; }
+.tpl-card .tpl-items { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+.tpl-card .tpl-items .tag { margin: 0; padding: 2px 10px; line-height: 20px; }
+.tpl-card .tpl-actions {
+  margin-top: auto; padding-top: 14px;
+  border-top: 1px solid var(--line-2);
+}
+.tpl-card .tpl-actions .btn { min-height: 32px; }
+.tpl-flush { border: 0; }
+
+/* ---- template editor drawer ---- */
+.tpl-drawer .tabs {
+  background: var(--soft); border: 0; border-radius: 13px; padding: 3px; gap: 3px;
+}
+.tpl-drawer .tab {
+  border: 0; border-radius: 10px; min-height: 36px; margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
+.tpl-drawer .tab::after { display: none; }
+.tpl-drawer .tab.on {
+  background: var(--card); color: var(--ink);
+  box-shadow: 0 1px 4px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.04);
+}
+.tpl-drawer .chk input { accent-color: var(--pri); }
+
+@media (max-width: 760px) {
+  :is(.ib-drawer, .tpl-drawer) .fsec-b { padding: 14px 14px 16px; }
+  .ib-drawer .fsec > summary { padding: 14px; }
+  .tpl-steps { width: 100%; }
+  .tpl-steps .step { flex: 1; justify-content: center; padding-right: 6px; }
+  .tpl-search .input { max-width: none; }
+}

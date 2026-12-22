@@ -1,3 +1,4 @@
+import './Inbound.css'
 import OutboundIPField from '../components/OutboundIPField'
 import {GlassButton, GlassFieldInput, GlassSelectField} from '../components/glass'
 import { Fragment, useEffect, useMemo, useState } from 'react'
@@ -63,7 +64,7 @@ function TemplateEditor({ tpl, groups, onClose, onSaved }: { tpl?: InboundTempla
   const draftCaps = it?.core === 'auto' ? proxyCaps : proxyCaps.filter((c) => c.core === it?.core)
   const isCopy = tpl?.builtin
   return (
-    <Drawer wide title={tpl && !isCopy ? t('编辑模板 · {name}', { name: tpl.name }) : isCopy ? t('另存为自定义模板') : t('新建模板')} onClose={onClose} footer={<>
+    <Drawer wide className="tpl-drawer" title={tpl && !isCopy ? t('编辑模板 · {name}', { name: tpl.name }) : isCopy ? t('另存为自定义模板') : t('新建模板')} onClose={onClose} footer={<>
       <GlassButton size="md" onClick={onClose}>{t('取消')}</GlassButton>
       <GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={busy || !name || !items.length} onClick={() => run(async () => {
         const body = { name, description: desc, items, groups: tplGroups, boundLabels: labels.split(/[,\s]+/).filter(Boolean) }
@@ -263,7 +264,7 @@ export default function Templates() {
   return (
     <>
       <PageHeader title={t('入站模板')} sub={t('一套模板 × 多个节点，密钥与随机值逐节点生成')}>
-        <div className="steps" aria-label={t('步骤')}>
+        <div className="steps tpl-steps" aria-label={t('步骤')}>
                 {([t('选模板'), t('选节点'), t('预览并生成')] as const).map((l, i) => {
                   const n = (i + 1) as Step
                   return (
@@ -279,18 +280,18 @@ export default function Templates() {
 
       {step === 1 && (
         <>
-          <Field label={t('搜索模板')}><GlassFieldInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('名称、说明或协议')} /></Field>
-          <div className="row">{[{ id: 'all', label: t('全部') }, { id: 'reality', label: t('REALITY 直连') }, { id: 'cdn', label: t('CDN 备用') }, { id: 'quic', label: 'Hy2 / TUIC' }, { id: 'custom', label: t('自定义') }].map((s) => <button key={s.id} className={'chip' + (scenario === s.id ? ' on' : '')} onClick={() => setScenario(s.id)}>{s.label}</button>)}</div>
+          <div className="tpl-search"><Field label={t('搜索模板')}><GlassFieldInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('名称、说明或协议')} /></Field></div>
+          <div className="row tpl-cats">{[{ id: 'all', label: t('全部') }, { id: 'reality', label: t('REALITY 直连') }, { id: 'cdn', label: t('CDN 备用') }, { id: 'quic', label: 'Hy2 / TUIC' }, { id: 'custom', label: t('自定义') }].map((s) => <button key={s.id} className={'chip' + (scenario === s.id ? ' on' : '')} onClick={() => setScenario(s.id)}>{s.label}</button>)}</div>
           {visibleTemplates.length === 0 && <Empty>{t('没有匹配的模板')}</Empty>}
-          <div className="grid g2">
+          <div className="grid g2 tpl-grid">
             {visibleTemplates.map((tp) => (
-              <article key={tp.id} className="card" style={{ borderColor: tp.id === tplId ? 'var(--pri)' : undefined, borderWidth: tp.id === tplId ? 2 : 1, cursor: 'pointer' }} onClick={() => setTplId(tp.id)}>
+              <article key={tp.id} className={'card tpl-card' + (tp.id === tplId ? ' sel' : '')} aria-pressed={tp.id === tplId} onClick={() => setTplId(tp.id)}>
                 <div className="row" style={{ justifyContent: 'space-between' }}>
                   <h2>{tp.builtin ? tr(tp.name) : tp.name}</h2>{tp.builtin ? <span className="tag">{t('内置')}</span> : <span className="tag xray">{t('自定义')}</span>}
                 </div>
-                <div className="sub">{(tp.builtin ? tr(tp.description) : tp.description) || '—'} · {t('已生成 {inbounds} 个入站（{nodes} 个节点）', { inbounds: tp.inbounds, nodes: tp.nodes })}</div>
-                <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 6 }}>{groupItems(tp.items).map(({ it, n }) => <span key={it.key} className={coreTagClass(it.core === 'auto' ? (it.transport.type === 'xhttp' ? 'xray' : ['hysteria2', 'tuic', 'anytls'].includes(it.protocol.type) ? 'singbox' : 'xray') : it.core)}>{itemName(it)}{it.protocol.visionUDP443 && ' · UDP 443'}{n > 1 && <b style={{ marginLeft: 4 }}>×{n}</b>}</span>)}</div>
-                <div className="row" style={{ marginTop: 12 }} onClick={(e) => e.stopPropagation()}>
+                <div className="sub tpl-meta">{(tp.builtin ? tr(tp.description) : tp.description) || '—'} · {t('已生成 {inbounds} 个入站（{nodes} 个节点）', { inbounds: tp.inbounds, nodes: tp.nodes })}</div>
+                <div className="tpl-items">{groupItems(tp.items).map(({ it, n }) => <span key={it.key} className={coreTagClass(it.core === 'auto' ? (it.transport.type === 'xhttp' ? 'xray' : ['hysteria2', 'tuic', 'anytls'].includes(it.protocol.type) ? 'singbox' : 'xray') : it.core)}>{itemName(it)}{it.protocol.visionUDP443 && ' · UDP 443'}{n > 1 && <b style={{ marginLeft: 4 }}>×{n}</b>}</span>)}</div>
+                <div className="row tpl-actions" onClick={(e) => e.stopPropagation()}>
                   <GlassButton size="sm" onClick={() => setEditor(tp)}>{tp.builtin ? t('另存为自定义') : t('编辑')}</GlassButton>
                   {!tp.builtin && <GlassButton size="sm" onClick={() => setEditor({ ...tp, builtin: true })}>{t('复制模板')}</GlassButton>}
                   <GlassButton size="sm" onClick={() => setHistory(tp)}>{t('应用记录')}</GlassButton>
@@ -315,7 +316,7 @@ export default function Templates() {
 
       {step === 2 && (
         <>
-          <div className="row">
+          <div className="row tpl-cats">
             <span className="lbl">{t('按标签筛选：')}</span>
             {labels.map((l) => <button key={l} type="button" className={'chip' + (label === l ? ' on' : '')} onClick={() => { setLabel(l); setNodeIds(nodes.filter((n) => n.labels?.includes(l)).map((n) => n.id)) }}>{l}</button>)}
             {labels.length === 0 && <span className="hint">{t('节点还没有标签')}</span>}
@@ -323,7 +324,7 @@ export default function Templates() {
             <GlassButton size="sm" onClick={() => setNodeIds(nodes.map((n) => n.id))}>{t('全选')}</GlassButton>
             <GlassButton size="sm" onClick={() => setNodeIds([])}>{t('清空')}</GlassButton>
           </div>
-          <div className="card flush scroll">
+          <div className="card flush scroll tpl-flush">
             <table>
               <thead><tr><th style={{ width: 32 }} /><th>{t('节点')}</th><th>{t('地区')}</th><th>{t('已装内核')}</th><th>{t('标签')}</th><th>{t('现有入站')}</th></tr></thead>
               <tbody>{nodes.map((n) => (
@@ -406,7 +407,7 @@ export default function Templates() {
               <div className="card" style={{ padding: '14px 16px' }}><span className="sub" style={{ margin: 0 }}>{t('自动调整')}</span><div className="mono" style={{ fontSize: 22, color: 'var(--warn-ink)' }}>{plan.summary.adjusted}</div></div>
               <div className="card" style={{ padding: '14px 16px' }}><span className="sub" style={{ margin: 0 }}>{t('跳过')}</span><div className="mono" style={{ fontSize: 22 }}>{plan.summary.skipped}</div></div>
             </div>
-            <section className="card flush scroll">
+            <section className="card flush scroll tpl-flush">
               <table>
                 <thead><tr><th>{t('入站标签')}</th><th>{t('内核')}</th><th>{t('端口')}</th><th>{t('证书 / 密钥')}</th><th>{t('入口')}</th><th>{t('结果')}</th></tr></thead>
                 <tbody>

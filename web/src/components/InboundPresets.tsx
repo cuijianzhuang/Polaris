@@ -40,10 +40,11 @@ export default function InboundPresetBar({ draft, caps, apply }: {
   }, t('已应用模板：{name}', { name: p.name }))
   return (
     <Field label={t('常用模板')} hint={t('一键填入常用入站组合（S+ 最强组合与各协议常用模板）；密钥在保存时自动生成，填入后仍可逐项调整。')}>
-      <div className="seg" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(210px,1fr))' }}>
+      <div className="preset-grid">
         {presets.map((p) => (
-          <button key={p.id} type="button" className="opt" disabled={busy} onClick={() => pick(p)}>
-            {p.name}<small>{t(p.desc)}</small>
+          <button key={p.id} type="button" className="preset-tile" disabled={busy} onClick={() => pick(p)}>
+            <span className="preset-name">{p.name}</span>
+            <span className="preset-desc">{t(p.desc)}</span>
           </button>
         ))}
       </div>
