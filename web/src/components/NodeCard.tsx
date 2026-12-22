@@ -1,6 +1,6 @@
 import CountryFlag, { FlagText } from './CountryFlag'
 import { useEffect, useState, type ReactNode } from 'react'
-import { bps, bytes, coreShort, coreTagClass, nodeStatus, netUsed } from '../format'
+import { bps, bytes, coreLabel, coreShort, coreTagClass, nodeStatus, netUsed } from '../format'
 import type { Node, NodeTraffic } from '../types'
 import { t, tr } from '../i18n'
 
@@ -168,7 +168,7 @@ export default function NodeCard({ n, on, onClick, traffic, badge, ownerKind }: 
       <NetUsage n={n} />
       <div className="nc-foot">
         <span className="nc-today mono">{traffic ? t('今日 {n}', { n: bytes(traffic.todayUp + traffic.todayDown) }) : t('今日 —')}</span>
-        <span className="nc-cores">{n.cores.map((c) => <span key={c.id} className={coreTagClass(c.type)}>{coreShort[c.type]}</span>)}</span>
+        <span className="nc-cores" title={n.cores.map((c) => coreLabel[c.type]).join(' · ')}>{n.cores.slice(0, 4).map((c) => <span key={c.id} className={coreTagClass(c.type)}>{coreShort[c.type]}</span>)}{n.cores.length > 4 && <span className="tag">+{n.cores.length - 4}</span>}</span>
       </div>
     </button>
   )
