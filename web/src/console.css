@@ -793,3 +793,28 @@ th { background: transparent; color: var(--faint); font-size: 12px; }
   .switch.on::before { background: var(--ok); }
   .switch::after { top: 10px; }
 }
+
+/* === Apple UI batch 2a: node list cards ===
+   Same card language as the probe cards (monitor.css): 18px radius,
+   hairline border, soft shadow, tabular figures, accent for normal
+   load, green/orange/red only for status/severity. Skin only — node
+   list structure and data logic are untouched. */
+.nodes .ncard{border-radius:18px;border-color:var(--line);padding:18px 18px 14px;gap:12px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 12px 32px -16px rgba(0,0,0,.14);transition:transform var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
+.nodes .ncard:hover{border-color:var(--line);transform:translateY(-2px);box-shadow:0 2px 4px rgba(0,0,0,.05),0 20px 40px -18px rgba(0,0,0,.2)}
+html[data-mode="dark"] .nodes .ncard{box-shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px -16px rgba(0,0,0,.6)}
+html[data-mode="dark"] .nodes .ncard:hover{box-shadow:0 2px 4px rgba(0,0,0,.5),0 20px 40px -18px rgba(0,0,0,.75)}
+.node-browser .ncard.on{border-color:var(--pri-line);box-shadow:0 0 0 1px var(--pri-line),0 12px 32px -16px rgba(0,0,0,.14)}
+.nc-name{font-size:16px;letter-spacing:-.01em}
+.nc-sub{font-size:12.5px}
+.nc-rate-v{font-size:12.5px;font-variant-numeric:tabular-nums}
+.nc-rate-v span:first-child{color:#6b9bd8}
+.nc-rate-v span:last-child{color:#8e8cd8}
+html[data-mode="dark"] .nc-rate-v span:first-child{color:#7aa7d9}
+html[data-mode="dark"] .nc-rate-v span:last-child{color:#a5a3e8}
+.gauge-v{font-variant-numeric:tabular-nums}
+.nc-off{border-radius:12px;background:var(--soft-2)}
+.nc-foot{border-top-color:var(--line-2);font-variant-numeric:tabular-nums}
+.nc-net-bar{height:4px;border-radius:2px;background:var(--soft)}
+.nc-net-bar span{border-radius:2px}
+.nc-net-row .mono{font-family:var(--sans);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){.nodes .ncard{transition:none}.nodes .ncard:hover{transform:none}}

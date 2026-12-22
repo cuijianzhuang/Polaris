@@ -33,7 +33,7 @@ function useHistory(id: string) {
 function Ring({ value, label }: { value: number; label: string }) {
   const v = Math.max(0, Math.min(100, value || 0))
   const r = 17, c = 2 * Math.PI * r
-  const color = v >= 85 ? 'var(--bad)' : v >= 60 ? 'var(--warn)' : 'var(--ok)'
+  const color = v >= 85 ? 'var(--bad)' : v >= 60 ? 'var(--warn)' : 'var(--pri)'
   return (
     <div className="gauge" title={`${label} ${v.toFixed(1)}%`}>
       <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
