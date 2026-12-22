@@ -6,20 +6,21 @@ import { attention, dateMs, daysLeft, freshLatency, freshTelemetry, nodeTargets,
 import type { ProbeNode, ProbeTarget, ProbeView } from '../probeMonitor'
 import '../../../internal/panel/probe_assets/monitor.css'
 
-// Data-series colours: one muted, theme-independent set shared with the
-// public status page. Telecom / download = soft blue, Unicom / upload =
-// soft purple, Mobile = soft teal-green, anything else = grey.
-export const carrierColor: Record<string, string> = { ct: '#5b8def', cu: '#8b7cd9', cm: '#35a08d' }
-export const colorOf = (c: string) => carrierColor[c] ?? '#94a3b8'
-// Usage bars/rings: below 60% is normal load, shown in the brand teal —
-// severity colours are reserved for thresholds (60-85% yellow, >=85% red).
-export const usageColor = (p: number) => p >= 85 ? 'var(--pv-red)' : p >= 60 ? 'var(--pv-yellow)' : 'var(--pv-cyan)'
+// Data-series colours: one low-saturation, theme-independent set shared
+// with the public status page. Telecom / download = soft blue, Unicom /
+// upload = soft indigo, Mobile = soft green-grey, anything else = grey.
+export const carrierColor: Record<string, string> = { ct: '#7aa7d9', cu: '#a5a3e8', cm: '#7fb3a6' }
+export const colorOf = (c: string) => carrierColor[c] ?? '#aeaeb2'
+// Usage bars/rings: below 60% is normal load, shown in the system-blue
+// accent — green/orange/red are reserved for status and thresholds
+// (60-85% orange, >=85% red).
+export const usageColor = (p: number) => p >= 85 ? 'var(--pv-red)' : p >= 60 ? 'var(--pv-yellow)' : 'var(--pv-accent)'
 export const finiteNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 export const loadText = (n: ProbeNode) => finiteNum(n.load5) && finiteNum(n.load15) ? `${n.load1.toFixed(2)} / ${n.load5.toFixed(2)} / ${n.load15.toFixed(2)}` : finiteNum(n.load1) ? n.load1.toFixed(2) : '—'
 export const hasSwap = (n: ProbeNode) => finiteNum(n.swapTotal) && n.swapTotal > 0 && finiteNum(n.swap)
 // Network quality uses a severity scale, rather than carrier/accent colours:
-// green = healthy, yellow = notice, orange = degraded, red = poor/failed.
-// Cyan remains an interface accent and no longer makes elevated latency look OK.
+// green = healthy, orange = notice/degraded, red = poor/failed. The accent
+// stays an interface colour and never makes elevated latency look OK.
 export const lossColor = (v: number) => v > 3 ? 'var(--pv-red)' : v > 1 ? 'var(--pv-orange)' : v > 0.2 ? 'var(--pv-yellow)' : 'var(--pv-green)'
 export const pingColor = (ms: number | null | undefined) => ms == null ? 'var(--pv-mute)' : ms <= 0 ? 'var(--pv-red)' : ms <= 50 ? 'var(--pv-green)' : ms <= 120 ? 'var(--pv-yellow)' : ms <= 200 ? 'var(--pv-orange)' : 'var(--pv-red)'
 
@@ -81,7 +82,7 @@ export function ResSpark({ values }: { values?: (number | null)[] }) {
   let cur: number[] = []
   vs.forEach((v, i) => { if (finiteNum(v)) cur.push(i); else { if (cur.length) runs.push(cur); cur = [] } })
   if (cur.length) runs.push(cur)
-  return <div className="pv-spark-row"><span>CPU · 2h</span><svg className="pv-spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">{runs.map((run, k) => run.length === 1 ? <circle key={k} cx={x(run[0])} cy={y(vs[run[0]] as number)} r={1.4} fill="var(--pv-cyan)" /> : <polyline key={k} fill="none" stroke="var(--pv-cyan)" strokeWidth={1.4} strokeLinejoin="round" vectorEffect="non-scaling-stroke" points={run.map((i) => `${x(i)},${y(vs[i] as number)}`).join(' ')} />)}</svg></div>
+  return <div className="pv-spark-row"><span>CPU · 2h</span><svg className="pv-spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">{runs.map((run, k) => run.length === 1 ? <circle key={k} cx={x(run[0])} cy={y(vs[run[0]] as number)} r={1.4} fill="var(--pv-accent)" /> : <polyline key={k} fill="none" stroke="var(--pv-accent)" strokeWidth={1.4} strokeLinejoin="round" vectorEffect="non-scaling-stroke" points={run.map((i) => `${x(i)},${y(vs[i] as number)}`).join(' ')} />)}</svg></div>
 }
 
 const noSamples: (number | null)[] = Array(25).fill(null)

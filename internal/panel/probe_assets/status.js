@@ -55,7 +55,7 @@
   const bytes = (v) => format(v, ['B', 'KB', 'MB', 'GB', 'TB', 'PB'], 1024);
   const bps = (v) => format(v, ['bps', 'Kbps', 'Mbps', 'Gbps', 'Tbps'], 1000);
   const uptime = (s) => s >= 86400 ? Math.floor(s / 86400) + '天 ' + Math.floor(s % 86400 / 3600) + '时' : Math.floor(s / 3600) + '时 ' + Math.floor(s % 3600 / 60) + '分';
-  const uc = (v) => v >= 85 ? 'var(--pv-red)' : v >= 60 ? 'var(--pv-yellow)' : 'var(--pv-cyan)';
+  const uc = (v) => v >= 85 ? 'var(--pv-red)' : v >= 60 ? 'var(--pv-yellow)' : 'var(--pv-accent)';
   const fin = (v) => typeof v === 'number' && Number.isFinite(v);
   const hasSwap = (n) => fin(n.swapTotal) && n.swapTotal > 0 && fin(n.swap);
   const loadText = (n) => fin(n.load5) && fin(n.load15) ? n.load1.toFixed(2) + ' / ' + n.load5.toFixed(2) + ' / ' + n.load15.toFixed(2) : fin(n.load1) ? n.load1.toFixed(2) : '—';
@@ -64,7 +64,7 @@
   const lc = (v) => v > 3 ? 'var(--pv-red)' : v > 1 ? 'var(--pv-orange)' : v > .2 ? 'var(--pv-yellow)' : 'var(--pv-green)';
   const pc = (v) => v == null ? 'var(--pv-mute)' : v <= 0 ? 'var(--pv-red)' : v <= 50 ? 'var(--pv-green)' : v <= 120 ? 'var(--pv-yellow)' : v <= 200 ? 'var(--pv-orange)' : 'var(--pv-red)';
   const bucketTime = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
-  const col = { ct: '#5b8def', cu: '#8b7cd9', cm: '#35a08d' };
+  const col = { ct: '#7aa7d9', cu: '#a5a3e8', cm: '#7fb3a6' };
   const targets = (n) => n.probeTargets || last.targets || [];
   const concern = (n) => !n.online || !fresh(n) || n.status === 'error' || n.cpu >= 85 || n.mem >= 85 || (n.diskTotal && n.disk >= 85) || Object.values(n.latency || {}).some((l) => liveLatency(l) && (l.ms <= 0 || l.loss >= 5));
   function badge(n) {
@@ -110,7 +110,7 @@
     h += shown.map((tg) => {
       const l = (n.latency || {})[tg.id], live = n.online && liveLatency(l);
       const value = !live ? l ? '数据过期' : '待采集' : l.ms > 0 ? l.ms.toFixed(l.ms < 1 ? 1 : 0) + ' ms' : '超时';
-      return '<div class="pvk-q"><div class="pvk-qc"><div class="pvk-qh"><span class="pv-ln" title="' + esc(tg.name) + '"><i style="background:' + (col[tg.carrier] || '#94a3b8') + '"></i>' + esc(tg.name) + '</span><b style="color:' + (live ? pc(l.ms) : 'var(--pv-mute)') + '">' + value + '</b></div>' + cells(l && l.spark, l && l.sparkLoss, l && l.sparkStart, false) + '</div><div class="pvk-qc"><div class="pvk-qh"><span>失败率</span><b style="color:' + (live ? lc(l.loss) : 'var(--pv-mute)') + '">' + (live ? l.loss.toFixed(1) + '%' : '—') + '</b></div>' + cells(l && l.sparkLoss, null, l && l.sparkStart, true) + '</div></div>';
+      return '<div class="pvk-q"><div class="pvk-qc"><div class="pvk-qh"><span class="pv-ln" title="' + esc(tg.name) + '"><i style="background:' + (col[tg.carrier] || '#aeaeb2') + '"></i>' + esc(tg.name) + '</span><b style="color:' + (live ? pc(l.ms) : 'var(--pv-mute)') + '">' + value + '</b></div>' + cells(l && l.spark, l && l.sparkLoss, l && l.sparkStart, false) + '</div><div class="pvk-qc"><div class="pvk-qh"><span>失败率</span><b style="color:' + (live ? lc(l.loss) : 'var(--pv-mute)') + '">' + (live ? l.loss.toFixed(1) + '%' : '—') + '</b></div>' + cells(l && l.sparkLoss, null, l && l.sparkStart, true) + '</div></div>';
     }).join('');
     if (!full && ts.length > 3) h += '<div class="pvk-more">另有 ' + (ts.length - 3) + ' 个目标，点击查看</div>';
     return h + '</div>';
@@ -142,7 +142,7 @@
       const vals = sparkValues(vs), latest = vals.length ? vals[vals.length - 1] : null;
       return '<div class="pv-res-chart"><h4><span>' + label + '</span><b>' + (latest == null ? '—' : fmt(latest)) + '</b></h4>' + line.replace('class="pv-spark"', 'style="height:48px"') + '</div>';
     };
-    const h = chart('CPU', rs.cpu, 'var(--pv-cyan)', 100, (v) => v.toFixed(1) + '%') + chart('内存', rs.mem, 'var(--pv-purple)', 100, (v) => v.toFixed(1) + '%') + chart('接收', rs.rx, 'var(--pv-blue)', null, (v) => bps(v)) + chart('发送', rs.tx, 'var(--pv-purple)', null, (v) => bps(v));
+    const h = chart('CPU', rs.cpu, 'var(--pv-accent)', 100, (v) => v.toFixed(1) + '%') + chart('内存', rs.mem, 'var(--pv-purple)', 100, (v) => v.toFixed(1) + '%') + chart('接收', rs.rx, 'var(--pv-blue)', null, (v) => bps(v)) + chart('发送', rs.tx, 'var(--pv-purple)', null, (v) => bps(v));
     return h ? '<h3>近 2 小时资源趋势</h3><div class="pv-res-grid">' + h + '</div>' : '';
   }
   function card(n) {
