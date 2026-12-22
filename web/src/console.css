@@ -590,20 +590,23 @@ body { letter-spacing: -0.006em; }
    light surfaces (the earlier dark graphite rail fought the canvas and
    was reverted at the owner's call), lifted cards and KPI tiles. The
    blackgold exclusive style keeps its own surfaces and is excluded
-   throughout. In dark mode the rail keeps the dark surfaces below. */
-html:not([data-style="blackgold"]):not([data-mode="dark"]) .app .side {
+   throughout. The rail surfaces below now apply to the named styles
+   (warm / midnight) only: the default Apple style uses the frosted
+   rail from the batch-1 section, which these higher-specificity rules
+   used to override in both modes. */
+html[data-style]:not([data-style="blackgold"]):not([data-mode="dark"]) .app .side {
   --side: #FBFBFC; --side-ink: #5B5B66; --side-hover: rgba(16, 24, 40, .05);
   --side-line: #E4E4E9;
   background: #FBFBFC;
   border-right: 1px solid #E4E4E9;
   box-shadow: none;
 }
-html:not([data-style="blackgold"]):not([data-mode="dark"]) .side .nav.active {
+html[data-style]:not([data-style="blackgold"]):not([data-mode="dark"]) .side .nav.active {
   background: var(--pri-soft); color: var(--pri-ink);
   box-shadow: none;
 }
-html:not([data-style="blackgold"]):not([data-mode="dark"]) .side .nav.active svg { color: var(--pri); }
-html[data-mode="dark"]:not([data-style="blackgold"]) .app .side {
+html[data-style]:not([data-style="blackgold"]):not([data-mode="dark"]) .side .nav.active svg { color: var(--pri); }
+html[data-mode="dark"][data-style]:not([data-style="blackgold"]) .app .side {
   --side: #101216; --side-ink: #A7ADB8; --side-hover: rgba(255, 255, 255, .07);
   --side-line: rgba(255, 255, 255, .09); --ink: #F2F3F5; --ink-2: #D8DBE1;
   --mute: #9BA1AB; --faint: #7C828D; --line: rgba(255, 255, 255, .10);
@@ -613,21 +616,21 @@ html[data-mode="dark"]:not([data-style="blackgold"]) .app .side {
   background: linear-gradient(180deg, #12151A, #0C0E11);
   border-right-color: rgba(255, 255, 255, .06);
 }
-html[data-mode="dark"]:not([data-style="blackgold"]) .side .nav.active {
+html[data-mode="dark"][data-style]:not([data-style="blackgold"]) .side .nav.active {
   background: rgba(255, 255, 255, .10); color: #FFFFFF;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09), 0 4px 14px -6px rgba(0, 0, 0, .5);
 }
-html[data-mode="dark"]:not([data-style="blackgold"]) .side .nav.active svg { color: var(--pri-bright); }
-html[data-mode="dark"]:not([data-style="blackgold"]) .side .brand { color: #FFFFFF; }
+html[data-mode="dark"][data-style]:not([data-style="blackgold"]) .side .nav.active svg { color: var(--pri-bright); }
+html[data-mode="dark"][data-style]:not([data-style="blackgold"]) .side .brand { color: #FFFFFF; }
 
 .brand { font-size: 16.5px; font-weight: 700; letter-spacing: -.02em; }
 .nav { border-radius: 9px; }
 .workspace-bar { position: sticky; top: 0; z-index: 60; background: color-mix(in srgb, var(--card) 86%, transparent); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px); }
 .workspace-search { border-radius: 8px; background: var(--card); box-shadow: 0 1px 2px rgba(16, 24, 40, .05); min-height: 34px; }
-html:not([data-style="blackgold"]) .app .page-content .card {
+html[data-style]:not([data-style="blackgold"]) .app .page-content .card {
   box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 10px 28px -14px rgba(16, 24, 40, .12);
 }
-html[data-mode="dark"] .app .page-content .card {
+html[data-mode="dark"][data-style]:not([data-style="blackgold"]) .app .page-content .card {
   box-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 28px -14px rgba(0, 0, 0, .55);
 }
 .page-content .dashboard-metrics > .kpi { padding: 20px 22px; }
@@ -653,7 +656,7 @@ html:not([data-style="blackgold"]):not([data-mode="dark"]) .login-visual {
   box-shadow: 24px 24px 48px -32px rgba(16, 24, 40, .18);
 }
 html[data-mode="dark"]:not([data-style="blackgold"]) .login-visual {
-  background: linear-gradient(160deg, #141920, #0A0D11);
+  background: linear-gradient(160deg, #1C1C1E, #000000);
 }
 html:not([data-style="blackgold"]):not([data-mode="dark"]) .login-visual .login-features li { background: rgba(16, 24, 40, .04); }
 
@@ -682,9 +685,9 @@ html:not([data-style])[data-mode="light"] {
   --icon-hole: #FFFFFF;
 }
 html:not([data-style])[data-mode="dark"] {
-  --bg: #000000; --card: #1C1C1E; --soft: rgba(118,118,128,.24); --soft-2: #2C2C2E;
-  --ink: #F5F5F7; --ink-2: #D1D1D6; --mute: #AEAEB2; --faint: #8E8E93;
-  --line: rgba(255,255,255,.12); --line-2: rgba(255,255,255,.07); --input: rgba(118,118,128,.36); --input-strong: rgba(118,118,128,.55);
+  --bg: var(--ui-dark-bg); --card: var(--ui-dark-card); --soft: var(--ui-dark-fill); --soft-2: var(--ui-dark-card-2);
+  --ink: var(--ui-dark-ink); --ink-2: #D1D1D6; --mute: var(--ui-dark-mute); --faint: #8E8E93;
+  --line: var(--ui-dark-line); --line-2: rgba(84,84,88,.4); --input: rgba(118,118,128,.36); --input-strong: rgba(118,118,128,.55);
   --side: rgba(28,28,30,.72); --side-ink: #D1D1D6; --side-hover: rgba(118,118,128,.22); --side-line: rgba(255,255,255,.10);
   --ok: #30D158; --ok-ink: #30D158; --ok-bg: rgba(48,209,88,.16); --ok-line: rgba(48,209,88,.34);
   --warn: #FF9F0A; --warn-ink: #FF9F0A; --warn-bg: rgba(255,159,10,.16); --warn-line: rgba(255,159,10,.36);
@@ -755,6 +758,11 @@ html:not([data-style="blackgold"]) .app .side {
 
 /* Shared component skin */
 .card { border-radius: 18px; border-color: var(--line-2); box-shadow: 0 1px 3px rgba(0,0,0,.04), 0 12px 32px -16px rgba(0,0,0,.10); }
+/* Dark cards sit on a pure-black canvas: the separator token, not a
+   shadow, is what delineates them. */
+html:not([data-style])[data-mode="dark"] .card { border-color: var(--line); box-shadow: none; }
+html:not([data-style])[data-mode="dark"] .menu-list { border-color: var(--line); }
+::placeholder { color: var(--faint); opacity: 1; }
 .btn { border-radius: 999px; border-color: transparent; background: var(--soft); box-shadow: none; font-weight: 550; padding: 0 16px; }
 .btn:hover { background: color-mix(in srgb, var(--soft) 72%, var(--ink) 8%); border-color: transparent; }
 .btn.pri { background: var(--pri); border-color: transparent; color: var(--on-pri); box-shadow: 0 4px 14px -6px color-mix(in srgb, var(--pri) 65%, transparent); }
@@ -776,6 +784,7 @@ html[data-mode="dark"] .chip.on { background: var(--ink); color: var(--bg); }
 .seg-mini { border: 0; border-radius: 9px; background: var(--soft); padding: 2px; }
 .seg-mini button { border-radius: 7px; padding: 4px 12px; }
 .seg-mini button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+html[data-mode="dark"] .seg-mini button.on { background: #636366; color: #FFFFFF; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
 .appearance .seg { border: 0; border-radius: 10px; }
 .tag { border-radius: 999px; background: var(--soft); }
 th { background: transparent; color: var(--faint); font-size: 12px; }

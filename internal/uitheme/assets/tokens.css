@@ -8,6 +8,6 @@
   --ui-space-1: 4px; --ui-space-2: 8px; --ui-space-3: 12px; --ui-space-4: 16px; --ui-space-6: 24px;
   --ui-light-bg: #F5F5F7; --ui-light-card: #FFFFFF; --ui-light-ink: #1D1D1F; --ui-light-mute: #6E6E73; --ui-light-line: rgba(0,0,0,.08);
   --ui-light-primary: #0071E3; --ui-light-note: rgba(118,118,128,.12); --ui-light-ok: #248A3D; --ui-light-bad: #D70015; --ui-light-warn: #B25000;
-  --ui-dark-bg: #000000; --ui-dark-card: #1C1C1E; --ui-dark-ink: #F5F5F7; --ui-dark-mute: #AEAEB2; --ui-dark-line: rgba(255,255,255,.12);
+  --ui-dark-bg: #000000; --ui-dark-card: #1C1C1E; --ui-dark-card-2: #2C2C2E; --ui-dark-ink: #F5F5F7; --ui-dark-mute: rgba(235,235,245,.6); --ui-dark-line: rgba(84,84,88,.65); --ui-dark-fill: rgba(118,118,128,.24);
   --ui-dark-primary: #2997FF; --ui-dark-note: rgba(118,118,128,.24); --ui-dark-ok: #30D158; --ui-dark-bad: #FF453A; --ui-dark-warn: #FF9F0A;
 }

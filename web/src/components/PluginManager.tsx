@@ -6,7 +6,7 @@ import { ago } from '../format'
 import { t } from '../i18n'
 import { refreshPlugins, usePlugins, type PluginInfo, type PluginManifest } from '../plugins'
 import { scopeLabel } from './SecurityCards'
-import { copyText, Field, Modal, useAction, useConfirm } from './ui'
+import { copyText, Field, Modal, Switch, useAction, useConfirm } from './ui'
 
 export const PLUGIN_DOCS = 'https://github.com/cuijianzhuang/polaris-plugins'
 
@@ -55,17 +55,17 @@ export default function PluginManager() {
   }, t('已读取最新的插件信息'))
 
   return (
-    <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <section className="card plugin-section">
       <div className="ctitle">
-        <span>{t('插件')} <span className="tag" style={{ marginLeft: 6 }}>{plugins.length} / {limit > 0 ? limit : t('不限')}</span></span>
+        <span>{t('插件')} <span className="tag plugin-count">{plugins.length} / {limit > 0 ? limit : t('不限')}</span></span>
         <GlassButton size="sm" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} disabled={full} title={full ? t('已达到数量上限') : undefined} onClick={() => setInstalling(true)}>{t('+ 安装插件')}</GlassButton>
       </div>
-      <div className="sub" style={{ margin: 0 }}>
+      <div className="sub plugin-intro">
         {t('插件是运行在面板之外的独立服务，通过 API 令牌和 Webhook 与面板对接：支付与发卡、通知渠道、用户同步等。开发方法见')}{' '}
         <a href={PLUGIN_DOCS} target="_blank" rel="noreferrer">{t('插件开发文档')}</a>{t('。只安装你信任的插件，它能做的事由下面列出的权限决定。')}
       </div>
       {full && <div className="note warn">{t('社区版最多安装 {n} 个插件。需要更多请在许可证页面激活专业版。', { n: limit })} <Link to="/license">{t('查看许可证')}</Link></div>}
-      {plugins.length === 0 && <div className="hint">{t('还没有安装插件。')}</div>}
+      {plugins.length === 0 && <div className="empty">{t('还没有安装插件。')}</div>}
       {(list?.transformOrder ?? []).length > 1 && (() => {
         const order = list!.transformOrder!
         const name = (id: string) => plugins.find((p) => p.id === id)?.name ?? id
@@ -75,10 +75,10 @@ export default function PluginManager() {
           await put('/plugin-transform-order', { ids: next }); await refreshPlugins()
         }, t('已调整顺序'))
         return (
-          <div className="card" style={{ background: 'var(--soft)', display: 'grid', gap: 6 }}>
+          <div className="plugin-inset">
             <div className="small"><b>{t('订阅改写顺序')}</b> <span className="mute">{t('按从上到下的顺序依次处理，后一个看到前一个的结果')}</span></div>
             {order.map((id, i) => (
-              <div key={id} className="row" style={{ gap: 6 }}>
+              <div key={id} className="plugin-order-row">
                 <span className="tag mono">{i + 1}</span><span className="small">{name(id)}</span><span className="spacer" />
                 <GlassButton size="sm" disabled={busy || i === 0} onClick={() => move(i, -1)} aria-label={t('上移')}>↑</GlassButton>
                 <GlassButton size="sm" disabled={busy || i === order.length - 1} onClick={() => move(i, 1)} aria-label={t('下移')}>↓</GlassButton>
@@ -90,29 +90,36 @@ export default function PluginManager() {
       {plugins.map((p) => {
         const m = p.manifest
         return (
-          <div key={p.id} style={{ borderTop: '1px solid var(--line)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-              <b>{p.name}</b> <span className="tag mono">{p.version}</span> {statusTag(p)}
-              {m.author && <span className="small mute">{m.author}</span>}
+          <div key={p.id} className={'plugin-row' + (p.enabled ? '' : ' off')}>
+            <div className="plugin-head">
+              <span className="plugin-ico" aria-hidden="true">{p.name.trim().charAt(0).toUpperCase()}</span>
+              <span className="plugin-name">{p.name}</span> <span className="tag mono">{p.version}</span> {statusTag(p)}
+              {m.author && <span className="plugin-author">{m.author}</span>}
               <span className="spacer" />
-              {m.settings?.length ? <GlassButton size="sm" onClick={() => setSettings(p)}>{t('设置')}</GlassButton> : null}
-              {(m.pages ?? []).map((pg) => <Link key={pg.id} className="btn sm" to={`/plugins/${p.id}/${pg.id}`}>{pg.title}</Link>)}
-              <GlassButton size="sm" disabled={busy} onClick={() => refresh(p)}>{t('检查更新')}</GlassButton>
-              <GlassButton size="sm" disabled={busy} onClick={() => run(async () => { await put(`/plugins/${p.id}`, { enabled: !p.enabled }); await refreshPlugins() })}>{p.enabled ? t('停用') : t('启用')}</GlassButton>
-              <GlassButton size="sm" danger disabled={busy} onClick={async () => {
-                if (await confirm(t('卸载插件 {name}？它的 API 令牌和 Webhook 会一并删除，插件里的数据不受影响。', { name: p.name }), { danger: true, ok: t('卸载') })) run(async () => { await del('/plugins/' + p.id); await refreshPlugins() }, t('已卸载'))
-              }}>{t('卸载')}</GlassButton>
+              <span className="plugin-actions">
+                {m.settings?.length ? <GlassButton size="sm" onClick={() => setSettings(p)}>{t('设置')}</GlassButton> : null}
+                {(m.pages ?? []).map((pg) => <Link key={pg.id} className="btn sm" to={`/plugins/${p.id}/${pg.id}`}>{pg.title}</Link>)}
+                <GlassButton size="sm" disabled={busy} onClick={() => refresh(p)}>{t('检查更新')}</GlassButton>
+                <span className="plugin-enable">
+                  <span>{t('启用')}</span>
+                  <Switch on={p.enabled} disabled={busy} label={t('启用') + ' ' + p.name}
+                    onChange={(v) => run(async () => { await put(`/plugins/${p.id}`, { enabled: v }); await refreshPlugins() })} />
+                </span>
+                <GlassButton size="sm" danger disabled={busy} onClick={async () => {
+                  if (await confirm(t('卸载插件 {name}？它的 API 令牌和 Webhook 会一并删除，插件里的数据不受影响。', { name: p.name }), { danger: true, ok: t('卸载') })) run(async () => { await del('/plugins/' + p.id); await refreshPlugins() }, t('已卸载'))
+                }}>{t('卸载')}</GlassButton>
+              </span>
             </div>
-            {m.description && <div className="small mute">{m.description}</div>}
-            <div className="hint mono" style={{ wordBreak: 'break-all' }}>{p.baseUrl}</div>
-            <div className="hint">
+            {m.description && <div className="plugin-desc">{m.description}</div>}
+            <div className="plugin-url mono">{p.baseUrl}</div>
+            <div className="plugin-meta">
               {(m.scopes ?? []).length ? (m.scopes ?? []).map((s) => labels[s] ?? s).join('、') : t('不调用面板接口')}
               {' · '}{(m.events ?? []).length ? t('订阅 {n} 类事件', { n: m.events!.length }) : t('不接收事件')}
               {(m.subscription?.formats ?? []).length > 0 && ' · ' + t('订阅格式 {list}', { list: m.subscription!.formats!.map((f) => f.name).join('、') })}
               {m.subscription?.transform && ' · ' + t('改写订阅节点')}
               {p.lastSeenAt ? ' · ' + t('最近应答 {when}', { when: ago(p.lastSeenAt) }) : ''}
             </div>
-            {p.lastError && p.status !== 'online' && <div className="hint" style={{ color: 'var(--bad)', wordBreak: 'break-all' }}>{p.lastError}</div>}
+            {p.lastError && p.status !== 'online' && <div className="plugin-error">{p.lastError}</div>}
           </div>
         )
       })}
@@ -148,7 +155,7 @@ function InstallModal({ initialUrl = '', onClose, onDone }: { initialUrl?: strin
           <GlassFieldInput inputClassName="mono" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} />
         </Field>
         {m && (
-          <div className="card" style={{ background: 'var(--soft)', display: 'grid', gap: 8 }}>
+          <div className="plugin-inset">
             <div><b>{m.name}</b> <span className="tag mono">{m.version}</span>{m.author && <span className="small mute"> · {m.author}</span>}</div>
             {m.description && <div className="small">{m.description}</div>}
             {pv.installed && <div className="note warn">{t('这个插件已经安装。')}</div>}
@@ -185,7 +192,7 @@ function SettingsModal({ p, onClose }: { p: PluginInfo; onClose: () => void }) {
         {fields.map((f) => (
           <Field key={f.key} label={f.label + (f.required ? ' *' : '')} hint={f.type === 'secret' && p.hasSecret[f.key] ? t('已设置，留空不修改') : f.hint} full={f.type === 'text'}>
             {f.type === 'bool'
-              ? <label className="chk"><input type="checkbox" checked={vals[f.key] === 'true'} onChange={(e) => set(f.key, e.target.checked ? 'true' : 'false')} />{t('启用')}</label>
+              ? <span className="plugin-enable"><Switch on={vals[f.key] === 'true'} label={f.label} onChange={(v) => set(f.key, v ? 'true' : 'false')} /><span>{t('启用')}</span></span>
               : f.type === 'select'
                 ? <GlassSelectField value={vals[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)}><option value="">—</option>{(f.options ?? []).map((o) => <option key={o} value={o}>{o}</option>)}</GlassSelectField>
                 : f.type === 'text'
@@ -207,11 +214,11 @@ function CredentialsModal({ r, onClose }: { r: InstallResult; onClose: () => voi
     <Modal title={t('把凭据填到插件里')} wide onClose={onClose} footer={<GlassButton size="md" material="tinted" style={{ background: 'var(--pri)', color: 'var(--on-pri)' }} onClick={onClose}>{t('我已保存')}</GlassButton>}>
       <div className="note warn" style={{ marginBottom: 10 }}>{t('插件已安装，但它没有自动接收凭据：{detail}', { detail: r.detail ?? '' })}</div>
       <div className="sub" style={{ margin: '0 0 10px' }}>{t('请把下面的内容配置到插件里。这些凭据')}<b>{t('只显示这一次')}</b>{t('。插件上线后状态会自动变为「运行中」。')}</div>
-      <div style={{ display: 'grid', gap: 8 }}>
+      <div className="plugin-cred">
         {rows.map(([k, v]) => (
           <div key={k}>
             <div className="small mute">{k}</div>
-            <div className="row" style={{ flexWrap: 'nowrap' }}><code style={{ flex: 1, wordBreak: 'break-all' }}>{v}</code><GlassButton size="sm" onClick={() => copyText(v)}>{t('复制')}</GlassButton></div>
+            <div className="row"><code>{v}</code><GlassButton size="sm" onClick={() => copyText(v)}>{t('复制')}</GlassButton></div>
           </div>
         ))}
       </div>
