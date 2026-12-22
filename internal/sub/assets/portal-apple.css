@@ -47,6 +47,9 @@ body::before { background:radial-gradient(720px 420px at 50% -12%,color-mix(in s
 .btn:not(:disabled):active { transform:scale(.985); }
 .btn.pri,.p-main .btn.pri { background:var(--pri); border-color:var(--pri); color:#fff; box-shadow:0 6px 18px color-mix(in srgb,var(--pri) 32%,transparent); }
 :root[data-mode="dark"] .p-main .btn.pri { color:#fff; }
+/* Dark: raised #636366 appearance thumb; focused fields keep the fill. */
+:root[data-mode="dark"] .p-appearance button[aria-pressed="true"] { background:#636366; color:#fff; box-shadow:0 1px 4px rgba(0,0,0,.35); }
+:root[data-mode="dark"] .p-input:focus { background:var(--ui-dark-fill); }
 .btn.pri:not(:disabled):hover { background:var(--pri); filter:brightness(1.07); }
 .btn.alt { background:color-mix(in srgb,var(--ink) 7%,transparent); border-color:transparent; }
 .btn.sm { border-radius:999px; padding:7px 14px; }

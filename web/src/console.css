@@ -785,6 +785,9 @@ html[data-mode="dark"] .chip.on { background: var(--ink); color: var(--bg); }
 .seg-mini button { border-radius: 7px; padding: 4px 12px; }
 .seg-mini button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
 html[data-mode="dark"] .seg-mini button.on { background: #636366; color: #FFFFFF; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+/* Dark focus keeps the Apple fill colour instead of dropping to the card
+   surface (#1C1C1E), where the field would vanish into its card. */
+html[data-mode="dark"] .input:focus { background: var(--soft); }
 .appearance .seg { border: 0; border-radius: 10px; }
 .tag { border-radius: 999px; background: var(--soft); }
 th { background: transparent; color: var(--faint); font-size: 12px; }

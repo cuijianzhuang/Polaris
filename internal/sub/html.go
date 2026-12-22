@@ -93,6 +93,7 @@ h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 10px}
 .theme-switch button:hover{color:var(--ink)}
 .theme-switch button:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
 .theme-switch button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px color-mix(in srgb,var(--ink) 16%,transparent)}
+:root[data-mode="dark"] .theme-switch button[aria-pressed="true"]{background:#636366;color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .theme-switch svg{width:16px;height:16px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:8px}.bar>div{height:100%;background:var(--pri)}
