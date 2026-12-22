@@ -126,7 +126,9 @@ export function NodeRow({ n, t: tt, onClick }: { n: Node; t?: NodeTraffic; onCli
     <tr className={onClick ? 'clickable' : ''} onClick={onClick}>
       <td className="rt-head" style={{ fontWeight: 500 }}>{n.name}</td>
       <td data-label={t('地区')}>{n.region || '—'}</td>
-      <td data-label={t('内核')}>{n.cores.length ? n.cores.map((c) => <span key={c.id} className={coreTagClass(c.type)}>{coreShort[c.type]}</span>) : '—'}</td>
+      <td data-label={t('内核')}>{n.cores.length
+        ? <div className="core-tags" title={n.cores.map((c) => coreLabel[c.type]).join(' · ')}>{n.cores.slice(0, 4).map((c) => <span key={c.id} className={coreTagClass(c.type)}>{coreShort[c.type]}</span>)}{n.cores.length > 4 && <span className="tag">+{n.cores.length - 4}</span>}</div>
+        : '—'}</td>
       <td data-label={t('CPU / 内存')} className="mono">{n.connected ? `${n.system.cpu}% / ${n.system.mem}%` : '—'}</td>
       <td data-label={t('实时速率')} className="mono">{n.connected ? `↓ ${bps(n.system.rxBps)} ↑ ${bps(n.system.txBps)}` : '—'}</td>
       <td data-label={t('今日流量')} className="mono">{tt ? `↑ ${bytes(tt.todayUp)} ↓ ${bytes(tt.todayDown)}` : '—'}</td>
