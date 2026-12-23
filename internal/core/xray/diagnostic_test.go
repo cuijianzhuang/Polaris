@@ -94,7 +94,7 @@ func TestLiveRelayBusinessDiagnostic(t *testing.T) {
 					b, _ := os.ReadFile(paths[0])
 					var conf map[string]any
 					if json.Unmarshal(b, &conf) == nil && in.Protocol.Type != model.ProtoTrojan {
-						credential.Store(conf["outbounds"].([]any)[0].(map[string]any)["settings"].(map[string]any)["vnext"].([]any)[0].(map[string]any)["users"].([]any)[0].(map[string]any)["id"].(string))
+						credential.Store(conf["outbounds"].([]any)[0].(map[string]any)["settings"].(map[string]any)["id"].(string))
 					}
 				}
 				if r.Header.Get("X-Polaris-Diagnostic") == "" {
@@ -245,7 +245,7 @@ func TestLiveDiagnosticCleanupRecovery(t *testing.T) {
 			b, _ := os.ReadFile(paths[0])
 			var c map[string]any
 			if json.Unmarshal(b, &c) == nil {
-				uuid.Store(c["outbounds"].([]any)[0].(map[string]any)["settings"].(map[string]any)["vnext"].([]any)[0].(map[string]any)["users"].([]any)[0].(map[string]any)["id"].(string))
+				uuid.Store(c["outbounds"].([]any)[0].(map[string]any)["settings"].(map[string]any)["id"].(string))
 			}
 		}
 		// Deliberately make management unavailable after successful authentication.
