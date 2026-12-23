@@ -69,7 +69,7 @@ func liveTraffic(t *testing.T, binEnv string, perUser bool) {
 	defer target.Close()
 	socks := freePort(t)
 	client := fmt.Sprintf(`{"inbounds":[{"listen":"127.0.0.1","port":%d,"protocol":"socks"}],"outbounds":[{"protocol":"vless",
-		"settings":{"vnext":[{"address":"127.0.0.1","port":%d,"users":[{"id":%q,"encryption":"none"}]}]}}]}`, socks, port, in.Users[0].UUID)
+		"settings":{"address":"127.0.0.1","port":%d,"id":%q,"encryption":"none"}}]}`, socks, port, in.Users[0].UUID)
 	cpath := filepath.Join(dir, "client.json")
 	os.WriteFile(cpath, []byte(client), 0o600)
 	cl := exec.Command(xray, "run", "-c", cpath)

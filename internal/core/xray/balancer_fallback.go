@@ -88,7 +88,7 @@ func (a *Adapter) balancerFallbacks(spec *model.NodeSpec) (*fallbackPlan, error)
 			return nil, err
 		}
 		ports[binding.Port] = true
-		plan.Bridges = append(plan.Bridges, map[string]any{"tag": tag, "protocol": "vless", "settings": map[string]any{"vnext": []any{map[string]any{"address": "127.0.0.1", "port": binding.Port, "users": []any{map[string]any{"id": binding.UUID, "encryption": "none"}}}}}})
+		plan.Bridges = append(plan.Bridges, map[string]any{"tag": tag, "protocol": "vless", "settings": map[string]any{"address": "127.0.0.1", "port": binding.Port, "id": binding.UUID, "encryption": "none"}})
 		plan.Reentries = append(plan.Reentries, map[string]any{"tag": tag, "listen": "127.0.0.1", "port": binding.Port, "protocol": "vless", "settings": map[string]any{"decryption": "none", "clients": []any{map[string]any{"id": binding.UUID}}}})
 		plan.Rules = append(plan.Rules, map[string]any{"type": "field", "inboundTag": []string{tag}, "balancerTag": s.Fallback})
 		s.Fallback = tag

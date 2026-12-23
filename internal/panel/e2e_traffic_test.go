@@ -164,9 +164,13 @@ func testTraffic(t *testing.T, vision bool) {
 	client := map[string]any{
 		"log":      map[string]any{"loglevel": "warning"},
 		"inbounds": []any{map[string]any{"listen": "127.0.0.1", "port": socks, "protocol": "socks", "settings": map[string]any{"udp": true}}},
-		"outbounds": []any{map[string]any{"protocol": "vless", "settings": map[string]any{"vnext": []any{map[string]any{
-			"address": "127.0.0.1", "port": inPort, "users": []any{vuser}}}},
-			"streamSettings": stream}},
+		"outbounds": []any{map[string]any{"protocol": "vless", "settings": func() map[string]any {
+			m := map[string]any{"address": "127.0.0.1", "port": inPort}
+			for k, v := range vuser {
+				m[k] = v
+			}
+			return m
+		}(), "streamSettings": stream}},
 	}
 	cb, _ := json.Marshal(client)
 	cpath := filepath.Join(dir, "client.json")

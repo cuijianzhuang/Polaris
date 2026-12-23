@@ -81,7 +81,7 @@ func TestLiveTrafficHotUser(t *testing.T) {
 	defer target.Close()
 	socks := freePort(t)
 	client := fmt.Sprintf(`{"inbounds":[{"listen":"127.0.0.1","port":%d,"protocol":"socks"}],"outbounds":[{"protocol":"vless",
-		"settings":{"vnext":[{"address":"127.0.0.1","port":%d,"users":[{"id":%q,"encryption":"none"}]}]}}]}`, socks, port, hot.UUID)
+		"settings":{"address":"127.0.0.1","port":%d,"id":%q,"encryption":"none"}}]}`, socks, port, hot.UUID)
 	cpath := filepath.Join(dir, "client.json")
 	os.WriteFile(cpath, []byte(client), 0o600)
 	cl := exec.Command(bin, "run", "-c", cpath)

@@ -222,8 +222,7 @@ func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
 			u := binding.WireUser
 			tag := model.LimitOutboundPrefix + u
 			outs = append(outs, map[string]any{"tag": tag, "protocol": "socks", "settings": map[string]any{
-				"servers": []any{map[string]any{"address": lim.LimiterHost, "port": lim.LimiterPort,
-					"users": []any{map[string]any{"user": u, "pass": lim.Secret}}}},
+				"address": lim.LimiterHost, "port": lim.LimiterPort, "user": u, "pass": lim.Secret,
 			}})
 			r := map[string]any{"type": "field", "user": []string{binding.User}, "outboundTag": tag}
 			if binding.Inbound != "" {
@@ -618,25 +617,25 @@ func renderOutbounds(obs []model.Outbound, legacyKCP bool) (outs []map[string]an
 		case model.OutSOCKS, model.OutHTTP:
 			srv := map[string]any{"address": s.Server, "port": s.Port}
 			if s.Username != "" {
-				srv["users"] = []any{map[string]any{"user": s.Username, "pass": s.Password}}
+				srv["user"] = s.Username
+				srv["pass"] = s.Password
 			}
-			ob = map[string]any{"protocol": string(o.Type), "settings": map[string]any{"servers": []any{srv}}}
+			ob = map[string]any{"protocol": string(o.Type), "settings": srv}
 		case model.OutShadowsocks:
-			ob = map[string]any{"protocol": "shadowsocks", "settings": map[string]any{"servers": []any{
-				map[string]any{"address": s.Server, "port": s.Port, "method": s.Method, "password": s.Password}}}}
+			ob = map[string]any{"protocol": "shadowsocks", "settings": map[string]any{
+				"address": s.Server, "port": s.Port, "method": s.Method, "password": s.Password}}
 		case model.OutVLESS:
-			u := map[string]any{"id": s.UUID, "encryption": orDefault(s.Encryption, "none")}
+			u := map[string]any{"address": s.Server, "port": s.Port, "id": s.UUID, "encryption": orDefault(s.Encryption, "none")}
 			if s.Flow != "" {
 				u["flow"] = s.Flow
 			}
-			ob = map[string]any{"protocol": "vless", "settings": map[string]any{"vnext": []any{
-				map[string]any{"address": s.Server, "port": s.Port, "users": []any{u}}}}}
+			ob = map[string]any{"protocol": "vless", "settings": u}
 		case model.OutVMess:
-			ob = map[string]any{"protocol": "vmess", "settings": map[string]any{"vnext": []any{
-				map[string]any{"address": s.Server, "port": s.Port, "users": []any{map[string]any{"id": s.UUID, "security": "auto"}}}}}}
+			ob = map[string]any{"protocol": "vmess", "settings": map[string]any{
+				"address": s.Server, "port": s.Port, "id": s.UUID, "security": "auto"}}
 		case model.OutTrojan:
-			ob = map[string]any{"protocol": "trojan", "settings": map[string]any{"servers": []any{
-				map[string]any{"address": s.Server, "port": s.Port, "password": s.Password}}}}
+			ob = map[string]any{"protocol": "trojan", "settings": map[string]any{
+				"address": s.Server, "port": s.Port, "password": s.Password}}
 		case model.OutWireGuard:
 			peer := map[string]any{"publicKey": s.PeerPublicKey, "endpoint": net.JoinHostPort(strings.Trim(s.Server, "[]"), strconv.Itoa(s.Port))}
 			if s.PreSharedKey != "" {
