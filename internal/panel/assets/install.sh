@@ -10,7 +10,8 @@
 #   … | bash -s -- --uninstall [--purge]  remove the agent (--purge: also its data)
 # Options: --mirror <prefix> (GitHub mirror for agent and cores), --data <dir>,
 #          --panel <url> / --ca-sha256 <hex> (override the embedded values),
-#          --local (connect over 127.0.0.1; automatic on the panel server).
+#          --local (connect over 127.0.0.1; automatic on the panel server),
+#          --no-local (never switch to 127.0.0.1; for HA standby hosts).
 set -euo pipefail
 
 PANEL_HTTP="__PANEL_HTTP__"
@@ -58,6 +59,7 @@ while [ $# -gt 0 ]; do
     --uninstall) MODE="uninstall"; shift ;;
     --purge) PURGE=1; shift ;;
     --local) LOCAL=1; shift ;;
+    --no-local) LOCAL=no; shift ;;
     -h|--help) sed -n '2,13p' "$0" 2>/dev/null || true; exit 0 ;;
     *) die "未知参数：$1" ;;
   esac
@@ -140,10 +142,18 @@ if [ "$MODE" = install ]; then
   # public address needed (the panel's agent certificate covers 127.0.0.1).
   if [ -z "$LOCAL" ] && [ -f /etc/polaris/polaris.env ] && command -v timeout >/dev/null &&
     timeout 3 bash -c ">/dev/tcp/127.0.0.1/$port" 2>/dev/null; then
-    LOCAL=1
-    info "检测到本机运行着 Polaris 主控，节点将通过 127.0.0.1 连接"
+    # An HA standby also runs a panel, but enrolment must reach the
+    # leader: a PostgreSQL replica (pg_is_in_recovery) marks the standby.
+    dsn=$(sed -n 's/^POLARIS_DB_DSN=//p' /etc/polaris/polaris.env | tail -1)
+    if [ -n "$dsn" ] && command -v psql >/dev/null &&
+      [ "$(psql "$dsn" -Atqc 'select pg_is_in_recovery()' 2>/dev/null)" = t ]; then
+      info "检测到本机是 HA 备机（数据库只读副本），节点将连接主控 $host"
+    else
+      LOCAL=1
+      info "检测到本机运行着 Polaris 主控，节点将通过 127.0.0.1 连接"
+    fi
   fi
-  if [ -n "$LOCAL" ]; then
+  if [ "$LOCAL" = 1 ]; then
     host=127.0.0.1
     PANEL="https://127.0.0.1:$port"
   fi
