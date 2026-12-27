@@ -11,6 +11,7 @@ import (
 	polarisv1 "github.com/cuijianzhuang/polaris/api/gen/polaris/v1"
 	"github.com/cuijianzhuang/polaris/internal/store"
 	"google.golang.org/protobuf/encoding/protojson"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -31,7 +32,21 @@ const (
 	// one TTL, so the requester's next round — not the yielder's — claims
 	// the lease it just freed.
 	stepdownCooldown = leaseTTL
+	// leaseQueryTimeout bounds every lease statement. tryLease runs
+	// synchronously in New, before the panel listens: an unbounded
+	// INSERT ... ON CONFLICT waits indefinitely on a peer's uncommitted
+	// row (speculative-insertion wait), and the panel then never opens
+	// its port while looking alive to systemd. A timed-out round simply
+	// reports "not leader" and the next tick retries.
+	leaseQueryTimeout = 3 * time.Second
 )
+
+// leaseDB returns the store DB bound to a short deadline for lease
+// statements; the caller must invoke the cancel func.
+func (s *Server) leaseDB() (*gorm.DB, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(context.Background(), leaseQueryTimeout)
+	return s.st.DB.WithContext(ctx), cancel
+}
 
 // isLeader reports whether this instance runs the cluster-wide work. A
 // SQLite panel is always alone, so always the leader.
@@ -41,14 +56,18 @@ func (s *Server) isLeader() bool { return s.leader.Load() }
 // instance holds it. Times come from the database, so instances with
 // skewed clocks agree.
 func (s *Server) tryLease() bool {
-	db := s.st.DB
-	if db.Dialector.Name() != "postgres" {
+	if s.st.DB.Dialector.Name() != "postgres" {
 		return true
 	}
 	if s.inStepdownCooldown(time.Now()) {
 		return false
 	}
-	db.Exec("INSERT INTO cluster_leases (name, holder, expires_at) VALUES (?, '', now()) ON CONFLICT (name) DO NOTHING", leaseName)
+	db, cancel := s.leaseDB()
+	defer cancel()
+	if err := db.Exec("INSERT INTO cluster_leases (name, holder, expires_at) VALUES (?, '', now()) ON CONFLICT (name) DO NOTHING", leaseName).Error; err != nil {
+		s.log.Warn("leader lease seed failed", "err", err)
+		return false
+	}
 	r := db.Exec("UPDATE cluster_leases SET holder = ?, expires_at = now() + make_interval(secs => ?) WHERE name = ? AND (holder = ? OR expires_at < now())",
 		s.procID, leaseTTL.Seconds(), leaseName, s.procID)
 	return r.Error == nil && r.RowsAffected == 1
@@ -85,7 +104,9 @@ func (s *Server) runLease(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			if s.isLeader() && s.st.DB.Dialector.Name() == "postgres" {
-				s.st.DB.Exec("UPDATE cluster_leases SET expires_at = now() WHERE name = ? AND holder = ?", leaseName, s.procID)
+				db, cancel := s.leaseDB()
+				db.Exec("UPDATE cluster_leases SET expires_at = now() WHERE name = ? AND holder = ?", leaseName, s.procID)
+				cancel()
 			}
 			s.leader.Store(false)
 			s.memberLeave()
@@ -127,21 +148,23 @@ func (s *Server) honorStepdown() {
 	if !s.isLeader() || s.st.DB.Dialector.Name() != "postgres" {
 		return
 	}
+	db, cancel := s.leaseDB()
+	defer cancel()
 	var row store.ClusterLease
-	if err := s.st.DB.Where("name = ?", stepdownLeaseName).First(&row).Error; err != nil {
+	if err := db.Where("name = ?", stepdownLeaseName).First(&row).Error; err != nil {
 		return
 	}
 	// Times come from the database, as in tryLease, so instances with
 	// skewed clocks agree on whether the request is still live.
 	var now time.Time
-	if err := s.st.DB.Raw("SELECT now()").Scan(&now).Error; err != nil {
+	if err := db.Raw("SELECT now()").Scan(&now).Error; err != nil {
 		return
 	}
 	if !shouldStepDown(row.Holder, row.ExpiresAt, s.procID, now, true) {
 		return
 	}
-	s.st.DB.Exec("UPDATE cluster_leases SET expires_at = now() WHERE name = ? AND holder = ?", leaseName, s.procID)
-	s.st.DB.Exec("DELETE FROM cluster_leases WHERE name = ? AND holder = ?", stepdownLeaseName, row.Holder)
+	db.Exec("UPDATE cluster_leases SET expires_at = now() WHERE name = ? AND holder = ?", leaseName, s.procID)
+	db.Exec("DELETE FROM cluster_leases WHERE name = ? AND holder = ?", stepdownLeaseName, row.Holder)
 	s.stepdownUntil.Store(time.Now().Add(stepdownCooldown).UnixNano())
 	s.leader.Store(false)
 	s.log.Info("leader lease yielded on request; the requesting instance takes over", "instance", s.procID, "to", row.Holder)
@@ -152,7 +175,9 @@ func (s *Server) honorStepdown() {
 // honors it on their next lease round (see honorStepdown); the row
 // expires on its own, so a request nobody honors leaves nothing behind.
 func (s *Server) requestLeaderTakeover() error {
-	return s.st.DB.Exec("INSERT INTO cluster_leases (name, holder, expires_at) VALUES (?, ?, now() + make_interval(secs => ?)) "+
+	db, cancel := s.leaseDB()
+	defer cancel()
+	return db.Exec("INSERT INTO cluster_leases (name, holder, expires_at) VALUES (?, ?, now() + make_interval(secs => ?)) "+
 		"ON CONFLICT (name) DO UPDATE SET holder = EXCLUDED.holder, expires_at = EXCLUDED.expires_at",
 		stepdownLeaseName, s.procID, stepdownTTL.Seconds()).Error
 }
