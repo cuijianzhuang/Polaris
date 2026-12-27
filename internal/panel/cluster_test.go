@@ -367,3 +367,25 @@ func TestClusterSharedState(t *testing.T) {
 		t.Fatalf("progress on B: %+v", p)
 	}
 }
+
+// A peer transaction holding an uncommitted leader row makes
+// INSERT ... ON CONFLICT wait (speculative insertion). tryLease runs
+// synchronously before the panel listens, so it must time out and
+// report "not leader" instead of hanging startup forever.
+func TestTryLeaseTimesOutOnUncommittedPeerRow(t *testing.T) {
+	ss := clusterServers(t, pgOnly(t), 1)
+	s := ss[0]
+	s.st.DB.Exec("DELETE FROM cluster_leases WHERE name = ?", leaseName)
+	tx := s.st.DB.Begin()
+	if err := tx.Exec("INSERT INTO cluster_leases (name, holder, expires_at) VALUES (?, 'peer', now())", leaseName).Error; err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	start := time.Now()
+	if s.tryLease() {
+		t.Fatal("tryLease claimed leadership behind an uncommitted peer row")
+	}
+	if took := time.Since(start); took > leaseQueryTimeout+5*time.Second {
+		t.Fatalf("tryLease blocked for %v, want bounded by leaseQueryTimeout", took)
+	}
+}

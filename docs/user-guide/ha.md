@@ -266,6 +266,8 @@ tail -20 /var/log/cf-failover.log
 
 **如果看门狗没切 DNS**（比如它自己也挂了，或见证节点不可达、不同意切），手动切：Cloudflare 面板把 `polaris` 的 A 记录改成 `45.78.33.200`。手动切完别忘了向见证补报提主（上面第 3 步），否则 dmit 恢复时围栏拦不住它。
 
+**面板进程在跑但端口不开、日志停在 `startup phase phase=ca`**：启动时抢 leader 租约的第一条 `INSERT ... ON CONFLICT` 会等另一条未提交事务（对端实例或被强杀进程留下的会话）释放同名行。租约语句带 3 秒超时：超时本轮按非 leader 继续启动、面板照常监听，下一轮（5 秒）自动重试抢租约；日志会出现 `leader lease seed failed`。若持续刷这条，查 PG `pg_stat_activity` 里长事务/`idle in transaction` 会话并终止它。
+
 **如果 dmit 只是面板进程挂了、机器没挂**：不用走上面全套。`systemctl restart polaris` 就行；还不行就看日志。leader 会在 15 秒内自动漂到 HK，但库和 Redis 都还在 dmit，HK 面板照常连主库提供服务，DNS 不用动。
 
 向导里的步骤与上面一致：向导只做检查（主站可达、回放延迟、DNS 当前指向）与给出命令，不代劳执行；每做完一步在向导里勾一步。
