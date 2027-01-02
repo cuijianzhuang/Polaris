@@ -155,7 +155,7 @@ func (b *tgBot) send(chat int64, text string, rows ...[]button) error {
 	if len(rows) > 0 {
 		p["reply_markup"] = map[string]any{"inline_keyboard": rows}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(b.s.ctxBG(), 15*time.Second)
 	defer cancel()
 	if err := b.call(ctx, "sendMessage", p, nil); err != nil {
 		b.s.log.Warn("telegram send", "chat", chat, "err", err)
@@ -169,7 +169,7 @@ func (b *tgBot) edit(chat, msg int64, text string, rows ...[]button) {
 	if len(rows) > 0 {
 		p["reply_markup"] = map[string]any{"inline_keyboard": rows}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(b.s.ctxBG(), 15*time.Second)
 	defer cancel()
 	if err := b.call(ctx, "editMessageText", p, nil); err != nil && !strings.Contains(err.Error(), "not modified") {
 		b.send(chat, text, rows...)
@@ -186,7 +186,7 @@ func (b *tgBot) sendPhoto(chat int64, png []byte, caption string) {
 	fw, _ := w.CreateFormFile("photo", "qr.png")
 	_, _ = fw.Write(png)
 	w.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(b.s.ctxBG(), 30*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/bot"+token+"/sendPhoto", &buf)
 	if err != nil {
@@ -234,7 +234,7 @@ func (b *tgBot) sendDocument(chat int64, name string, data []byte, caption strin
 	fw, _ := w.CreateFormFile("document", name)
 	_, _ = fw.Write(data)
 	w.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(b.s.ctxBG(), 2*time.Minute)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/bot"+token+"/sendDocument", &buf)
 	if err != nil {
@@ -679,7 +679,7 @@ func tgAdvanced(parts []string) bool {
 }
 
 func (b *tgBot) onCallback(cbID string, chat, msg int64, data string, from tgUser) {
-	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	ctx, cancel := context.WithTimeout(b.s.ctxBG(), 40*time.Second)
 	defer cancel()
 	answer := func(text string) {
 		_ = b.call(ctx, "answerCallbackQuery", map[string]any{"callback_query_id": cbID, "text": text}, nil)

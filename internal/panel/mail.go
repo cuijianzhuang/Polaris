@@ -228,7 +228,7 @@ func (s *Server) mailOrderDelivered(o *store.Order, u *store.User, created bool)
 		text += "\n\n已为你创建账号 " + u.Username + "。"
 	}
 	plain, h := s.mailBody(mailSubjects["order_delivered"], text, u)
-	if err := s.sendMail(context.Background(), u.Email, mailSubjects["order_delivered"], plain, h); err != nil {
+	if err := s.sendMail(s.ctxBG(), u.Email, mailSubjects["order_delivered"], plain, h); err != nil {
 		s.log.Warn("order mail", "order", o.ID, "err", err)
 	}
 }

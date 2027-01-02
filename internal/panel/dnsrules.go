@@ -492,7 +492,7 @@ func (s *Server) refreshRemoteRuleSets() {
 	var all []store.RuleSet
 	s.st.DB.Where("source_url <> ''").Find(&all)
 	for i := range all {
-		s.refreshRuleSet(context.Background(), &all[i])
+		s.refreshRuleSet(s.ctxBG(), &all[i])
 	}
 }
 

@@ -200,7 +200,9 @@ func LocalNodeToken(cfg *Config, name string) (string, bool, error) {
 		n = store.Node{ID: store.NewID(), Name: name, Address: addr, Labels: store.NewJSON([]string{"本机"}),
 			DefaultCore: model.CoreXray, TrafficRate: 1, Status: "pending"}
 		// Resolved outside the transaction: SQLite allows one connection.
-		xray := (&Server{st: st}).defaultCoreVersion(context.Background(), model.CoreXray)
+		vctx, vcancel := context.WithTimeout(context.Background(), 15*time.Second)
+		xray := (&Server{st: st}).defaultCoreVersion(vctx, model.CoreXray)
+		vcancel()
 		err = st.DB.Transaction(func(tx *gorm.DB) error {
 			if err := tx.Create(&n).Error; err != nil {
 				return err
@@ -293,7 +295,10 @@ func AdminLicense(cfg *Config, action, file string) (string, error) {
 			return "", err
 		}
 	case "deactivate":
-		if err := s.deactivateLicense(context.Background()); err != nil {
+		dctx, dcancel := context.WithTimeout(context.Background(), 30*time.Second)
+		err := s.deactivateLicense(dctx)
+		dcancel()
+		if err != nil {
 			return "", fmt.Errorf("removed locally, but the license server was not told: %w", err)
 		}
 	case "", "show":

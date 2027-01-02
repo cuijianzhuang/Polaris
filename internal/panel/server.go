@@ -327,7 +327,16 @@ func New(cfg *Config, log *slog.Logger, web http.FileSystem) (*Server, error) {
 	return s, nil
 }
 
-func (s *Server) ctxBG() context.Context { return s.bg }
+// ctxBG is the process root context: Background until Run installs the
+// signal context, then cancelled on shutdown. Background jobs derive
+// their timeouts from it so a stopping panel does not leave them running
+// against a closing store. Nil-safe for Servers built bare in tests/CLI.
+func (s *Server) ctxBG() context.Context {
+	if s == nil || s.bg == nil {
+		return context.Background()
+	}
+	return s.bg
+}
 
 // Store exposes the repository (used by tests and the CLI).
 func (s *Server) Store() *store.Store { return s.st }

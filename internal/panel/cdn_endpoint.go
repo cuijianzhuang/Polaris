@@ -157,7 +157,7 @@ func (s *Server) checkEndpoint(c *gin.Context) {
 	if !res.OK && (res.Status == 521 || res.Status == 522 || res.Status == 523) {
 		// Cloudflare could not reach the origin: see where its record
 		// points and whether the node answers on that port at all.
-		dctx, dcancel := context.WithTimeout(context.Background(), 15*time.Second)
+		dctx, dcancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
 		s.diagnoseOrigin(dctx, &res, &p, &node, t)
 		dcancel()
 	}

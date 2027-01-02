@@ -669,7 +669,7 @@ func (s *Server) checkPlugins() {
 		wg.Add(1)
 		go func(p *store.Plugin) {
 			defer wg.Done()
-			ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+			ctx, cancel := context.WithTimeout(s.ctxBG(), 4*time.Second)
 			defer cancel()
 			code, _, err := s.callPlugin(ctx, p, http.MethodGet, "/polaris/health", nil)
 			ok := err == nil && code >= 200 && code < 300

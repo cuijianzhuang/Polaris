@@ -356,7 +356,7 @@ func (s *Server) autoSyncClientDist() {
 	if !s.clientDistEnabled() {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+	ctx, cancel := context.WithTimeout(s.ctxBG(), 15*time.Minute)
 	defer cancel()
 	if err := s.syncClientDist(ctx, "system"); err != nil {
 		s.log.Warn("client dist sync", "err", err)

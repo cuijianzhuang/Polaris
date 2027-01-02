@@ -51,7 +51,7 @@ func (s *Server) epayNotify(c *gin.Context) { c.String(http.StatusNotFound, "fai
 func (s *Server) pollUSDT() {}
 
 func (b *tgBot) onPreCheckout(q *tgPreCheckout) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(b.s.ctxBG(), 10*time.Second)
 	defer cancel()
 	_ = b.call(ctx, "answerPreCheckoutQuery", map[string]any{"pre_checkout_query_id": q.ID, "ok": false, "error_message": errPayments.Error()}, nil)
 }

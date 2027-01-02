@@ -33,7 +33,11 @@ func (a *Agent) scheduleHostReboot() {
 	a.log.Info("host reboot scheduled", "delay", hostRebootDelay)
 	go func() {
 		time.Sleep(hostRebootDelay)
-		runHostReboot(context.Background(), a.log)
+		// One budget for the whole fallback chain: a hung systemctl must
+		// not block the plain reboot/shutdown fallbacks forever.
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		runHostReboot(ctx, a.log)
 	}()
 }
 

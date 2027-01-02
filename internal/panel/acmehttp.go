@@ -18,7 +18,7 @@ type agentHTTP01 struct {
 }
 
 func (p *agentHTTP01) call(action, token, keyAuth string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	ctx, cancel := context.WithTimeout(p.s.ctxBG(), 40*time.Second)
 	defer cancel()
 	res, err := p.s.hub.Command(ctx, p.nodeID, "acme_http",
 		map[string]string{"action": action, "token": token, "keyauth": keyAuth, "port": p.port}, 30*time.Second)

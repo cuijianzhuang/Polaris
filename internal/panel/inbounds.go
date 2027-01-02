@@ -421,7 +421,7 @@ func (s *Server) nodeBusyPorts(nodeID string) map[int]bool {
 	busyCache.Unlock()
 	ports := map[int]bool{}
 	if s.hub != nil && s.hub.Online(nodeID) {
-		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		ctx, cancel := context.WithTimeout(s.ctxBG(), 8*time.Second)
 		res, err := s.hub.Command(ctx, nodeID, "busy_ports", nil, 8*time.Second)
 		cancel()
 		if err == nil && res.Ok {

@@ -438,7 +438,7 @@ func (s *Server) deactivateLicense(ctx context.Context) error {
 }
 
 // checkLicense remains a forced check for internal callers and tests.
-func (s *Server) checkLicense() { _ = s.performLicenseCheck(context.Background(), false) }
+func (s *Server) checkLicense() { _ = s.performLicenseCheck(s.ctxBG(), false) }
 
 // checkLicenseLocked updates local state only after a valid remote response.
 // The caller serializes it with activation, imports and deactivation.

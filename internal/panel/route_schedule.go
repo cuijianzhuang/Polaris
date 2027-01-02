@@ -232,7 +232,7 @@ func (s *Server) runDueRouteTraces(ctx context.Context, now time.Time) {
 }
 
 func (s *Server) claimScheduledRoute(nodeID string, now time.Time) (model.RouteTraceRequest, []store.NodeRouteTrace, error) {
-	return s.claimScheduledRouteContext(context.Background(), nodeID, now)
+	return s.claimScheduledRouteContext(s.ctxBG(), nodeID, now)
 }
 
 func (s *Server) claimScheduledRouteContext(ctx context.Context, nodeID string, now time.Time) (model.RouteTraceRequest, []store.NodeRouteTrace, error) {
