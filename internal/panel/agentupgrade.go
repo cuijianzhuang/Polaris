@@ -128,7 +128,7 @@ func (s *Server) upgradeAgentAPI(c *gin.Context) {
 		return
 	}
 	s.auditCtx(c, "node.upgrade_agent", n.Name, Version)
-	go s.runRollouts() // start now rather than on the next tick
+	s.kickRollouts() // start now rather than on the next tick
 	c.JSON(http.StatusOK, r)
 }
 
@@ -152,6 +152,6 @@ func (s *Server) upgradeAllAgents(c *gin.Context) {
 		return
 	}
 	s.auditCtx(c, "node.upgrade_agent_all", fmt.Sprintf("%d", len(r.NodeIDs.V)), Version)
-	go s.runRollouts() // start now rather than on the next tick
+	s.kickRollouts() // start now rather than on the next tick
 	c.JSON(http.StatusOK, r)
 }

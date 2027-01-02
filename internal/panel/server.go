@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -498,9 +499,11 @@ func (s *Server) agentServer() (*http.Server, error) {
 }
 
 // jobCronSpec renders a validated job interval (see validateJobInterval)
-// as a robfig cron spec. Sub-minute intervals run on the minute boundary
-// ("*/N"); minute-scale intervals keep their second offset so jobs stay
-// staggered instead of all firing at :00.
+// as a robfig cron spec. The second offset staggers jobs that share an
+// interval so they do not all hit the database on the same second:
+// sub-minute intervals with an offset list their seconds explicitly
+// ("3,13,23,..." for 10s at offset 3), minute-scale intervals keep the
+// offset as their second field. The period never changes, only the phase.
 func jobCronSpec(d time.Duration, second int) string {
 	// A zero or negative interval must never reach the cron parser as
 	// "*/0 * * * * *": AddFunc rejects it and the job silently never
@@ -509,8 +512,18 @@ func jobCronSpec(d time.Duration, second int) string {
 	if d <= 0 {
 		d = 10 * time.Second
 	}
+	second = ((second % 60) + 60) % 60
 	if d < time.Minute {
-		return fmt.Sprintf("*/%d * * * * *", int(d/time.Second))
+		step := int(d / time.Second)
+		off := second % step
+		if off == 0 {
+			return fmt.Sprintf("*/%d * * * * *", step)
+		}
+		secs := make([]string, 0, 60/step)
+		for s := off; s < 60; s += step {
+			secs = append(secs, fmt.Sprint(s))
+		}
+		return strings.Join(secs, ",") + " * * * * *"
 	}
 	if d == time.Minute {
 		return fmt.Sprintf("%d * * * * *", second)
@@ -540,6 +553,9 @@ func (s *Server) startJobs() func() {
 			s.log.Error("schedule job failed", "job", name, "spec", spec, "err", err)
 		}
 	}
+	// Second offsets stagger same-interval jobs across the minute
+	// (audit: settle/payment-recovery/latency-probes all fired at :00,
+	// :10, ... together). Periods are unchanged, only the phase moves.
 	add(jobCronSpec(s.cfg.Jobs.Settle, 0), "settle", func() { // keeps usage, quotas and the dashboard near real time
 		enforced, err := s.settle()
 		s.recordOperationalResult("traffic-settlement", "流量结算失败，待结算记录将保留重试", err)
@@ -555,20 +571,20 @@ func (s *Server) startJobs() func() {
 			s.enforceLimits()
 		}
 	})
-	add(jobCronSpec(s.cfg.Jobs.Offline, 0), "offline", s.markOfflineNodes)
-	add(jobCronSpec(s.cfg.Jobs.Webhooks, 0), "webhooks", s.retryWebhooks)
+	add(jobCronSpec(s.cfg.Jobs.Offline, 1), "offline", s.markOfflineNodes)
+	add(jobCronSpec(s.cfg.Jobs.Webhooks, 9), "webhooks", s.retryWebhooks)
 	add("20 * * * * *", "orders", s.expireOrders)
-	add(jobCronSpec(s.cfg.Jobs.PaymentRecovery, 0), "payment-recovery", s.retryPayments)
-	add(jobCronSpec(s.cfg.Jobs.RefundRecovery, 0), "refund-recovery", s.retryRefunds)
-	add(jobCronSpec(s.cfg.Jobs.Rollouts, 0), "rollouts", s.runRollouts)
-	add(jobCronSpec(s.cfg.Jobs.UserReminders, 0), "user-reminders", s.retryUserNotices)
-	addLocal(jobCronSpec(s.cfg.Jobs.PluginCache, 0), "plugin-cache", s.renderCache.prune)
+	add(jobCronSpec(s.cfg.Jobs.PaymentRecovery, 3), "payment-recovery", s.retryPayments)
+	add(jobCronSpec(s.cfg.Jobs.RefundRecovery, 4), "refund-recovery", s.retryRefunds)
+	add(jobCronSpec(s.cfg.Jobs.Rollouts, 7), "rollouts", s.runRollouts)
+	add(jobCronSpec(s.cfg.Jobs.UserReminders, 10), "user-reminders", s.retryUserNotices)
+	addLocal(jobCronSpec(s.cfg.Jobs.PluginCache, 8), "plugin-cache", s.renderCache.prune)
 	addLocal("45 */5 * * * *", "node-caches", s.pruneNodeCaches)
-	add("0 * * * * *", "operational-alerts", s.checkOperationalHealth)
+	add("50 * * * * *", "operational-alerts", s.checkOperationalHealth)
 	add("0 */15 * * * *", "secret-migration", s.secretMigrationTick) // resumes a key rotation; no-op when done
 	add("40 */5 * * * *", "ephemeral", s.eph.sweep)
 	add("0 7 * * * *", "portal-sessions", s.prunePortalSessions)
-	add(jobCronSpec(s.cfg.Jobs.USDT, 0), "usdt", s.pollUSDT)
+	add(jobCronSpec(s.cfg.Jobs.USDT, 11), "usdt", s.pollUSDT)
 	add("5 * * * * *", "plugins", s.checkPlugins)
 	add("15 * * * * *", "game-sessions", s.closeStaleGameSessions) // closes sessions silent for two report periods as agent_lost (D6)
 	add("0 5 * * * *", "reset", s.resetTrafficCycles)
@@ -583,16 +599,16 @@ func (s *Server) startJobs() func() {
 	add("0 13 * * * *", "preferred-ips-stale", s.checkCDNReportsStale)
 	add("30 */30 * * * *", "preferred-ips-nodes", s.checkCDNIPsFromNodes)
 	add("25 * * * * *", "cdn-address-checks", s.checkScheduledCDNAddresses)
-	add("0 */10 * * * *", "ddns", s.syncAllBindings)
+	add("30 */10 * * * *", "ddns", s.syncAllBindings)
 	add(jobCronSpec(s.cfg.Jobs.Health, 45), "health", s.probeChains)
-	add(jobCronSpec(s.cfg.Jobs.ForwardFailover, 0), "forward-failover", s.probeForwards)
-	add("15 * * * * *", "sub-sources", s.refreshDueSources)
+	add(jobCronSpec(s.cfg.Jobs.ForwardFailover, 2), "forward-failover", s.probeForwards)
+	add("35 * * * * *", "sub-sources", s.refreshDueSources)
 	add("0 33 * * * *", "reminders", s.remindUsers)
 	add("0 11 * * * *", "license-expiry", s.remindLicenseExpiry)
 	add("0 2 * * * *", "backup", s.scheduledBackup)
 	add("0 1 * * * *", "daily-report", s.dailyReport)
 	add("0 0 * * * *", "auto-update", s.autoUpdateTick)
-	addLocal(jobCronSpec(s.cfg.Jobs.UpdateResult, 0), "update-result", s.checkUpdateResult) // each machine updates itself
+	addLocal(jobCronSpec(s.cfg.Jobs.UpdateResult, 12), "update-result", s.checkUpdateResult) // each machine updates itself
 	add("0 37 * * * *", "traffic-spikes", s.checkTrafficSpikes)
 	add("0 47 * * * *", "abuse-checks", s.checkAbuse)
 	add("10 */5 * * * *", "resource-alerts", s.checkResourceAlerts)
@@ -602,9 +618,9 @@ func (s *Server) startJobs() func() {
 	add("0 3 * * * *", "node-traffic-cycles", s.resetNodeCycles)
 	add("0 13 9 * * *", "server-renewals", s.costRenewals)
 	add("30 */15 * * * *", "providers", s.syncProviders)
-	add("0 41 5 * * *", "ticket-autoclose", s.autoCloseTickets)
-	add(jobCronSpec(s.cfg.Jobs.LatencyProbes, 0), "latency-probes", s.runLatencyProbes)
-	add(jobCronSpec(s.cfg.Jobs.RouteTraces, 0), "route-traces", s.runScheduledRouteTraces)
+	add("0 47 5 * * *", "ticket-autoclose", s.autoCloseTickets)
+	add(jobCronSpec(s.cfg.Jobs.LatencyProbes, 6), "latency-probes", s.runLatencyProbes)
+	add(jobCronSpec(s.cfg.Jobs.RouteTraces, 14), "route-traces", s.runScheduledRouteTraces)
 	add(jobCronSpec(s.cfg.Jobs.MediaChecks, 15), "media-checks", s.runScheduledMediaChecks)
 	if s.isLeader() {
 		go s.backfillDaily()

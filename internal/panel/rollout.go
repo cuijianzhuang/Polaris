@@ -164,6 +164,16 @@ func (s *Server) rolloutNodes(req rolloutReq) ([]string, error) {
 	return ids, nil
 }
 
+// kickRollouts starts a rollout pass now instead of on the next tick,
+// through the same job guard as the cron entry: a kick that finds a pass
+// already running is skipped (that pass, or the next tick at most one
+// interval later, picks the work up) instead of starting a second scan
+// that only contends for the same DB lease. Kicks also land in the
+// polaris_job_* metrics under "rollouts", like cron runs.
+func (s *Server) kickRollouts() {
+	go s.runJob("rollouts", s.runRollouts)
+}
+
 // runRollouts is the leader's tick: claim each running rollout and advance it.
 func (s *Server) runRollouts() {
 	var rs []store.UpgradeRollout
@@ -361,7 +371,7 @@ func (s *Server) reconcileRollouts() {
 		s.reconcileRollout(&rs[i])
 	}
 	if len(rs) > 0 {
-		go s.runRollouts()
+		s.kickRollouts()
 	}
 }
 
@@ -920,7 +930,7 @@ func (s *Server) createRollout(c *gin.Context) {
 		return
 	}
 	s.auditCtx(c, "rollout.create", r.Kind+" "+r.CoreType+" "+r.Version, fmt.Sprintf("%d 个节点，首批 %d，每批 %d", len(r.NodeIDs.V), r.Canary, r.BatchSize))
-	go s.runRollouts() // start now rather than on the next tick
+	s.kickRollouts() // start now rather than on the next tick
 	c.JSON(http.StatusOK, r)
 }
 
@@ -947,7 +957,7 @@ func (s *Server) rolloutAction(c *gin.Context) {
 	}
 	s.auditCtx(c, "rollout."+act, c.Param("id"), "")
 	if act == "resume" {
-		go s.runRollouts()
+		s.kickRollouts()
 	}
 	c.Status(http.StatusNoContent)
 }

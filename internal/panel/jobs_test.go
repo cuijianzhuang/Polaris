@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/robfig/cron/v3"
 )
 
 func TestJobCronSpec(t *testing.T) {
@@ -16,6 +18,20 @@ func TestJobCronSpec(t *testing.T) {
 		{10 * time.Second, 0, "*/10 * * * * *"},
 		{15 * time.Second, 0, "*/15 * * * * *"},
 		{30 * time.Second, 0, "*/30 * * * * *"},
+		// Sub-minute offsets stagger same-interval jobs: same period,
+		// shifted phase, listed explicitly because "*/N" pins :00.
+		{10 * time.Second, 3, "3,13,23,33,43,53 * * * * *"},
+		{15 * time.Second, 7, "7,22,37,52 * * * * *"},
+		{20 * time.Second, 12, "12,32,52 * * * * *"},
+		{30 * time.Second, 14, "14,44 * * * * *"},
+		{5 * time.Second, 2, "2,7,12,17,22,27,32,37,42,47,52,57 * * * * *"},
+		// An offset that is a whole multiple of the interval is phase 0.
+		{10 * time.Second, 20, "*/10 * * * * *"},
+		{15 * time.Second, 45, "*/15 * * * * *"},
+		// Offsets wrap into the minute instead of rendering an
+		// out-of-range second field the cron parser would reject.
+		{time.Minute, 75, "15 * * * * *"},
+		{2 * time.Minute, -30, "30 */2 * * * *"},
 		{time.Minute, 45, "45 * * * * *"},
 		{time.Minute, 0, "0 * * * * *"},
 		{2 * time.Minute, 30, "30 */2 * * * *"},
@@ -113,5 +129,20 @@ func TestConfigJobsEnvAndInvalid(t *testing.T) {
 	t.Setenv("POLARIS_JOBS_HEALTH_INTERVAL", "1s") // below the 5s minimum
 	if _, err := LoadConfig(""); err == nil {
 		t.Fatal("1s health interval accepted")
+	}
+}
+
+// Every spec jobCronSpec can render for a validated interval and any
+// offset must parse: AddFunc rejects an invalid spec and the job would
+// silently never run (startJobs logs it, but the schedule is still lost).
+func TestJobCronSpecAlwaysParses(t *testing.T) {
+	p := cron.NewParser(cron.Second | cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow)
+	for _, d := range []time.Duration{5 * time.Second, 10 * time.Second, 15 * time.Second, 20 * time.Second, 30 * time.Second, time.Minute, 2 * time.Minute, 10 * time.Minute, time.Hour} {
+		for second := -61; second <= 121; second++ {
+			spec := jobCronSpec(d, second)
+			if _, err := p.Parse(spec); err != nil {
+				t.Errorf("jobCronSpec(%v, %d) = %q does not parse: %v", d, second, spec, err)
+			}
+		}
 	}
 }
