@@ -103,6 +103,7 @@ func TestLiveUserPortalBrowser(t *testing.T) {
 				} else {
 					u := newUser(&userReq{Username: engine})
 					u.Email = addr
+					u.EmailVerified = true // existing account signing in by mail code
 					if err := s.st.DB.Create(&u).Error; err != nil {
 						t.Fatal(err)
 					}
