@@ -203,7 +203,7 @@ func (a *Adapter) Render(spec *model.NodeSpec) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	outs, balancers, observe, err := renderOutbounds(fallbacks.Outbounds, a.legacyKCP())
+	outs, balancers, observe, err := renderOutbounds(fallbacks.Outbounds, a.legacyKCP(), a.directFirewall())
 	if err != nil {
 		return nil, err
 	}
@@ -594,10 +594,47 @@ func pathHost(t model.TransportSpec) map[string]any {
 	return m
 }
 
-func renderOutbounds(obs []model.Outbound, legacyKCP bool) (outs []map[string]any, balancers map[string]map[string]any, observe map[string]any, err error) {
+// directFirewall reports whether the core enforces the direct outbound's
+// "firewall" rules. Xray renamed freedom "finalRules" to "firewall" and
+// merged blackhole into direct in the 26.12 line (XTLS/Xray-core#7281);
+// 26.12.22 warns that finalRules/blackhole/freedom.domainStrategy are
+// deprecated. Older cores parse "firewall" but do not enforce its IP rules
+// (verified on 26.10.31/26.11.9: a firewall block of 127.0.0.0/8 or ::/0 is
+// silently ignored, while finalRules blocks), so renders for them keep the
+// legacy freedom/blackhole/finalRules form. Rollback re-renders with the
+// target version, so the form always matches the binary that will run it.
+func (a *Adapter) directFirewall() bool { return core.VersionAtLeast(a.opt.Version, "26.12.22") }
+
+// blockOutbound renders a block outbound: on current cores a direct
+// outbound whose first firewall rule unconditionally blocks (the documented
+// blackhole equivalent), on older cores the legacy blackhole protocol.
+func blockOutbound(tag string, directFirewall bool) map[string]any {
+	var ob map[string]any
+	if directFirewall {
+		ob = map[string]any{"protocol": "direct", "settings": map[string]any{
+			"firewall": []any{map[string]any{"action": "block", "delay": 0, "logLevel": "none"}},
+		}}
+	} else {
+		ob = map[string]any{"protocol": "blackhole"}
+	}
+	if tag != "" {
+		ob["tag"] = tag
+	}
+	return ob
+}
+
+// directProtocol is the direct outbound's protocol name for the core form.
+func directProtocol(directFirewall bool) string {
+	if directFirewall {
+		return "direct"
+	}
+	return "freedom"
+}
+
+func renderOutbounds(obs []model.Outbound, legacyKCP, directFirewall bool) (outs []map[string]any, balancers map[string]map[string]any, observe map[string]any, err error) {
 	outs = []map[string]any{
-		{"tag": "direct", "protocol": "freedom"},
-		{"tag": "block", "protocol": "blackhole"},
+		{"tag": "direct", "protocol": directProtocol(directFirewall)},
+		blockOutbound("block", directFirewall),
 	}
 	balancers = map[string]map[string]any{}
 	var probe, burst []string
@@ -611,9 +648,9 @@ func renderOutbounds(obs []model.Outbound, legacyKCP bool) (outs []map[string]an
 		var ob map[string]any
 		switch o.Type {
 		case model.OutDirect:
-			ob = map[string]any{"protocol": "freedom"}
+			ob = map[string]any{"protocol": directProtocol(directFirewall)}
 		case model.OutBlock:
-			ob = map[string]any{"protocol": "blackhole"}
+			ob = blockOutbound("", directFirewall)
 		case model.OutSOCKS, model.OutHTTP:
 			srv := map[string]any{"address": s.Server, "port": s.Port}
 			if s.Username != "" {
@@ -708,7 +745,9 @@ func renderOutbounds(obs []model.Outbound, legacyKCP bool) (outs []map[string]an
 			}
 			ob["streamSettings"] = st
 		}
-		if o.Detour != "" {
+		// A block outbound must never dial: sockopt.dialerProxy would
+		// disable its firewall rule and let traffic escape via the detour.
+		if o.Detour != "" && o.Type != model.OutBlock {
 			st, _ := ob["streamSettings"].(map[string]any)
 			if st == nil {
 				st = map[string]any{}
@@ -716,7 +755,7 @@ func renderOutbounds(obs []model.Outbound, legacyKCP bool) (outs []map[string]an
 			}
 			st["sockopt"] = map[string]any{"dialerProxy": o.Detour}
 		}
-		applyOutboundIP(ob, o)
+		applyOutboundIP(ob, o, directFirewall)
 		outs = append(outs, ob)
 	}
 	// Xray strategies consume one Observatory feature. Registering both types

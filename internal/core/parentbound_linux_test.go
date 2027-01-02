@@ -55,7 +55,7 @@ func TestParentBoundChildDiesWithOwner(t *testing.T) {
 					t.Skip("POLARIS_XRAY_BIN not set")
 				}
 				config = filepath.Join(dir, "native.json")
-				if err := os.WriteFile(config, []byte(`{"log":{"loglevel":"none"},"outbounds":[{"protocol":"freedom"}]}`), 0600); err != nil {
+				if err := os.WriteFile(config, []byte(`{"log":{"loglevel":"none"},"outbounds":[{"protocol":"direct"}]}`), 0600); err != nil {
 					t.Fatal(err)
 				}
 			}

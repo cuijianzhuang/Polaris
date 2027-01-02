@@ -145,7 +145,7 @@ func LiveOutboundIP(t *testing.T, a interface {
 		}
 		for _, raw := range v["outbounds"].([]any) {
 			o := raw.(map[string]any)
-			if o["protocol"] != "freedom" {
+			if o["protocol"] != "direct" && o["protocol"] != "freedom" {
 				continue
 			}
 			settings, _ := o["settings"].(map[string]any)
@@ -153,8 +153,12 @@ func LiveOutboundIP(t *testing.T, a interface {
 				settings = map[string]any{}
 				o["settings"] = settings
 			}
-			rules, _ := settings["finalRules"].([]any)
-			settings["finalRules"] = append(rules, map[string]any{"action": "allow"})
+			key := "firewall"
+			if o["protocol"] == "freedom" {
+				key = "finalRules"
+			}
+			rules, _ := settings[key].([]any)
+			settings[key] = append(rules, map[string]any{"action": "allow"})
 		}
 		cfg, _ = json.Marshal(v)
 	}

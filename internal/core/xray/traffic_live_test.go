@@ -42,16 +42,20 @@ func TestLiveTrafficHotUser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Recent Xray blocks private targets from freedom; the test target is local.
+	// Recent Xray blocks private targets from the direct outbound; the test target is local.
 	var m map[string]any
 	json.Unmarshal(cfg, &m)
 	for _, o := range m["outbounds"].([]any) {
-		if ob := o.(map[string]any); ob["protocol"] == "freedom" {
+		if ob := o.(map[string]any); ob["protocol"] == "direct" || ob["protocol"] == "freedom" {
 			st, _ := ob["settings"].(map[string]any)
 			if st == nil {
 				st = map[string]any{}
 			}
-			st["finalRules"] = []any{map[string]any{"action": "allow", "ip": []string{"127.0.0.0/8"}}}
+			key := "firewall"
+			if ob["protocol"] == "freedom" {
+				key = "finalRules"
+			}
+			st[key] = []any{map[string]any{"action": "allow", "ip": []string{"127.0.0.0/8"}}}
 			ob["settings"] = st
 		}
 	}

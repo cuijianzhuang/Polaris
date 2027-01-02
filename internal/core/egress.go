@@ -269,7 +269,7 @@ func CheckOutboundIP(typ model.CoreType, version string, strategy model.Outbound
 	}
 	switch typ {
 	case model.CoreXray:
-		// finalRules enforces the family after routing and DNS while keeping
+		// The direct outbound firewall enforces the family after routing and DNS while keeping
 		// the core's existing default final rules for other destinations.
 		if !VersionAtLeast(version, "26.5.9") {
 			return fmt.Errorf("outbound IP strategy requires Xray 26.5.9+")
@@ -309,7 +309,7 @@ func CheckOutboundIPDNS(typ model.CoreType, dns *model.DNSSpec) error {
 	return nil
 }
 
-// sing-box has no direct-outbound equivalent of Xray's ipsBlocked. A strict
+// sing-box has no direct-outbound equivalent of Xray's firewall block. A strict
 // literal guard is safe for a group of direct/block leaves, but would wrongly
 // reject a proxy's remotely dialed destinations in a mixed group.
 func singStrictPath(obs map[string]model.Outbound, tag string, seen map[string]bool) (direct, proxy bool, err error) {

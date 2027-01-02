@@ -200,7 +200,7 @@ func (a *Adapter) diagnosticClient(in *model.Inbound, req model.RelayBusinessReq
 		sec.ServerName = orDefault(req.ServerName, req.EntryAddress)
 	}
 	settings, _ := json.Marshal(model.OutboundSettings{Server: req.EntryAddress, Port: req.EntryPort, UUID: user.UUID, Password: user.Password, Flow: in.Protocol.Flow, Encryption: in.Protocol.Encryption, Transport: &t, Security: sec})
-	outs, _, _, err := renderOutbounds([]model.Outbound{{Tag: "diagnostic", Type: model.OutboundType(in.Protocol.Type), Settings: settings}}, !core.VersionAtLeast(a.opt.Version, "26.5.9"))
+	outs, _, _, err := renderOutbounds([]model.Outbound{{Tag: "diagnostic", Type: model.OutboundType(in.Protocol.Type), Settings: settings}}, !core.VersionAtLeast(a.opt.Version, "26.5.9"), a.directFirewall())
 	if err != nil {
 		return nil, err
 	}

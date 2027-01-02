@@ -58,8 +58,12 @@ func TestLiveSourceReferenceAuthBillingAndFailClosed(t *testing.T) {
 			json.Unmarshal(b, &cfg)
 			for _, raw := range cfg["outbounds"].([]any) {
 				o := raw.(map[string]any)
-				if o["protocol"] == "freedom" {
-					o["settings"] = map[string]any{"finalRules": []any{map[string]any{"action": "allow", "ip": []string{"127.0.0.0/8"}}}}
+				if o["protocol"] == "direct" || o["protocol"] == "freedom" {
+					key := "firewall"
+					if o["protocol"] == "freedom" {
+						key = "finalRules"
+					}
+					o["settings"] = map[string]any{key: []any{map[string]any{"action": "allow", "ip": []string{"127.0.0.0/8"}}}}
 				}
 			}
 			b, _ = json.Marshal(cfg)
