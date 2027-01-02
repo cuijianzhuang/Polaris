@@ -98,7 +98,9 @@ func (s *Server) createBackup(kind string) (name, local string, done func(), err
 	if err := s.writeBackup(tmp, pass); err != nil {
 		return "", "", nil, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	// Root ctx, not the request's: an upload already under way should
+	// survive the admin closing the tab, but not a panel shutdown.
+	ctx, cancel := context.WithTimeout(s.ctxBG(), 30*time.Minute)
 	defer cancel()
 	if err := bs.put(ctx, name, tmp); err != nil {
 		os.Remove(tmp)
@@ -158,7 +160,7 @@ func (s *Server) scheduledBackup() {
 		return
 	}
 	if bs, err := backupStoreFor(s.st, s.cfg.DataDir); err == nil {
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		ctx, cancel := context.WithTimeout(s.ctxBG(), time.Minute)
 		fs, err := bs.list(ctx)
 		cancel()
 		// Another instance may have run it already (shared S3 store).

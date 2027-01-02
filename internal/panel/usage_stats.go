@@ -117,7 +117,7 @@ func (s *Server) reportUsageStats() {
 	if base == "" {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(s.ctxBG(), 10*time.Second)
 	defer cancel()
 	if err := postUsagePing(ctx, usageHTTPClient, base, s.instanceID(), Version, s.usageEdition(), s.usageMembers()); err != nil {
 		s.log.Warn("usage stats ping failed", "err", err)
@@ -160,7 +160,7 @@ func (s *Server) globalUsageCounts() (usageCounts, bool) {
 	if time.Since(s.usageCachedAt) < usageCountsTTL {
 		return s.usageCached, true
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(s.ctxBG(), 5*time.Second)
 	defer cancel()
 	c, err := fetchUsageCounts(ctx, usageHTTPClient, base)
 	if err != nil {

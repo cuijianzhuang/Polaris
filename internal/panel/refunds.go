@@ -66,7 +66,7 @@ func (s *Server) processRefund(id string) {
 		s.finishRefund(j)
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(s.ctxBG(), 60*time.Second)
 	defer cancel()
 	botToken := s.st.Box.MustOpen(j.BotToken)
 	if botToken == "" {

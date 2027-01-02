@@ -137,7 +137,7 @@ func (s *Server) diagnoseInboundRelayBusiness(c *gin.Context) {
 	defer cancel()
 	res, err := s.hub.Command(ctx, in.NodeID, model.RelayBusinessFeature, map[string]string{"request": string(raw)}, 22*time.Second)
 	if err != nil {
-		cancelCtx, cancelDone := context.WithTimeout(context.Background(), 5*time.Second)
+		cancelCtx, cancelDone := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		_, _ = s.hub.Command(cancelCtx, in.NodeID, model.RelayBusinessFeature+"/cancel", map[string]string{"id": req.ID}, 4*time.Second)
 		cancelDone()
 		c.JSON(http.StatusOK, gin.H{"kind": "business", "state": "failed", "businessVerified": false, "message": "诊断中断或节点未返回结果，不能确认业务或清理成功"})

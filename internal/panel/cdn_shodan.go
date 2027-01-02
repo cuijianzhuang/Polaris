@@ -123,7 +123,7 @@ func (s *Server) autoRefreshCDNShodan() {
 	if !s.cdnShodanOn() {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(s.ctxBG(), 2*time.Minute)
 	defer cancel()
 	s.refreshCDNShodan(ctx)
 }

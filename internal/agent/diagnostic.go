@@ -63,7 +63,7 @@ func (a *Agent) relayBusinessProbe(ctx context.Context, raw string) (model.Relay
 	if typ == model.CoreSingbox {
 		a.collectFrom(ctx, m)
 		defer func() {
-			collectCtx, done := context.WithTimeout(context.Background(), 2*time.Second)
+			collectCtx, done := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 			defer done()
 			a.collectFrom(collectCtx, m)
 		}()

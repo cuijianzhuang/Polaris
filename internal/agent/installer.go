@@ -854,7 +854,9 @@ type buildManifest struct {
 // from `ldd --version`; a variable so tests can substitute a node.
 // The second result is false when the version cannot be determined.
 var hostGlibcVersion = func() (string, bool) {
-	out, err := cmdRunner(context.Background(), "ldd", "--version")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := cmdRunner(ctx, "ldd", "--version")
 	if err != nil {
 		return "", false
 	}

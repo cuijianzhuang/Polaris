@@ -42,7 +42,9 @@ const (
 )
 
 // leaseDB returns the store DB bound to a short deadline for lease
-// statements; the caller must invoke the cancel func.
+// statements; the caller must invoke the cancel func. The parent is
+// deliberately Background, not ctxBG: runLease releases the lease after
+// the root ctx is already cancelled, and that write must still go out.
 func (s *Server) leaseDB() (*gorm.DB, context.CancelFunc) {
 	ctx, cancel := context.WithTimeout(context.Background(), leaseQueryTimeout)
 	return s.st.DB.WithContext(ctx), cancel
@@ -248,7 +250,7 @@ func newClusterHub(s *Server, bus *clusterBus) *clusterHub {
 			return
 		}
 		res := cmdResult{ID: r.ID, To: from}
-		out, err := s.hub.commandLocal(context.Background(), r.Node, r.Kind, r.Args, r.Timeout)
+		out, err := s.hub.commandLocal(s.ctxBG(), r.Node, r.Kind, r.Args, r.Timeout)
 		if err != nil {
 			res.Error = err.Error()
 		} else {

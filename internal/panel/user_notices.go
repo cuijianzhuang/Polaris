@@ -1,7 +1,6 @@
 package panel
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -236,7 +235,7 @@ func (s *Server) deliverUserNotice(id string) {
 		}
 		text := plainText(j.Text) + s.userRenewLines(j.Kind)
 		plain, h := s.mailBody(mailSubjects[j.Kind], text, &u)
-		err = s.sendMail(context.Background(), u.Email, mailSubjects[j.Kind], plain, h)
+		err = s.sendMail(s.ctxBG(), u.Email, mailSubjects[j.Kind], plain, h)
 	default:
 		finish("canceled", "未知渠道")
 		return

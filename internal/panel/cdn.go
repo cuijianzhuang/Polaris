@@ -875,7 +875,7 @@ func (s *Server) autoSyncCDNDNS() {
 		if s.cfToken(&ps[i]) == "" {
 			continue
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		ctx, cancel := context.WithTimeout(s.ctxBG(), time.Minute)
 		if _, err := s.syncCDN(ctx, &ps[i], false); err != nil {
 			s.st.DB.Model(&ps[i]).Update("last_error", truncate("自动同步 DNS："+err.Error(), 1900))
 		}
@@ -891,7 +891,7 @@ func (s *Server) autoSyncCDNProfile(id string) {
 		return
 	}
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		ctx, cancel := context.WithTimeout(s.ctxBG(), time.Minute)
 		defer cancel()
 		if _, err := s.syncCDN(ctx, &p, false); err != nil {
 			s.st.DB.Model(&p).Update("last_error", truncate("自动同步 DNS："+err.Error(), 1900))
@@ -1044,7 +1044,7 @@ func (s *Server) refreshAllPreferredIPs() {
 		if fresh {
 			continue // speed-test points maintain this list
 		}
-		if _, err := s.refreshPreferredIPs(context.Background(), &ps[i], true); err != nil {
+		if _, err := s.refreshPreferredIPs(s.ctxBG(), &ps[i], true); err != nil {
 			s.recordCDNAutoSourceError(&ps[i], err)
 		}
 	}

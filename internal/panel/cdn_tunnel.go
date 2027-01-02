@@ -311,7 +311,7 @@ func (s *Server) syncCDNTunnel(ctx context.Context, cf *cfClient, zone string, p
 		restore := func(cause error) error {
 			// Cloudflare cannot hold A/AAAA alongside the new CNAME. Restore
 			// old managed records if any step in that replacement fails.
-			rollbackCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			rollbackCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
 			defer cancel()
 			for _, r := range previous[host] {
 				if r.Type == "A" || r.Type == "AAAA" {
