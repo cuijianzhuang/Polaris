@@ -107,6 +107,11 @@ type CoreSpec struct {
 	Type    CoreType `json:"type"`
 	Version string   `json:"version"`
 	SHA256  string   `json:"sha256,omitempty"` // expected archive digest, if known
+	// PrevVersion is the version the panel would roll back to. The
+	// agent's retention cleanup keeps it (plus Version) and deletes
+	// older installed version directories. Older agents ignore the
+	// unknown JSON field.
+	PrevVersion string `json:"prevVersion,omitempty"`
 }
 
 // Forwarding engines.

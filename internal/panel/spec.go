@@ -198,7 +198,7 @@ func (s *Server) buildSpec(nodeID string) (*model.NodeSpec, map[string]string, e
 		return nil, nil, err
 	}
 	for _, c := range cores {
-		spec.Cores = append(spec.Cores, model.CoreSpec{Type: c.Type, Version: c.Version})
+		spec.Cores = append(spec.Cores, model.CoreSpec{Type: c.Type, Version: c.Version, PrevVersion: c.PrevVersion})
 	}
 
 	if node.OwnerID != "" && node.ReviewState != "approved" {

@@ -484,6 +484,51 @@ func (i *Installer) installedDirs(t model.CoreType) []string {
 	return out
 }
 
+// PruneOldVersions deletes installed version directories of one core
+// except the keep versions (the desired version and the rollback
+// target) and whatever "current" points at. It is the retention
+// policy that keeps cores/{type}/ from accumulating every version
+// ever installed: callers run it after the desired version is
+// ensured usable, so a stock of historical versions is cleaned on
+// the first apply after upgrading the agent, not only on future
+// core upgrades. "system" is a marker for distribution packages,
+// never a directory, and install scratch dirs (.tmp/.old) are left
+// alone. Failures are collected and returned for logging; pruning
+// never blocks the caller.
+func (i *Installer) PruneOldVersions(t model.CoreType, keep ...string) (removed []string, errs []error) {
+	if i == nil || i.Dir == "" {
+		return nil, nil
+	}
+	keepSet := map[string]bool{}
+	for _, v := range keep {
+		if v == "system" {
+			continue
+		}
+		keepSet[versionDir(v)] = true
+	}
+	base := filepath.Join(i.Dir, string(t))
+	if target, err := os.Readlink(filepath.Join(base, "current")); err == nil {
+		keepSet[filepath.Base(target)] = true
+	}
+	ents, err := os.ReadDir(base)
+	if err != nil {
+		return nil, nil // nothing installed yet
+	}
+	for _, e := range ents {
+		name := e.Name()
+		if !e.IsDir() || keepSet[name] || strings.HasSuffix(name, ".tmp") || strings.HasSuffix(name, ".old") {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(base, name)); err != nil {
+			errs = append(errs, fmt.Errorf("remove %s %s: %w", t, name, err))
+			continue
+		}
+		removed = append(removed, name)
+	}
+	sort.Strings(removed)
+	return removed, errs
+}
+
 // Ensure installs the core version if missing and points "current" at it.
 // A sing-box installed from upstream is swapped for the stats build once per
 // run when one exists, so per-user traffic starts working on old installs.
