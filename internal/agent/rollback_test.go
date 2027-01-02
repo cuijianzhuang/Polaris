@@ -41,11 +41,6 @@ func TestCoreUpgradeRollback(t *testing.T) {
 			copyFileT(t, filepath.Join(filepath.Dir(bin), f), filepath.Join(filepath.Dir(inst.BinPath(model.CoreXray, good)), f))
 		}
 	}
-	broken := inst.BinPath(model.CoreXray, bad)
-	os.MkdirAll(filepath.Dir(broken), 0o755)
-	// Accepts "run -test" (validation) and "version", crashes when actually run.
-	os.WriteFile(broken, []byte("#!/bin/sh\ncase \"$*\" in *-test*|*version*) exit 0;; esac\necho 'boom' >&2\nexit 1\n"), 0o755)
-
 	// Keep the API listener and inbound in one reserved low-port range, away
 	// from other packages' single-port allocations and derived API offsets.
 	base := coretest.FreePortRange(t, 2)
@@ -53,15 +48,22 @@ func TestCoreUpgradeRollback(t *testing.T) {
 		log: slog.New(slog.NewTextHandler(io.Discard, nil)), installer: inst, cores: map[model.CoreType]*managed{}}
 	in := coretest.Inbound(model.CoreXray, "vless", base+1, model.ProtocolSpec{Type: model.ProtoVLESS}, model.TransportSpec{}, model.SecuritySpec{})
 	in.Listen = "127.0.0.1"
-	spec := func(rev int64, ver string) *model.NodeSpec {
-		return &model.NodeSpec{NodeID: "n1", Rev: rev, Cores: []model.CoreSpec{{Type: model.CoreXray, Version: ver}}, Inbounds: []model.Inbound{in}}
+	spec := func(rev int64, ver, prev string) *model.NodeSpec {
+		return &model.NodeSpec{NodeID: "n1", Rev: rev, Cores: []model.CoreSpec{{Type: model.CoreXray, Version: ver, PrevVersion: prev}}, Inbounds: []model.Inbound{in}}
 	}
 	ctx := context.Background()
 	defer a.shutdown()
-	if r := a.Apply(ctx, spec(1, good)); !r.ok {
+	if r := a.Apply(ctx, spec(1, good, "")); !r.ok {
 		t.Fatalf("initial apply: %v", r.err)
 	}
-	r := a.Apply(ctx, spec(2, bad))
+	// Stage the broken "release" only now: retention pruning on the
+	// initial apply would (correctly) delete a pre-staged version that
+	// is neither current, previous, nor running.
+	broken := inst.BinPath(model.CoreXray, bad)
+	os.MkdirAll(filepath.Dir(broken), 0o755)
+	// Accepts "run -test" (validation) and "version", crashes when actually run.
+	os.WriteFile(broken, []byte("#!/bin/sh\ncase \"$*\" in *-test*|*version*) exit 0;; esac\necho 'boom' >&2\nexit 1\n"), 0o755)
+	r := a.Apply(ctx, spec(2, bad, good))
 	if r.ok || !r.rolledBack || !strings.Contains(r.err.Error(), "已回退到 "+good) {
 		t.Fatalf("upgrade to a broken release: ok=%v rolledBack=%v err=%v", r.ok, r.rolledBack, r.err)
 	}
@@ -76,7 +78,7 @@ func TestCoreUpgradeRollback(t *testing.T) {
 		t.Fatalf("applied spec should stay at rev 1, got %d", a.current.Rev)
 	}
 	// A later good spec on the old version still applies normally.
-	if r := a.Apply(ctx, spec(3, good)); !r.ok {
+	if r := a.Apply(ctx, spec(3, good, bad)); !r.ok {
 		t.Fatalf("apply after rollback: %v", r.err)
 	}
 }
