@@ -316,7 +316,7 @@ func TestSubscriptionMatrix(t *testing.T) {
 		hint := ""
 		if strings.Contains(logs, "accepted tcp:"+target.Listener.Addr().String()+" ["+ref.tag+" ") {
 			hint = "NOTE: the server authenticated the client and dispatched to the target, so the protocol handshake works; " +
-				"the reply never arrived (xray >= 26.10 freedom blackholes private/loopback targets by default).\n"
+				"the reply never arrived (xray >= 26.10 direct blackholes private/loopback targets by default).\n"
 		}
 		return fmt.Sprintf("%sserver inbound %s (%s):\n%s\nserver core log tail:\n%s", hint, ref.tag, ref.core, conf, logs)
 	}

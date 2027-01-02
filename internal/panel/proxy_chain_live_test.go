@@ -92,8 +92,12 @@ func liveAnyTLSProxyChain(t *testing.T, transport model.Transport) {
 			}
 			for _, item := range cfg["outbounds"].([]any) {
 				o := item.(map[string]any)
-				if o["protocol"] == "freedom" {
-					o["settings"] = map[string]any{"finalRules": []any{map[string]any{"action": "allow", "ip": []string{"127.0.0.0/8"}}}}
+				if o["protocol"] == "direct" || o["protocol"] == "freedom" {
+					key := "firewall"
+					if o["protocol"] == "freedom" {
+						key = "finalRules"
+					}
+					o["settings"] = map[string]any{key: []any{map[string]any{"action": "allow", "ip": []string{"127.0.0.0/8"}}}}
 				}
 			}
 			raw, _ = json.Marshal(cfg)

@@ -87,8 +87,12 @@ func TestLiveRelayBusinessThroughTunnel(t *testing.T) {
 	json.Unmarshal(raw, &native)
 	for _, v := range native["outbounds"].([]any) {
 		o := v.(map[string]any)
-		if o["protocol"] == "freedom" {
-			o["settings"] = map[string]any{"ipsBlocked": []string{"224.0.0.0/4"}, "finalRules": []any{map[string]any{"action": "allow", "ip": []string{"127.0.0.0/8"}}}}
+		if o["protocol"] == "direct" || o["protocol"] == "freedom" {
+			key := "firewall"
+			if o["protocol"] == "freedom" {
+				key = "finalRules"
+			}
+			o["settings"] = map[string]any{key: []any{map[string]any{"action": "allow", "ip": []string{"127.0.0.0/8"}}}}
 		}
 	}
 	cfg, _ := json.Marshal(native)

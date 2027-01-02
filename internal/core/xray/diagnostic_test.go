@@ -75,8 +75,12 @@ func TestLiveRelayBusinessDiagnostic(t *testing.T) {
 			json.Unmarshal(cfg, &doc)
 			for _, v := range doc["outbounds"].([]any) {
 				o := v.(map[string]any)
-				if o["protocol"] == "freedom" {
-					o["settings"] = map[string]any{"ipsBlocked": []string{"224.0.0.0/4"}, "finalRules": []any{map[string]any{"action": "allow", "ip": []string{"127.0.0.0/8"}}}}
+				if o["protocol"] == "direct" || o["protocol"] == "freedom" {
+					key := "firewall"
+					if o["protocol"] == "freedom" {
+						key = "finalRules"
+					}
+					o["settings"] = map[string]any{key: []any{map[string]any{"action": "allow", "ip": []string{"127.0.0.0/8"}}}}
 				}
 			}
 			cfg, _ = json.Marshal(doc)
@@ -201,7 +205,7 @@ func TestDiagnosticClientNeverHasDirectFallback(t *testing.T) {
 	var doc map[string]any
 	json.Unmarshal(b, &doc)
 	outs := doc["outbounds"].([]any)
-	if len(outs) != 1 || outs[0].(map[string]any)["protocol"] != "vless" || strings.Contains(string(b), "freedom") {
+	if len(outs) != 1 || outs[0].(map[string]any)["protocol"] != "vless" || strings.Contains(string(b), "freedom") || strings.Contains(string(b), "blackhole") || strings.Contains(string(b), `"protocol":"direct"`) {
 		t.Fatal("client can bypass proxy")
 	}
 	if _, err := a.RunRelayDiagnostic(t.Context(), model.RelayBusinessRequest{}); err == nil {
@@ -226,8 +230,12 @@ func TestLiveDiagnosticCleanupRecovery(t *testing.T) {
 	json.Unmarshal(cfg, &native)
 	for _, v := range native["outbounds"].([]any) {
 		o := v.(map[string]any)
-		if o["protocol"] == "freedom" {
-			o["settings"] = map[string]any{"ipsBlocked": []string{"224.0.0.0/4"}, "finalRules": []any{map[string]any{"action": "allow", "ip": []string{"127.0.0.0/8"}}}}
+		if o["protocol"] == "direct" || o["protocol"] == "freedom" {
+			key := "firewall"
+			if o["protocol"] == "freedom" {
+				key = "finalRules"
+			}
+			o["settings"] = map[string]any{key: []any{map[string]any{"action": "allow", "ip": []string{"127.0.0.0/8"}}}}
 		}
 	}
 	cfg, _ = json.Marshal(native)
