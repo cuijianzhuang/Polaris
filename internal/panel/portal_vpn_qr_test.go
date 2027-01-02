@@ -289,10 +289,10 @@ func TestOVPNPortalQRTokenBoundToUser(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("alice download: %d", code)
 	}
-	if string(body) != aliceProfile {
+	if stripTLSCryptV2(t, string(body)) != stripTLSCryptV2(t, aliceProfile) {
 		t.Fatal("token download does not serve the token owner's profile")
 	}
-	if string(body) == carolProfile {
+	if stripTLSCryptV2(t, string(body)) == stripTLSCryptV2(t, carolProfile) {
 		t.Fatal("alice's token served carol's profile")
 	}
 }
