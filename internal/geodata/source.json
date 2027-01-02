@@ -1,0 +1,21 @@
+{
+  "fetchedAt": "2027-01-02",
+  "geosite": {
+    "repo": "v2fly/domain-list-community",
+    "tag": "20270102015221",
+    "asset": "dlc.dat",
+    "assetSHA256": "4dc8436a89cb498fdf5c263b10b649f0e309febd403d2c9f875c8963b6dbe35e",
+    "stored": "geosite.dat.gz",
+    "storedSHA256": "123221a3edb82eceb732f941cb8303401b68f3fa38fa5d83a1bf3235ff87e982",
+    "categories": 1572
+  },
+  "geoip": {
+    "repo": "v2fly/geoip",
+    "tag": "202612300344",
+    "asset": "geoip.dat",
+    "assetSHA256": "abfb82e23d03573848fd58c2504813a95ad409abec6e2b234f287a69bae54579",
+    "stored": "geoip.json",
+    "storedSHA256": "3e990e1643a93c5af73a70af6212b9b75beddc59714839322049b4ef57791692",
+    "categories": 253
+  }
+}

@@ -34,6 +34,16 @@ var geositeGz []byte
 //go:embed geoip.json
 var geoipJSON []byte
 
+//go:embed source.json
+var sourceJSON []byte
+
+// Sources returns the provenance manifest of the embedded data.
+func Sources() (Manifest, error) {
+	var m Manifest
+	err := json.Unmarshal(sourceJSON, &m)
+	return m, err
+}
+
 // Source records where one embedded data file came from: the upstream
 // release asset it was derived from and the SHA-256 of both that asset and
 // the stored file. Written by ./gen into source.json; never edit by hand.
