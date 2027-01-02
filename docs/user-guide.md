@@ -962,7 +962,7 @@ curl "$API/cdn-profiles/<配置档 ID>/ip-candidates" -H "Authorization: Bearer 
 - 在搜索框输入一个域名（如 `chat.openai.com`），会列出包含它的所有分类，方便确认规则会不会命中。
 - sing-box 的 geoip 规则集只有国家代码和 `private`，其他 geoip 分类（如 `telegram`、`cloudflare`）标有「仅 Xray」，在 sing-box 节点上不生效。
 
-分类数据随面板版本内置，查看时不需要联网。节点上实际生效的是内核自带或下载的数据文件，个别新分类可能要等内核数据更新后才可用。
+分类数据随面板版本内置，查看时不需要联网。节点上实际生效的是内核自带或下载的数据文件，个别新分类可能要等内核数据更新后才可用。内置数据的上游版本与校验和记录在源码 `internal/geodata/source.json`；维护者更新数据时在仓库根目录执行 `go generate ./internal/geodata`（自动钉上游 release tag、核对上游 sha256 后原子替换数据与清单，失败不改动仓库），`go run ./internal/geodata/gen -check` 可离线核对数据文件与清单是否一致。
 
 **均衡组之间回退**：先在同一节点创建普通出站，再从末级向主级创建均衡组，例如 `emergency → backup → primary`。编辑 `primary`，在「兜底出站 / 均衡组」选择 `backup`；编辑 `backup`，选择 `emergency`；路由规则或入站出口选择 `primary`。
 

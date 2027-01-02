@@ -1,6 +1,8 @@
 package geodata
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"slices"
 	"testing"
 	"time"
@@ -81,5 +83,45 @@ func TestDomainMatch(t *testing.T) {
 		if got := c.d.matches(c.host); got != c.want {
 			t.Errorf("%+v %s = %v", c.d, c.host, got)
 		}
+	}
+}
+
+// TestSourceManifest pins the embedded data to source.json: a partial or
+// manual update (data file changed without ./gen, or vice versa) fails CI
+// instead of silently shipping unrecorded data.
+func TestSourceManifest(t *testing.T) {
+	m, err := Sources()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		src  Source
+		data []byte
+	}{
+		{m.Geosite, geositeGz},
+		{m.GeoIP, geoipJSON},
+	} {
+		if tc.src.Tag == "" || tc.src.AssetSHA256 == "" {
+			t.Errorf("%s: manifest missing tag or asset hash: %+v", tc.src.Stored, tc.src)
+		}
+		sum := sha256.Sum256(tc.data)
+		if got := hex.EncodeToString(sum[:]); got != tc.src.StoredSHA256 {
+			t.Errorf("%s: sha256 %s, source.json says %s; refresh via go generate ./internal/geodata",
+				tc.src.Stored, got, tc.src.StoredSHA256)
+		}
+	}
+	cats, err := Sites()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cats) != m.Geosite.Categories {
+		t.Errorf("geosite categories %d, source.json says %d", len(cats), m.Geosite.Categories)
+	}
+	ips, err := IPs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ips) != m.GeoIP.Categories {
+		t.Errorf("geoip categories %d, source.json says %d", len(ips), m.GeoIP.Categories)
 	}
 }

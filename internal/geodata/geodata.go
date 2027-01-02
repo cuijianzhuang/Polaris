@@ -4,7 +4,10 @@
 // sing-geosite / sing-geoip rule sets are built from.
 //
 // The geosite data is embedded in full (domains can be listed and looked
-// up offline); for geoip only names and range counts are embedded.
+// up offline); for geoip only names and range counts are embedded. The data
+// files are committed to the repository so every build path works offline;
+// source.json records the upstream release tag and SHA-256 they came from,
+// and ./gen is the only supported way to refresh them (see its doc).
 //
 //go:generate go run ./gen
 package geodata
@@ -30,6 +33,36 @@ var geositeGz []byte
 
 //go:embed geoip.json
 var geoipJSON []byte
+
+//go:embed source.json
+var sourceJSON []byte
+
+// Sources returns the provenance manifest of the embedded data.
+func Sources() (Manifest, error) {
+	var m Manifest
+	err := json.Unmarshal(sourceJSON, &m)
+	return m, err
+}
+
+// Source records where one embedded data file came from: the upstream
+// release asset it was derived from and the SHA-256 of both that asset and
+// the stored file. Written by ./gen into source.json; never edit by hand.
+type Source struct {
+	Repo         string `json:"repo"`
+	Tag          string `json:"tag"`
+	Asset        string `json:"asset"`
+	AssetSHA256  string `json:"assetSHA256"`
+	Stored       string `json:"stored"`
+	StoredSHA256 string `json:"storedSHA256"`
+	Categories   int    `json:"categories"`
+}
+
+// Manifest is source.json: the provenance of the embedded geodata.
+type Manifest struct {
+	FetchedAt string `json:"fetchedAt"`
+	Geosite   Source `json:"geosite"`
+	GeoIP     Source `json:"geoip"`
+}
 
 // Domain types in geosite data.
 const (
