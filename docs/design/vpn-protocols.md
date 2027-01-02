@@ -73,7 +73,7 @@ IKEv2：适配器 CollectTraffic 周期经 VICI 列举 IKE SA，取 child SA 的
 用户被停用 / 过期 / 超量 / 删除时，下一轮 spec 不再包含该用户：适配器 Reload 移除其 EAP secret / chap 条目，并经 VICI terminate 其名下全部 IKE SA、经 xl2tpd 控制通道断开其 PPP 会话——存量连接立即断开（与游戏加速方案 A 的「自然结束」不同，VPN 场景可精确断开，就按精确口径做）。并发连接数限制首版不做（§10 外，后续如需再议）。
 
 **D7 客户端配置下发：用户中心 VPN 分区 + mobileconfig。**
-分区展示：服务器地址（节点域名或入口 IP）、IKEv2 远程 ID、自己的 VPN 用户名、L2TP PSK（节点级，见 Q5）；提供iOS / macOS `.mobileconfig` 下载（VPN payload 预填服务器/账号/远程 ID，自签场景内嵌钉扎证书），Windows / Android 给原生设置步骤。密码不回显（只可重置）。PSK 对有 VPN 资格的用户可见（L2TP 的安全性主要靠 PPP 账号，PSK 定位为「服务器门票」）。
+分区展示：服务器地址（节点域名或入口 IP）、IKEv2 远程 ID、自己的 VPN 用户名、L2TP PSK（节点级，见 Q5）；提供iOS / macOS `.mobileconfig` 下载（VPN payload 预填服务器/账号/远程 ID，自签场景内嵌钉扎证书），Windows / Android 给原生设置步骤。密码不回显（只可重置）。PSK 对有 VPN 资格的用户可见（L2TP 的安全性主要靠 PPP 账号，PSK 定位为「服务器门票」）。各协议的导出格式矩阵与 `.mobileconfig` / `.sswan` / `.ps1` / `.txt` 文件生成实现在子包 `internal/panel/vpnexport`（纯函数，只吃组装好的参数）；资格校验、凭据恢复、证书查找与 HTTP 下发仍在 `internal/panel`。格式口径以用户手册[传统 VPN](../user-guide/vpn.md)的「订阅用户：连接与导出」为准。
 
 **D8 端口与共存。**
 UDP 500 / 4500（IKEv2 与 L2TP-IPsec 共用）、UDP 1701（L2TP，仅接受 IPsec 内）。与 443 mux、现有内核端口无冲突；端口占用校验走现有入站端口冲突检查（Network()=udp）。节点防火墙放行由管理员在系统层处理（Agent 不动系统防火墙，与现有口径一致），节点页对 VPN 入站明示需放行的端口。

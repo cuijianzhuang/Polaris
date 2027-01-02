@@ -16,6 +16,7 @@ import (
 	"github.com/cuijianzhuang/polaris/internal/core"
 	"github.com/cuijianzhuang/polaris/internal/model"
 	"github.com/cuijianzhuang/polaris/internal/panel/cdnkit"
+	"github.com/cuijianzhuang/polaris/internal/panel/tpldiff"
 	"github.com/cuijianzhuang/polaris/internal/pki"
 	"github.com/cuijianzhuang/polaris/internal/store"
 )
@@ -766,7 +767,7 @@ func (s *Server) syncTemplate(c *gin.Context) {
 		Fields    []string              `json:"fields"`
 		Kept      []string              `json:"kept"`
 		Error     string                `json:"error,omitempty"`
-		Details   []templateFieldChange `json:"details"`
+		Details   []tpldiff.FieldChange `json:"details"`
 		Hash      string                `json:"hash"`
 	}
 	names := s.nodeNames()
@@ -794,9 +795,9 @@ func (s *Server) syncTemplate(c *gin.Context) {
 			over[f] = !req.Overwrite
 		}
 		var fields, kept []string
-		var details []templateFieldChange
+		var details []tpldiff.FieldChange
 		applyGroup := func(name string, before, after, destination any) {
-			f, k, d := mergeTemplateGroup(name, before, after, destination, over, selected)
+			f, k, d := tpldiff.MergeGroup(name, before, after, destination, over, selected)
 			fields, kept, details = append(fields, f...), append(kept, k...), append(details, d...)
 		}
 		var node store.Node
@@ -879,7 +880,7 @@ func (s *Server) syncTemplate(c *gin.Context) {
 		applyGroup("security", cs, ws, &next.Security)
 		applyGroup("sniffing", cur.Sniffing, want.Sniffing, &next.Sniffing)
 		if item.Port.Mode == "fixed" && cur.Port != item.Port.Fixed && (selected == nil || selected["port"]) {
-			d := templateFieldChange{Field: "port", Before: cur.Port, After: item.Port.Fixed, Kept: over["port"]}
+			d := tpldiff.FieldChange{Field: "port", Before: cur.Port, After: item.Port.Fixed, Kept: over["port"]}
 			if d.Kept {
 				kept = append(kept, "port")
 			} else {
@@ -889,7 +890,7 @@ func (s *Server) syncTemplate(c *gin.Context) {
 			details = append(details, d)
 		}
 		if cur.OutboundIPStrategy != item.OutboundIPStrategy && (selected == nil || selected["outboundIPStrategy"]) {
-			d := templateFieldChange{Field: "outboundIPStrategy", Before: cur.OutboundIPStrategy, After: item.OutboundIPStrategy, Kept: over["outboundIPStrategy"]}
+			d := tpldiff.FieldChange{Field: "outboundIPStrategy", Before: cur.OutboundIPStrategy, After: item.OutboundIPStrategy, Kept: over["outboundIPStrategy"]}
 			if d.Kept {
 				kept = append(kept, d.Field)
 			} else {

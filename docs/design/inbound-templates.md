@@ -24,7 +24,7 @@ SQLite 的逐节点写入事务会在读取配置指纹前预占写锁，避免�
 
 保存模板时检查名称和条目数量、稳定条目 key、端口策略和范围、已知变量、协议/传输/安全组合、Vision、证书策略、分组和入口引用。校验不安装内核、不申请证书。内置模板由服务端拒绝修改和删除，复制后编辑。
 
-同步差异使用 JSON 字段路径，例如 `protocol.visionUDP443`、`security.realityDest`。新手动编辑只保护变化字段，旧的 `protocol`、`security` 整组标记继续生效。差异包含脱敏后的修改前后值。
+同步差异使用 JSON 字段路径，例如 `protocol.visionUDP443`、`security.realityDest`。新手动编辑只保护变化字段，旧的 `protocol`、`security` 整组标记继续生效。差异包含脱敏后的修改前后值。字段级 diff、选择性合并与脱敏实现在子包 `internal/panel/tpldiff`（纯函数，不依赖面板状态）；模板持久化、预览 / 同步编排与 HTTP 仍在 `internal/panel`。
 
 `POST /templates/:id/sync` 的确认请求可以传入：
 

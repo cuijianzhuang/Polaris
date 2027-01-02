@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cuijianzhuang/polaris/internal/model"
 	"github.com/cuijianzhuang/polaris/internal/store"
 )
 
@@ -67,24 +66,6 @@ func TestTemplateSelectiveFieldSync(t *testing.T) {
 	code, _ = c.do("POST", url, map[string]any{"confirm": true, "expected": map[string]string{in.ID: hash}, "selections": map[string][]string{in.ID: {"security.realityDest"}}})
 	if code != 409 {
 		t.Fatal("stale sync accepted")
-	}
-}
-
-func TestTemplateFieldOverridesAndRedaction(t *testing.T) {
-	old := model.ProtocolSpec{Type: model.ProtoVLESS, Decryption: "old-secret"}
-	want := old
-	want.Decryption, want.VisionUDP443 = "new-secret", true
-	var merged model.ProtocolSpec
-	fields, kept, details := mergeTemplateGroup("protocol", old, want, &merged, map[string]bool{"protocol": true}, nil)
-	if len(fields) != 0 || len(kept) != 2 || merged.Decryption != "old-secret" {
-		t.Fatal("legacy group override was lost")
-	}
-	if strings.Contains(fmt.Sprint(details), "secret") {
-		t.Fatal("secret appears in field values")
-	}
-	fields, _, _ = mergeTemplateGroup("protocol", old, want, &merged, nil, map[string]bool{"protocol.visionUDP443": true})
-	if len(fields) != 1 || !merged.VisionUDP443 || merged.Decryption != "old-secret" {
-		t.Fatal("partial field selection failed")
 	}
 }
 

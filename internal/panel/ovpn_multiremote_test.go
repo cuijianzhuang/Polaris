@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/cuijianzhuang/polaris/internal/model"
+	"github.com/cuijianzhuang/polaris/internal/panel/vpnexport"
 	"github.com/cuijianzhuang/polaris/internal/store"
 )
 
@@ -133,7 +134,7 @@ func TestOVPNMultiRemoteEntryPoints(t *testing.T) {
 	if err := s.st.DB.First(&node, "id = ?", "n1").Error; err != nil {
 		t.Fatal(err)
 	}
-	file, err := s.vpnExportFor(&in, &node, alice, vpnFormatOVPN)
+	file, err := s.vpnExportFor(&in, &node, alice, vpnexport.FormatOVPN)
 	if err != nil {
 		t.Fatal(err)
 	}

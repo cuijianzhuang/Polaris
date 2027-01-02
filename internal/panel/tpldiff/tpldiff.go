@@ -1,20 +1,24 @@
-package panel
+package tpldiff
 
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 )
 
-type templateFieldChange struct {
+// FieldChange is one leaf-level difference between two config
+// objects, with secret values already masked by MergeGroup.
+type FieldChange struct {
 	Field  string `json:"field"`
 	Before any    `json:"before"`
 	After  any    `json:"after"`
 	Kept   bool   `json:"kept"`
 }
 
-func configObject(value any) map[string]any {
+// Object flattens a config value into a JSON object map.
+func Object(value any) map[string]any {
 	b, _ := json.Marshal(value)
 	var object map[string]any
 	_ = json.Unmarshal(b, &object)
@@ -24,7 +28,9 @@ func configObject(value any) map[string]any {
 	return object
 }
 
-func configChanges(prefix string, before, after map[string]any) []templateFieldChange {
+// Changes lists the leaf differences between two config objects
+// under prefix, in sorted field order.
+func Changes(prefix string, before, after map[string]any) []FieldChange {
 	keys := map[string]bool{}
 	for key := range before {
 		keys[key] = true
@@ -37,7 +43,7 @@ func configChanges(prefix string, before, after map[string]any) []templateFieldC
 		ordered = append(ordered, key)
 	}
 	sort.Strings(ordered)
-	var changes []templateFieldChange
+	var changes []FieldChange
 	for _, key := range ordered {
 		a, b := before[key], after[key]
 		if reflect.DeepEqual(a, b) {
@@ -47,15 +53,15 @@ func configChanges(prefix string, before, after map[string]any) []templateFieldC
 		am, aMap := a.(map[string]any)
 		bm, bMap := b.(map[string]any)
 		if aMap && bMap {
-			changes = append(changes, configChanges(field, am, bm)...)
+			changes = append(changes, Changes(field, am, bm)...)
 		} else {
-			changes = append(changes, templateFieldChange{Field: field, Before: a, After: b})
+			changes = append(changes, FieldChange{Field: field, Before: a, After: b})
 		}
 	}
 	return changes
 }
 
-func configOverridden(field string, overrides map[string]bool) bool {
+func overridden(field string, overrides map[string]bool) bool {
 	for path, enabled := range overrides {
 		if enabled && (path == field || strings.HasPrefix(field, path+".") || strings.HasPrefix(path, field+".")) {
 			return true
@@ -64,7 +70,7 @@ func configOverridden(field string, overrides map[string]bool) bool {
 	return false
 }
 
-func setConfigValue(object map[string]any, path []string, value any) {
+func setValue(object map[string]any, path []string, value any) {
 	if len(path) == 1 {
 		if value == nil {
 			delete(object, path[0])
@@ -78,11 +84,11 @@ func setConfigValue(object map[string]any, path []string, value any) {
 		child = map[string]any{}
 		object[path[0]] = child
 	}
-	setConfigValue(child, path[1:], value)
+	setValue(child, path[1:], value)
 }
 
-func safeConfigChange(change templateFieldChange) templateFieldChange {
-	if contains([]string{"protocol.visionUDP443", "protocol.udp", "transport.acceptProxyProtocol", "sniffing.enabled", "sniffing.routeOnly", "sniffing.metadataOnly"}, change.Field) {
+func safeChange(change FieldChange) FieldChange {
+	if slices.Contains([]string{"protocol.visionUDP443", "protocol.udp", "transport.acceptProxyProtocol", "sniffing.enabled", "sniffing.routeOnly", "sniffing.metadataOnly"}, change.Field) {
 		if change.Before == nil {
 			change.Before = false
 		}
@@ -103,22 +109,25 @@ func safeConfigChange(change templateFieldChange) templateFieldChange {
 	return change
 }
 
-// JSON leaf paths keep old group-level overrides readable while new edits
+// MergeGroup applies the wanted config group onto the current one,
+// field by field: overridden fields are kept, unselected fields are
+// skipped when a selection is given, and the returned details are
+// secret-masked. JSON leaf paths keep old group-level overrides readable while new edits
 // protect only the fields that were actually changed.
-func mergeTemplateGroup(prefix string, before, want, destination any, overrides, selected map[string]bool) (fields, kept []string, details []templateFieldChange) {
-	object := configObject(before)
-	for _, change := range configChanges(prefix, object, configObject(want)) {
+func MergeGroup(prefix string, before, want, destination any, overrides, selected map[string]bool) (fields, kept []string, details []FieldChange) {
+	object := Object(before)
+	for _, change := range Changes(prefix, object, Object(want)) {
 		if selected != nil && !selected[change.Field] {
 			continue
 		}
-		change.Kept = configOverridden(change.Field, overrides)
+		change.Kept = overridden(change.Field, overrides)
 		if change.Kept {
 			kept = append(kept, change.Field)
 		} else {
 			fields = append(fields, change.Field)
-			setConfigValue(object, strings.Split(strings.TrimPrefix(change.Field, prefix+"."), "."), change.After)
+			setValue(object, strings.Split(strings.TrimPrefix(change.Field, prefix+"."), "."), change.After)
 		}
-		details = append(details, safeConfigChange(change))
+		details = append(details, safeChange(change))
 	}
 	b, _ := json.Marshal(object)
 	reflect.ValueOf(destination).Elem().SetZero()
