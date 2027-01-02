@@ -72,7 +72,7 @@ func TestListPagesQueryCountIsFlat(t *testing.T) {
 			// middleware refreshes must not look like per-row queries.
 			if coldMiddleware {
 				s.st.ForgetSetting("sub_base_url")
-				resetSubHostCache()
+				s.resetSubHostCache()
 			}
 			out[p] = countQueries(t, db, func() {
 				if code, _ := c.doList("GET", p); code != 200 {

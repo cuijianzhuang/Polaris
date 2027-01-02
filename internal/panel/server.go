@@ -73,6 +73,7 @@ type Server struct {
 	probeBusy           atomic.Bool // a probe round is running
 	cdnAddressCheckBusy atomic.Bool
 	statusCache         atomic.Pointer[statusSnap]     // public status page data
+	subHostCache        subHostCache                   // subscription-domain gate decision (subhost.go)
 	statusBuildMu       sync.Mutex                     // coalesce concurrent status rebuilds
 	svcCache            atomic.Pointer[svcSnap]        // public service status snapshot
 	svcBuildMu          sync.Mutex                     // coalesce concurrent service snapshot rebuilds

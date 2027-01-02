@@ -16,7 +16,7 @@ func TestSubHostOnlyServesSubscriptions(t *testing.T) {
 	s.cfg.PublicURL = "https://panel.example.com"
 	s.cfg.AdminPath = "/admin"
 	s.st.SetSetting("sub_base_url", "https://sub.example.com")
-	resetSubHostCache()
+	s.resetSubHostCache()
 	h := s.Router()
 	get := func(host, path string) (int, string) {
 		r := httptest.NewRequest(http.MethodGet, path, nil)
@@ -45,7 +45,7 @@ func TestSubHostOnlyServesSubscriptions(t *testing.T) {
 	}
 	// Strict mode off: no separation.
 	s.st.SetSetting("sub_host_strict", "0")
-	resetSubHostCache()
+	s.resetSubHostCache()
 	if code, body := get("sub.example.com", api); code == decoyCode && body == decoyBody {
 		t.Errorf("non-strict sub host still hides the API")
 	}
@@ -55,7 +55,7 @@ func TestSubHostServesWGClientControlPlane(t *testing.T) {
 	s := newTestServer(t)
 	s.cfg.PublicURL = "https://panel.example.com"
 	s.st.SetSetting("sub_base_url", "https://sub.example.com")
-	resetSubHostCache()
+	s.resetSubHostCache()
 	h := s.Router()
 	get := func(host, path string) (int, string) {
 		r := httptest.NewRequest(http.MethodGet, path, nil)
@@ -117,7 +117,7 @@ func TestSubHostRedirectsUserPagesToSub(t *testing.T) {
 	s := newTestServer(t)
 	s.cfg.PublicURL = "https://panel.example.com"
 	s.st.SetSetting("sub_base_url", "https://sub.example.com")
-	resetSubHostCache()
+	s.resetSubHostCache()
 	h := s.Router()
 	req := func(method, host, path string) (int, string) {
 		r := httptest.NewRequest(method, path, nil)
@@ -160,7 +160,7 @@ func TestSubHostRedirectsUserPagesToSub(t *testing.T) {
 	}
 	// Strict mode off: no separation, no redirect.
 	s.st.SetSetting("sub_host_strict", "0")
-	resetSubHostCache()
+	s.resetSubHostCache()
 	if code, loc := req(http.MethodGet, "panel.example.com", "/u"); code == http.StatusFound || loc != "" {
 		t.Errorf("non-strict panel host GET /u: %d %q, want no redirect", code, loc)
 	}
@@ -169,7 +169,7 @@ func TestSubHostRedirectsUserPagesToSub(t *testing.T) {
 func TestSubHostNoRedirectWithoutSubDomain(t *testing.T) {
 	s := newTestServer(t)
 	s.cfg.PublicURL = "https://panel.example.com"
-	resetSubHostCache()
+	s.resetSubHostCache()
 	r := httptest.NewRequest(http.MethodGet, "/u", nil)
 	r.Host = "panel.example.com"
 	w := httptest.NewRecorder()
@@ -188,8 +188,8 @@ func TestPortalOAuthLandingCrossHost(t *testing.T) {
 	s.cfg.PublicURL = "https://panel.example.com"
 	s.st.SetSetting("sub_base_url", "https://sub.example.com")
 	s.st.SetSetting("portal_enabled", "true")
-	resetSubHostCache()
-	defer resetSubHostCache()
+	s.resetSubHostCache()
+	defer s.resetSubHostCache()
 	h := s.Router()
 
 	// Callback side: landing from the panel host redirects to the
@@ -227,5 +227,37 @@ func TestPortalOAuthLandingCrossHost(t *testing.T) {
 	h.ServeHTTP(w3, r3)
 	if loc := w3.Header().Get("Location"); !strings.HasPrefix(loc, "/u/login") {
 		t.Fatalf("replay redirect = %q, want login", loc)
+	}
+}
+
+// The gate decision is cached per server: one instance's strict
+// subscription domain must not redirect another instance's user-center
+// loads within the cache TTL (the package-global cache did exactly
+// that, which made `-run WGClient` fail while the full package passed
+// once the 15 s TTL had expired between the two tests).
+func TestSubHostCacheIsPerServer(t *testing.T) {
+	withSub := newTestServer(t)
+	withSub.cfg.PublicURL = "https://panel.example.com"
+	withSub.st.SetSetting("sub_base_url", "https://sub.example.com")
+	plain := newTestServer(t)
+	plain.cfg.PublicURL = "https://panel.example.com"
+
+	get := func(s *Server) (int, string) {
+		r := httptest.NewRequest(http.MethodGet, "/u", nil)
+		r.Host = "panel.example.com"
+		w := httptest.NewRecorder()
+		s.Router().ServeHTTP(w, r)
+		return w.Code, w.Header().Get("Location")
+	}
+	// Warm withSub's cache first, then ask plain inside the TTL.
+	if code, loc := get(withSub); code != http.StatusFound || loc != "https://sub.example.com/u" {
+		t.Fatalf("server with sub domain: %d %q, want 302 to the sub domain", code, loc)
+	}
+	if code, loc := get(plain); code == http.StatusFound || loc != "" {
+		t.Errorf("server without sub domain: %d %q, want no redirect (cache leaked across servers)", code, loc)
+	}
+	// And the reverse: plain's empty decision must not clear withSub's.
+	if code, loc := get(withSub); code != http.StatusFound || loc != "https://sub.example.com/u" {
+		t.Errorf("server with sub domain after plain: %d %q, want 302 to the sub domain", code, loc)
 	}
 }
