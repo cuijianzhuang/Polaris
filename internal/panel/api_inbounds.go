@@ -14,6 +14,7 @@ import (
 	"github.com/cuijianzhuang/polaris/internal/core/singbox"
 	"github.com/cuijianzhuang/polaris/internal/model"
 	"github.com/cuijianzhuang/polaris/internal/panel/cdnkit"
+	"github.com/cuijianzhuang/polaris/internal/panel/tpldiff"
 	"github.com/cuijianzhuang/polaris/internal/store"
 )
 
@@ -792,24 +793,24 @@ func diffFields(a, b *model.Inbound) []string {
 		out = append(out, "tag")
 	}
 	if !eq(a.Protocol, b.Protocol) {
-		for _, change := range configChanges("protocol", configObject(a.Protocol), configObject(b.Protocol)) {
+		for _, change := range tpldiff.Changes("protocol", tpldiff.Object(a.Protocol), tpldiff.Object(b.Protocol)) {
 			out = append(out, change.Field)
 		}
 	}
 	if !eq(a.Transport, b.Transport) {
-		for _, change := range configChanges("transport", configObject(a.Transport), configObject(b.Transport)) {
+		for _, change := range tpldiff.Changes("transport", tpldiff.Object(a.Transport), tpldiff.Object(b.Transport)) {
 			out = append(out, change.Field)
 		}
 	}
 	sa, sb := a.Security, b.Security
 	sa.CertPEM, sa.KeyPEM, sb.CertPEM, sb.KeyPEM = "", "", "", ""
 	if !eq(sa, sb) {
-		for _, change := range configChanges("security", configObject(sa), configObject(sb)) {
+		for _, change := range tpldiff.Changes("security", tpldiff.Object(sa), tpldiff.Object(sb)) {
 			out = append(out, change.Field)
 		}
 	}
 	if !eq(a.Sniffing, b.Sniffing) {
-		for _, change := range configChanges("sniffing", configObject(a.Sniffing), configObject(b.Sniffing)) {
+		for _, change := range tpldiff.Changes("sniffing", tpldiff.Object(a.Sniffing), tpldiff.Object(b.Sniffing)) {
 			out = append(out, change.Field)
 		}
 	}

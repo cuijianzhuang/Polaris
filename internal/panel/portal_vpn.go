@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/cuijianzhuang/polaris/internal/model"
+	"github.com/cuijianzhuang/polaris/internal/panel/vpnexport"
 	"github.com/cuijianzhuang/polaris/internal/store"
 	"github.com/cuijianzhuang/polaris/internal/sub"
 )
@@ -104,11 +105,11 @@ func (s *Server) portalVPNAccess(u *store.User) (ike []portalVPNRow, ovpn []port
 				SelfSigned: m.Protocol.Type == model.ProtoIKEv2 && m.Protocol.VPNSelfSigned,
 				ProfileURL: fmt.Sprintf("%s/vpn/mobileconfig/%s", portalPath, ins[i].ID),
 			}
-			for _, f := range vpnExportFormats(m.Protocol.Type) {
+			for _, f := range vpnexport.Formats(m.Protocol.Type) {
 				label, ok := map[string]string{
-					vpnFormatSSWAN: "Android 配置 (.sswan)",
-					vpnFormatPS1:   "Windows 脚本 (.ps1)",
-					vpnFormatTXT:   "参数卡 (.txt)",
+					vpnexport.FormatSSWAN: "Android 配置 (.sswan)",
+					vpnexport.FormatPS1:   "Windows 脚本 (.ps1)",
+					vpnexport.FormatTXT:   "参数卡 (.txt)",
 				}[f]
 				if !ok {
 					continue
