@@ -13,8 +13,7 @@ func TestSiteIconsOnPanelAndSubscriptionHosts(t *testing.T) {
 	s.cfg.PublicURL = "https://panel.example.com"
 	s.cfg.AdminPath = "/hidden"
 	s.st.SetSetting("sub_base_url", "https://sub.example.com")
-	resetSubHostCache()
-	t.Cleanup(resetSubHostCache)
+	s.resetSubHostCache()
 	icon := []byte("\x89PNG\r\n\x1a\nsite-icon")
 	s.webFS = http.FS(fstest.MapFS{"apple-touch-icon.png": &fstest.MapFile{Data: icon}})
 	h := s.Router()

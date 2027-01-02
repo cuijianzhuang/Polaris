@@ -699,7 +699,7 @@ html[data-accent="blue"]:not([data-style="blackgold"]) {
   --pri: #0071E3; --pri-ink: #0066CC; --pri-soft: rgba(0,113,227,.11); --pri-line: rgba(0,113,227,.28); --pri-bright: #2997FF;
 }
 html[data-mode="dark"][data-accent="blue"]:not([data-style="blackgold"]) {
-  --pri: #2997FF; --on-pri: #FFFFFF; --pri-ink: #2997FF; --pri-soft: rgba(41,151,255,.18); --pri-line: rgba(41,151,255,.4); --pri-bright: #64B5FF;
+  --pri: #2997FF; --on-pri: #071828; --pri-ink: #2997FF; --pri-soft: rgba(41,151,255,.18); --pri-line: rgba(41,151,255,.4); --pri-bright: #64B5FF;
 }
 :root { --r-sm: 8px; --r: 10px; --r-lg: 18px; }
 body { letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }

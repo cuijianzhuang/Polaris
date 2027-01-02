@@ -211,7 +211,7 @@ func (s *Server) checkUpdateResult() {
 		if r.OK && r.Action == "set-sub-domain" {
 			// Caddy now serves the domain: switch subscription links to it.
 			s.st.SetSetting("sub_base_url", "https://"+r.Arg)
-			resetSubHostCache()
+			s.resetSubHostCache()
 		}
 		if r.OK {
 			s.audit("system", "panel."+r.Action+"_done", r.Arg, "", "")

@@ -22,7 +22,13 @@ import (
 // loads that arrive on the panel's own domain redirect to the
 // subscription domain, so user-facing pages only ever live there.
 
-var subHostCache struct {
+// subHostCache memoizes one server's gate decision for 15 s. It lives
+// on the Server (like statusCache/svcCache), not in a package global:
+// the decision derives from this server's settings, so a global leaked
+// one instance's subscription domain into another's requests — in
+// tests, a strict sub domain cached by TestSubHostServesWGClientControlPlane
+// redirected the next test server's /u loads for the rest of the TTL.
+type subHostCache struct {
 	sync.Mutex
 	host   string
 	strict bool
@@ -32,16 +38,16 @@ var subHostCache struct {
 // subHost returns the subscription domain when it differs from the panel's
 // own address and strict mode is on ("" otherwise). Cached for 15 s.
 func (s *Server) subHost() string {
-	subHostCache.Lock()
-	defer subHostCache.Unlock()
-	if time.Since(subHostCache.at) < 15*time.Second {
-		if subHostCache.strict {
-			return subHostCache.host
+	s.subHostCache.Lock()
+	defer s.subHostCache.Unlock()
+	if time.Since(s.subHostCache.at) < 15*time.Second {
+		if s.subHostCache.strict {
+			return s.subHostCache.host
 		}
 		return ""
 	}
-	subHostCache.at = time.Now()
-	subHostCache.host, subHostCache.strict = "", false
+	s.subHostCache.at = time.Now()
+	s.subHostCache.host, s.subHostCache.strict = "", false
 	u, err := url.Parse(strings.TrimSpace(s.st.GetSetting("sub_base_url", "")))
 	if err != nil || u.Hostname() == "" {
 		return ""
@@ -50,18 +56,18 @@ func (s *Server) subHost() string {
 	if p, err := url.Parse(s.cfg.PublicURL); err == nil && strings.EqualFold(p.Hostname(), h) {
 		return "" // same host as the panel: nothing to separate
 	}
-	subHostCache.host = h
-	subHostCache.strict = s.st.GetSetting("sub_host_strict", "1") != "0"
-	if subHostCache.strict {
+	s.subHostCache.host = h
+	s.subHostCache.strict = s.st.GetSetting("sub_host_strict", "1") != "0"
+	if s.subHostCache.strict {
 		return h
 	}
 	return ""
 }
 
-func resetSubHostCache() {
-	subHostCache.Lock()
-	subHostCache.at = time.Time{}
-	subHostCache.Unlock()
+func (s *Server) resetSubHostCache() {
+	s.subHostCache.Lock()
+	s.subHostCache.at = time.Time{}
+	s.subHostCache.Unlock()
 }
 
 // subOnlyPath lists what a subscription domain serves. The wg-client

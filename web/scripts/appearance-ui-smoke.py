@@ -57,8 +57,8 @@ with sync_playwright() as p:
             page.goto(BASE + '/settings#appearance')
             root = page.locator('html')
             expect(page.locator('.theme-demo')).to_be_visible()
-            # The default style (雾白石墨) recommends the neutral slate accent.
-            expect(root).to_have_attribute('data-accent','slate')
+            # The default style (Apple) recommends the system-blue accent.
+            expect(root).to_have_attribute('data-accent','blue')
             assert page.evaluate("document.documentElement.dataset.style || ''") == ''
             expect(page.locator('.style-warm')).to_be_enabled()
             expect(page.locator('.style-default')).to_have_attribute('aria-pressed','true')
@@ -67,7 +67,7 @@ with sync_playwright() as p:
             assert contrast(action)>=4.5, action
             expect(page.locator('.style-blackgold')).to_be_disabled()
             # All free styles resolve their recommended accent without a license.
-            for style,accent in [('default','slate'),('midnight','ice'),('warm','amber')]:
+            for style,accent in [('default','blue'),('midnight','ice'),('warm','amber')]:
                 page.locator('.style-'+style).click()
                 expect(root).to_have_attribute('data-accent',accent)
                 assert page.evaluate("document.documentElement.dataset.style || ''") == ('' if style=='default' else style)
@@ -89,7 +89,7 @@ with sync_playwright() as p:
             expect(root).to_have_attribute('data-mode','light')
             page.emulate_media(color_scheme='dark')
             expect(root).to_have_attribute('data-mode','dark')
-            page.get_by_role('button', name='主题色：海蓝' if language=='zh' else 'Accent color: Blue', exact=True).click()
+            page.get_by_role('button', name='主题色：系统蓝' if language=='zh' else 'Accent color: System blue', exact=True).click()
             expect(root).to_have_attribute('data-accent','blue')
             saved = page.evaluate("JSON.parse(localStorage.getItem('polaris.theme'))")
             assert saved['mode']=='system' and saved['accent']=='blue' and saved['style']=='warm', saved
@@ -182,8 +182,8 @@ with sync_playwright() as p:
     expect(page.get_by_role('button',name='浅色',exact=True)).to_be_enabled()
     gold.click()
     page.goto(BASE+'/probe')
-    expect(page.locator('.pv-card')).to_be_visible()
-    tokens=page.locator('.pv').evaluate('(e)=>{const local=getComputedStyle(e),root=getComputedStyle(document.documentElement);return {surface:local.getPropertyValue("--pv-card").trim(),expected:root.getPropertyValue("--card").trim(),accent:local.getPropertyValue("--pv-cyan").trim(),expectedAccent:root.getPropertyValue("--pri-ink").trim()}}')
+    expect(page.locator('.pvk-card')).to_be_visible()
+    tokens=page.locator('.pv').evaluate('(e)=>{const local=getComputedStyle(e),root=getComputedStyle(document.documentElement);return {surface:local.getPropertyValue("--pv-card").trim(),expected:root.getPropertyValue("--card").trim(),accent:local.getPropertyValue("--pv-accent").trim(),expectedAccent:root.getPropertyValue("--pri").trim()}}')
     assert tokens['surface']==tokens['expected'] and tokens['accent']==tokens['expectedAccent'], tokens
     f.premium=False
     page.goto(BASE+'/settings#appearance')

@@ -454,7 +454,7 @@ func (s *Server) putSettings(c *gin.Context) {
 	}
 	s.auditCtx(c, "settings.update", strings.Join(keys, ","), "")
 	s.auditChanges.Store(s.st.GetSetting("audit_changes", "false") == "true")
-	resetSubHostCache()
+	s.resetSubHostCache()
 	s.statusCache.Store(nil) // status page switches apply at once
 	s.svcCache.Store(nil)
 	for _, k := range keys {
