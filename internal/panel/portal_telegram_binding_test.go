@@ -45,7 +45,7 @@ func TestPortalTelegramBindingProvesBothAccounts(t *testing.T) {
 					s.st.DB.Model(&actor).Update("telegram_id", 707)
 				}
 				if scenario == "identity-conflict" {
-					s.st.DB.Model(&actor).Update("email", "another@example.com")
+					s.st.DB.Model(&actor).Updates(map[string]any{"email": "another@example.com", "email_verified": true})
 				}
 			}
 			browser := bindingBrowser(t, s, srv.URL, current, true)

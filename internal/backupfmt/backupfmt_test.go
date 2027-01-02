@@ -35,3 +35,23 @@ func TestBackupEncryption(t *testing.T) {
 		t.Fatal("truncated archive accepted")
 	}
 }
+
+// Archives predating email_verified grandfather their addresses;
+// newer archives keep the recorded value.
+func TestRestoreUserEmailVerified(t *testing.T) {
+	legacy := map[string]any{"email": "old@example.com"}
+	restoreUserEmailVerified(legacy)
+	if legacy["email_verified"] != true {
+		t.Fatalf("legacy row %v", legacy)
+	}
+	none := map[string]any{"email": ""}
+	restoreUserEmailVerified(none)
+	if _, present := none["email_verified"]; present {
+		t.Fatalf("empty address row %v", none)
+	}
+	recorded := map[string]any{"email": "new@example.com", "email_verified": false}
+	restoreUserEmailVerified(recorded)
+	if recorded["email_verified"] != false {
+		t.Fatalf("recorded row %v", recorded)
+	}
+}

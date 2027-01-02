@@ -160,7 +160,11 @@ func (s *Server) importUsers(c *gin.Context) {
 	s.st.DB.Model(&store.User{}).Pluck("sub_token", &toks)
 	s.st.DB.Model(&store.User{}).Pluck("uuid", &uuids)
 	for _, n := range names {
-		taken["u:"+n] = true
+		// Username uniqueness is case-insensitive (and the
+		// LOWER(username) index enforces it): a case-variant of an
+		// existing name is skipped like an exact duplicate, not
+		// left to fail the whole import transaction.
+		taken["u:"+strings.ToLower(n)] = true
 	}
 	for _, t := range toks {
 		taken["t:"+t] = true
@@ -187,11 +191,11 @@ func (s *Server) importUsers(c *gin.Context) {
 	err := s.st.DB.Transaction(func(tx *gorm.DB) error {
 		for _, e := range req.Users {
 			e.normalize()
-			if e.Username == "" || taken["u:"+e.Username] {
+			if e.Username == "" || taken["u:"+strings.ToLower(e.Username)] {
 				skipped = append(skipped, e.Username)
 				continue
 			}
-			taken["u:"+e.Username] = true
+			taken["u:"+strings.ToLower(e.Username)] = true
 			r := userReq{Username: e.Username, TrafficLimit: max(e.TrafficLimit, 0), ExpireAt: e.ExpireAt, ExpireAfterDays: max(e.ExpireAfterDays, 0),
 				IPLimit: max(e.IPLimit, 0), ResetPolicy: e.ResetPolicy, ResetDay: e.ResetDay, RenewDays: e.RenewDays, RenewMax: e.RenewMax,
 				DeviceLimit: e.DeviceLimit, Remark: e.Remark, Status: e.Status, Password: e.Password}
@@ -211,7 +215,8 @@ func (s *Server) importUsers(c *gin.Context) {
 			}
 			u.UsedUp, u.UsedDown, u.TelegramID = max(e.UsedUp, 0), max(e.UsedDown, 0), max(e.TelegramID, 0)
 			if m, err := checkUserEmail(tx, e.Mail, u.ID); err == nil && m != "" && !taken["m:"+m] {
-				u.Email = m
+				// Import is an admin assignment, like create / edit.
+				u.Email, u.EmailVerified = m, true
 				taken["m:"+m] = true
 			}
 			u.PlanID = planID[e.Plan]

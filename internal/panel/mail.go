@@ -236,7 +236,9 @@ func (s *Server) mailOrderDelivered(o *store.Order, u *store.User, created bool)
 // --- users' addresses ---
 
 // checkUserEmail normalises addr ("" clears it) and makes sure no other
-// user has it.
+// user has it. Any holder blocks, verified or not: an admin assigning
+// an address an unverified claim sits on is told, and clears that
+// claim first, instead of the assignment silently stealing it.
 func checkUserEmail(db *gorm.DB, addr, userID string) (string, error) {
 	addr = strings.TrimSpace(addr)
 	if addr == "" {
@@ -247,7 +249,7 @@ func checkUserEmail(db *gorm.DB, addr, userID string) (string, error) {
 		return "", fmt.Errorf("邮箱地址无效：%s", addr)
 	}
 	var cnt int64
-	db.Model(&store.User{}).Where("email = ? AND id <> ?", n, userID).Count(&cnt)
+	db.Model(&store.User{}).Where("LOWER(email) = ? AND id <> ?", n, userID).Count(&cnt)
 	if cnt > 0 {
 		return "", fmt.Errorf("邮箱 %s 已被其他用户使用", n)
 	}

@@ -58,7 +58,7 @@ func TestPortalExplicitRegistration(t *testing.T) {
 		t.Fatal("closed registration page")
 	}
 	u := newUser(&userReq{Username: "existing"})
-	u.Email = "existing@example.com"
+	u.Email, u.EmailVerified = "existing@example.com", true
 	if err := s.st.DB.Create(&u).Error; err != nil {
 		t.Fatal(err)
 	}

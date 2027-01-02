@@ -277,6 +277,9 @@ func ImportAll(tx *gorm.DB, tables map[string][]byte, reseal func(string) string
 						return err
 					}
 				}
+				if _, user := m.(*store.User); user {
+					restoreUserEmailVerified(r)
+				}
 				for k, v := range r {
 					switch x := v.(type) {
 					case string:
@@ -334,6 +337,20 @@ func restoreCDNPins(row map[string]any) error {
 	}
 	row["pinned_hosts"] = string(b)
 	return nil
+}
+
+// Archives written before email_verified existed carry addresses
+// that could all locate their account; grandfather them verified,
+// exactly as migration 6 does for a live database, so restoring an
+// old backup does not lock e-mail sign-in out. An explicit value in
+// a newer archive is kept as written.
+func restoreUserEmailVerified(row map[string]any) {
+	if _, present := row["email_verified"]; present {
+		return
+	}
+	if email, _ := row["email"].(string); email != "" {
+		row["email_verified"] = true
+	}
 }
 
 // InsertRows writes exported rows into tx. Text longer than a column's

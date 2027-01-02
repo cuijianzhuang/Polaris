@@ -28,7 +28,10 @@ var errLastLoginMethod = errors.New("至少保留一种登录方式，无法解�
 // row itself (e-mail, password, Telegram, GitHub).
 func loginMethodCount(u *store.User) int {
 	n := 0
-	if u.Email != "" {
+	// Only a verified address signs in; counting an unverified
+	// registration address could let the last real method be
+	// removed and lock the account out.
+	if u.Email != "" && u.EmailVerified {
 		n++
 	}
 	if u.PasswordHash != "" {
@@ -78,7 +81,7 @@ func (s *Server) loginMethodsView(u *store.User) gin.H {
 		}
 	}
 	return gin.H{
-		"email": u.Email != "", "emailAddress": u.Email,
+		"email": u.Email != "", "emailAddress": u.Email, "emailVerified": u.EmailVerified,
 		"password": u.PasswordHash != "",
 		"telegram": u.TelegramID != 0,
 		"github":   u.GitHubID != 0, "githubLogin": u.GitHubLogin,

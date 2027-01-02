@@ -67,7 +67,7 @@ func TestOpenRecordsPhases(t *testing.T) {
 		t.Fatal(err)
 	}
 	phases := s.OpenPhases()
-	want := []string{"connect", "automigrate", "migrations", "seal_legacy"}
+	want := []string{"connect", "automigrate", "migrations", "username_index", "seal_legacy"}
 	if len(phases) != len(want) {
 		t.Fatalf("phases: %v", phases)
 	}

@@ -15,6 +15,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/cuijianzhuang/polaris/internal/license"
+	"github.com/cuijianzhuang/polaris/internal/mailer"
 	"github.com/cuijianzhuang/polaris/internal/pki"
 	"github.com/cuijianzhuang/polaris/internal/store"
 )
@@ -356,8 +357,9 @@ func (s *Server) ssoUserLoginCallback(c *gin.Context, st oauthState, p *store.SS
 			s.userSSOFail(c, st, "该 "+p.Name+" 账号未绑定任何账号，且未提供已验证的邮箱：请先注册账号，再在绑定管理中绑定此登录方式")
 			return
 		}
-		var matched int64
-		s.st.DB.Model(&store.User{}).Where("LOWER(email) = ? AND is_service = ?", strings.ToLower(email), false).Count(&matched)
+		// Only a verified holder blocks: an unverified claim on the
+		// provider-verified address is cleared at registration.
+		matched := verifiedEmailCount(s.st.DB, strings.ToLower(email))
 		if matched > 0 {
 			s.recordIPFailure(ip, p.Name+" 邮箱命中已有账号")
 			s.audit("sso:"+login, "user.sso_login_failed", login, "verified email matches existing user", ip)
@@ -726,17 +728,20 @@ func (s *Server) registerBySSONamed(p *store.SSOProvider, subject, login, email,
 		if n > 0 {
 			return errSSOBound
 		}
-		if err := tx.Model(&store.User{}).Where("LOWER(email) = ? AND is_service = ?", strings.ToLower(email), false).Count(&n).Error; err != nil {
-			return err
-		}
-		if n > 0 {
+		if verifiedEmailCount(tx, strings.ToLower(email)) > 0 {
 			return errSSOEmailMatched
 		}
 		if err := checkUsernameTaken(tx, username); err != nil {
 			return err
 		}
+		if err := clearUnverifiedEmailHolders(tx, strings.ToLower(email), ""); err != nil {
+			return err
+		}
 		u = newUser(&userReq{Username: username, Remark: "SSO 注册"})
-		u.Email, u.SelfService = email, true
+		// Store the normalised spelling so e-mail sign-in finds it;
+		// the provider asserted the address verified.
+		u.Email = orDefault(mailer.Normalize(email), strings.ToLower(email))
+		u.EmailVerified, u.SelfService = true, true
 		if err := s.createRegisteredUser(tx, &u, "sso", trialID); err != nil {
 			return err
 		}

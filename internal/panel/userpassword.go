@@ -143,9 +143,11 @@ func (s *Server) checkUsernameFree(username, excludeID string) error {
 // "regip:" counter, so the two registration ways share one budget),
 // same license cap, same trial plan, SelfService from birth. The
 // optional e-mail is stored as contact information only: it is not
-// verified and not checked for uniqueness — ownership of an address
-// is only ever established through the mail-code bind flow (design
-// D4 / red line 8), so nothing here may treat it as proven.
+// verified (EmailVerified stays false) and not checked for
+// uniqueness — ownership of an address is only ever established
+// through the mail-code bind flow (design D4 / red line 8), so it
+// never locates the account for e-mail sign-in or password reset,
+// and the mailbox owner's own registration clears the claim.
 func (s *Server) registerByPassword(username, password, email, ip string) (*store.User, error) {
 	if !s.passwordRegisterOn() {
 		return nil, errRegistrationClosed
@@ -191,7 +193,7 @@ func (s *Server) registerByPassword(username, password, email, ip string) (*stor
 			return err
 		}
 		u = newUser(&userReq{Username: username, Remark: "密码注册"})
-		u.PasswordHash, u.Email, u.SelfService = hash, email, true
+		u.PasswordHash, u.Email, u.EmailVerified, u.SelfService = hash, email, false, true
 		return s.createRegisteredUser(tx, &u, "password", trialID)
 	})
 	if err != nil {
@@ -273,10 +275,16 @@ func (s *Server) setUserPassword(u *store.User, hash string) error {
 // A verified address with no account is the one failure that may say
 // so — the code itself proved the address is the caller's.
 func (s *Server) setPasswordForEmail(addr, hash string) (*store.User, error) {
-	var u store.User
-	if err := s.st.DB.First(&u, "email = ? AND is_service = ?", addr, false).Error; err != nil {
+	// Only a verified address locates the account: an unverified
+	// registration address must not become a password-reset key.
+	found, err := userByVerifiedEmail(s.st.DB, addr)
+	if err != nil {
+		if errors.Is(err, errEmailAmbiguous) {
+			s.log.Warn("password reset blocked: address verified on several accounts", "email", addr)
+		}
 		return nil, errors.New("这个邮箱没有绑定账号")
 	}
+	u := *found
 	if err := s.setUserPassword(&u, hash); err != nil {
 		return nil, err
 	}
@@ -545,6 +553,16 @@ func (s *Server) portalPasswordSet(c *gin.Context) {
 	if err := s.setUserPassword(u, hash); err != nil {
 		serverError(c, err)
 		return
+	}
+	if u.Email != "" && !u.EmailVerified && u.PasswordHash == "" {
+		// The setpw code just proved mailbox ownership, so the
+		// address may locate the account from here. Best effort:
+		// the password is already set either way.
+		if err := s.st.DB.Model(&store.User{}).Where("id = ?", u.ID).Update("email_verified", true).Error; err != nil {
+			s.log.Warn("mark e-mail verified after setpw", "user", u.Username, "err", err)
+		} else {
+			u.EmailVerified = true
+		}
 	}
 	s.audit(s.portalActorFor(c, u), "user.password_set", u.Username, "", ip)
 	c.JSON(http.StatusOK, gin.H{"ok": true, "relogin": true})

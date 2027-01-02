@@ -339,6 +339,9 @@ func (s *Server) createUser(c *gin.Context) {
 			badRequest(c, err)
 			return
 		}
+		// An admin-assigned address may locate the account: the
+		// operator's assignment is the verification.
+		u.EmailVerified = u.Email != ""
 	}
 	if _, err := s.applyVPNReq(&u, &req); err != nil {
 		badRequest(c, err)
@@ -800,10 +803,19 @@ func (s *Server) updateUser(c *gin.Context) {
 		u.TelegramID = *req.TelegramID
 	}
 	if req.Email != nil {
+		oldEmail, oldVerified := u.Email, u.EmailVerified
 		var err error
 		if u.Email, err = checkUserEmail(s.st.DB, *req.Email, u.ID); err != nil {
 			badRequest(c, err)
 			return
+		}
+		// Re-saving the same address keeps its verification state
+		// (the edit form always sends it); assigning a different
+		// one is the operator's word, clearing it clears both.
+		if u.Email == oldEmail {
+			u.EmailVerified = oldVerified
+		} else {
+			u.EmailVerified = u.Email != ""
 		}
 	}
 	switch req.Status {
@@ -820,7 +832,7 @@ func (s *Server) updateUser(c *gin.Context) {
 		// Only the edited columns: traffic settlement, IP bans and resets
 		// update the counters concurrently and must not be overwritten.
 		if err := tx.Model(&u).Select("username", "traffic_limit", "extra_traffic", "expire_at", "ip_limit", "expire_after_days",
-			"reset_policy", "reset_day", "remark", "uuid", "password", "password_hash", "telegram_id", "email", "status",
+			"reset_policy", "reset_day", "remark", "uuid", "password", "password_hash", "telegram_id", "email", "email_verified", "status",
 			"renew_days", "renew_max", "renew_count", "device_limit", "speed_up_mbps", "speed_down_mbps").Updates(&u).Error; err != nil {
 			return err
 		}

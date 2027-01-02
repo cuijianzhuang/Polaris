@@ -44,6 +44,60 @@ type mailCode struct {
 	UserID string    `json:"u,omitempty"` // bind: the signed-in user
 }
 
+// Only a verified address may locate an account (User.EmailVerified):
+// the optional address typed into password registration is unverified
+// contact information, so it must not sign anyone in, receive a reset
+// code, or block the mailbox owner's own registration. Every e-mail
+// sign-in / reset lookup goes through these helpers; LOWER(email)
+// keeps legacy mixed-case rows (SSO stored the provider's spelling)
+// reachable.
+
+// errEmailAmbiguous reports several verified holders of one address —
+// only possible from before EmailVerified existed, when duplicates
+// were grandfathered. Like case-duplicate usernames, sign-in fails
+// closed rather than picking one; an admin clears the address from
+// all but one account to resolve it.
+var errEmailAmbiguous = errors.New("邮箱对应多个账号")
+
+// verifiedEmailCount counts accounts addr may locate.
+func verifiedEmailCount(db *gorm.DB, addr string) int64 {
+	var n int64
+	db.Model(&store.User{}).Where("LOWER(email) = ? AND email_verified = ? AND is_service = ?", addr, true, false).Count(&n)
+	return n
+}
+
+// userByVerifiedEmail resolves addr to the one account it may sign
+// in: errEmailAmbiguous when several verified holders exist,
+// gorm.ErrRecordNotFound when none does.
+func userByVerifiedEmail(db *gorm.DB, addr string) (*store.User, error) {
+	var us []store.User
+	if err := db.Where("LOWER(email) = ? AND email_verified = ? AND is_service = ?", addr, true, false).Limit(2).Find(&us).Error; err != nil {
+		return nil, err
+	}
+	switch len(us) {
+	case 0:
+		return nil, gorm.ErrRecordNotFound
+	case 1:
+		return &us[0], nil
+	default:
+		return nil, errEmailAmbiguous
+	}
+}
+
+// clearUnverifiedEmailHolders removes addr from accounts that hold it
+// unverified (except exceptID): a caller who just proved mailbox
+// ownership — mail registration, the bind flow, SSO's verified claim
+// — takes the address over, and an unproven claim must not keep
+// receiving the owner's notifications or shadow the verified row.
+// Runs inside the caller's transaction, under lockAccountBindings.
+func clearUnverifiedEmailHolders(tx *gorm.DB, addr, exceptID string) error {
+	q := tx.Model(&store.User{}).Where("LOWER(email) = ? AND email_verified = ?", addr, false)
+	if exceptID != "" {
+		q = q.Where("id <> ?", exceptID)
+	}
+	return q.Updates(map[string]any{"email": "", "email_verified": false}).Error
+}
+
 func mailFP(addr string) string {
 	if addr == "" {
 		return ""
@@ -193,8 +247,10 @@ func (s *Server) portalMailCode(c *gin.Context) {
 	// mail, so the form does not reveal who has an account.
 	send := userID != ""
 	if !send {
-		var n int64
-		s.st.DB.Model(&store.User{}).Where("email = ? AND is_service = ?", addr, false).Count(&n)
+		// Only a verified holder counts as "has an account": an
+		// unverified claim (password registration) gets no login or
+		// reset code, and does not stop the owner registering.
+		n := verifiedEmailCount(s.st.DB, addr)
 		if purpose == mailPurposeReset {
 			// A reset code for an address without an account would be a
 			// password for nobody: never send, answer unchanged.
@@ -342,7 +398,12 @@ func (s *Server) portalMailVerify(c *gin.Context) {
 	}
 	var u store.User
 	created := false
-	if s.st.DB.First(&u, "email = ? AND is_service = ?", addr, false).Error != nil {
+	if found, err := userByVerifiedEmail(s.st.DB, addr); err != nil {
+		if errors.Is(err, errEmailAmbiguous) {
+			s.log.Warn("mail sign-in blocked: address verified on several accounts", "email", addr)
+			badRequest(c, errors.New("这个邮箱没有绑定账号"))
+			return
+		}
 		if purpose == "signin" || !s.mailRegisterOn() || !s.registerDomainOK(addr) {
 			badRequest(c, errors.New("这个邮箱没有绑定账号"))
 			return
@@ -353,6 +414,8 @@ func (s *Server) portalMailVerify(c *gin.Context) {
 			return
 		}
 		u, created = *nu, true
+	} else {
+		u = *found
 	}
 	tok, err := s.issuePortalMailToken(&u, c)
 	if err != nil {
@@ -381,7 +444,7 @@ func (s *Server) portalMailBind(c *gin.Context, addr, code string) {
 			return err
 		}
 		var otherIDs []string
-		if err := tx.Model(&store.User{}).Where("email = ?", addr).Pluck("id", &otherIDs).Error; err != nil {
+		if err := tx.Model(&store.User{}).Where("LOWER(email) = ?", addr).Pluck("id", &otherIDs).Error; err != nil {
 			return err
 		}
 		users, err := lockBindingUsers(tx, append(otherIDs, u.ID)...)
@@ -401,7 +464,11 @@ func (s *Server) portalMailBind(c *gin.Context, addr, code string) {
 			return err
 		}
 		kept = plan.Keep
-		if err = tx.Model(&store.User{}).Where("id = ?", kept.ID).Update("email", addr).Error; err != nil {
+		// The code proved ownership: the address is verified from
+		// here, including when it is the account's own previously
+		// unverified registration address being confirmed.
+		if err = tx.Model(&store.User{}).Where("id = ?", kept.ID).
+			Updates(map[string]any{"email": addr, "email_verified": true}).Error; err != nil {
 			return err
 		}
 		return s.queueUserEvent(tx, "user.updated", &kept, map[string]any{"via": "portal", "email": addr})
@@ -437,7 +504,7 @@ func (s *Server) createRegisteredUser(tx *gorm.DB, u *store.User, via, trialID s
 			return errors.New("试用套餐不存在，请联系管理员")
 		}
 		if err := tx.Create(u).Error; err != nil {
-			return err
+			return registeredCreateError(err)
 		}
 		if _, err := applyPlan(tx, u, p, false, now); err != nil {
 			return err
@@ -453,9 +520,21 @@ func (s *Server) createRegisteredUser(tx *gorm.DB, u *store.User, via, trialID s
 	u.ExpireAt = &gone
 	u.Status = computeStatus(u, now)
 	if err := tx.Create(u).Error; err != nil {
-		return err
+		return registeredCreateError(err)
 	}
 	return s.queueUserEvent(tx, "user.registered", u, map[string]any{"via": via, "trial": trialID})
+}
+
+// registeredCreateError maps the database's own uniqueness verdict
+// (the case-sensitive username index, and the LOWER(username)
+// expression index behind it) to the same words the application
+// check gives, so a race past checkUsernameTaken never surfaces a
+// raw constraint error to a registrant.
+func registeredCreateError(err error) error {
+	if store.IsDuplicate(err) {
+		return errors.New("该用户名已被注册，请换一个")
+	}
+	return err
 }
 
 // registerByMail creates the account of a new e-mail user under the
@@ -490,16 +569,20 @@ func (s *Server) registerByMail(addr, username, ip string) (*store.User, error) 
 		if err := lockAccountBindings(tx); err != nil {
 			return err
 		}
-		var n int64
-		tx.Model(&store.User{}).Where("email = ?", addr).Count(&n)
-		if n > 0 {
+		// The code proved ownership: a verified holder blocks, an
+		// unverified claim (someone typed this address into password
+		// registration) is cleared and the owner registers.
+		if verifiedEmailCount(tx, addr) > 0 {
 			return errors.New("这个邮箱已经注册")
 		}
 		if err := checkUsernameTaken(tx, username); err != nil {
 			return err
 		}
+		if err := clearUnverifiedEmailHolders(tx, addr, ""); err != nil {
+			return err
+		}
 		u = newUser(&userReq{Username: username, Remark: "邮箱注册"})
-		u.Email, u.SelfService = addr, true
+		u.Email, u.EmailVerified, u.SelfService = addr, true, true
 		return s.createRegisteredUser(tx, &u, "email", trialID)
 	})
 	if err != nil {

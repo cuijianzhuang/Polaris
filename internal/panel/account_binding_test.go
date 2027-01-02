@@ -14,7 +14,7 @@ func bindingPlaceholder(t *testing.T, s *Server, name, email string, chat int64)
 	t.Helper()
 	past := time.Now().Add(-time.Hour)
 	u := newUser(&userReq{Username: name, ExpireAt: &past})
-	u.Email, u.TelegramID, u.SelfService = email, chat, true
+	u.Email, u.EmailVerified, u.TelegramID, u.SelfService = email, email != "", chat, true
 	if err := s.st.DB.Create(&u).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestSubscriptionBindingConflictsAndPermissions(t *testing.T) {
 			case "traffic":
 				s.st.DB.Create(&store.TrafficDaily{UserID: current.ID, Day: "2026-11-10", Up: 1})
 			case "different-email":
-				s.st.DB.Model(&target).Update("email", "other@example.com")
+				s.st.DB.Model(&target).Updates(map[string]any{"email": "other@example.com", "email_verified": true})
 			case "different-telegram":
 				current.TelegramID = 100
 				s.st.DB.Model(&current).Update("telegram_id", 100)
