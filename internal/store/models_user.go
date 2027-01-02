@@ -89,6 +89,17 @@ type User struct {
 	IsService  bool   `gorm:"index" json:"isService"`      // chain service account
 	TelegramID int64  `gorm:"index" json:"telegramId"`     // bound Telegram chat
 	Email      string `gorm:"size:254;index" json:"email"` // lower case; "" = none
+	// EmailVerified says the address in Email may locate the account
+	// for sign-in: mailbox ownership was proven with a mail code
+	// (e-mail registration, the bind flow), asserted verified by an
+	// SSO provider, or assigned by an admin (create / edit / import —
+	// the operator's word). The optional address typed into password
+	// registration is stored unverified: it is contact information
+	// only and must never locate the account for e-mail sign-in or
+	// password reset until the owner proves it through the bind flow.
+	// Addresses that predate the column were grandfathered verified
+	// by migration 6, so no existing account lost e-mail sign-in.
+	EmailVerified bool `gorm:"column:email_verified" json:"emailVerified"`
 	// PasswordHash is the sign-in password (bcrypt) for the user center
 	// and the member panel. It is strictly separate from Password above —
 	// that one is the subscription/core credential handed to proxy cores

@@ -25,7 +25,9 @@ func memberSetup(t *testing.T, loginOn bool) (*Server, *apiClient, *mailtest.Ser
 
 func memberUser(t *testing.T, s *Server, id, email string) store.User {
 	t.Helper()
-	u := store.User{ID: id, Username: id, Email: email, SubToken: id + "-sub-token",
+	// A mail-registered member: the address is verified and locates
+	// the account.
+	u := store.User{ID: id, Username: id, Email: email, EmailVerified: email != "", SubToken: id + "-sub-token",
 		UUID: id + "-uuid", Password: "pw", Status: "active"}
 	if err := s.st.DB.Create(&u).Error; err != nil {
 		t.Fatal(err)

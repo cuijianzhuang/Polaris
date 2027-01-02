@@ -2,7 +2,9 @@ package store
 
 import (
 	"fmt"
+	"log/slog"
 	"net"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -163,6 +165,32 @@ var migrations = []Migration{
 				return nil
 			}
 			return rebuildOVPNStaticIPPK(tx)
+		},
+	},
+	{
+		Version: 6,
+		Name:    "grandfather existing e-mail addresses as verified",
+		// User.EmailVerified is new: before it, every stored address
+		// could locate its account for e-mail sign-in and password
+		// reset, whatever path wrote it (mail registration, bind,
+		// SSO, admin assignment — and the unverified optional
+		// address of password registration, which is the hole this
+		// column closes for new registrations). Provenance is not
+		// recorded, so existing addresses are grandfathered
+		// verified: nobody who signs in by e-mail today is locked
+		// out by the upgrade. Only when the column is new — a
+		// database that already has it keeps its values, and fresh
+		// databases have no rows to fill. Restoring a pre-column
+		// backup applies the same rule at import time (backupfmt),
+		// because schema_migrations does not travel with backups.
+		Probe: func(db *gorm.DB) any {
+			return db.Migrator().HasTable(&User{}) && !db.Migrator().HasColumn(&User{}, "email_verified")
+		},
+		Up: func(tx *gorm.DB, probe any) error {
+			if added, _ := probe.(bool); !added {
+				return nil
+			}
+			return tx.Model(&User{}).Where("email <> ''").Update("email_verified", true).Error
 		},
 	},
 }
@@ -345,3 +373,81 @@ func AppliedMigrations(db *gorm.DB) ([]SchemaMigration, error) {
 
 // LatestMigration is the newest version this build knows.
 func LatestMigration() int { return len(migrations) }
+
+// UsernameLowerIndex is the expression unique index on
+// LOWER(users.username): username uniqueness is case-insensitive by
+// rule (every write path checks LOWER(username) under the account
+// binding lock), and this index makes the database enforce it too,
+// so a write path that forgets the check — or races it — cannot land
+// a case-variant duplicate (Alice next to alice) that password
+// sign-in then has to fail closed on.
+//
+// It is deliberately not a model tag and not a versioned migration:
+// AutoMigrate would fail the whole start on a database that already
+// holds case-duplicates, and a versioned step that skipped creation
+// would be recorded as applied and never retry after an admin
+// cleaned the duplicates up. Instead Open ensures it on every start
+// (one catalog lookup when it already exists): duplicates present →
+// warn and start without it, exactly as before this index existed;
+// duplicates cleaned → the next start creates it.
+const UsernameLowerIndex = "idx_users_username_lower"
+
+// EnsureUsernameLowerIndex creates UsernameLowerIndex when it is
+// missing and no case-duplicate usernames block it. It returns the
+// lower-cased duplicate names when they block creation. Any failure
+// is returned for the caller to log — never fatal: a read-only
+// standby replica, for one, must keep starting (the index arrives
+// by replication once the primary creates it).
+func EnsureUsernameLowerIndex(db *gorm.DB) (dupes []string, err error) {
+	exists, err := usernameLowerIndexExists(db)
+	if err != nil || exists {
+		return nil, err
+	}
+	if err := db.Raw("SELECT LOWER(username) FROM users GROUP BY LOWER(username) HAVING COUNT(*) > 1 ORDER BY 1 LIMIT 20").
+		Scan(&dupes).Error; err != nil {
+		return nil, err
+	}
+	if len(dupes) > 0 {
+		return dupes, nil
+	}
+	// Both dialects accept this spelling. Two instances racing a
+	// cold start can still collide despite IF NOT EXISTS on
+	// PostgreSQL; the loser logs and the next start finds it there.
+	if err := db.Exec("CREATE UNIQUE INDEX IF NOT EXISTS " + UsernameLowerIndex + " ON users (LOWER(username))").Error; err != nil {
+		return nil, err
+	}
+	return nil, nil
+}
+
+func usernameLowerIndexExists(db *gorm.DB) (bool, error) {
+	var n int64
+	var err error
+	if db.Dialector.Name() == "postgres" {
+		err = db.Raw("SELECT COUNT(*) FROM pg_indexes WHERE tablename = 'users' AND indexname = ?", UsernameLowerIndex).Scan(&n).Error
+	} else {
+		err = db.Raw("SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND tbl_name = 'users' AND name = ?", UsernameLowerIndex).Scan(&n).Error
+	}
+	return n > 0, err
+}
+
+// DropUsernameLowerIndex removes the index inside tx. Backup restore
+// uses it: an archive may legitimately hold case-duplicate usernames
+// from before the index existed, and restoring it must not fail on
+// the destination's index; the caller re-ensures after the restore,
+// which warns and stays index-less until the duplicates are cleaned.
+func DropUsernameLowerIndex(tx *gorm.DB) error {
+	return tx.Exec("DROP INDEX IF EXISTS " + UsernameLowerIndex).Error
+}
+
+// ensureUsernameLowerIndex is Open's best-effort wrapper: warn, never
+// fail the start.
+func ensureUsernameLowerIndex(db *gorm.DB) {
+	dupes, err := EnsureUsernameLowerIndex(db)
+	switch {
+	case err != nil:
+		slog.Warn("username lower index not ensured; case-insensitive uniqueness stays application-enforced", "err", err)
+	case len(dupes) > 0:
+		slog.Warn("case-duplicate usernames block the LOWER(username) unique index; rename the duplicates and restart to create it",
+			"usernames", strings.Join(dupes, ", "))
+	}
+}

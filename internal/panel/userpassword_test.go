@@ -17,7 +17,7 @@ func pwUser(t *testing.T, s *Server, id, username, email, password string) store
 	if err != nil {
 		t.Fatal(err)
 	}
-	u := store.User{ID: id, Username: username, Email: email, SubToken: id + "-sub-token",
+	u := store.User{ID: id, Username: username, Email: email, EmailVerified: email != "", SubToken: id + "-sub-token",
 		UUID: id + "-uuid", Password: "core-" + id, PasswordHash: string(h), Status: "active"}
 	if err := s.st.DB.Create(&u).Error; err != nil {
 		t.Fatal(err)
@@ -240,11 +240,45 @@ func TestPasswordChangeResetAndSetpw(t *testing.T) {
 	_, out = memberPasswordLogin(t, admin.base, "carolpw", "second-pass-2")
 	mc = &apiClient{t: t, base: admin.base, tok: out["token"].(string)}
 
+	// The address typed into password registration is unverified:
+	// it locates nothing, so no reset code is mailed to it (the
+	// answer is the same as for an unknown address).
+	s.st.DB.First(&carol, "username = ?", "carolpw")
+	if carol.EmailVerified {
+		t.Fatal("password-registration e-mail marked verified")
+	}
+	if code, body := browser.req("POST", portalPath+"/email/code", map[string]any{"email": "carol@example.com", "purpose": "reset"}, true); code != 200 {
+		t.Fatalf("unverified reset code: %d %s", code, body)
+	}
+	if n := len(m.To("carol@example.com")); n != 0 {
+		t.Fatalf("reset code mailed to an unverified address (%d)", n)
+	}
+	s.eph.take(mailKey(mailPurposeReset, "carol@example.com"), new(mailCode))
+
+	// Proving the mailbox through the bind flow verifies it; from
+	// then on it locates the account like any bound address.
+	if code, body := browser.req("POST", portalPath+"/password/login", map[string]any{
+		"username": "carolpw", "password": "second-pass-2",
+	}, true); code != 200 {
+		t.Fatalf("portal password login: %d %s", code, body)
+	}
+	browser.req("POST", portalPath+"/email/code", map[string]any{"email": "carol@example.com", "purpose": "bind"}, true)
+	bindCode := lastCode(t, m, "carol@example.com", 1)
+	if st, body := browser.req("POST", portalPath+"/email/verify", map[string]any{
+		"email": "carol@example.com", "code": bindCode, "purpose": "bind",
+	}, true); st != 200 {
+		t.Fatalf("bind verify: %d %s", st, body)
+	}
+	s.st.DB.First(&carol, "username = ?", "carolpw")
+	if !carol.EmailVerified {
+		t.Fatal("bind flow did not verify the address")
+	}
+
 	// Reset through the mail code (portal face): same invalidation.
 	if code, body := browser.req("POST", portalPath+"/email/code", map[string]any{"email": "carol@example.com", "purpose": "reset"}, true); code != 200 {
 		t.Fatalf("reset code: %d %s", code, body)
 	}
-	code := lastCode(t, m, "carol@example.com", 1)
+	code := lastCode(t, m, "carol@example.com", 2)
 	if st, body := browser.req("POST", portalPath+"/email/verify", map[string]any{
 		"email": "carol@example.com", "code": code, "purpose": "reset", "newPassword": "third-pass-3",
 	}, true); st != 200 {
@@ -322,10 +356,14 @@ func TestPasswordEndpointsNeverCross(t *testing.T) {
 
 func TestPasswordLoginCaseDuplicateFailsClosed(t *testing.T) {
 	s, admin, _ := memberSetup(t, true)
+	// Legacy state: the duplicates predate the LOWER(username)
+	// index, which therefore could not be created on that database.
+	if err := s.st.DB.Exec("DROP INDEX IF EXISTS " + store.UsernameLowerIndex).Error; err != nil {
+		t.Fatal(err)
+	}
 	pwUser(t, s, "dup-a", "DupCase", "", "dup-pass-123")
 	pwUser(t, s, "dup-b", "dupcase", "", "dup-pass-123")
-	// The case-sensitive unique index let both rows in (legacy state);
-	// the password login must refuse rather than pick one.
+	// The password login must refuse rather than pick one.
 	if code, out := memberPasswordLogin(t, admin.base, "DUPCASE", "dup-pass-123"); code != 401 || out["error"] != "用户名或密码错误" {
 		t.Fatalf("duplicate login: %d %v", code, out)
 	}

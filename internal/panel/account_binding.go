@@ -98,7 +98,11 @@ func planAccountBinding(tx *gorm.DB, current, subscription store.User, verifiedM
 	if current.IsService || subscription.IsService || current.Status == "disabled" || subscription.Status == "disabled" {
 		return accountBindingPlan{}, errBindingConflict
 	}
-	if current.Email != "" && subscription.Email != "" && current.Email != subscription.Email {
+	// Only verified addresses are identities: an unverified
+	// registration address on either side neither blocks the merge
+	// nor survives it when the other side holds a verified one
+	// (applyAccountBinding keeps the verified address).
+	if current.EmailVerified && subscription.EmailVerified && current.Email != subscription.Email {
 		return accountBindingPlan{}, errBindingIdentity
 	}
 	if current.TelegramID != 0 && subscription.TelegramID != 0 && current.TelegramID != subscription.TelegramID {
@@ -129,8 +133,8 @@ func (s *Server) applyAccountBinding(tx *gorm.DB, plan accountBindingPlan) (stor
 	if retire.ID == "" {
 		return keep, nil
 	}
-	if keep.Email == "" {
-		keep.Email = retire.Email
+	if keep.Email == "" || (retire.EmailVerified && !keep.EmailVerified) {
+		keep.Email, keep.EmailVerified = retire.Email, retire.EmailVerified
 	}
 	if keep.TelegramID == 0 {
 		keep.TelegramID = retire.TelegramID
@@ -139,8 +143,10 @@ func (s *Server) applyAccountBinding(tx *gorm.DB, plan accountBindingPlan) (stor
 	// account's identity, including databases with historical duplicate rows.
 	var count int64
 	q := tx.Model(&store.User{}).Where("id NOT IN ?", []string{keep.ID, retire.ID})
-	if keep.Email != "" {
-		q = q.Where("email = ?", keep.Email)
+	if keep.Email != "" && keep.EmailVerified {
+		// Only a verified address must stay unique; unverified
+		// claims on it are cleared by the next proven claim.
+		q = q.Where("LOWER(email) = ? AND email_verified = ?", strings.ToLower(keep.Email), true)
 		if err := q.Count(&count).Error; err != nil {
 			return keep, err
 		}
@@ -156,10 +162,10 @@ func (s *Server) applyAccountBinding(tx *gorm.DB, plan accountBindingPlan) (stor
 			return keep, errBindingIdentity
 		}
 	}
-	if err := tx.Model(&store.User{}).Where("id = ?", retire.ID).Updates(map[string]any{"email": "", "telegram_id": 0, "status": "disabled"}).Error; err != nil {
+	if err := tx.Model(&store.User{}).Where("id = ?", retire.ID).Updates(map[string]any{"email": "", "email_verified": false, "telegram_id": 0, "status": "disabled"}).Error; err != nil {
 		return keep, err
 	}
-	if err := tx.Model(&store.User{}).Where("id = ?", keep.ID).Updates(map[string]any{"email": keep.Email, "telegram_id": keep.TelegramID}).Error; err != nil {
+	if err := tx.Model(&store.User{}).Where("id = ?", keep.ID).Updates(map[string]any{"email": keep.Email, "email_verified": keep.EmailVerified, "telegram_id": keep.TelegramID}).Error; err != nil {
 		return keep, err
 	}
 	epoch, err := lockPortalEpoch(tx, retire.ID)
@@ -172,7 +178,7 @@ func (s *Server) applyAccountBinding(tx *gorm.DB, plan accountBindingPlan) (stor
 	if err = tx.Model(&store.PortalSession{}).Where("user_id = ?", retire.ID).Update("revoked", true).Error; err != nil {
 		return keep, err
 	}
-	retire.Email, retire.TelegramID, retire.Status = "", 0, "disabled"
+	retire.Email, retire.EmailVerified, retire.TelegramID, retire.Status = "", false, 0, "disabled"
 	if err = s.queueUserEvent(tx, "user.updated", &retire, map[string]any{"via": "account_binding", "linkedTo": keep.ID}); err != nil {
 		return keep, err
 	}
@@ -213,7 +219,7 @@ func bindingVersion(u store.User) string {
 	// the displayed account name belong in the confirmation version; fresh
 	// entitlement/order checks below protect eligibility without rejecting
 	// an otherwise unchanged subscription merely because it carried traffic.
-	sum := sha256.Sum256([]byte(fmt.Sprintf("%q|%q|%d|%q|%q", u.ID, u.Email, u.TelegramID, u.SubToken, u.Username)))
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%q|%q|%t|%d|%q|%q", u.ID, u.Email, u.EmailVerified, u.TelegramID, u.SubToken, u.Username)))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -408,23 +414,28 @@ func (s *Server) portalSubscriptionBind(c *gin.Context) {
 // duplicate. Changing email is explicit, so the current old email need not be
 // preserved; every other identity and all service data still require checks.
 func planVerifiedMailBinding(tx *gorm.DB, current store.User, addr string) (accountBindingPlan, error) {
+	// The code proved ownership: unverified claims on the address
+	// are cleared, and only a verified holder is a merge candidate.
+	if err := clearUnverifiedEmailHolders(tx, addr, current.ID); err != nil {
+		return accountBindingPlan{}, err
+	}
 	var others []store.User
-	if err := tx.Where("email = ? AND id <> ?", addr, current.ID).Limit(2).Find(&others).Error; err != nil {
+	if err := tx.Where("LOWER(email) = ? AND email_verified = ? AND id <> ?", addr, true, current.ID).Limit(2).Find(&others).Error; err != nil {
 		return accountBindingPlan{}, err
 	}
 	if len(others) == 0 {
-		current.Email = addr
+		current.Email, current.EmailVerified = addr, true
 		return accountBindingPlan{Keep: current}, nil
 	}
 	if len(others) != 1 {
 		return accountBindingPlan{}, errBindingIdentity
 	}
-	current.Email = ""
+	current.Email, current.EmailVerified = "", false
 	plan, err := planAccountBinding(tx, current, others[0], true)
 	if err != nil {
 		return plan, fmt.Errorf("邮箱已被其他用户使用：%w", err)
 	}
-	plan.Keep.Email = addr
+	plan.Keep.Email, plan.Keep.EmailVerified = addr, true
 	return plan, nil
 }
 

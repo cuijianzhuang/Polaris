@@ -539,6 +539,12 @@ func restoreArchive(st *store.Store, dataDir string, arc *backupfmt.Archive, box
 		return err
 	}
 	if err := st.DB.Transaction(func(tx *gorm.DB) error {
+		// An archive from before the LOWER(username) index may hold
+		// case-duplicate usernames; restoring it must not fail on
+		// the destination's index. Re-ensured after the restore.
+		if e := store.DropUsernameLowerIndex(tx); e != nil {
+			return e
+		}
 		if e := backupfmt.ImportAll(tx, arc.Tables, reseal); e != nil {
 			return e
 		}
@@ -569,6 +575,11 @@ func restoreArchive(st *store.Store, dataDir string, arc *backupfmt.Archive, box
 		return nil
 	}); err != nil {
 		return err
+	}
+	// Best effort, like Open: duplicates in the archive warn and
+	// stay index-less until cleaned and restarted.
+	if dupes, err := store.EnsureUsernameLowerIndex(st.DB); err != nil || len(dupes) > 0 {
+		slog.Warn("username lower index not restored; rename case-duplicate usernames and restart", "dupes", dupes, "err", err)
 	}
 	if arc.CACert != nil {
 		if err := os.WriteFile(filepath.Join(dataDir, "ca.crt"), arc.CACert, 0o644); err != nil {

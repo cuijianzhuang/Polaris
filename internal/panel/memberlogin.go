@@ -274,8 +274,9 @@ func (s *Server) panelMailCode(c *gin.Context) {
 	// Who may get a panel code: an existing account, or anyone when
 	// sign-up is open and the domain allowed (the code then registers).
 	// A reset code only ever goes to an existing account.
-	var n int64
-	s.st.DB.Model(&store.User{}).Where("email = ? AND is_service = ?", addr, false).Count(&n)
+	// Only a verified holder counts as an existing account (see
+	// verifiedEmailCount): unverified claims get no code.
+	n := verifiedEmailCount(s.st.DB, addr)
 	send := n > 0 || (purpose == mailPurposePanel && s.mailRegisterOn() && s.registerDomainOK(addr))
 	res := gin.H{"ok": true, "ttl": int(mailCodeTTL.Seconds()), "cooldown": int(mailCodeCooldown.Seconds())}
 	// The daily cap applies whether or not a mail goes out: a 429 only
@@ -355,7 +356,12 @@ func (s *Server) panelMailVerify(c *gin.Context) {
 	}
 	var u store.User
 	created := false
-	if s.st.DB.First(&u, "email = ? AND is_service = ?", addr, false).Error != nil {
+	if found, err := userByVerifiedEmail(s.st.DB, addr); err != nil {
+		if errors.Is(err, errEmailAmbiguous) {
+			s.log.Warn("panel mail sign-in blocked: address verified on several accounts", "email", addr)
+			badRequest(c, errors.New("无法使用该邮箱登录"))
+			return
+		}
 		if !s.mailRegisterOn() || !s.registerDomainOK(addr) {
 			badRequest(c, errors.New("无法使用该邮箱登录"))
 			return
@@ -366,6 +372,8 @@ func (s *Server) panelMailVerify(c *gin.Context) {
 			return
 		}
 		u, created = *nu, true
+	} else {
+		u = *found
 	}
 	if u.Status == "disabled" {
 		// Same words as an unknown address: the answer must not confirm

@@ -197,6 +197,11 @@ func Open(dsn string, box *secret.BoxSet, debug bool) (*Store, error) {
 			writeSchemaStamp(db, fp)
 		}
 	}
+	// Outside the stamp skip on purpose: a database whose
+	// case-duplicates blocked the index must get it on the first
+	// start after they are cleaned, stamp match or not.
+	ensureUsernameLowerIndex(db)
+	lap("username_index")
 	if err := SealLegacySubSources(db, box); err != nil {
 		return nil, fmt.Errorf("encrypt subscription sources: %w", err)
 	}

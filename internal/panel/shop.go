@@ -493,7 +493,10 @@ func shopNewUser(tx *gorm.DB, o *store.Order, prefix string) (*store.User, error
 	}
 	name := prefix + strconv.FormatInt(o.TelegramID, 10)
 	var n int64
-	tx.Model(&store.User{}).Where("username = ?", name).Count(&n)
+	// Case-insensitive like every username check: a case-variant
+	// squat on the generated name must suffix it, not fail a paid
+	// order on the LOWER(username) index.
+	tx.Model(&store.User{}).Where("LOWER(username) = ?", strings.ToLower(name)).Count(&n)
 	if n > 0 {
 		name += "_" + strings.ToLower(pki.Token(4))
 	}

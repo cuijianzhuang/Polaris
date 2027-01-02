@@ -28,7 +28,7 @@ func TestMailLogin(t *testing.T) {
 	s.st.SetSetting("portal_enabled", "true")
 	s.mailCodeLimit = &sharedLimiter{s: s.shared, name: "mailcode-test", perMinute: 600000}
 	u := newUser(&userReq{Username: "dave"})
-	u.Email = "dave@example.com"
+	u.Email, u.EmailVerified = "dave@example.com", true
 	s.st.DB.Create(&u)
 
 	browser := newShopClient(t, srv.URL)
@@ -171,7 +171,7 @@ func TestMailBind(t *testing.T) {
 	u.TelegramID = 4242
 	s.st.DB.Create(&u)
 	taken := newUser(&userReq{Username: "jay"})
-	taken.Email = "jay@example.com"
+	taken.Email, taken.EmailVerified = "jay@example.com", true
 	s.st.DB.Create(&taken)
 	tok, _ := s.issuePortalToken(&u)
 	b := newShopClient(t, srv.URL)
