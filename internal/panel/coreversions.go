@@ -21,8 +21,9 @@ import (
 	"github.com/cuijianzhuang/polaris/internal/store"
 )
 
-// Core upgrades and rollbacks. The agent keeps every installed version and
-// switches a "current" link, and reverts by itself when a new version fails
+// Core upgrades and rollbacks. The agent keeps the current and previous
+// installed versions (older ones are pruned, see Installer.PruneOldVersions)
+// and switches a "current" link, and reverts by itself when a new version fails
 // to start; the panel then sets the desired version back so it does not
 // retry, and offers one-click rollback to the previous version.
 

@@ -353,3 +353,52 @@ func TestPortalClientDownloadPage(t *testing.T) {
 		t.Fatalf("synced page: %d %.300s", code, body)
 	}
 }
+
+func TestClientDistSyncPrunesOldVersions(t *testing.T) {
+	s, _, _, fake := clientDistFixture(t)
+	if err := s.syncClientDist(context.Background(), "root"); err != nil {
+		t.Fatal(err)
+	}
+	base := filepath.Join(s.cfg.DataDir, "downloads", "client")
+	// Stock from before retention existed: an older version dir +
+	// row, an orphaned staging dir, and a stray file.
+	for _, d := range []string{"v0.0.9", ".staging-123"} {
+		if err := os.MkdirAll(filepath.Join(base, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(base, d, "pkg"), []byte("old"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(base, "README"), []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old := store.ClientRelease{ID: store.NewID(), Version: "v0.0.9", Assets: store.NewJSON([]store.ClientAsset{})}
+	if err := s.st.DB.Create(&old).Error; err != nil {
+		t.Fatal(err)
+	}
+	// A newer release syncs: only it survives on disk and in the DB.
+	fake.tag = "v0.2.0"
+	fake.pkgs = map[string][]byte{"polaris-client-v0.2.0-linux-amd64.tar.gz": []byte("new")}
+	if err := s.syncClientDist(context.Background(), "root"); err != nil {
+		t.Fatal(err)
+	}
+	for _, gone := range []string{"v0.0.9", "v0.1.0", ".staging-123"} {
+		if _, err := os.Stat(filepath.Join(base, gone)); !os.IsNotExist(err) {
+			t.Fatalf("%s should be pruned: %v", gone, err)
+		}
+	}
+	for _, keep := range []string{"v0.2.0", "README"} {
+		if _, err := os.Stat(filepath.Join(base, keep)); err != nil {
+			t.Fatalf("%s should survive: %v", keep, err)
+		}
+	}
+	var rows []store.ClientRelease
+	s.st.DB.Find(&rows)
+	if len(rows) != 1 || rows[0].Version != "v0.2.0" {
+		t.Fatalf("rows = %+v, want only v0.2.0", rows)
+	}
+	if rel, ok := s.currentClientRelease(); !ok || rel.Version != "v0.2.0" {
+		t.Fatalf("current = %+v ok=%v", rel, ok)
+	}
+}

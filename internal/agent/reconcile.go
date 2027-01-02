@@ -343,6 +343,21 @@ func (a *Agent) Apply(ctx context.Context, spec *model.NodeSpec) applyResult {
 	return applyResult{ok: true, method: method}
 }
 
+// pruneCoreVersions applies the core retention policy (keep the
+// desired version, the rollback target, and any extra versions the
+// caller knows are running) once the desired version is usable.
+// Cleanup failures only log: disk hygiene must never fail an apply.
+func (a *Agent) pruneCoreVersions(cs model.CoreSpec, extraKeep ...string) {
+	keep := append([]string{cs.Version, cs.PrevVersion}, extraKeep...)
+	removed, errs := a.installer.PruneOldVersions(cs.Type, keep...)
+	if len(removed) > 0 {
+		a.log.Info("pruned old core versions", "core", cs.Type, "removed", removed, "keep", keep)
+	}
+	for _, err := range errs {
+		a.log.Warn("prune old core versions", "core", cs.Type, "err", err)
+	}
+}
+
 // ensureCore installs the binary and (re)creates the adapter on version
 // change. On a switch it also returns the previous core, which keeps
 // running until the new binary is installed, for revertVersion.
@@ -356,6 +371,7 @@ func (a *Agent) ensureCore(ctx context.Context, cs model.CoreSpec, active bool) 
 	retrySwitch := m != nil && m.spec.Version == cs.Version &&
 		a.installer.fellBackToSystem(cs.Type, cs.Version, m.binDir)
 	if m != nil && m.spec.Version == cs.Version && !retrySwitch {
+		a.pruneCoreVersions(cs, m.spec.Version)
 		return m, nil, nil
 	}
 	if !active && m == nil {
@@ -363,6 +379,7 @@ func (a *Agent) ensureCore(ctx context.Context, cs model.CoreSpec, active bool) 
 		if _, err := a.installer.Ensure(ctx, cs); err != nil {
 			return nil, nil, fmt.Errorf("%w：%w", errInstall, err)
 		}
+		a.pruneCoreVersions(cs)
 		return nil, nil, nil
 	}
 	bin, err := a.installer.Ensure(ctx, cs)
@@ -376,7 +393,17 @@ func (a *Agent) ensureCore(ctx context.Context, cs model.CoreSpec, active bool) 
 		// The re-attempt resolved to the binary already running
 		// (the fallback picked the system packages again): keep the
 		// running core rather than restarting it onto the same path.
+		a.pruneCoreVersions(cs, m.spec.Version)
 		return m, nil, nil
+	}
+	// The desired version is installed and verified. Retention:
+	// keep it, the rollback target, and the version still running
+	// (stopped only below, and needed again if the switch fails
+	// and revertVersion restarts it).
+	if m != nil {
+		a.pruneCoreVersions(cs, m.spec.Version)
+	} else {
+		a.pruneCoreVersions(cs)
 	}
 	work := filepath.Join(a.cfg.DataDir, "run", string(cs.Type))
 	if err := os.MkdirAll(work, 0o700); err != nil {

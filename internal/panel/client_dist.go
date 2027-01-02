@@ -36,6 +36,8 @@ import (
 // setting; a sync only moves that pointer after every kept asset is
 // downloaded and verified, so a failed sync leaves the previous
 // release fully usable and just records client_dist_last_error.
+// Retention: after a successful sync, older version directories and
+// rows are pruned — only the current release is kept on disk.
 
 const (
 	settingClientDistEnabled   = "client_dist_enabled"
@@ -317,7 +319,35 @@ func (s *Server) syncClientDist(ctx context.Context, actor string) error {
 	s.st.SetSetting(settingClientDistLastError, "")
 	s.audit(actor, "client_dist.sync", rel.TagName,
 		fmt.Sprintf("从 %s 同步客户端 %s：%d 个资产通过校验", repo, rel.TagName, len(assets)), "")
+	// Retention: only the current release is served, so older
+	// version directories (and their rows) are dead weight. Prune
+	// after the pointer moved; failures only log, never fail the
+	// sync that just succeeded. clientDistMu is held, so any
+	// .staging-* directory here is an orphan from a crashed sync.
+	s.pruneClientDist(rel.TagName)
 	return nil
+}
+
+// pruneClientDist deletes every synced client version except keep:
+// its directory under downloads/client/ and its ClientRelease row.
+// Non-directory entries are left alone.
+func (s *Server) pruneClientDist(keep string) {
+	base := s.clientDistDir()
+	ents, err := os.ReadDir(base)
+	if err != nil {
+		return
+	}
+	for _, e := range ents {
+		if !e.IsDir() || e.Name() == keep {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(base, e.Name())); err != nil {
+			s.log.Warn("prune old client release", "version", e.Name(), "err", err)
+		}
+	}
+	if err := s.st.DB.Where("version <> ?", keep).Delete(&store.ClientRelease{}).Error; err != nil {
+		s.log.Warn("prune old client release rows", "err", err)
+	}
 }
 
 // autoSyncClientDist is the daily job: same implementation as the
